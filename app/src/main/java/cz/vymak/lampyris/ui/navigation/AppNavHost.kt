@@ -1,0 +1,619 @@
+package cz.vymak.lampyris.ui.navigation
+
+import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavGraphBuilder
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
+import cz.vymak.lampyris.ui.accounts.AccountDetailScreen
+import cz.vymak.lampyris.ui.accounts.AccountEditorScreen
+import cz.vymak.lampyris.ui.accounts.AccountsScreen
+import cz.vymak.lampyris.ui.budgets.BudgetDetailScreen
+import cz.vymak.lampyris.ui.budgets.BudgetEditorScreen
+import cz.vymak.lampyris.ui.budgets.BudgetsScreen
+import cz.vymak.lampyris.ui.categories.CategoriesScreen
+import cz.vymak.lampyris.ui.categories.CategoryDetailScreen
+import cz.vymak.lampyris.ui.dashboard.DashboardScreen
+import cz.vymak.lampyris.ui.editor.TransactionEditorScreen
+import cz.vymak.lampyris.ui.groups.ObjectGroupDetailScreen
+import cz.vymak.lampyris.ui.groups.ObjectGroupsScreen
+import cz.vymak.lampyris.ui.insights.InsightsScreen
+import cz.vymak.lampyris.ui.more.MoreScreen
+import cz.vymak.lampyris.ui.onboarding.OnboardingScreen
+import cz.vymak.lampyris.ui.piggybanks.PiggyBankEditorScreen
+import cz.vymak.lampyris.ui.piggybanks.PiggyBanksScreen
+import cz.vymak.lampyris.ui.recurrences.RecurrenceDetailScreen
+import cz.vymak.lampyris.ui.recurrences.RecurrenceEditorScreen
+import cz.vymak.lampyris.ui.recurrences.RecurrencesScreen
+import cz.vymak.lampyris.ui.rules.RuleEditorScreen
+import cz.vymak.lampyris.ui.rules.RuleSuggestionsScreen
+import cz.vymak.lampyris.ui.rules.RuleTestScreen
+import cz.vymak.lampyris.ui.rules.RulesScreen
+import cz.vymak.lampyris.ui.settings.AboutScreen
+import cz.vymak.lampyris.ui.settings.SettingsScreen
+import cz.vymak.lampyris.ui.shell.topLevelDestination
+import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorScreen
+import cz.vymak.lampyris.ui.subscriptions.SubscriptionsScreen
+import cz.vymak.lampyris.ui.tags.TagDetailScreen
+import cz.vymak.lampyris.ui.tags.TagsScreen
+import cz.vymak.lampyris.ui.transactions.TransactionDetailScreen
+import cz.vymak.lampyris.ui.transactions.TransactionsScreen
+
+/**
+ * The app's navigation graph: every route of Routes.kt wired to its screen. Start destination: [DashboardRoute].
+ *
+ * Every callback goes through [navigateFrom] / [popFrom] (and the editor helpers [closeEditorAfterSave] /
+ * [closeEditorAfterDelete]), which act only while the calling screen is the current back stack entry. That makes
+ * double taps harmless (no two detail screens, no double pop that would empty the graph) and ignores taps on a screen
+ * that is already animating away.
+ *
+ * Editors (routes in [isEditorDestination]) rise like a sheet over the screen they were opened from. After saving,
+ * the editor closes; a NEW object that has a detail screen (account, budget, recurring transaction) then opens it.
+ * After deleting, the editor closes together with the deleted object's detail screen right below it, so the user
+ * lands on the list instead of a detail that no longer exists.
+ */
+@Composable
+fun AppNavHost(
+    navController: NavHostController,
+    modifier: Modifier = Modifier,
+) {
+    NavHost(
+        navController = navController,
+        startDestination = DashboardRoute,
+        modifier = modifier,
+        enterTransition = { forwardEnter() },
+        exitTransition = { forwardExit() },
+        popEnterTransition = { backwardEnter() },
+        popExitTransition = { backwardExit() },
+    ) {
+        // ---- Top-level destinations (bottom bar / navigation rail) ----
+
+        composable<DashboardRoute> { entry ->
+            DashboardScreen(
+                onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onAddTransaction = { navController.navigateFrom(entry, TransactionEditorRoute()) },
+                onOpenBudget = { id -> navController.navigateFrom(entry, BudgetDetailRoute(budgetId = id)) },
+                onOpenCategory = { id -> navController.navigateFrom(entry, CategoryDetailRoute(categoryId = id)) },
+                onOpenAllAccounts = {
+                    if (navController.isCurrent(entry)) navController.navigateToTopLevel(AccountsRoute)
+                },
+                onOpenAllTransactions = {
+                    if (navController.isCurrent(entry)) navController.navigateToTopLevel(TransactionsRoute)
+                },
+                onOpenSubscriptions = { navController.navigateFrom(entry, SubscriptionsRoute) },
+                onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
+            )
+        }
+
+        composable<TransactionsRoute> { entry ->
+            TransactionsScreen(
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onAddTransaction = { navController.navigateFrom(entry, TransactionEditorRoute()) },
+            )
+        }
+
+        composable<AccountsRoute> { entry ->
+            AccountsScreen(
+                onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+                onAddAccount = { type -> navController.navigateFrom(entry, AccountEditorRoute(type = type)) },
+            )
+        }
+
+        composable<BudgetsRoute> { entry ->
+            BudgetsScreen(
+                onOpenBudget = { id -> navController.navigateFrom(entry, BudgetDetailRoute(budgetId = id)) },
+                onAddBudget = { navController.navigateFrom(entry, BudgetEditorRoute()) },
+            )
+        }
+
+        composable<MoreRoute> { entry ->
+            MoreScreen(
+                onOpenCategories = { navController.navigateFrom(entry, CategoriesRoute) },
+                onOpenTags = { navController.navigateFrom(entry, TagsRoute) },
+                onOpenObjectGroups = { navController.navigateFrom(entry, ObjectGroupsRoute) },
+                onOpenPiggyBanks = { navController.navigateFrom(entry, PiggyBanksRoute) },
+                onOpenSubscriptions = { navController.navigateFrom(entry, SubscriptionsRoute) },
+                onOpenRecurrences = { navController.navigateFrom(entry, RecurrencesRoute) },
+                onOpenRules = { navController.navigateFrom(entry, RulesRoute) },
+                onOpenSettings = { navController.navigateFrom(entry, SettingsRoute) },
+                onOpenAbout = { navController.navigateFrom(entry, AboutRoute) },
+                onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
+            )
+        }
+
+        // ---- Accounts ----
+
+        composable<AccountDetailRoute> { entry ->
+            val route = entry.toRoute<AccountDetailRoute>()
+            AccountDetailScreen(
+                accountId = route.accountId,
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onAddTransaction = { accountId ->
+                    navController.navigateFrom(entry, TransactionEditorRoute(accountId = accountId))
+                },
+                onEdit = { id -> navController.navigateFrom(entry, AccountEditorRoute(accountId = id)) },
+            )
+        }
+
+        editorComposable<AccountEditorRoute> { entry ->
+            val route = entry.toRoute<AccountEditorRoute>()
+            AccountEditorScreen(
+                accountId = route.accountId,
+                initialType = route.type,
+                onClose = { navController.popFrom(entry) },
+                onSaved = { savedId ->
+                    navController.closeEditorAfterSave(
+                        editor = entry,
+                        detailOfNew = AccountDetailRoute(accountId = savedId).takeIf { route.accountId == null },
+                    )
+                },
+                onDeleted = {
+                    navController.closeEditorAfterDelete(entry) { below ->
+                        below.destination.hasRoute<AccountDetailRoute>() &&
+                            below.toRoute<AccountDetailRoute>().accountId == route.accountId
+                    }
+                },
+            )
+        }
+
+        // ---- Transactions ----
+
+        composable<TransactionDetailRoute> { entry ->
+            val route = entry.toRoute<TransactionDetailRoute>()
+            TransactionDetailScreen(
+                transactionId = route.transactionId,
+                onBack = { navController.popFrom(entry) },
+                onEdit = { id -> navController.navigateFrom(entry, TransactionEditorRoute(transactionId = id)) },
+                onDuplicate = { id -> navController.navigateFrom(entry, TransactionEditorRoute(duplicateOf = id)) },
+                onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+                onDeleted = { navController.popFrom(entry) },
+                // A linked transaction opens its own detail on top of this one.
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+            )
+        }
+
+        editorComposable<TransactionEditorRoute> { entry ->
+            val route = entry.toRoute<TransactionEditorRoute>()
+            val isNew = route.transactionId == null
+            TransactionEditorScreen(
+                transactionId = route.transactionId,
+                initialType = route.type,
+                initialAccountId = route.accountId,
+                duplicateOf = route.duplicateOf,
+                onClose = { navController.popFrom(entry) },
+                // A new (or duplicated) transaction opens its detail; an edit returns to the detail, which reloads
+                // through FireflyRepository.changes.
+                onSaved = { savedId ->
+                    navController.closeEditorAfterSave(
+                        editor = entry,
+                        detailOfNew = TransactionDetailRoute(transactionId = savedId).takeIf { isNew },
+                    )
+                },
+            )
+        }
+
+        // ---- Budgets, categories, piggy banks, subscriptions ----
+
+        composable<BudgetDetailRoute> { entry ->
+            val route = entry.toRoute<BudgetDetailRoute>()
+            BudgetDetailScreen(
+                budgetId = route.budgetId,
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onEdit = { id -> navController.navigateFrom(entry, BudgetEditorRoute(budgetId = id)) },
+            )
+        }
+
+        editorComposable<BudgetEditorRoute> { entry ->
+            val route = entry.toRoute<BudgetEditorRoute>()
+            BudgetEditorScreen(
+                budgetId = route.budgetId,
+                onClose = { navController.popFrom(entry) },
+                onSaved = { savedId ->
+                    navController.closeEditorAfterSave(
+                        editor = entry,
+                        detailOfNew = BudgetDetailRoute(budgetId = savedId).takeIf { route.budgetId == null },
+                    )
+                },
+                onDeleted = {
+                    navController.closeEditorAfterDelete(entry) { below ->
+                        below.destination.hasRoute<BudgetDetailRoute>() &&
+                            below.toRoute<BudgetDetailRoute>().budgetId == route.budgetId
+                    }
+                },
+            )
+        }
+
+        composable<CategoriesRoute> { entry ->
+            CategoriesScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenCategory = { id -> navController.navigateFrom(entry, CategoryDetailRoute(categoryId = id)) },
+            )
+        }
+
+        composable<CategoryDetailRoute> { entry ->
+            val route = entry.toRoute<CategoryDetailRoute>()
+            CategoryDetailScreen(
+                categoryId = route.categoryId,
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+            )
+        }
+
+        composable<PiggyBanksRoute> { entry ->
+            PiggyBanksScreen(
+                onBack = { navController.popFrom(entry) },
+                onAddPiggyBank = { navController.navigateFrom(entry, PiggyBankEditorRoute()) },
+                onEditPiggyBank = { id -> navController.navigateFrom(entry, PiggyBankEditorRoute(piggyBankId = id)) },
+            )
+        }
+
+        // Piggy banks have no detail screen: the editor returns to the list after save and delete alike.
+        editorComposable<PiggyBankEditorRoute> { entry ->
+            val route = entry.toRoute<PiggyBankEditorRoute>()
+            PiggyBankEditorScreen(
+                piggyBankId = route.piggyBankId,
+                onClose = { navController.popFrom(entry) },
+                onSaved = { navController.closeEditorAfterSave(editor = entry, detailOfNew = null) },
+                onDeleted = { navController.closeEditorAfterDelete(entry) { false } },
+            )
+        }
+
+        composable<SubscriptionsRoute> { entry ->
+            SubscriptionsScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onAddSubscription = { navController.navigateFrom(entry, SubscriptionEditorRoute()) },
+                onEditSubscription = { id ->
+                    navController.navigateFrom(entry, SubscriptionEditorRoute(subscriptionId = id))
+                },
+            )
+        }
+
+        // Subscriptions have no detail screen: the editor returns to the list after save and delete alike.
+        editorComposable<SubscriptionEditorRoute> { entry ->
+            val route = entry.toRoute<SubscriptionEditorRoute>()
+            SubscriptionEditorScreen(
+                subscriptionId = route.subscriptionId,
+                onClose = { navController.popFrom(entry) },
+                onSaved = { navController.closeEditorAfterSave(editor = entry, detailOfNew = null) },
+                onDeleted = { navController.closeEditorAfterDelete(entry) { false } },
+            )
+        }
+
+        // ---- Insights (statistics) ----
+
+        composable<InsightsRoute> { entry ->
+            InsightsScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+            )
+        }
+
+        // ---- Tags and object groups ----
+
+        composable<TagsRoute> { entry ->
+            TagsScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenTag = { id -> navController.navigateFrom(entry, TagDetailRoute(tagId = id)) },
+            )
+        }
+
+        composable<TagDetailRoute> { entry ->
+            val route = entry.toRoute<TagDetailRoute>()
+            // Editing and deleting happen in a sheet inside the screen; after a delete it calls onBack itself.
+            TagDetailScreen(
+                tagId = route.tagId,
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+            )
+        }
+
+        composable<ObjectGroupsRoute> { entry ->
+            ObjectGroupsScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenGroup = { id -> navController.navigateFrom(entry, ObjectGroupDetailRoute(groupId = id)) },
+            )
+        }
+
+        composable<ObjectGroupDetailRoute> { entry ->
+            val route = entry.toRoute<ObjectGroupDetailRoute>()
+            ObjectGroupDetailScreen(
+                groupId = route.groupId,
+                onBack = { navController.popFrom(entry) },
+                onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+                onOpenCategory = { id -> navController.navigateFrom(entry, CategoryDetailRoute(categoryId = id)) },
+            )
+        }
+
+        // ---- Rules ----
+
+        composable<RulesRoute> { entry ->
+            RulesScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenRule = { id -> navController.navigateFrom(entry, RuleEditorRoute(ruleId = id)) },
+                onAddRule = { groupId -> navController.navigateFrom(entry, RuleEditorRoute(groupId = groupId)) },
+                onTestGroup = { groupId -> navController.navigateFrom(entry, RuleTestRoute(groupId = groupId)) },
+                onSuggestRules = { navController.navigateFrom(entry, RuleSuggestionsRoute) },
+            )
+        }
+
+        composable<RuleSuggestionsRoute> { entry ->
+            RuleSuggestionsScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onOpenRule = { id -> navController.navigateFrom(entry, RuleEditorRoute(ruleId = id)) },
+            )
+        }
+
+        // Rules have no detail screen (the list opens the editor directly), so save and delete both return to the list.
+        editorComposable<RuleEditorRoute> { entry ->
+            val route = entry.toRoute<RuleEditorRoute>()
+            RuleEditorScreen(
+                ruleId = route.ruleId,
+                initialGroupId = route.groupId,
+                onClose = { navController.popFrom(entry) },
+                onSaved = { navController.closeEditorAfterSave(editor = entry, detailOfNew = null) },
+                onDeleted = { navController.closeEditorAfterDelete(entry) { false } },
+                onTest = { id -> navController.navigateFrom(entry, RuleTestRoute(ruleId = id)) },
+            )
+        }
+
+        composable<RuleTestRoute> { entry ->
+            val route = entry.toRoute<RuleTestRoute>()
+            RuleTestScreen(
+                ruleId = route.ruleId,
+                groupId = route.groupId,
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+            )
+        }
+
+        // ---- Recurring transactions ----
+
+        composable<RecurrencesRoute> { entry ->
+            RecurrencesScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenRecurrence = { id -> navController.navigateFrom(entry, RecurrenceDetailRoute(recurrenceId = id)) },
+                onAddRecurrence = { navController.navigateFrom(entry, RecurrenceEditorRoute()) },
+            )
+        }
+
+        composable<RecurrenceDetailRoute> { entry ->
+            val route = entry.toRoute<RecurrenceDetailRoute>()
+            RecurrenceDetailScreen(
+                recurrenceId = route.recurrenceId,
+                onBack = { navController.popFrom(entry) },
+                onEdit = { id -> navController.navigateFrom(entry, RecurrenceEditorRoute(recurrenceId = id)) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onDeleted = { navController.popFrom(entry) },
+            )
+        }
+
+        editorComposable<RecurrenceEditorRoute> { entry ->
+            val route = entry.toRoute<RecurrenceEditorRoute>()
+            RecurrenceEditorScreen(
+                recurrenceId = route.recurrenceId,
+                onClose = { navController.popFrom(entry) },
+                onSaved = { savedId ->
+                    navController.closeEditorAfterSave(
+                        editor = entry,
+                        detailOfNew = RecurrenceDetailRoute(recurrenceId = savedId).takeIf { route.recurrenceId == null },
+                    )
+                },
+                onDeleted = {
+                    navController.closeEditorAfterDelete(entry) { below ->
+                        below.destination.hasRoute<RecurrenceDetailRoute>() &&
+                            below.toRoute<RecurrenceDetailRoute>().recurrenceId == route.recurrenceId
+                    }
+                },
+            )
+        }
+
+        // ---- Settings ----
+
+        composable<SettingsRoute> { entry ->
+            SettingsScreen(
+                onBack = { navController.popFrom(entry) },
+                // Signing out switches AppSettings.connectionMode to NONE and AppRoot shows onboarding by itself.
+                onSignedOut = {},
+            )
+        }
+
+        composable<AboutRoute> { entry ->
+            AboutScreen(onBack = { navController.popFrom(entry) })
+        }
+
+        // Onboarding is normally shown by AppRoot outside this graph (connection mode NONE). The route is wired
+        // anyway so that every route of Routes.kt resolves; after connecting it continues to the dashboard.
+        composable<OnboardingRoute> { entry ->
+            OnboardingScreen(
+                onConnected = {
+                    if (navController.isCurrent(entry)) {
+                        navController.navigate(DashboardRoute) {
+                            popUpTo<OnboardingRoute> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                },
+            )
+        }
+    }
+}
+
+/**
+ * Switches to a top-level destination (bottom bar / rail tab). Each tab keeps its own back stack: the current one
+ * is saved when leaving and restored when coming back.
+ */
+fun NavController.navigateToTopLevel(route: Any) {
+    navigate(route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
+    }
+}
+
+private fun NavController.isCurrent(entry: NavBackStackEntry): Boolean = currentBackStackEntry?.id == entry.id
+
+/** Navigates only while [from] is the current entry (ignores double taps and taps during an exit animation). */
+private fun NavController.navigateFrom(from: NavBackStackEntry, route: Any) {
+    if (isCurrent(from)) navigate(route)
+}
+
+/** Pops [entry] only while it is the current one, so a double tap on Back never pops two screens. */
+private fun NavController.popFrom(entry: NavBackStackEntry) {
+    if (isCurrent(entry)) popBackStack()
+}
+
+/**
+ * Closes [editor] after a successful save. [detailOfNew] (the detail route of a newly created object, null for an
+ * edit or an object without a detail screen) is opened in its place; an edited object's detail below the editor
+ * reloads by itself through `repository.changes`.
+ */
+private fun NavController.closeEditorAfterSave(editor: NavBackStackEntry, detailOfNew: Any?) {
+    if (!isCurrent(editor)) return
+    popBackStack()
+    if (detailOfNew != null) navigate(detailOfNew)
+}
+
+/**
+ * Closes [editor] after its object was deleted. When the screen right below is that object's detail
+ * ([isDeletedDetail]), it is popped in the same step (one transition straight to the list): it would otherwise reload
+ * through `repository.changes` and show a "not found" error.
+ */
+private fun NavController.closeEditorAfterDelete(
+    editor: NavBackStackEntry,
+    isDeletedDetail: (below: NavBackStackEntry) -> Boolean,
+) {
+    if (!isCurrent(editor)) return
+    val below = previousBackStackEntry
+    if (below != null && isDeletedDetail(below)) {
+        popBackStack(below.destination.id, inclusive = true)
+    } else {
+        popBackStack()
+    }
+}
+
+/** An editor destination: rises like a sheet over the screen it was opened from, which stays in place underneath. */
+private inline fun <reified T : Any> NavGraphBuilder.editorComposable(
+    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable<T>(
+        enterTransition = { sheetEnter() },
+        exitTransition = { fadeOut(tween(durationMillis = 150)) },
+        popEnterTransition = { fadeIn(tween(durationMillis = 200)) },
+        popExitTransition = { sheetExit() },
+        content = content,
+    )
+}
+
+/** Full-screen editors registered with [editorComposable]. */
+private fun NavDestination.isEditorDestination(): Boolean =
+    hasRoute<TransactionEditorRoute>() ||
+        hasRoute<AccountEditorRoute>() ||
+        hasRoute<BudgetEditorRoute>() ||
+        hasRoute<SubscriptionEditorRoute>() ||
+        hasRoute<PiggyBankEditorRoute>() ||
+        hasRoute<RuleEditorRoute>() ||
+        hasRoute<RecurrenceEditorRoute>()
+
+// ---- Transitions ----
+
+private const val SlideDurationMillis = 300
+private const val FadeInDurationMillis = 210
+private const val FadeInDelayMillis = 90
+private const val FadeOutDurationMillis = 90
+
+private fun NavBackStackEntry.isTopLevel(): Boolean = destination.topLevelDestination() != null
+
+private fun NavBackStackEntry.isEditor(): Boolean = destination.isEditorDestination()
+
+/** Switching between bottom bar tabs: a quiet fade-through, no sideways motion. */
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.isTabSwitch(): Boolean =
+    initialState.isTopLevel() && targetState.isTopLevel()
+
+private fun fadeThroughIn(): EnterTransition =
+    fadeIn(tween(FadeInDurationMillis, delayMillis = FadeInDelayMillis, easing = LinearOutSlowInEasing)) +
+        scaleIn(tween(FadeInDurationMillis, delayMillis = FadeInDelayMillis, easing = LinearOutSlowInEasing), initialScale = 0.98f)
+
+private fun fadeThroughOut(): ExitTransition =
+    fadeOut(tween(FadeOutDurationMillis, easing = FastOutLinearInEasing))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.forwardEnter(): EnterTransition =
+    if (isTabSwitch()) {
+        fadeThroughIn()
+    } else {
+        slideIntoContainer(
+            towards = SlideDirection.Start,
+            animationSpec = tween(SlideDurationMillis, easing = FastOutSlowInEasing),
+            initialOffset = { fullWidth -> fullWidth / 10 },
+        ) + fadeIn(tween(FadeInDurationMillis, delayMillis = FadeInDelayMillis, easing = LinearOutSlowInEasing))
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.forwardExit(): ExitTransition = when {
+    isTabSwitch() -> fadeThroughOut()
+    // The editor slides up over the current screen, which stays in place underneath.
+    targetState.isEditor() -> ExitTransition.KeepUntilTransitionsFinished
+    else -> slideOutOfContainer(
+        towards = SlideDirection.Start,
+        animationSpec = tween(SlideDurationMillis, easing = FastOutSlowInEasing),
+        targetOffset = { fullWidth -> fullWidth / 10 },
+    ) + fadeOut(tween(FadeOutDurationMillis, easing = FastOutLinearInEasing))
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.backwardEnter(): EnterTransition = when {
+    isTabSwitch() -> fadeThroughIn()
+    // Closing the editor uncovers the screen below, which never moved.
+    initialState.isEditor() -> EnterTransition.None
+    else -> slideIntoContainer(
+        towards = SlideDirection.End,
+        animationSpec = tween(SlideDurationMillis, easing = FastOutSlowInEasing),
+        initialOffset = { fullWidth -> fullWidth / 10 },
+    ) + fadeIn(tween(FadeInDurationMillis, delayMillis = FadeInDelayMillis, easing = LinearOutSlowInEasing))
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.backwardExit(): ExitTransition =
+    if (isTabSwitch()) {
+        fadeThroughOut()
+    } else {
+        slideOutOfContainer(
+            towards = SlideDirection.End,
+            animationSpec = tween(SlideDurationMillis, easing = FastOutSlowInEasing),
+            targetOffset = { fullWidth -> fullWidth / 10 },
+        ) + fadeOut(tween(FadeOutDurationMillis, easing = FastOutLinearInEasing))
+    }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.sheetEnter(): EnterTransition =
+    slideIntoContainer(
+        towards = SlideDirection.Up,
+        animationSpec = tween(350, easing = FastOutSlowInEasing),
+        initialOffset = { fullHeight -> fullHeight / 6 },
+    ) + fadeIn(tween(250, easing = LinearOutSlowInEasing))
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.sheetExit(): ExitTransition =
+    slideOutOfContainer(
+        towards = SlideDirection.Down,
+        animationSpec = tween(250, easing = FastOutLinearInEasing),
+        targetOffset = { fullHeight -> fullHeight / 6 },
+    ) + fadeOut(tween(200, easing = FastOutLinearInEasing))

@@ -1,0 +1,185 @@
+package cz.vymak.lampyris.data.repository
+
+import cz.vymak.lampyris.data.api.dto.PiggyBankAccountUpdate
+import cz.vymak.lampyris.data.api.dto.PiggyBankUpdateRequest
+import cz.vymak.lampyris.data.api.dto.TransactionSplitWrite
+import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.model.PiggyBank
+import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionType
+import java.math.BigDecimal
+
+/**
+ * Builds request bodies of write calls from domain input. Simple input problems are reported as
+ * [FireflyException.Validation] (with API-style field keys, so the UI labels them) before anything is sent.
+ */
+internal object WriteRequests {
+
+    /**
+     * POST transactions. `error_if_duplicate_hash` is false (the server default): with true, a second identical
+     * transaction (same second, amount, description and accounts) would be rejected as a duplicate.
+     */
+    fun createTransaction(draft: TransactionDraft): TransactionWriteRequest {
+        val type = writeType(draft.type)
+            ?: throw validation("transactions.0.type", "Tento typ transakce nelze v aplikaci vytvořit.")
+        return transactionRequest(draft, type, update = false)
+    }
+
+    /**
+     * PUT transactions/{id}. Every split the editor keeps must be in [draft] (with its journal id): the server
+     * deletes splits that are not listed. Empty optional values are sent as "" / [] so the server clears them
+     * (null would be omitted and keep the stored value). A missing foreign amount is sent as exactly "0" (without a
+     * foreign currency): JournalUpdateService::updateForeignAmount clears the foreign amount and currency of both
+     * legs only for the string "0" ("" becomes null and keeps them). The budget is sent as "" for every type but
+     * withdrawals, so a former withdrawal loses its budget. For system types (reconciliation, opening balance,
+     * liability credit) the type is omitted, so the server keeps the stored one.
+     */
+    fun updateTransaction(draft: TransactionDraft): TransactionWriteRequest =
+        transactionRequest(draft, writeType(draft.type), update = true)
+
+    /** Lowercase write type of the three user types; null for system types the app does not write. */
+    fun writeType(type: TransactionType): String? = when (type) {
+        TransactionType.WITHDRAWAL -> "withdrawal"
+        TransactionType.DEPOSIT -> "deposit"
+        TransactionType.TRANSFER -> "transfer"
+        TransactionType.RECONCILIATION,
+        TransactionType.OPENING_BALANCE,
+        TransactionType.LIABILITY_CREDIT,
+        TransactionType.OTHER,
+        -> null
+    }
+
+    private fun transactionRequest(draft: TransactionDraft, type: String?, update: Boolean): TransactionWriteRequest {
+        if (draft.splits.isEmpty()) {
+            throw validation("transactions", "Transakce musí mít alespoň jednu položku.")
+        }
+        draft.splits.forEachIndexed { index, split ->
+            if (split.amount.signum() <= 0) {
+                throw validation("transactions.$index.amount", "Částka musí být větší než nula.")
+            }
+        }
+        val isWithdrawal = draft.type == TransactionType.WITHDRAWAL
+        val groupTitle = if (draft.splits.size > 1) {
+            // Required (non-blank) by the server whenever more than one split is sent, also on PUT ("" would become
+            // null there and fail): fall back to the first non-blank split description.
+            draft.groupTitle?.trim()?.takeIf { it.isNotEmpty() }
+                ?: draft.splits.firstNotNullOfOrNull { split -> split.description.trim().takeIf { it.isNotEmpty() } }
+                ?: throw validation("group_title", "Rozdělená transakce potřebuje název.")
+        } else {
+            draft.groupTitle?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        return TransactionWriteRequest(
+            errorIfDuplicateHash = if (update) null else false,
+            applyRules = draft.applyRules,
+            fireWebhooks = draft.fireWebhooks,
+            groupTitle = groupTitle,
+            // order = form position (also on PUT): without it every split stores order 0 and the server lists them
+            // newest journal first, so "the first split" of the answer would not be the first one the user typed.
+            transactions = draft.splits.mapIndexed { index, split -> split.toWrite(type, isWithdrawal, update, index) },
+        )
+    }
+
+    private fun SplitDraft.toWrite(
+        type: String?,
+        isWithdrawal: Boolean,
+        update: Boolean,
+        order: Int,
+    ): TransactionSplitWrite {
+        val clear = if (update) "" else null
+        val source = sourceId.nonBlank()
+        val destination = destinationId.nonBlank()
+        val cleanTags = tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val foreign = foreignAmount?.takeIf { it.signum() > 0 && !foreignCurrencyCode.isNullOrBlank() }
+        return TransactionSplitWrite(
+            transactionJournalId = if (update) journalId.nonBlank() else null,
+            type = type,
+            // A device clock running ahead would put a "now" transaction in the server's future (missing from balances).
+            date = cz.vymak.lampyris.data.api.ServerClock.clampNearFuture(date).toApiDateTime(),
+            amount = amount.toPlainString(),
+            description = description,
+            sourceId = source,
+            sourceName = if (source == null) sourceName.nonBlank() else null,
+            destinationId = destination,
+            destinationName = if (destination == null) destinationName.nonBlank() else null,
+            categoryName = categoryName?.trim().nonBlank() ?: clear,
+            // A budget is only stored for withdrawals. On PUT the server touches the budget only when budget_id is
+            // present (and removes it by itself only for transfers), so other types send "" to drop a stale budget.
+            budgetId = budgetId.nonBlank()?.takeIf { isWithdrawal } ?: clear,
+            // bill_id = subscription link (subscription_id is ignored on input by v6.7.15); withdrawals only.
+            billId = if (isWithdrawal || update) subscriptionId.nonBlank().takeIf { isWithdrawal } ?: clear else null,
+            tags = if (cleanTags.isNotEmpty() || update) cleanTags else null,
+            notes = notes.nonBlank() ?: clear,
+            // Create: omitted = none. Update: exactly "0" clears a stored foreign amount (see updateTransaction).
+            foreignAmount = foreign?.toPlainString() ?: if (update) CLEAR_FOREIGN_AMOUNT else null,
+            foreignCurrencyCode = if (foreign != null) foreignCurrencyCode?.trim() else null,
+            order = order,
+        )
+    }
+
+    enum class PiggyRetry { APPLY, ALREADY_APPLIED }
+
+    /**
+     * Compares the fresh amount of [accountId] in [piggyBank] with the amount the user started from
+     * ([expectedCurrent], null = no check): unchanged = APPLY; already [expectedCurrent] + [delta] = an earlier
+     * attempt whose answer was lost was stored (ALREADY_APPLIED); anything else = changed meanwhile, rejected.
+     */
+    fun piggyBankRetryCheck(
+        piggyBank: PiggyBank,
+        accountId: String,
+        delta: BigDecimal,
+        expectedCurrent: BigDecimal?,
+    ): PiggyRetry {
+        if (expectedCurrent == null || delta.signum() == 0) return PiggyRetry.APPLY
+        val index = piggyBank.accounts.indexOfFirst { it.accountId == accountId }
+        if (index < 0) return PiggyRetry.APPLY // piggyBankAmount reports the missing link
+        val fresh = piggyBank.accounts[index].currentAmount
+        return when {
+            fresh.compareTo(expectedCurrent) == 0 -> PiggyRetry.APPLY
+            fresh.compareTo(expectedCurrent + delta) == 0 -> PiggyRetry.ALREADY_APPLIED
+            else -> throw validation(
+                "accounts.$index.current_amount",
+                "Částka v pokladničce se mezitím změnila. Zkontrolujte ji a zadejte změnu znovu.",
+            )
+        }
+    }
+
+    /**
+     * PUT piggy-banks/{id} body that adds [delta] (negative = removes) on [accountId]. The server expects the NEW
+     * ABSOLUTE amount of that account and every other linked account listed (without an amount, so it keeps its
+     * own); an omitted account would be detached and lose its money.
+     */
+    fun piggyBankAmount(piggyBank: PiggyBank, accountId: String, delta: BigDecimal): PiggyBankUpdateRequest {
+        val index = piggyBank.accounts.indexOfFirst { it.accountId == accountId }
+        if (index < 0) {
+            throw validation("accounts", "Pokladnička není propojená s tímto účtem.")
+        }
+        val field = "accounts.$index.current_amount"
+        val decimals = piggyBank.currency.decimals
+        val newAmount = (piggyBank.accounts[index].currentAmount + delta).scaledTo(decimals)
+        if (newAmount.signum() < 0) {
+            throw validation(field, "Z pokladničky nelze vybrat víc, než je na tomto účtu naspořeno.")
+        }
+        val target = piggyBank.targetAmount
+        if (target != null && delta.signum() > 0 && (piggyBank.currentAmount + delta) > target) {
+            throw validation(field, "Částka by překročila cílovou částku pokladničky.")
+        }
+        return PiggyBankUpdateRequest(
+            accounts = piggyBank.accounts.mapIndexed { i, account ->
+                PiggyBankAccountUpdate(
+                    accountId = account.accountId,
+                    currentAmount = if (i == index) newAmount.toPlainString() else null,
+                )
+            },
+        )
+    }
+
+    /** The only foreign_amount value that makes v6.7.15 remove a stored foreign amount on PUT (strict '0' === check). */
+    private const val CLEAR_FOREIGN_AMOUNT = "0"
+
+    private fun String?.nonBlank(): String? = this?.takeIf { it.isNotBlank() }
+
+    private fun validation(field: String, message: String): FireflyException.Validation =
+        FireflyException.Validation(message, mapOf(field to listOf(message)))
+}

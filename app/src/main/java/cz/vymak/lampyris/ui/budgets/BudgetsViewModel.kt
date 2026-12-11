@@ -1,0 +1,144 @@
+package cz.vymak.lampyris.ui.budgets
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.ui.common.ChangeGate
+import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.Period
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * State of [BudgetsScreen].
+ *
+ * @param content the data of [period]; while another period loads ([isUpdating]) the old data stays visible.
+ * @param transientError a failed refresh while data is shown; the screen shows it once in a snackbar.
+ */
+data class BudgetsUiState(
+    val period: Period,
+    val content: LoadState<BudgetsData> = LoadState.Loading,
+    val isRefreshing: Boolean = false,
+    val isUpdating: Boolean = false,
+    val showInactive: Boolean = false,
+    val chartExpanded: Boolean = true,
+    val transientError: Throwable? = null,
+)
+
+/** How a load presents itself in the UI. */
+internal enum class LoadMode {
+    /** First load or retry: full loading state. */
+    INITIAL,
+
+    /** Pull to refresh: keep the data, show the refresh indicator. */
+    REFRESH,
+
+    /** Another period: keep the old data dimmed with a progress bar. */
+    UPDATE,
+
+    /** Data changed elsewhere ([FireflyRepository.changes]): reload quietly. */
+    SILENT,
+}
+
+class BudgetsViewModel(
+    private val repository: FireflyRepository,
+    private val today: () -> LocalDate = { LocalDate.now() },
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(BudgetsUiState(period = Period.thisMonth(today())))
+    val state: StateFlow<BudgetsUiState> = _state.asStateFlow()
+
+    private var loadJob: Job? = null
+
+    /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
+    internal val changeGate: ChangeGate
+
+    init {
+        load(LoadMode.INITIAL)
+        changeGate = ChangeGate(viewModelScope, repository.changes) { load(LoadMode.SILENT) }
+    }
+
+    fun setPeriod(period: Period) {
+        if (period == _state.value.period) return
+        _state.update { it.copy(period = period) }
+        load(LoadMode.UPDATE)
+    }
+
+    fun refresh() = load(LoadMode.REFRESH)
+
+    fun retry() = load(LoadMode.INITIAL)
+
+    fun toggleInactive() = _state.update { it.copy(showInactive = !it.showInactive) }
+
+    fun toggleChart() = _state.update { it.copy(chartExpanded = !it.chartExpanded) }
+
+    fun onTransientErrorShown() = _state.update { it.copy(transientError = null) }
+
+    private fun load(mode: LoadMode) {
+        loadJob?.cancel()
+        val period = _state.value.period
+        _state.update { s ->
+            when (mode) {
+                LoadMode.INITIAL -> s.copy(content = LoadState.Loading, isRefreshing = false, isUpdating = false)
+                LoadMode.REFRESH -> s.copy(isRefreshing = true)
+                LoadMode.UPDATE -> if (s.content is LoadState.Success) {
+                    s.copy(isUpdating = true)
+                } else {
+                    s.copy(content = LoadState.Loading)
+                }
+                LoadMode.SILENT -> s
+            }
+        }
+        loadJob = viewModelScope.launch {
+            try {
+                val data = fetch(period)
+                _state.update {
+                    it.copy(content = LoadState.Success(data), isRefreshing = false, isUpdating = false)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { s ->
+                    val keepData = s.content is LoadState.Success && (mode == LoadMode.REFRESH || mode == LoadMode.SILENT)
+                    when {
+                        keepData && mode == LoadMode.REFRESH ->
+                            s.copy(isRefreshing = false, isUpdating = false, transientError = e)
+                        keepData -> s.copy(isRefreshing = false, isUpdating = false)
+                        else -> s.copy(content = LoadState.Error(e), isRefreshing = false, isUpdating = false)
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun fetch(period: Period): BudgetsData = coroutineScope {
+        val budgets = async { repository.budgets(period.start, period.end) }
+        val primary = async { repository.primaryCurrency() }
+        // The donut is optional: when the insight endpoint fails, the budgets still show.
+        val expenses = async {
+            try {
+                repository.expensesByBudget(period.start, period.end)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                emptyList<NamedAmount>()
+            }
+        }
+        buildBudgetsData(
+            budgets = budgets.await().distinctBy { it.id },
+            primary = primary.await(),
+            expenses = expenses.await(),
+            period = period,
+            today = today(),
+        )
+    }
+}

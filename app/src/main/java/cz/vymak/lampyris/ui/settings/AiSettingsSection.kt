@@ -1,0 +1,315 @@
+package cz.vymak.lampyris.ui.settings
+
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.CloudUpload
+import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.KeyOff
+import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.ai.AiSettings
+
+/** Google AI Studio page where the user creates an API key. */
+internal const val AI_STUDIO_KEY_URL = "https://aistudio.google.com/apikey"
+
+/** Gemini API terms (data use, age limit); docs/AI_ATTACHMENTS_NOTES.md §8. */
+internal const val GEMINI_TERMS_URL = "https://aistudio.google.com/docs/terms"
+
+/** Callbacks of the AI section and its sheet, all backed by [AiSettingsViewModel]. */
+@Stable
+internal class AiSettingsActions(
+    val onAddKey: () -> Unit,
+    val onChangeModel: () -> Unit,
+    val onRemoveKey: () -> Unit,
+    val onConsentChange: (Boolean) -> Unit,
+    val onTextEntryConsentChange: (Boolean) -> Unit,
+    val onKeyChange: (String) -> Unit,
+    val onKeyPasted: (String?) -> Unit,
+    val onVerifyKey: () -> Unit,
+    val onBackToKey: () -> Unit,
+    val onSwitchToNewKey: () -> Unit,
+    val onSelectModel: (String) -> Unit,
+    val onRetryModels: () -> Unit,
+    val onSave: () -> Unit,
+    val onCloseSheet: () -> Unit,
+    val onEventShown: () -> Unit,
+    val onMessageShown: () -> Unit,
+) {
+    companion object {
+        fun from(viewModel: AiSettingsViewModel) = AiSettingsActions(
+            onAddKey = viewModel::openAddKey,
+            onChangeModel = viewModel::openChangeModel,
+            onRemoveKey = viewModel::removeKey,
+            onConsentChange = viewModel::setConsent,
+            onTextEntryConsentChange = viewModel::setTextEntryConsent,
+            onKeyChange = viewModel::onKeyChange,
+            onKeyPasted = viewModel::onKeyPasted,
+            onVerifyKey = viewModel::verifyKey,
+            onBackToKey = viewModel::backToKey,
+            onSwitchToNewKey = viewModel::switchToNewKey,
+            onSelectModel = viewModel::selectModel,
+            onRetryModels = viewModel::retryModels,
+            onSave = viewModel::save,
+            onCloseSheet = viewModel::closeSheet,
+            onEventShown = viewModel::eventShown,
+            onMessageShown = viewModel::messageShown,
+        )
+
+        /** Does nothing; for previews. */
+        val None = AiSettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+    }
+}
+
+/**
+ * "Umělá inteligence" section: without a key an invitation to add one (with a link to Google AI Studio), with a key
+ * its state (never any character of the key), the model, change / remove actions and the consent switch. Below the
+ * card a short note on how Google handles the data.
+ *
+ * [onConsentChange] and [onTextEntryConsentChange] get the switches' new values; the caller asks with [AiConsentDialog]
+ * and [AiTextEntryConsentDialog] before turning them on.
+ * [onRemoveKeyClick] should confirm before removing.
+ */
+@Composable
+internal fun AiSettingsSection(
+    settings: AiSettings?,
+    removing: Boolean,
+    onAddKey: () -> Unit,
+    onChangeModel: () -> Unit,
+    onRemoveKeyClick: () -> Unit,
+    onConsentChange: (Boolean) -> Unit,
+    onTextEntryConsentChange: (Boolean) -> Unit,
+    onOpenInBrowser: (url: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        SettingsSection(title = stringResource(R.string.ai_section)) {
+            when {
+                settings == null -> SettingsItem(
+                    title = stringResource(R.string.ai_add_key),
+                    icon = Icons.Rounded.AutoAwesome,
+                    supporting = stringResource(R.string.common_loading),
+                    enabled = false,
+                )
+                !settings.hasKey -> NoKeyItems(onAddKey = onAddKey, onOpenInBrowser = onOpenInBrowser)
+                else -> SavedKeyItems(
+                    settings = settings,
+                    removing = removing,
+                    onChangeModel = onChangeModel,
+                    onChangeKey = onAddKey,
+                    onRemoveKeyClick = onRemoveKeyClick,
+                    onConsentChange = onConsentChange,
+                    onTextEntryConsentChange = onTextEntryConsentChange,
+                )
+            }
+        }
+        AiPrivacyNote(onOpenTerms = { onOpenInBrowser(GEMINI_TERMS_URL) })
+    }
+}
+
+@Composable
+private fun NoKeyItems(onAddKey: () -> Unit, onOpenInBrowser: (url: String) -> Unit) {
+    SettingsItem(
+        title = stringResource(R.string.ai_add_key),
+        icon = Icons.Rounded.AutoAwesome,
+        supporting = stringResource(R.string.ai_add_key_supporting),
+        onClick = onAddKey,
+        titleColor = MaterialTheme.colorScheme.primary,
+        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+    )
+    SettingsItem(
+        title = stringResource(R.string.ai_get_key),
+        icon = Icons.Rounded.Key,
+        supporting = stringResource(R.string.ai_get_key_supporting),
+        onClick = { onOpenInBrowser(AI_STUDIO_KEY_URL) },
+        onClickLabel = stringResource(R.string.ai_open_studio),
+        iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
+        iconContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        trailing = { Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null) },
+    )
+}
+
+@Composable
+private fun SavedKeyItems(
+    settings: AiSettings,
+    removing: Boolean,
+    onChangeModel: () -> Unit,
+    onChangeKey: () -> Unit,
+    onRemoveKeyClick: () -> Unit,
+    onConsentChange: (Boolean) -> Unit,
+    onTextEntryConsentChange: (Boolean) -> Unit,
+) {
+    // Deliberately no part of the key: once saved it is only replaceable (never shown, not even masked).
+    SettingsItem(
+        title = stringResource(R.string.ai_key_saved),
+        icon = Icons.Rounded.Key,
+        supporting = stringResource(R.string.ai_key_saved_supporting),
+        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+        iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    )
+    SettingsItem(
+        title = stringResource(R.string.ai_change_model),
+        icon = Icons.Rounded.Tune,
+        supporting = settings.modelDisplayName?.takeIf { it.isNotBlank() }
+            ?: settings.modelId
+            ?: stringResource(R.string.ai_model_missing),
+        onClick = onChangeModel,
+        enabled = !removing,
+        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+    )
+    SettingsItem(
+        title = stringResource(R.string.ai_change_key),
+        icon = Icons.Rounded.Autorenew,
+        supporting = stringResource(R.string.ai_change_key_supporting),
+        onClick = onChangeKey,
+        enabled = !removing,
+        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+    )
+    SettingsSwitchItem(
+        title = stringResource(R.string.ai_consent),
+        icon = Icons.Rounded.CloudUpload,
+        supporting = stringResource(if (settings.consentGiven) R.string.ai_consent_on else R.string.ai_consent_off),
+        checked = settings.consentGiven,
+        onCheckedChange = onConsentChange,
+        enabled = !removing,
+    )
+    SettingsSwitchItem(
+        title = stringResource(R.string.ai_text_consent),
+        icon = Icons.Rounded.TextFields,
+        supporting = stringResource(
+            if (settings.textEntryConsentGiven) R.string.ai_text_consent_on else R.string.ai_text_consent_off,
+        ),
+        checked = settings.textEntryConsentGiven,
+        onCheckedChange = onTextEntryConsentChange,
+        enabled = !removing,
+    )
+    SettingsItem(
+        title = stringResource(if (removing) R.string.ai_removing_key else R.string.ai_remove_key),
+        icon = Icons.Rounded.KeyOff,
+        onClick = onRemoveKeyClick,
+        enabled = !removing,
+        titleColor = MaterialTheme.colorScheme.error,
+        iconContainerColor = MaterialTheme.colorScheme.errorContainer,
+        iconContentColor = MaterialTheme.colorScheme.onErrorContainer,
+        trailing = if (removing) {
+            { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) }
+        } else {
+            null
+        },
+    )
+}
+
+/** Footer under the AI card: what is sent to Google and when, and a link to the Gemini API terms. */
+@Composable
+private fun AiPrivacyNote(onOpenTerms: () -> Unit) {
+    Column(modifier = Modifier.padding(start = 16.dp, end = 8.dp, top = 8.dp)) {
+        Text(
+            text = stringResource(R.string.ai_privacy_note),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(end = 8.dp),
+        )
+        TextButton(
+            onClick = onOpenTerms,
+            contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.PrivacyTip,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.ai_terms_link))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                contentDescription = stringResource(R.string.ai_open_terms),
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+        }
+    }
+}
+
+/**
+ * Data-use notice shown before receipts may be sent to Google (docs/AI_ATTACHMENTS_NOTES.md §8): what is sent, the
+ * EEA rule for the free quota, the 55-day abuse-monitoring retention and the age limit. Call
+ * [cz.vymak.lampyris.domain.ai.AiRepository.setConsent] with true in [onAgree]. Like every dialog here it does not
+ * hide itself: clear your `show` flag in both callbacks.
+ */
+@Composable
+fun AiConsentDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
+    ConsentDialog(
+        icon = Icons.Rounded.CloudUpload,
+        title = stringResource(R.string.ai_consent_title),
+        text = stringResource(R.string.ai_consent_text),
+        onAgree = onAgree,
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * Data-use notice shown before the first "Zadat větou" (typed or dictated), separate from the receipt consent
+ * (docs/PHASE4_NOTES.md F4): the sentence and the names of the own accounts, categories and budgets go to Google, the
+ * phone's speech recognizer may send the audio to its servers, the EEA rule, retention and the age limit. Call
+ * [cz.vymak.lampyris.domain.ai.AiRepository.setTextEntryConsent] with true in [onAgree]; clear your `show` flag in
+ * both callbacks.
+ */
+@Composable
+fun AiTextEntryConsentDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
+    ConsentDialog(
+        icon = Icons.Rounded.TextFields,
+        title = stringResource(R.string.ai_text_consent_title),
+        text = stringResource(R.string.ai_text_consent_text),
+        onAgree = onAgree,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+private fun ConsentDialog(icon: ImageVector, title: String, text: String, onAgree: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(icon, contentDescription = null) },
+        title = { Text(title) },
+        text = {
+            Text(
+                text = text,
+                // Long text: scrolls on small screens and with large fonts.
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onAgree) { Text(stringResource(R.string.ai_consent_agree)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}

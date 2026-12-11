@@ -1,0 +1,35 @@
+# CLAUDE.md – Lampyris (Android klient pro Firefly III)
+
+Nativní aplikace pro Android (Kotlin, Jetpack Compose, Material 3), která se připojuje k vlastnímu serveru
+**Firefly III** přes REST API v1 (ověřeno proti v6.7.15). Zobrazuje zůstatky, grafy, transakce, rozpočty,
+kategorie, pokladničky a předplatné a umí zapisovat, upravovat a mazat transakce. Má i offline režim
+**Demo** s ukázkovými daty.
+
+Uživatel komunikuje česky, takže odpovídej česky. Kód, identifikátory a komentáře piš anglicky. Texty UI jsou
+česky v `app/src/main/res/values/strings_*.xml` (jediný jazyk, každá oblast má vlastní soubor a prefix).
+
+## Klíčové dokumenty (čti před prací)
+- `docs/ARCHITECTURE.md` – stack a verze, balíčky, konvence, přesné signatury obrazovek. **Zdroj pravdy.**
+- `docs/API_NOTES.md` – ověřené detaily Firefly III API (cesty, parametry, tvary JSON, záludnosti).
+- `README.md` – popis pro lidi (funkce, instalace, připojení k serveru).
+
+## Příkazy (Git Bash)
+```bash
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"   # JBR, nutné pro Gradle 9.8
+./gradlew :app:assembleDebug
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+# Volitelně: parsování skutečných odpovědí API (soukromá data, mimo git):
+FIREFLY_SAMPLES_DIR=/cesta/k/json ./gradlew :app:testDebugUnitTest --tests '*SampleResponses*'
+# Integrační testy ZÁPISU proti TESTOVACÍMU uživateli (test-server.env v kořeni, mimo git):
+FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '*LiveServerWriteTest*'
+```
+- `LiveServerWriteTest` odmítne běžet pod vlastníkem instance (`role = owner`) nebo na účtu s více než 200
+  transakcemi (výjimka jen `FIREFLY_TEST_ALLOW_OWNER=yes` pro samostatnou testovací instanci) a po sobě uklidí.
+- Emulátor: AVD `Medium_Phone_API_37.0`, spouštěj na pozadí. Debug build má `applicationId` `cz.vymak.lampyris.debug`.
+
+## Pravidla
+- Proti živé instanci Firefly III smíš dělat jen čtení (GET). Zápis (POST/PUT/DELETE) jen se souhlasem uživatele.
+- Personal Access Token nikdy nevypisuj, neloguj ani neukládej do repozitáře. V aplikaci je šifrovaný klíčem
+  z Android Keystore.
+- Částky jsou vždy `BigDecimal`, formátují se jen přes `ui/format`.

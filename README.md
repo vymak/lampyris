@@ -1,0 +1,111 @@
+# Lampyris
+
+Nativní aplikace pro Android, která se připojuje k vlastnímu serveru [Firefly III](https://firefly-iii.org) přes
+REST API v1. Je ověřená proti Firefly III v6.7.15. Napsaná je v Kotlinu (Jetpack Compose, Material 3) a celé rozhraní
+je v češtině.
+
+Bez serveru lze aplikaci vyzkoušet v režimu **Demo**: ukázková data jsou jen v paměti a nic se nikam neodesílá.
+
+Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s jeho autorem.
+
+![Ukázky obrazovek Lampyris (demo data)](docs/screenshots/nahled_4_lampyris.jpg)
+
+## Funkce
+
+**Přehled a grafy**
+- Přehled obsahuje:
+  - čisté jmění,
+  - příjmy, výdaje a zbývající rozpočet za měsíc,
+  - účty,
+  - graf příjmů a výdajů za 6 měsíců,
+  - výdaje podle kategorií,
+  - Top obchodníky,
+  - stav rozpočtů s rychlou úpravou limitu,
+  - nadcházející platby a poslední transakce.
+- Statistiky: výdaje podle obchodníků a štítků a příjmy podle zdrojů, vždy za zvolené období.
+- U účtu je vývoj zůstatku v čase.
+
+**Transakce**
+- Výdaje, příjmy a převody, včetně rozdělených transakcí (splitů) a cizí měny. Lze je zakládat, upravovat, duplikovat
+  i mazat.
+- Vyhledávání, filtry podle typu a období a denní bilance.
+- Přílohy: vyfocení nebo výběr souboru, otevření v jiné aplikaci a smazání.
+- Propojení transakcí, například vrácení peněz nebo náhrada.
+- Export do CSV za zvolené období: soubor připraví server, aplikace ho pak sdílí nebo uloží.
+
+**Správa**
+- Účty všech typů: majetek, výdaje, příjmy a závazky.
+- Rozpočty a jejich limity, kategorie, štítky a skupiny.
+- Pokladničky, pravidelné platby (předplatné) a opakované transakce, včetně tlačítka „Vytvořit teď“.
+- Pravidla a skupiny pravidel: podmínky, akce, test na historii a ruční spuštění.
+
+**Umělá inteligence (volitelná, vlastní klíč Google AI Studio)**
+- Fotka účtenky vyplní částku, popis a položky (ty se zapíšou do poznámky).
+- „Zadat větou“: transakci stačí napsat nebo nadiktovat, například „včera benzín 1 250 z karty“.
+- Návrhy pravidel podle transakcí bez kategorie. Nové pravidlo nikdy nepřepíše kategorii nebo rozpočet, který už
+  transakce má.
+- Klíč se po uložení už nikdy nezobrazí, jde jen změnit nebo smazat. Odeslání účtenek a odeslání textu
+  vyžadují každé svůj vlastní souhlas.
+
+**Soukromí a zabezpečení**
+- Personal Access Token je zašifrovaný klíčem z Android Keystore. Nikdy se nevypisuje ani nezálohuje.
+- Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek.
+- Server v domácí síti funguje i přes `http://` a s vlastním certifikátem. Na Androidu 17 si aplikace řekne
+  o oprávnění k místní síti.
+
+## Instalace
+
+Požadavky: Android 8.0 (API 26) nebo novější a server Firefly III 6.x.
+
+Sestavení (Git Bash, JDK z Android Studia):
+
+```bash
+export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
+./gradlew :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+Debug build má `applicationId` `cz.vymak.lampyris.debug`, takže může běžet vedle release verze.
+
+## Připojení k serveru
+
+1. Ve Firefly III otevřete **Možnosti → Profil → Vzdálený přístup a tokeny** (`/profile/oauth`).
+2. V části **Personal Access Tokens** vytvořte nový token, například „Lampyris“, a zkopírujte ho.
+3. V Lampyris zadejte adresu serveru (třeba `http://192.168.0.10:8080`) a vložte token.
+   Aplikace spojení ověří a token uloží zašifrovaný.
+
+Pro AI funkce vytvořte klíč v [Google AI Studio](https://aistudio.google.com/app/apikey) a vložte ho v
+**Nastavení → Umělá inteligence**. Aplikace klíč ověří a nabídne modely, ze kterých si vyberete.
+
+## Vývoj
+
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): stack, balíčky, konvence a kontrakty obrazovek (zdroj pravdy).
+- [docs/API_NOTES.md](docs/API_NOTES.md) a [docs/API_MANAGEMENT_NOTES.md](docs/API_MANAGEMENT_NOTES.md): ověřené
+  detaily Firefly III API.
+- [docs/AI_ATTACHMENTS_NOTES.md](docs/AI_ATTACHMENTS_NOTES.md) a [docs/PHASE4_NOTES.md](docs/PHASE4_NOTES.md):
+  Gemini, přílohy, propojení, statistiky, export a opakované transakce.
+- [docs/UI_KIT.md](docs/UI_KIT.md): vizuální identita a komponenty.
+
+Testy:
+
+```bash
+./gradlew :app:testDebugUnitTest
+./gradlew :app:lintDebug
+# Integrační testy zápisu proti TESTOVACÍMU uživateli (test-server.env, mimo git):
+FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '*LiveServerWriteTest*'
+```
+
+Integrační testy odmítnou běžet pod vlastníkem instance nebo na účtu s více než 200 transakcemi a po sobě uklidí.
+
+## Licence
+
+Copyright © 2026 Libor Vymětalík. Zdrojový kód je zveřejněný pod licencí
+[PolyForm Strict License 1.0.0](LICENSE.md):
+
+- aplikaci smíte používat pro **nekomerční** účely (osobní použití, studium, hobby projekty),
+- kód **nesmíte upravovat**, vytvářet z něj odvozená díla ani ho dál **šířit** (ani v upravené, ani v původní podobě),
+- komerční použití licence nepovoluje.
+
+Kód je veřejný jen ke čtení. Příspěvky (pull requesty) proto nepřijímám, chyby a nápady můžete hlásit přes
+[Issues](https://github.com/vymak/lampyris/issues). O jiné využití, než licence povoluje, se dá domluvit na
+info@vymak.cz.

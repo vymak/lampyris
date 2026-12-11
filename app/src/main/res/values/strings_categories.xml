@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Categories (prefix categories_). Shared words (Kategorie, Výdaje, Příjmy, Ostatní, ...) come from strings_common.xml. -->
+<resources>
+    <!-- Categories overview -->
+    <string name="categories_list_title">Všechny kategorie</string>
+    <string name="categories_no_expenses_title">V tomto období žádné výdaje</string>
+    <string name="categories_no_income_title">V tomto období žádné příjmy</string>
+    <string name="categories_no_activity_message">Zkuste vybrat jiné období.</string>
+    <string name="categories_empty_title">Zatím žádné kategorie</string>
+    <string name="categories_empty_message">Vytvořte první tlačítkem Nová kategorie, nebo ji zadejte rovnou při ukládání transakce.</string>
+    <string name="categories_show_inactive">Zobrazit kategorie bez pohybu (%1$d)</string>
+    <string name="categories_hide_inactive">Skrýt kategorie bez pohybu</string>
+    <string name="categories_section_inactive">Bez pohybu</string>
+    <string name="categories_new">Nová kategorie</string>
+    <string name="categories_open">Otevřít</string>
+    <string name="categories_created">Kategorie „%1$s“ byla vytvořena</string>
+    <string name="categories_updated">Kategorie „%1$s“ byla uložena</string>
+
+    <!-- Category detail -->
+    <string name="categories_detail_history_title">Posledních 6 měsíců</string>
+    <string name="categories_detail_history_error">Historii se nepodařilo načíst.</string>
+    <string name="categories_detail_group">Skupina</string>
+
+    <!-- Delete -->
+    <string name="categories_delete_title">Smazat kategorii?</string>
+    <string name="categories_delete_text">Kategorie „%1$s“ se smaže. Transakce zůstanou zachované, jen budou bez kategorie. Pravidla, která tuto kategorii nastavují, ji při dalším spuštění vytvoří znovu. Akci nelze vrátit zpět.</string>
+    <string name="categories_delete_failed">Kategorii se nepodařilo smazat. %1$s</string>
+
+    <!-- Editor sheet -->
+    <string name="categories_editor_new_title">Nová kategorie</string>
+    <string name="categories_editor_edit_title">Upravit kategorii</string>
+    <string name="categories_editor_new_subtitle">Kategorie třídí výdaje a příjmy.</string>
+    <string name="categories_field_notes">Poznámky (volitelné)</string>
+    <string name="categories_error_name_empty">Zadejte název kategorie.</string>
+    <string name="categories_error_name_too_long">Název může mít nejvýše %1$d znaků.</string>
+    <string name="categories_error_notes_too_long">Poznámky mohou mít nejvýše %1$d znaků.</string>
+    <string name="categories_error_group_too_long">Název skupiny může mít nejvýše %1$d znaků.</string>
+    <string name="categories_discard_title">Zahodit změny?</string>
+    <string name="categories_discard_text">Úpravy kategorie nejsou uložené a ztratí se.</string>
+    <string name="categories_discard_confirm">Zahodit</string>
+    <string name="categories_keep_editing">Pokračovat v úpravách</string>
+</resources>

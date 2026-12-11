@@ -1,0 +1,233 @@
+package cz.vymak.lampyris.ui.budgets
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.mergePage
+import cz.vymak.lampyris.ui.common.ChangeGate
+import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.Period
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
+
+/**
+ * The paged transaction list of the budget detail. Pages are merged by group and journal id
+ * ([mergePage]), because the API pages by split and a split group can come back on several pages.
+ */
+data class BudgetTransactions(
+    val items: List<TransactionGroup> = emptyList(),
+    val nextPage: Int = 2,
+    val endReached: Boolean = false,
+    val loadingMore: Boolean = false,
+    /** Failure of the last "load more"; the list shows a retry button. */
+    val error: Throwable? = null,
+) {
+    val canLoadMore: Boolean get() = !endReached && !loadingMore && error == null
+}
+
+/** State of [BudgetDetailScreen]. */
+data class BudgetDetailUiState(
+    val period: Period,
+    val content: LoadState<BudgetDetailData> = LoadState.Loading,
+    /** Cumulative spending chart; loads after [content] (it needs all transactions of the period). */
+    val chart: LoadState<SpendingChart> = LoadState.Loading,
+    val transactions: BudgetTransactions = BudgetTransactions(),
+    val isRefreshing: Boolean = false,
+    val isUpdating: Boolean = false,
+    val transientError: Throwable? = null,
+)
+
+class BudgetDetailViewModel(
+    private val repository: FireflyRepository,
+    private val budgetId: String,
+    private val today: () -> LocalDate = { LocalDate.now() },
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(BudgetDetailUiState(period = Period.thisMonth(today())))
+    val state: StateFlow<BudgetDetailUiState> = _state.asStateFlow()
+
+    private var loadJob: Job? = null
+    private var chartJob: Job? = null
+    private var moreJob: Job? = null
+
+    /** Pages of the period being shown, shared by the list and the chart so no page is fetched twice. */
+    private var pages: BudgetPageCache? = null
+
+    /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
+    internal val changeGate: ChangeGate
+
+    init {
+        load(LoadMode.INITIAL)
+        changeGate = ChangeGate(viewModelScope, repository.changes) { load(LoadMode.SILENT) }
+    }
+
+    fun setPeriod(period: Period) {
+        if (period == _state.value.period) return
+        _state.update { it.copy(period = period) }
+        load(LoadMode.UPDATE)
+    }
+
+    fun refresh() = load(LoadMode.REFRESH)
+
+    fun retry() = load(LoadMode.INITIAL)
+
+    fun onTransientErrorShown() = _state.update { it.copy(transientError = null) }
+
+    /** Appends the next page of transactions (called when the list nears its end). */
+    fun loadMore() {
+        val current = _state.value
+        if (current.content !is LoadState.Success || !current.transactions.canLoadMore) return
+        if (loadJob?.isActive == true || moreJob?.isActive == true) return
+        val cache = pages ?: return
+        val page = current.transactions.nextPage
+        _state.update { it.copy(transactions = it.transactions.copy(loadingMore = true, error = null)) }
+        moreJob = viewModelScope.launch {
+            try {
+                val result = cache.get(page)
+                _state.update { s ->
+                    s.copy(
+                        transactions = s.transactions.copy(
+                            items = s.transactions.items.mergePage(result.items),
+                            nextPage = page + 1,
+                            endReached = !result.hasMore || result.items.isEmpty(),
+                            loadingMore = false,
+                        ),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(transactions = it.transactions.copy(loadingMore = false, error = e)) }
+            }
+        }
+    }
+
+    fun retryLoadMore() {
+        _state.update { it.copy(transactions = it.transactions.copy(error = null)) }
+        loadMore()
+    }
+
+    private fun load(mode: LoadMode) {
+        loadJob?.cancel()
+        chartJob?.cancel()
+        moreJob?.cancel()
+        val period = _state.value.period
+        val cache = BudgetPageCache { page -> repository.budgetTransactions(budgetId, page, period.start, period.end) }
+        pages = cache
+        _state.update { s ->
+            val idle = s.transactions.copy(loadingMore = false)
+            when (mode) {
+                LoadMode.INITIAL -> s.copy(
+                    content = LoadState.Loading,
+                    chart = LoadState.Loading,
+                    transactions = BudgetTransactions(),
+                    isRefreshing = false,
+                    isUpdating = false,
+                )
+                LoadMode.REFRESH -> s.copy(isRefreshing = true, transactions = idle)
+                LoadMode.UPDATE -> if (s.content is LoadState.Success) {
+                    s.copy(isUpdating = true, transactions = idle)
+                } else {
+                    s.copy(content = LoadState.Loading, chart = LoadState.Loading, transactions = BudgetTransactions())
+                }
+                LoadMode.SILENT -> s.copy(transactions = idle)
+            }
+        }
+        loadJob = viewModelScope.launch {
+            try {
+                val now = today()
+                val (data, first) = coroutineScope {
+                    val budgets = async { repository.budgets(period.start, period.end) }
+                    val primary = async { repository.primaryCurrency() }
+                    val firstPage = async { cache.get(1) }
+                    val budget = budgets.await().firstOrNull { it.id == budgetId }
+                        ?: throw FireflyException.NotFound("budget $budgetId")
+                    val row = budget.toRow(primary.await(), period)
+                    BudgetDetailData(row = row, stats = budgetStats(row, period, now), budget = budget) to firstPage.await()
+                }
+                val hasChart = data.stats.elapsedDays > 0L
+                _state.update { s ->
+                    s.copy(
+                        content = LoadState.Success(data),
+                        // Keep the old chart while the new one loads after a refresh, so the card does not flash.
+                        chart = if (hasChart && s.chart is LoadState.Success && mode != LoadMode.UPDATE) {
+                            s.chart
+                        } else {
+                            LoadState.Loading
+                        },
+                        transactions = BudgetTransactions(
+                            items = emptyList<TransactionGroup>().mergePage(first.items),
+                            nextPage = 2,
+                            endReached = !first.hasMore || first.items.isEmpty(),
+                        ),
+                        isRefreshing = false,
+                        isUpdating = false,
+                    )
+                }
+                if (hasChart) launchChart(cache, period, data.row, now)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { s ->
+                    val keepData = s.content is LoadState.Success && (mode == LoadMode.REFRESH || mode == LoadMode.SILENT)
+                    // The chart job was cancelled with the old load; a chart that was still loading would never finish.
+                    val chart = if (s.chart is LoadState.Loading) LoadState.Error(e) else s.chart
+                    when {
+                        keepData && mode == LoadMode.REFRESH ->
+                            s.copy(isRefreshing = false, isUpdating = false, chart = chart, transientError = e)
+                        keepData -> s.copy(isRefreshing = false, isUpdating = false, chart = chart)
+                        else -> s.copy(content = LoadState.Error(e), isRefreshing = false, isUpdating = false)
+                    }
+                }
+            }
+        }
+    }
+
+    /** Loads every page of the period (up to [MAX_CHART_PAGES]) and builds the cumulative chart. */
+    private fun launchChart(cache: BudgetPageCache, period: Period, row: BudgetRow, now: LocalDate) {
+        chartJob = viewModelScope.launch {
+            try {
+                var groups = emptyList<TransactionGroup>()
+                var page = 1
+                var complete = true
+                while (true) {
+                    val result = cache.get(page)
+                    groups = groups.mergePage(result.items)
+                    if (!result.hasMore || result.items.isEmpty()) break
+                    if (page >= MAX_CHART_PAGES) {
+                        complete = false
+                        break
+                    }
+                    page++
+                }
+                val chart = buildSpendingChart(groups, budgetId, row, period, now, complete)
+                _state.update { it.copy(chart = LoadState.Success(chart)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(chart = LoadState.Error(e)) }
+            }
+        }
+    }
+}
+
+/**
+ * Remembers the transaction pages of one period. All access happens on the main thread (viewModelScope), so a plain
+ * map is enough; a page requested twice at the same moment is simply fetched twice.
+ */
+private class BudgetPageCache(private val fetch: suspend (page: Int) -> Page<TransactionGroup>) {
+    private val pages = HashMap<Int, Page<TransactionGroup>>()
+
+    suspend fun get(page: Int): Page<TransactionGroup> = pages[page] ?: fetch(page).also { pages[page] = it }
+}

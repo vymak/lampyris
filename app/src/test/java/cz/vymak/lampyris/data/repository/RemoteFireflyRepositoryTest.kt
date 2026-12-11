@@ -1,0 +1,860 @@
+package cz.vymak.lampyris.data.repository
+
+import cz.vymak.lampyris.data.api.ApiClientFactory
+import cz.vymak.lampyris.data.api.Fixtures
+import cz.vymak.lampyris.data.api.FireflyJson
+import cz.vymak.lampyris.domain.AppSettings
+import cz.vymak.lampyris.domain.Credentials
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.ThemeMode
+import cz.vymak.lampyris.domain.model.AccountListType
+import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionListType
+import cz.vymak.lampyris.domain.model.TransactionType
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.time.Clock
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+import java.util.concurrent.TimeUnit
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RemoteFireflyRepositoryTest {
+
+    private lateinit var server: MockWebServer
+    private val settings = FakeSettings()
+
+    @BeforeEach
+    fun setUp() {
+        server = MockWebServer()
+        server.start()
+        // A sub-path installation: every request must go to /firefly/api/v1/<relative path>.
+        settings.current = Credentials(server.url("/firefly").toString().trimEnd('/'), "test-token")
+    }
+
+    @AfterEach
+    fun tearDown() {
+        server.shutdown()
+    }
+
+    private fun repository(today: LocalDate = LocalDate.of(2026, 12, 10)) = RemoteFireflyRepository(
+        settings = settings,
+        apiFactory = { credentials -> ApiClientFactory.create(credentials, enableHttpLogging = false) },
+        clock = Clock.fixed(today.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
+    )
+
+    private fun json(body: String, code: Int = 200): MockResponse = MockResponse()
+        .setResponseCode(code)
+        .setHeader("Content-Type", "application/vnd.api+json")
+        .setBody(body)
+
+    private fun fixture(name: String, code: Int = 200): MockResponse = json(Fixtures.read(name), code)
+
+    private fun take(): RecordedRequest =
+        server.takeRequest(5, TimeUnit.SECONDS) ?: throw AssertionError("No request reached the server")
+
+    private fun route(handler: (RecordedRequest) -> MockResponse) {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = handler(request)
+        }
+    }
+
+    private fun RecordedRequest.endpoint(): String =
+        requestUrl!!.encodedPath.removePrefix("/firefly/api/v1/")
+
+    private fun RecordedRequest.query(name: String): String? = requestUrl!!.queryParameter(name)
+
+    private fun RecordedRequest.jsonBody(): JsonObject = FireflyJson.parseToJsonElement(body.readUtf8()).jsonObject
+
+    private fun JsonObject.str(key: String): String? = (get(key) as? JsonPrimitive)?.content
+
+    private suspend fun <T : Throwable> expectThrows(type: Class<T>, block: suspend () -> Unit): T {
+        try {
+            block()
+        } catch (e: Throwable) {
+            if (type.isInstance(e)) return type.cast(e)
+            throw AssertionError("Expected ${type.simpleName} but got $e", e)
+        }
+        throw AssertionError("Expected ${type.simpleName} but nothing was thrown")
+    }
+
+    /** Subscribes to [RemoteFireflyRepository.changes] before a write; true once an emission arrived. */
+    private fun TestScope.watchChanges(repository: RemoteFireflyRepository) =
+        backgroundScope.async(start = CoroutineStart.UNDISPATCHED) { repository.changes.first() }
+
+    private val date = OffsetDateTime.of(2026, 12, 10, 14, 35, 0, 0, ZoneOffset.ofHours(1))
+
+    // ---- Accounts and headers ----
+
+    @Test
+    fun `accounts load every page through the sub-path with auth headers`() = runTest {
+        server.enqueue(fixture("accounts_asset_page1.json"))
+        server.enqueue(fixture("accounts_asset_page2.json"))
+
+        val accounts = repository().accounts(AccountListType.ASSET)
+
+        assertEquals(listOf("1", "2", "3"), accounts.map { it.id })
+        val first = take()
+        assertEquals("GET", first.method)
+        assertEquals("/firefly/api/v1/accounts", first.requestUrl!!.encodedPath)
+        assertEquals("asset", first.query("type"))
+        assertEquals("1", first.query("page"))
+        assertEquals("50", first.query("limit"))
+        assertEquals("Bearer test-token", first.getHeader("Authorization"))
+        assertEquals("application/json", first.getHeader("Accept"))
+        val second = take()
+        assertEquals("2", second.query("page"))
+        assertEquals("asset", second.query("type")) // rebuilt from our own parameters, not links.next
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `all accounts hide system accounts`() = runTest {
+        server.enqueue(fixture("accounts_all.json"))
+        val accounts = repository().accounts(AccountListType.ALL)
+        assertEquals(listOf("1", "10", "11", "12", "16"), accounts.map { it.id })
+        assertEquals("all", take().query("type"))
+    }
+
+    @Test
+    fun `not configured without credentials and no request is made`() = runTest {
+        settings.current = null
+        expectThrows(FireflyException.NotConfigured::class.java) { repository().accounts(AccountListType.ASSET) }
+        assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `the client is rebuilt when the credentials change`() = runTest {
+        server.enqueue(fixture("account_single.json"))
+        server.enqueue(fixture("account_single.json"))
+        val repository = repository()
+        repository.account("1")
+        settings.current = settings.current!!.copy(token = "another-token")
+        repository.account("1")
+        assertEquals("Bearer test-token", take().getHeader("Authorization"))
+        val second = take()
+        assertEquals("Bearer another-token", second.getHeader("Authorization"))
+        assertEquals("accounts/1", second.endpoint())
+    }
+
+    // ---- Errors ----
+
+    @Test
+    fun `http errors map to typed exceptions`() = runTest {
+        val repository = repository()
+        server.enqueue(fixture("error_401.json", 401))
+        expectThrows(FireflyException.Unauthorized::class.java) { repository.account("1") }
+
+        server.enqueue(fixture("error_404.json", 404))
+        expectThrows(FireflyException.NotFound::class.java) { repository.transaction("999") }
+
+        server.enqueue(json("""{"message":"Internal Firefly III Exception: boom","exception":"UndisclosedException"}""", 500))
+        val server500 = expectThrows(FireflyException.Server::class.java) { repository.transaction("1") }
+        assertEquals(500, server500.code)
+    }
+
+    @Test
+    fun `422 bodies of both shapes become validation errors`() = runTest {
+        val repository = repository()
+        server.enqueue(fixture("error_422_laravel.json", 422))
+        val laravel = expectThrows(FireflyException.Validation::class.java) { repository.createTransaction(simpleDraft()) }
+        assertEquals(listOf("The amount must be more than zero."), laravel.fieldErrors["transactions.0.amount"])
+
+        server.enqueue(fixture("error_422_firefly.json", 422))
+        val firefly = expectThrows(FireflyException.Validation::class.java) { repository.createTransaction(simpleDraft()) }
+        assertEquals(listOf("Field is invalid"), firefly.fieldErrors["field"])
+    }
+
+    @Test
+    fun `redirects and html pages are not the firefly api`() = runTest {
+        val repository = repository()
+        server.enqueue(MockResponse().setResponseCode(302).setHeader("Location", "https://auth.example.com/?rd=x"))
+        val redirect = expectThrows(FireflyException.NotFireflyApi::class.java) { repository.accounts(AccountListType.ASSET) }
+        assertEquals(302, redirect.code)
+
+        server.enqueue(MockResponse().setResponseCode(200).setHeader("Content-Type", "text/html; charset=utf-8").setBody("<html><body>Login</body></html>"))
+        val html = expectThrows(FireflyException.NotFireflyApi::class.java) { repository.accounts(AccountListType.ASSET) }
+        assertEquals(200, html.code)
+        assertEquals(2, server.requestCount) // the redirect was not followed
+    }
+
+    // ---- Transactions ----
+
+    private fun simpleDraft(type: TransactionType = TransactionType.WITHDRAWAL) = TransactionDraft(
+        type = type,
+        splits = listOf(SplitDraft(date = date, amount = BigDecimal("123.45"), description = "Rohlíky", sourceId = "1", destinationName = "Pekárna U Rohu")),
+    )
+
+    @Test
+    fun `transaction list omits type for all and dedupes groups of a page`() = runTest {
+        val repository = repository()
+        server.enqueue(fixture("transactions_page.json"))
+        server.enqueue(fixture("transactions_page.json"))
+
+        val page = repository.transactions(page = 1, start = LocalDate.of(2026, 12, 1), end = LocalDate.of(2026, 12, 31))
+        assertEquals(listOf("501", "502", "503", "504"), page.items.map { it.id })
+        assertTrue(page.hasMore)
+        val first = take()
+        assertEquals("transactions", first.endpoint())
+        assertNull(first.query("type"))
+        assertEquals("2026-12-01", first.query("start"))
+        assertEquals("2026-12-31", first.query("end"))
+
+        repository.transactions(page = 2, type = TransactionListType.WITHDRAWAL)
+        val second = take()
+        assertEquals("withdrawal", second.query("type"))
+        assertEquals("2", second.query("page"))
+        assertNull(second.query("start"))
+    }
+
+    @Test
+    fun `account transactions send dates only as a strict pair and no type filter`() = runTest {
+        val repository = repository()
+        repeat(5) { server.enqueue(fixture("transactions_page.json")) }
+
+        repository.accountTransactions("1", 1, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 10))
+        repository.accountTransactions("1", 2, LocalDate.of(2026, 12, 1), null)
+        repository.accountTransactions("1", 2, null, LocalDate.of(2026, 12, 10))
+        repository.accountTransactions("1", 1)
+        val full = repository.accountTransactions("1", 1, null, null)
+
+        val both = take()
+        assertEquals("accounts/1/transactions", both.endpoint())
+        assertEquals("2026-12-01", both.query("start"))
+        assertEquals("2026-12-10", both.query("end"))
+        assertNull(both.query("types"))
+        assertNull(both.query("type"))
+        // A missing bound is open-ended (the API's date window), not "no filter at all".
+        val fromOnly = take()
+        assertEquals("2026-12-01", fromOnly.query("start"))
+        assertEquals("2038-01-16", fromOnly.query("end"))
+        val toOnly = take()
+        assertEquals("1970-01-03", toOnly.query("start"))
+        assertEquals("2026-12-10", toOnly.query("end"))
+        val none = take()
+        assertNull(none.query("start"))
+        assertNull(none.query("end"))
+        take()
+
+        // A single day is requested as day..day+1 and the splits of the next day are dropped again.
+        val day = full.items[0].date.toLocalDate()
+        server.enqueue(fixture("transactions_page.json"))
+        val sameDay = repository.accountTransactions("1", 1, day, day)
+        val request = take()
+        assertEquals(day.toString(), request.query("start"))
+        assertEquals(day.plusDays(1).toString(), request.query("end"))
+        assertTrue(sameDay.items.isNotEmpty())
+        assertTrue(sameDay.items.all { group -> group.splits.all { it.date.toLocalDate() == day } })
+        assertEquals(full.items.count { group -> group.splits.any { it.date.toLocalDate() == day } }, sameDay.items.size)
+    }
+
+    @Test
+    fun `search passes the query and maps a server error to an invalid query`() = runTest {
+        val repository = repository()
+        server.enqueue(fixture("transactions_page.json"))
+        val query = "\"rohlík\" amount_more:100"
+        repository.searchTransactions(query, 1)
+        val request = take()
+        assertEquals("search/transactions", request.endpoint())
+        assertEquals(query, request.query("query"))
+
+        server.enqueue(json("""{"message":"Internal Firefly III Exception: parse","exception":"UndisclosedException"}""", 500))
+        val error = expectThrows(FireflyException.Validation::class.java) { repository.searchTransactions("amount_more:", 1) }
+        assertTrue(error.fieldErrors.containsKey("query"))
+    }
+
+    @Test
+    fun `create posts the documented body and emits a change`() = runTest {
+        val repository = repository()
+        server.enqueue(fixture("transaction_single.json"))
+        val changed = watchChanges(repository)
+        val draft = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            groupTitle = "",
+            splits = listOf(
+                SplitDraft(date = date, amount = BigDecimal("300.00"), description = "Jídlo", sourceId = "1",
+                    destinationName = "Obchod", budgetId = "3", categoryName = "Potraviny"),
+                SplitDraft(date = date, amount = BigDecimal("150.5"), description = "Drogerie", sourceId = "1",
+                    destinationName = "Obchod"),
+            ),
+        )
+
+        val group = repository.createTransaction(draft)
+
+        assertEquals("502", group.id)
+        assertEquals(2, group.splits.size)
+        val request = take()
+        assertEquals("POST", request.method)
+        assertEquals("transactions", request.endpoint())
+        assertTrue(request.getHeader("Content-Type")!!.startsWith("application/json"))
+        assertEquals("application/json", request.getHeader("Accept"))
+        val body = request.jsonBody()
+        assertEquals("Jídlo", body.str("group_title"))
+        assertEquals("false", body.str("error_if_duplicate_hash"))
+        val splits = body.getValue("transactions").jsonArray
+        val first = splits[0].jsonObject
+        assertEquals("300.00", first.str("amount"))
+        assertTrue((first["amount"] as JsonPrimitive).isString)
+        assertEquals("3", first.str("budget_id"))
+        assertEquals("2026-12-10T14:35:00+01:00", first.str("date"))
+        assertFalse(first.containsKey("reconciled"))
+        assertFalse(first.containsKey("currency_code"))
+        assertEquals("150.5", splits[1].jsonObject.str("amount"))
+
+        advanceUntilIdle()
+        assertTrue(changed.isCompleted)
+    }
+
+    @Test
+    fun `create retry after an unknown outcome resends the same body with duplicate detection`() = runTest {
+        val repository = repository()
+        server.enqueue(json("""{"message":"Internal Firefly III Exception: boom","exception":"UndisclosedException"}""", 500))
+        expectThrows(FireflyException.Server::class.java) { repository.createTransaction(simpleDraft()) }
+        val first = take().jsonBody()
+        assertEquals("false", first.str("error_if_duplicate_hash"))
+
+        // The first attempt was stored after all: the server reports the retry as its duplicate.
+        server.enqueue(
+            json(
+                """{"message":"Duplicate of transaction #502.","errors":{"transactions.0.description":["Duplicate of transaction #502."]}}""",
+                422,
+            ),
+        )
+        server.enqueue(fixture("transaction_single.json"))
+        val changed = watchChanges(repository)
+        val group = repository.createTransaction(simpleDraft())
+
+        assertEquals("502", group.id)
+        val retry = take().jsonBody()
+        assertEquals("true", retry.str("error_if_duplicate_hash"))
+        assertEquals(first.getValue("transactions"), retry.getValue("transactions"))
+        val get = take()
+        assertEquals("GET", get.method)
+        assertEquals("transactions/502", get.endpoint())
+        advanceUntilIdle()
+        assertTrue(changed.isCompleted)
+
+        // Resolved: the next identical create is a new, deliberate one.
+        server.enqueue(fixture("transaction_single.json"))
+        repository.createTransaction(simpleDraft())
+        assertEquals("false", take().jsonBody().str("error_if_duplicate_hash"))
+    }
+
+    @Test
+    fun `create retry is only for the same draft and not after a definite rejection`() = runTest {
+        val repository = repository()
+        server.enqueue(MockResponse().setResponseCode(504).setHeader("Content-Type", "text/html").setBody("<html>Gateway Timeout</html>"))
+        expectThrows(FireflyException.NotFireflyApi::class.java) { repository.createTransaction(simpleDraft()) }
+        take()
+
+        // Edited form = a different draft: a fresh create.
+        server.enqueue(fixture("error_422_laravel.json", 422))
+        val edited = simpleDraft().let { d -> d.copy(splits = d.splits.map { it.copy(amount = BigDecimal("124")) }) }
+        expectThrows(FireflyException.Validation::class.java) { repository.createTransaction(edited) }
+        assertEquals("false", take().jsonBody().str("error_if_duplicate_hash"))
+
+        // The unchanged draft is resent with duplicate detection; a 4xx answer to it is definite.
+        server.enqueue(fixture("error_422_laravel.json", 422))
+        expectThrows(FireflyException.Validation::class.java) { repository.createTransaction(simpleDraft()) }
+        assertEquals("true", take().jsonBody().str("error_if_duplicate_hash"))
+        server.enqueue(fixture("transaction_single.json"))
+        repository.createTransaction(simpleDraft())
+        assertEquals("false", take().jsonBody().str("error_if_duplicate_hash"))
+    }
+
+    @Test
+    fun `deposit never sends a budget`() = runTest {
+        server.enqueue(fixture("transaction_single.json"))
+        val draft = simpleDraft(TransactionType.DEPOSIT).let { d -> d.copy(splits = d.splits.map { it.copy(budgetId = "3") }) }
+        repository().createTransaction(draft)
+        val split = take().jsonBody().getValue("transactions").jsonArray[0].jsonObject
+        assertEquals("deposit", split.str("type"))
+        assertFalse(split.containsKey("budget_id"))
+    }
+
+    @Test
+    fun `update clears removed values with empty strings`() = runTest {
+        server.enqueue(fixture("transaction_single.json"))
+        val draft = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            splits = listOf(SplitDraft(journalId = "902", date = date, amount = BigDecimal("320"), description = "Jídlo", sourceId = "1", destinationId = "10")),
+        )
+        repository().updateTransaction("502", draft)
+        val request = take()
+        assertEquals("PUT", request.method)
+        assertEquals("transactions/502", request.endpoint())
+        val body = request.jsonBody()
+        assertFalse(body.containsKey("error_if_duplicate_hash"))
+        val split = body.getValue("transactions").jsonArray[0].jsonObject
+        assertEquals("902", split.str("transaction_journal_id"))
+        assertEquals("", split.str("category_name"))
+        assertEquals("", split.str("budget_id"))
+        assertEquals("", split.str("notes"))
+        assertEquals("", split.str("bill_id"))
+        assertEquals(JsonArray(emptyList()), split["tags"])
+        assertEquals("0", split.str("foreign_amount"))
+    }
+
+    @Test
+    fun `update reports splits the server silently skipped`() = runTest {
+        // transaction_single.json holds 2 splits; the draft sends 3 (one new split the server did not store).
+        server.enqueue(fixture("transaction_single.json"))
+        val split = SplitDraft(journalId = "902", date = date, amount = BigDecimal("320"), description = "Jídlo", sourceId = "1", destinationId = "10")
+        val draft = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            groupTitle = "Nákup",
+            splits = listOf(split, split.copy(journalId = "903"), split.copy(journalId = null, destinationName = "Neznámý")),
+        )
+        val repository = repository()
+        val changed = watchChanges(repository)
+        val error = expectThrows(FireflyException.Validation::class.java) { repository.updateTransaction("502", draft) }
+        assertTrue(error.fieldErrors.containsKey("transactions"))
+        assertTrue(error.message!!.contains("2 z 3"), error.message)
+        advanceUntilIdle()
+        assertTrue(changed.isCompleted) // the rest was stored: screens must reload
+    }
+
+    @Test
+    fun `writes are one-shot so OkHttp never re-sends them by itself`() {
+        server.enqueue(json("{}"))
+        server.enqueue(json("{}"))
+        val seen = java.util.Collections.synchronizedList(mutableListOf<Pair<String, Boolean?>>())
+        val client = ApiClientFactory.createClient("test-token", enableHttpLogging = false).newBuilder()
+            .addNetworkInterceptor { chain ->
+                seen += chain.request().method to chain.request().body?.isOneShot()
+                chain.proceed(chain.request())
+            }
+            .build()
+        val url = server.url("/firefly/api/v1/transactions")
+        client.newCall(okhttp3.Request.Builder().url(url).post("{}".toRequestBody("application/json".toMediaType())).build()).execute().close()
+        client.newCall(okhttp3.Request.Builder().url(url).build()).execute().close()
+        assertEquals(listOf("POST" to true, "GET" to null), seen.toList())
+        // Retries stay on for failures before anything is sent (and for reads).
+        assertTrue(client.retryOnConnectionFailure)
+    }
+
+    @Test
+    fun `delete accepts 204 with the write headers and emits a change`() = runTest {
+        val repository = repository()
+        server.enqueue(MockResponse().setResponseCode(204))
+        val changed = watchChanges(repository)
+
+        repository.deleteTransaction("502")
+
+        val request = take()
+        assertEquals("DELETE", request.method)
+        assertEquals("transactions/502", request.endpoint())
+        assertEquals("Bearer test-token", request.getHeader("Authorization"))
+        assertEquals("application/json", request.getHeader("Accept"))
+        assertEquals("application/json", request.getHeader("Content-Type"))
+        advanceUntilIdle()
+        assertTrue(changed.isCompleted)
+
+        server.enqueue(fixture("error_404.json", 404))
+        expectThrows(FireflyException.NotFound::class.java) { repository.deleteTransaction("502") }
+    }
+
+    // ---- Dashboard ----
+
+    @Test
+    fun `summary accepts an empty array`() = runTest {
+        val repository = repository()
+        route { request ->
+            when (request.endpoint()) {
+                "summary/basic" -> fixture("summary_empty.json")
+                "currencies/primary" -> fixture("currency_primary.json")
+                else -> json("{}", 404)
+            }
+        }
+        val summary = repository.summary(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+        assertTrue(summary.spent.isEmpty())
+        assertTrue(summary.netWorth.isEmpty())
+    }
+
+    @Test
+    fun `summary keeps signs`() = runTest {
+        route { request ->
+            when (request.endpoint()) {
+                "summary/basic" -> fixture("summary_basic.json")
+                "currencies/primary" -> fixture("currency_primary.json")
+                else -> json("{}", 404)
+            }
+        }
+        val summary = repository().summary(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+        assertEquals(BigDecimal("-3250.50"), summary.spent.first().amount)
+        assertEquals("Czech koruna", summary.spent.first().currency.name)
+    }
+
+    @Test
+    fun `balance chart sends repeated accounts brackets and maps ids by order`() = runTest {
+        server.enqueue(fixture("chart_account_overview.json"))
+        val series = repository().accountBalanceHistory(
+            LocalDate.of(2026, 11, 10),
+            LocalDate.of(2026, 12, 10),
+            ChartPeriod.DAY,
+            listOf("1", "2"),
+        )
+        assertEquals(listOf("1", "2"), series.map { it.id })
+        assertEquals(3, series[0].points.size)
+        val request = take()
+        assertEquals("chart/account/overview", request.endpoint())
+        assertEquals(listOf("1", "2"), request.requestUrl!!.queryParameterValues("accounts[]"))
+        assertTrue(request.path!!.contains("accounts%5B%5D=1"), request.path)
+        assertEquals("1D", request.query("period"))
+        assertEquals("2026-11-10", request.query("start"))
+        assertEquals("2026-12-10", request.query("end"))
+        assertNull(request.query("preselected"))
+    }
+
+    @Test
+    fun `balance chart without ids uses the active asset accounts`() = runTest {
+        server.enqueue(fixture("accounts_asset_page1.json"))
+        server.enqueue(fixture("accounts_asset_page2.json"))
+        server.enqueue(fixture("chart_account_overview.json"))
+
+        val series = repository().accountBalanceHistory(LocalDate.of(2026, 11, 10), LocalDate.of(2026, 12, 10), ChartPeriod.MONTH)
+
+        assertEquals(listOf("1", "2"), series.map { it.id })
+        take()
+        take()
+        val chart = take()
+        assertEquals(listOf("1", "2"), chart.requestUrl!!.queryParameterValues("accounts[]")) // account 3 is inactive
+        assertEquals("1M", chart.query("period"))
+        assertEquals(3, server.requestCount) // the samples already end at `end`: no extra request
+    }
+
+    @Test
+    fun `balance chart adds the balance at the end when no step lands on it`() = runTest {
+        val queries = java.util.Collections.synchronizedList(mutableListOf<String>())
+        route { request ->
+            queries += "${request.query("start")}..${request.query("end")}/${request.query("period")}"
+            if (request.query("start") == "2026-12-11") {
+                json("""[{"label":"Běžný účet","currency_code":"CZK","currency_decimal_places":2,"entries":{"2026-12-11T00:00:00+01:00":"15000.004"}}]""")
+            } else {
+                // 1W samples from 11-11: 11-11 .. 12-09, no step lands on 12-11.
+                json(
+                    """[{"label":"Běžný účet","currency_code":"CZK","currency_decimal_places":2,"entries":{
+                    "2026-11-11T00:00:00+01:00":"100","2026-11-18T00:00:00+01:00":"110","2026-11-25T00:00:00+01:00":"120",
+                    "2026-12-02T00:00:00+01:00":"130","2026-12-09T00:00:00+01:00":"140"}}]""",
+                )
+            }
+        }
+        val series = repository().accountBalanceHistory(LocalDate.of(2026, 11, 11), LocalDate.of(2026, 12, 11), ChartPeriod.WEEK, listOf("1"))
+        assertEquals(listOf("2026-11-11..2026-12-11/1W", "2026-12-11..2026-12-11/1D"), queries.toList())
+        assertEquals("1", series.single().id)
+        val points = series.single().points
+        assertEquals(6, points.size)
+        assertEquals(LocalDate.of(2026, 12, 11), points.last().date)
+        assertEquals(BigDecimal("15000.00"), points.last().value)
+    }
+
+    @Test
+    fun `income and expense history uses insight totals per calendar bucket`() = runTest {
+        val paths = java.util.Collections.synchronizedList(mutableListOf<String>())
+        route { request ->
+            paths += request.endpoint()
+            val start = request.query("start")
+            when (request.endpoint()) {
+                "currencies/primary" -> fixture("currency_primary.json")
+                "insight/income/total" ->
+                    if (start == "2026-11-01") json("""[{"difference":"45000.5","difference_float":45000.5,"currency_id":"31","currency_code":"CZK"}]""") else json("[]")
+                "insight/expense/total" ->
+                    json("""[{"difference":"-${if (start == "2026-10-15") "100" else "250.25"}","currency_id":"31","currency_code":"CZK"}]""")
+                else -> json("{}", 404)
+            }
+        }
+
+        val series = repository().incomeExpenseHistory(LocalDate.of(2026, 10, 15), LocalDate.of(2026, 12, 10), ChartPeriod.MONTH)
+
+        assertEquals(listOf("earned", "spent"), series.map { it.label })
+        assertEquals(
+            listOf(LocalDate.of(2026, 10, 15), LocalDate.of(2026, 11, 1), LocalDate.of(2026, 12, 1)),
+            series[0].points.map { it.date },
+        )
+        assertEquals(listOf(BigDecimal("0.00"), BigDecimal("45000.50"), BigDecimal("0.00")), series[0].points.map { it.value })
+        assertEquals(listOf(BigDecimal("100.00"), BigDecimal("250.25"), BigDecimal("250.25")), series[1].points.map { it.value })
+        assertEquals("CZK", series[0].currency.code)
+        assertEquals(3, paths.count { it == "insight/income/total" })
+        assertEquals(3, paths.count { it == "insight/expense/total" })
+        assertFalse(paths.any { it.startsWith("chart/") })
+    }
+
+    @Test
+    fun `expenses by category combine category rows and the no category total`() = runTest {
+        route { request ->
+            when (request.endpoint()) {
+                "insight/expense/category" -> fixture("insight_expense_category.json")
+                "insight/expense/no-category" -> fixture("insight_expense_no_category.json")
+                "currencies/primary" -> fixture("currency_primary.json")
+                else -> json("{}", 404)
+            }
+        }
+        val result = repository().expensesByCategory(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+        assertEquals(listOf("Bydlení", "Potraviny", "Bez kategorie", "Potraviny"), result.map { it.name })
+        assertNull(result[2].id)
+    }
+
+    // ---- Budgets, piggy banks, subscriptions ----
+
+    @Test
+    fun `budgets are merged with limits loaded with a strict range`() = runTest {
+        val limitQueries = java.util.Collections.synchronizedList(mutableListOf<Pair<String?, String?>>())
+        route { request ->
+            when (request.endpoint()) {
+                "budgets" -> fixture("budgets.json")
+                "budget-limits" -> {
+                    limitQueries += request.query("start") to request.query("end")
+                    fixture("budget_limits.json")
+                }
+                else -> json("{}", 404)
+            }
+        }
+        val budgets = repository().budgets(LocalDate.of(2026, 12, 10), LocalDate.of(2026, 12, 10))
+        assertEquals(listOf("3", "4", "5"), budgets.map { it.id })
+        // Only limits overlapping the asked day (the November limit of the fixture does not).
+        assertEquals(listOf("21"), budgets[0].limits.map { it.id })
+        assertEquals(listOf("2026-12-10" to "2026-12-11"), limitQueries.toList())
+    }
+
+    @Test
+    fun `expenses by budget ask for every budget so inactive ones are counted`() = runTest {
+        val budgetQueries = java.util.Collections.synchronizedList(mutableListOf<List<String>>())
+        route { request ->
+            when (request.endpoint()) {
+                "budgets" -> fixture("budgets.json")
+                "insight/expense/budget" -> {
+                    budgetQueries += request.requestUrl!!.queryParameterValues("budgets[]").filterNotNull()
+                    json("""[{"id":"5","name":"Staré","difference":"-80","currency_id":"31","currency_code":"CZK"}]""")
+                }
+                "insight/expense/no-budget" -> json("""[{"difference":"-20","currency_id":"31","currency_code":"CZK"}]""")
+                "currencies/primary" -> fixture("currency_primary.json")
+                else -> json("{}", 404)
+            }
+        }
+        val result = repository().expensesByBudget(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+        assertEquals(listOf(listOf("3", "4", "5")), budgetQueries.toList()) // budget 5 is inactive
+        assertEquals(listOf("5", null), result.map { it.id })
+        assertEquals(listOf(BigDecimal("80.00"), BigDecimal("20.00")), result.map { it.amount })
+    }
+
+    @Test
+    fun `categories of a single day use insight sums of that day only`() = runTest {
+        val paths = java.util.Collections.synchronizedList(mutableListOf<String>())
+        route { request ->
+            paths += request.endpoint() + "?" + request.query("start") + ".." + request.query("end")
+            when (request.endpoint()) {
+                "categories" -> fixture("categories.json")
+                "insight/expense/category" -> json("""[{"id":"8","name":"x","difference":"-99","currency_id":"31","currency_code":"CZK"}]""")
+                "insight/income/category" -> json("[]")
+                "currencies/primary" -> fixture("currency_primary.json")
+                else -> json("{}", 404)
+            }
+        }
+        val day = LocalDate.of(2026, 12, 10)
+        val categories = repository().categories(day, day)
+        assertTrue("categories?2026-12-10..2026-12-11" in paths, paths.toString())
+        assertTrue("insight/expense/category?2026-12-10..2026-12-10" in paths, paths.toString())
+        assertTrue("insight/income/category?2026-12-10..2026-12-10" in paths, paths.toString())
+        val withSpending = categories.filter { it.spent.isNotEmpty() }
+        assertEquals(listOf("8"), withSpending.map { it.id }) // category 7's two-day list sum is not kept
+        assertEquals(BigDecimal("99.00"), withSpending.single().spent.single().amount)
+        assertTrue(categories.all { it.earned.isEmpty() })
+
+        // A longer period uses the category list sums and no insight request.
+        paths.clear()
+        repository().categories(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+        assertEquals(listOf("categories?2026-12-01..2026-12-31"), paths.toList())
+    }
+
+    @Test
+    fun `piggy bank change puts every linked account with the new absolute amount`() = runTest {
+        val repository = repository()
+        server.enqueue(fixture("piggy_bank_single.json"))
+        server.enqueue(fixture("piggy_bank_single.json"))
+        val changed = watchChanges(repository)
+
+        repository.changePiggyBankAmount("1", "2", BigDecimal("500"))
+
+        assertEquals("piggy-banks/1", take().endpoint())
+        val put = take()
+        assertEquals("PUT", put.method)
+        assertEquals("piggy-banks/1", put.endpoint())
+        assertEquals("""{"accounts":[{"account_id":"1"},{"account_id":"2","current_amount":"5500.00"}]}""", put.body.readUtf8())
+        advanceUntilIdle()
+        assertTrue(changed.isCompleted)
+    }
+
+    @Test
+    fun `a blank budget query lists every active budget, a search only the first suggestions`() = runTest {
+        val repository = repository()
+        server.enqueue(json("[]"))
+        repository.autocompleteBudgets("")
+        assertEquals("1000", take().query("limit"))
+        server.enqueue(json("[]"))
+        repository.autocompleteBudgets("jíd")
+        assertEquals("20", take().query("limit"))
+    }
+
+    @Test
+    fun `a blank category query lists every category, a search only the first suggestions`() = runTest {
+        val repository = repository()
+        val many = (1..35).joinToString(",", "[", "]") { "{\"id\":\"$it\",\"name\":\"Kategorie $it\"}" }
+        server.enqueue(json(many))
+        assertEquals(35, repository.autocompleteCategories("").size)
+        assertEquals("1000", take().query("limit"))
+        server.enqueue(json("[]"))
+        repository.autocompleteCategories("pot")
+        assertEquals("20", take().query("limit"))
+    }
+
+    @Test
+    fun `piggy bank retry after a lost answer does not apply the change twice`() = runTest {
+        val repository = repository()
+        // The account holds 5000.00: an earlier +500 from 4500 was stored, only its answer was lost.
+        server.enqueue(fixture("piggy_bank_single.json"))
+        val changed = watchChanges(repository)
+        val piggy = repository.changePiggyBankAmount("1", "2", BigDecimal("500"), expectedCurrent = BigDecimal("4500"))
+        assertEquals("1", piggy.id)
+        assertEquals(1, server.requestCount) // no second PUT
+        advanceUntilIdle()
+        assertTrue(changed.isCompleted)
+
+        // Neither the starting amount nor the result: changed elsewhere, nothing is written.
+        server.enqueue(fixture("piggy_bank_single.json"))
+        expectThrows(FireflyException.Validation::class.java) {
+            repository.changePiggyBankAmount("1", "2", BigDecimal("500"), expectedCurrent = BigDecimal("4000"))
+        }
+        assertEquals(2, server.requestCount)
+
+        // Unchanged since the start: the change is applied.
+        server.enqueue(fixture("piggy_bank_single.json"))
+        server.enqueue(fixture("piggy_bank_single.json"))
+        repository.changePiggyBankAmount("1", "2", BigDecimal("500"), expectedCurrent = BigDecimal("5000.0"))
+        assertEquals(4, server.requestCount)
+    }
+
+    @Test
+    fun `piggy bank change over the target is rejected before any write`() = runTest {
+        server.enqueue(fixture("piggy_bank_single.json"))
+        expectThrows(FireflyException.Validation::class.java) {
+            repository().changePiggyBankAmount("1", "1", BigDecimal("13000.01"))
+        }
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun `subscriptions use a strict range and derive the next expected date`() = runTest {
+        server.enqueue(fixture("subscriptions.json"))
+        val subscriptions = repository(today = LocalDate.of(2026, 12, 20))
+            .subscriptions(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1))
+        val request = take()
+        assertEquals("subscriptions", request.endpoint())
+        assertEquals("2026-12-01", request.query("start"))
+        assertEquals("2026-12-02", request.query("end"))
+        assertEquals(LocalDate.of(2027, 1, 3), subscriptions[1].nextExpectedMatch)
+        assertTrue(subscriptions[0].payDates.isEmpty()) // 12-15 is outside the requested day
+        assertTrue(subscriptions[1].paidDates.isEmpty()) // paid on 12-03, outside the requested day
+        assertNull(subscriptions[0].nextExpectedMatch) // server's 12-15 is outside the day and before "today" 12-20
+    }
+
+    // ---- Server info, autocomplete ----
+
+    @Test
+    fun `server info tolerates a missing primary currency and caches it otherwise`() = runTest {
+        val primaryAvailable = java.util.concurrent.atomic.AtomicBoolean(false)
+        route { request ->
+            when (request.endpoint()) {
+                "about" -> fixture("about.json")
+                "about/user" -> fixture("about_user.json")
+                "currencies/primary" -> if (primaryAvailable.get()) fixture("currency_primary.json") else fixture("error_404.json", 404)
+                else -> json("{}", 404)
+            }
+        }
+        val repository = repository()
+        val info = repository.serverInfo()
+        assertEquals("6.7.15", info.version)
+        assertEquals("demo@example.com", info.userEmail)
+        assertNull(info.primaryCurrency)
+
+        primaryAvailable.set(true)
+        val before = server.requestCount
+        assertEquals("CZK", repository.primaryCurrency().code)
+        assertEquals("CZK", repository.primaryCurrency().code)
+        assertEquals(before + 1, server.requestCount)
+    }
+
+    @Test
+    fun `autocomplete joins account types without spaces`() = runTest {
+        server.enqueue(fixture("autocomplete_accounts.json"))
+        val suggestions = repository().autocompleteAccounts("ro", listOf("Asset account", " Expense account "))
+        assertEquals(2, suggestions.size)
+        val request = take()
+        assertEquals("autocomplete/accounts", request.endpoint())
+        assertEquals("Asset account,Expense account", request.query("types"))
+        assertEquals("ro", request.query("query"))
+        assertEquals("20", request.query("limit"))
+        assertNotNull(suggestions[0].currency)
+    }
+
+    @Test
+    fun `description suggestions are unique`() = runTest {
+        server.enqueue(fixture("autocomplete_transactions.json"))
+        val suggestions = repository().autocompleteDescriptions("ro")
+        assertEquals(listOf("Rohlíky", "Nájem"), suggestions.map { it.name })
+        assertEquals("autocomplete/transactions", take().endpoint())
+    }
+
+    /** In-memory [SettingsRepository] with mutable credentials. */
+    private class FakeSettings : SettingsRepository {
+        @Volatile
+        var current: Credentials? = null
+
+        override val settings: Flow<AppSettings> = MutableStateFlow(AppSettings())
+        override suspend fun credentials(): Credentials? = current
+        override suspend fun saveCredentials(baseUrl: String, token: String) {
+            current = Credentials(baseUrl, token)
+        }
+        override suspend fun enableDemo() = Unit
+        override suspend fun signOut() {
+            current = null
+        }
+        override suspend fun setThemeMode(mode: ThemeMode) = Unit
+        override suspend fun setDynamicColor(enabled: Boolean) = Unit
+        override suspend fun setAppLock(enabled: Boolean) = Unit
+        override suspend fun setDefaultAccountId(id: String?) = Unit
+        override suspend fun setHideAmounts(enabled: Boolean) = Unit
+        override suspend fun setAiTipDismissed(dismissed: Boolean) = Unit
+        override suspend fun setLocalNetworkDeclinedFor(serverUrl: String?) = Unit
+    }
+}

@@ -1,0 +1,206 @@
+package cz.vymak.lampyris.ui.budgets
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.ManagementRepository
+import cz.vymak.lampyris.domain.model.AutoBudgetType
+import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.BudgetLimit
+import cz.vymak.lampyris.domain.model.BudgetPeriod
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.format.parseAmount
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
+
+/*
+ * State and pure logic of [BudgetLimitDialog]: which limit the sheet edits, in which currency, and how the typed
+ * amount is checked before it is sent with ManagementRepository.setBudgetLimit.
+ */
+
+/** Largest amount Firefly III accepts (IsValidPositiveAmount: below 10019092020). */
+internal val MAX_BUDGET_AMOUNT = BigDecimal("10019092020")
+
+/**
+ * What the limit sheet shows and edits for one budget in exactly [start]..[end].
+ *
+ * @param exact the limit with exactly these dates (the one the sheet updates or removes), preferring the primary
+ *   currency; null = the sheet creates a new one.
+ * @param others limits in [currency] that overlap the period with OTHER dates. Firefly III adds them up with a new
+ *   limit for exactly this period, so the sheet warns about them.
+ * @param currency currency of the edited limit: the exact limit's, else an overlapping limit's (primary preferred),
+ *   else the primary currency, else the currency of the spending; null = unknown (the server then uses the primary).
+ * @param spent spent in the period in [currency], positive.
+ */
+@Immutable
+data class BudgetLimitInfo(
+    val exact: BudgetLimit?,
+    val others: List<BudgetLimit>,
+    val currency: Currency?,
+    val spent: BigDecimal,
+    val autoBudget: AutoBudgetType,
+    val autoAmount: BigDecimal?,
+    val autoPeriod: BudgetPeriod?,
+) {
+    val hasAutoBudget: Boolean get() = autoBudget != AutoBudgetType.NONE
+
+    /** Rollover and adjusted auto-budgets compute the next period from this one, so a manual change carries over. */
+    val autoCarriesOver: Boolean get() = autoBudget == AutoBudgetType.ROLLOVER || autoBudget == AutoBudgetType.ADJUSTED
+}
+
+internal fun budgetLimitInfo(budget: Budget, start: LocalDate, end: LocalDate, primary: Currency?): BudgetLimitInfo {
+    val overlapping = budget.limits.filter { !it.end.isBefore(start) && !it.start.isAfter(end) }
+    val exactAll = overlapping.filter { it.start == start && it.end == end }
+    val exact = exactAll.firstOrNull { it.currency.code == primary?.code } ?: exactAll.firstOrNull()
+    val currency = exact?.currency
+        ?: overlapping.firstOrNull { it.currency.code == primary?.code }?.currency
+        ?: overlapping.firstOrNull()?.currency
+        ?: primary
+        ?: budget.spent.firstOrNull { it.amount.signum() != 0 }?.currency
+    val others = overlapping.filter { limit ->
+        limit !== exact && (limit.start != start || limit.end != end) && limit.currency.code == currency?.code
+    }
+    val spent = exact?.spent?.abs()
+        ?: budget.spent
+            .filter { currency == null || it.currency.code == currency.code }
+            .fold(BigDecimal.ZERO) { acc, money -> acc.add(money.amount.abs()) }
+    return BudgetLimitInfo(
+        exact = exact,
+        others = others,
+        currency = currency,
+        spent = spent,
+        autoBudget = AutoBudgetType.fromApi(budget.autoBudgetType),
+        autoAmount = budget.autoBudgetAmount,
+        autoPeriod = BudgetPeriod.fromApi(budget.autoBudgetPeriod),
+    )
+}
+
+/** Result of checking a typed amount (of a limit or an auto-budget). */
+sealed interface AmountInput {
+    data object Blank : AmountInput
+    data object Invalid : AmountInput
+    data object Negative : AmountInput
+    data object Zero : AmountInput
+    data object TooLarge : AmountInput
+    data class TooManyDecimals(val maxDecimals: Int) : AmountInput
+    data class Valid(val amount: BigDecimal) : AmountInput
+}
+
+/** Checks [text] as a positive amount with at most [decimals] decimals (Czech or international separators). */
+internal fun parseAmountInput(text: String, decimals: Int): AmountInput {
+    if (text.isBlank()) return AmountInput.Blank
+    val maxDecimals = decimals.coerceIn(0, 12)
+    val amount = parseAmount(text, maxFractionDigits = maxDecimals.coerceAtLeast(2)) ?: return AmountInput.Invalid
+    return when {
+        amount.signum() < 0 -> AmountInput.Negative
+        amount.signum() == 0 -> AmountInput.Zero
+        amount.stripTrailingZeros().scale() > maxDecimals -> AmountInput.TooManyDecimals(maxDecimals)
+        amount >= MAX_BUDGET_AMOUNT -> AmountInput.TooLarge
+        else -> AmountInput.Valid(amount)
+    }
+}
+
+/** The period just before [start]..[end] with the same shape (the previous month for a month); null if invalid. */
+internal fun previousPeriod(start: LocalDate, end: LocalDate): Period? =
+    if (end.isBefore(start)) null else Period(start, end).shift(-1)
+
+/** A save started by one opening of the sheet ([session]); stale results of earlier openings are ignored. */
+@Immutable
+data class LimitSaveState(
+    val session: String,
+    val saving: Boolean = false,
+    val done: Boolean = false,
+    val error: Throwable? = null,
+)
+
+/**
+ * @param primary the primary currency once loaded ([primaryLoaded] is also true when loading it failed).
+ * @param previousLimits limits of the budget with exactly the dates of the previous period (one per currency);
+ *   null while loading or when they could not be loaded (the "like last month" chip is then hidden).
+ */
+data class BudgetLimitUiState(
+    val primary: Currency? = null,
+    val primaryLoaded: Boolean = false,
+    val previousLimits: List<BudgetLimit>? = null,
+    val save: LimitSaveState? = null,
+)
+
+/**
+ * Backs [BudgetLimitDialog] for one budget and period. It survives configuration changes, so a running save is not
+ * cancelled by a rotation; one instance serves every opening of the sheet for the same budget and period, each
+ * opening identified by its own session id.
+ */
+class BudgetLimitViewModel(
+    private val repository: FireflyRepository,
+    private val management: ManagementRepository,
+    private val budgetId: String,
+    private val start: LocalDate,
+    private val end: LocalDate,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(BudgetLimitUiState())
+    val state: StateFlow<BudgetLimitUiState> = _state.asStateFlow()
+
+    init {
+        viewModelScope.launch {
+            val primary = try {
+                repository.primaryCurrency()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null // the limit's own currency or the server's primary currency is used instead
+            }
+            _state.update { it.copy(primary = primary, primaryLoaded = true) }
+        }
+        viewModelScope.launch {
+            val previous = previousPeriod(start, end) ?: return@launch
+            val limits = try {
+                repository.budgets(previous.start, previous.end)
+                    .firstOrNull { it.id == budgetId }
+                    ?.limits
+                    ?.filter { it.start == previous.start && it.end == previous.end && it.amount.signum() > 0 }
+                    .orEmpty()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null // optional suggestion only
+            }
+            _state.update { it.copy(previousLimits = limits) }
+        }
+    }
+
+    /**
+     * Sets ([amount] > 0) or removes ([amount] null) the limit of exactly the period in [currencyCode] (null = the
+     * server's primary currency). Ignored while another save runs.
+     */
+    fun save(session: String, amount: BigDecimal?, currencyCode: String?) {
+        if (_state.value.save?.saving == true) return
+        _state.update { it.copy(save = LimitSaveState(session = session, saving = true)) }
+        viewModelScope.launch {
+            try {
+                management.setBudgetLimit(budgetId, start, end, amount, currencyCode)
+                _state.update { it.copy(save = LimitSaveState(session = session, done = true)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(save = LimitSaveState(session = session, error = e)) }
+            }
+        }
+    }
+
+    /** The user edited the amount after an error: hide the error of [session]. */
+    fun clearError(session: String) {
+        _state.update { s ->
+            val save = s.save
+            if (save != null && save.session == session && save.error != null) s.copy(save = null) else s
+        }
+    }
+}

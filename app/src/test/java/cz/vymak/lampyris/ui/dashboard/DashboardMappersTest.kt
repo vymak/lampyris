@@ -1,0 +1,396 @@
+package cz.vymak.lampyris.ui.dashboard
+
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.BudgetLimit
+import cz.vymak.lampyris.domain.model.ChartPoint
+import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.PaidDate
+import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.domain.model.Summary
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.YearMonth
+
+class DashboardMappersTest {
+
+    private val czk = Currency(id = "31", code = "CZK", symbol = "Kč")
+    private val eur = Currency(id = "1", code = "EUR", symbol = "€")
+
+    private fun czk(value: String) = Money(BigDecimal(value), czk)
+    private fun eur(value: String) = Money(BigDecimal(value), eur)
+
+    private fun assertAmount(expected: String, actual: BigDecimal?, message: String? = null) {
+        assertTrue(actual != null && BigDecimal(expected).compareTo(actual) == 0, "${message ?: ""} expected $expected, was $actual")
+    }
+
+    private fun summary(
+        spent: List<Money> = emptyList(),
+        earned: List<Money> = emptyList(),
+        billsUnpaid: List<Money> = emptyList(),
+        leftToSpend: List<Money> = emptyList(),
+        netWorth: List<Money> = emptyList(),
+    ) = Summary(
+        balance = emptyList(),
+        spent = spent,
+        earned = earned,
+        billsPaid = emptyList(),
+        billsUnpaid = billsUnpaid,
+        leftToSpend = leftToSpend,
+        netWorth = netWorth,
+    )
+
+    // --- summary ---
+
+    @Test
+    fun summaryPicksPrimaryCurrencyAndPutsItsNetWorthFirst() {
+        val data = summaryData(
+            summary(
+                spent = listOf(eur("-10"), czk("-2500.50")),
+                earned = listOf(czk("40000")),
+                billsUnpaid = listOf(czk("-1747")),
+                leftToSpend = listOf(czk("8000")),
+                netWorth = listOf(eur("1250"), czk("486210.55")),
+            ),
+            primary = czk,
+        )
+        assertEquals(listOf("CZK", "EUR"), data.netWorth.map { it.currency.code })
+        assertAmount("486210.55", data.netWorth.first().amount)
+        assertAmount("2500.50", data.spent?.amount, "spent is shown positive")
+        assertEquals("CZK", data.spent?.currency?.code)
+        assertAmount("40000", data.earned?.amount)
+        assertAmount("8000", data.leftToSpend?.amount)
+        assertAmount("1747", data.unpaidBills?.amount, "unpaid bills are shown positive")
+    }
+
+    @Test
+    fun summaryHidesLeftToSpendFallbackAndZeroUnpaidBills() {
+        // Without budget limits Firefly III reports "left to spend" = spent (negative).
+        val data = summaryData(
+            summary(
+                spent = listOf(czk("-5000")),
+                leftToSpend = listOf(czk("-5000.000000")),
+                billsUnpaid = listOf(czk("0")),
+                netWorth = listOf(czk("1000")),
+            ),
+            primary = czk,
+        )
+        assertNull(data.leftToSpend)
+        assertNull(data.unpaidBills)
+    }
+
+    @Test
+    fun summaryKeepsOverspentLeftToSpend() {
+        val data = summaryData(
+            summary(spent = listOf(czk("-5000")), leftToSpend = listOf(czk("-1200"))),
+            primary = czk,
+        )
+        assertAmount("-1200", data.leftToSpend?.amount)
+    }
+
+    @Test
+    fun summaryFallsBackToZeroInPrimaryAndToFirstEntry() {
+        val empty = summaryData(summary(), primary = czk)
+        assertEquals(1, empty.netWorth.size)
+        assertAmount("0", empty.netWorth.first().amount)
+        assertAmount("0", empty.earned?.amount)
+        assertAmount("0", empty.spent?.amount)
+
+        val euroOnly = summaryData(summary(earned = listOf(eur("12"))), primary = null)
+        assertEquals("EUR", euroOnly.earned?.currency?.code)
+
+        val nothing = summaryData(summary(), primary = null)
+        assertTrue(nothing.netWorth.isEmpty())
+        assertNull(nothing.earned)
+    }
+
+    // --- balance trend ---
+
+    @Test
+    fun balanceTrendSumsPrimarySeriesPerDate() {
+        val d1 = LocalDate.of(2026, 11, 10)
+        val d2 = d1.plusDays(1)
+        val series = listOf(
+            ChartSeries("A", czk, listOf(ChartPoint(d1, BigDecimal("100")), ChartPoint(d2, BigDecimal("150"))), "1"),
+            ChartSeries("B", eur, listOf(ChartPoint(d1, BigDecimal("999")), ChartPoint(d2, BigDecimal("999"))), "2"),
+            ChartSeries("C", czk, listOf(ChartPoint(d1, BigDecimal("-20")), ChartPoint(d2, BigDecimal("-10"))), "3"),
+        )
+        val trend = balanceTrend(series, czk)!!
+        assertEquals("CZK", trend.currency.code)
+        assertEquals(2, trend.values.size)
+        assertAmount("80", trend.values[0])
+        assertAmount("140", trend.values[1])
+        assertAmount("60", trend.change)
+        assertAmount("140", trend.latest)
+    }
+
+    @Test
+    fun balanceTrendIsNullWithoutSeries() {
+        assertNull(balanceTrend(emptyList(), czk))
+        assertNull(balanceTrend(listOf(ChartSeries("A", czk, emptyList())), czk))
+    }
+
+    // --- accounts ---
+
+    private fun account(id: String, name: String, order: Int?, active: Boolean = true) = Account(
+        id = id,
+        name = name,
+        type = AccountType.ASSET,
+        role = "defaultAsset",
+        currency = czk,
+        balance = BigDecimal.ONE,
+        balanceInPrimary = null,
+        active = active,
+        includeInNetWorth = true,
+        accountNumber = null,
+        iban = null,
+        liabilityType = null,
+        liabilityDirection = null,
+        notes = null,
+        lastActivity = null,
+        order = order,
+        groupTitle = null,
+    )
+
+    @Test
+    fun accountsAreActiveAndOrderedByOrderThenCzechName() {
+        val result = dashboardAccounts(
+            listOf(
+                account("1", "Čtvrtý", null),
+                account("2", "Cestovní", null),
+                account("3", "Hlavní", 2),
+                account("4", "Archiv", 1, active = false),
+                account("5", "Běžný", 1),
+            ),
+        )
+        assertEquals(listOf("5", "3", "2", "1"), result.map { it.id })
+    }
+
+    // --- cash flow ---
+
+    @Test
+    fun cashFlowHasSixMonthsWithZerosForMissingOnes() {
+        val month = YearMonth.of(2026, 12)
+        val series = listOf(
+            ChartSeries(
+                "earned",
+                czk,
+                listOf(
+                    ChartPoint(LocalDate.of(2026, 7, 1), BigDecimal("50000")),
+                    ChartPoint(LocalDate.of(2026, 12, 1), BigDecimal("58400")),
+                ),
+            ),
+            ChartSeries("spent", czk, listOf(ChartPoint(LocalDate.of(2026, 12, 1), BigDecimal("23718.40")))),
+        )
+        val data = cashFlowData(series, month)!!
+        assertEquals((7..12).map { YearMonth.of(2026, it) }, data.months)
+        assertAmount("50000", data.earned.first())
+        assertAmount("0", data.earned[1])
+        assertAmount("0", data.spent.first())
+        assertAmount("34681.60", data.currentNet)
+        assertNull(cashFlowData(emptyList(), month))
+    }
+
+    // --- categories ---
+
+    private fun named(id: String?, name: String, amount: String, currency: Currency = czk) =
+        NamedAmount(id = id, name = name, amount = BigDecimal(amount), currency = currency)
+
+    @Test
+    fun categoriesFoldTheRestIntoOther() {
+        val items = (1..8).map { named(it.toString(), "K$it", (1000 - it * 100).toString()) } +
+            named("x", "Euro", "5000", eur)
+        val data = categoryBreakdown(items, czk)!!
+        assertEquals(6, data.slices.size)
+        assertEquals(listOf("1", "2", "3", "4", "5"), data.slices.take(5).map { it.id })
+        assertTrue(data.slices.last().isOther)
+        assertAmount("900", data.slices.last().amount, "400 + 300 + 200")
+        assertAmount("4400", data.total)
+    }
+
+    @Test
+    fun categoriesUseOnlyThePrimaryCurrencyAndNameTheOmittedOnes() {
+        val usd = Currency(id = "2", code = "USD", symbol = "$")
+        val items = listOf(
+            named("e", "Dovolená", "5000", eur),
+            named("1", "Potraviny", "8631.31"),
+            named("u", "Předplatné", "12", usd),
+            named("2", "Doprava", "400"),
+            named("e2", "Jídlo v zahraničí", "30", eur),
+        )
+        val data = categoryBreakdown(items, czk)!!
+        assertEquals("CZK", data.currency.code)
+        assertEquals(listOf("1", "2"), data.slices.map { it.id })
+        assertAmount("9031.31", data.total, "only CZK is added up")
+        assertEquals(listOf("EUR", "USD"), data.omittedCurrencies)
+
+        val single = categoryBreakdown(listOf(named("1", "Potraviny", "10")), czk)!!
+        assertTrue(single.omittedCurrencies.isEmpty())
+    }
+
+    @Test
+    fun categoriesWithoutPrimaryExpensesShowOneOtherCurrency() {
+        val data = categoryBreakdown(listOf(named("e", "Dovolená", "50", eur), named("e2", "Vlak", "20", eur)), czk)!!
+        assertEquals("EUR", data.currency.code)
+        assertAmount("70", data.total)
+        assertTrue(data.omittedCurrencies.isEmpty())
+    }
+
+    @Test
+    fun categoriesShowASingleLeftoverAsItself() {
+        val items = (1..6).map { named(it.toString(), "K$it", "10") }
+        val data = categoryBreakdown(items, czk)!!
+        assertEquals(6, data.slices.size)
+        assertFalse(data.slices.any { it.isOther })
+        assertNull(categoryBreakdown(emptyList(), czk))
+    }
+
+    // --- budgets ---
+
+    private fun limit(amount: String, spent: String?, currency: Currency = czk) = BudgetLimit(
+        id = "l$amount",
+        budgetId = "b",
+        start = LocalDate.of(2026, 12, 1),
+        end = LocalDate.of(2026, 12, 31),
+        amount = BigDecimal(amount),
+        currency = currency,
+        spent = spent?.let { BigDecimal(it) },
+        period = "monthly",
+    )
+
+    private fun budget(id: String, limits: List<BudgetLimit>, spent: List<Money> = emptyList(), active: Boolean = true) =
+        Budget(
+            id = id,
+            name = "B$id",
+            active = active,
+            spent = spent,
+            limits = limits,
+            autoBudgetType = null,
+            autoBudgetAmount = null,
+            autoBudgetPeriod = null,
+            notes = null,
+            order = null,
+        )
+
+    @Test
+    fun budgetsAreSortedByConsumptionAndSkipThoseWithoutLimits() {
+        val result = budgetProgress(
+            listOf(
+                budget("1", listOf(limit("1000", "500"))),
+                budget("2", listOf(limit("1000", "1200"))),
+                budget("3", emptyList(), spent = listOf(czk("300"))),
+                budget("4", listOf(limit("1000", "900")), active = false),
+                budget("5", listOf(limit("2000", null)), spent = listOf(czk("1500"), eur("10"))),
+            ),
+            czk,
+        )
+        assertEquals(listOf("2", "5", "1"), result.map { it.budgetId })
+        assertTrue(result.first().overspent)
+        assertAmount("-200", result.first().remaining)
+        assertAmount("1500", result[1].spent, "falls back to the budget's spent in the currency")
+    }
+
+    @Test
+    fun dashboardBudgetsOfferActiveBudgetsWithoutLimit() {
+        val result = dashboardBudgets(
+            listOf(
+                budget("1", listOf(limit("1000", "500"))),
+                budget("2", emptyList(), spent = listOf(czk("300"))),
+                budget("3", emptyList(), spent = listOf(czk("900"), eur("5"))),
+                budget("4", emptyList(), active = false),
+                budget("5", emptyList()),
+                budget("6", emptyList(), spent = listOf(czk("10"))),
+                budget("7", emptyList(), spent = listOf(eur("1"))),
+            ),
+            czk,
+        )
+        assertEquals(listOf("1"), result.limited.map { it.budgetId })
+        assertEquals(listOf("3", "2", "6"), result.unlimited.map { it.budgetId }, "most spent first, at most three")
+        assertEquals(2, result.moreUnlimited)
+        assertAmount("900", result.unlimited.first().spent?.amount, "spent in the primary currency only")
+        assertEquals("CZK", result.unlimited.first().spent?.currency?.code)
+        assertEquals(7, result.byId.size)
+        assertFalse(result.isEmpty)
+        assertTrue(dashboardBudgets(emptyList(), czk).isEmpty)
+    }
+
+    @Test
+    fun budgetsShowAtMostFive() {
+        val result = budgetProgress((1..8).map { budget(it.toString(), listOf(limit("100", it.toString()))) }, czk)
+        assertEquals(MAX_BUDGETS, result.size)
+        assertEquals("8", result.first().budgetId)
+    }
+
+    // --- subscriptions ---
+
+    @Test
+    fun nextPeriodStartFollowsFrequencyAndSkip() {
+        val date = LocalDate.of(2026, 12, 12)
+        assertEquals(LocalDate.of(2027, 1, 12), nextPeriodStart(date, "monthly", 0))
+        assertEquals(LocalDate.of(2026, 12, 26), nextPeriodStart(date, "weekly", 1))
+        assertEquals(LocalDate.of(2027, 6, 12), nextPeriodStart(date, "half-year", 0))
+        assertEquals(LocalDate.of(2027, 12, 12), nextPeriodStart(date, "yearly", 0))
+        assertEquals(LocalDate.of(2027, 1, 12), nextPeriodStart(date, "something", 0))
+    }
+
+    private fun subscription(
+        id: String,
+        payDates: List<LocalDate>,
+        paidDates: List<LocalDate> = emptyList(),
+        active: Boolean = true,
+        frequency: String = "monthly",
+    ) = Subscription(
+        id = id,
+        name = "S$id",
+        currency = czk,
+        amountMin = BigDecimal("100.00"),
+        amountMax = BigDecimal("201.00"),
+        date = null,
+        endDate = null,
+        repeatFrequency = frequency,
+        skip = 0,
+        active = active,
+        payDates = payDates,
+        paidDates = paidDates.map { PaidDate(transactionGroupId = "g", transactionJournalId = "j", date = it) },
+        nextExpectedMatch = null,
+        notes = null,
+        groupTitle = null,
+    )
+
+    @Test
+    fun upcomingPaymentsSkipPaidOutOfRangeAndInactive() {
+        val today = LocalDate.of(2026, 12, 10)
+        val end = today.plusDays(30)
+        val result = upcomingPayments(
+            listOf(
+                subscription("1", listOf(today.plusDays(5))),
+                subscription("2", listOf(today), paidDates = listOf(today)),
+                subscription("3", listOf(today.plusDays(2)), active = false),
+                subscription("4", listOf(today.minusDays(1), end.plusDays(1))),
+                subscription("5", listOf(today.plusDays(1), today.plusDays(8)), paidDates = listOf(today.plusDays(3)), frequency = "weekly"),
+            ),
+            today,
+            end,
+        )
+        assertEquals(listOf("5" to today.plusDays(8), "1" to today.plusDays(5)).sortedBy { it.second }, result.map { it.subscriptionId to it.date })
+        assertAmount("150.50", result.first().amount, "average of min and max")
+    }
+
+    // --- recent ---
+
+    @Test
+    fun recentTransactionsAreDedupedAndCapped() {
+        val groups = listOf("1", "1", "2", "3", "4", "5", "6", "7").map { TransactionGroup(id = it, title = null, splits = emptyList()) }
+        assertEquals(listOf("1", "2", "3", "4", "5", "6"), recentTransactions(groups).map { it.id })
+    }
+}

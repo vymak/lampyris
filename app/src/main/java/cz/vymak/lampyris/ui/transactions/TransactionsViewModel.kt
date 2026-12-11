@@ -1,0 +1,344 @@
+package cz.vymak.lampyris.ui.transactions
+
+import androidx.compose.runtime.Immutable
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionListType
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.model.mergedWith
+import cz.vymak.lampyris.ui.common.ChangeGate
+import cz.vymak.lampyris.ui.common.Period
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.math.BigDecimal
+import java.time.LocalDate
+
+/** One day of the transaction list: its groups in server order and the day's net sum per currency. */
+@Immutable
+data class TransactionDay(
+    val date: LocalDate,
+    val groups: List<TransactionGroup>,
+    /** Income minus expenses of the day per currency (deposits +, withdrawals -); transfers and other types ignored. */
+    val net: List<Money>,
+)
+
+data class TransactionsUiState(
+    /** Text in the search field (applied after a 400 ms debounce). */
+    val query: String = "",
+    val type: TransactionListType = TransactionListType.ALL,
+    /** Optional date filter; null = all time. */
+    val period: Period? = null,
+    /** Search text of the results currently shown (blank = plain list). */
+    val shownQuery: String = "",
+    val days: List<TransactionDay> = emptyList(),
+    /** The first page for the current filters is loading (skeleton when [days] is empty, else a thin progress bar). */
+    val loading: Boolean = true,
+    /** The first page failed; [days] is empty. */
+    val error: Throwable? = null,
+    /** Pull-to-refresh in progress. */
+    val refreshing: Boolean = false,
+    val loadingMore: Boolean = false,
+    val loadMoreError: Throwable? = null,
+    /** The last page has been loaded. */
+    val endReached: Boolean = false,
+    /** One-shot error for a snackbar (a refresh failed while data is shown). */
+    val message: Throwable? = null,
+    /** Incremented whenever new filters replaced the list, so the screen scrolls back to the top. */
+    val scrollToTopSignal: Int = 0,
+) {
+    val isSearch: Boolean get() = shownQuery.isNotBlank()
+    val hasFilters: Boolean get() = type != TransactionListType.ALL || period != null
+}
+
+/**
+ * All transactions (newest first) with server-side search, a type filter and an optional period, loaded page by page
+ * (pages may repeat a group, so groups are deduplicated by id). Reloads when [FireflyRepository.changes] emits.
+ */
+@OptIn(FlowPreview::class)
+class TransactionsViewModel(
+    private val repository: FireflyRepository,
+) : ViewModel() {
+
+    private val _state = MutableStateFlow(TransactionsUiState())
+    val state: StateFlow<TransactionsUiState> = _state.asStateFlow()
+
+    private val queryInput = MutableStateFlow("")
+
+    /** Trimmed search text the list should show (debounced). */
+    private var appliedQuery = ""
+
+    /** Filters of the groups currently in [groups]. */
+    private var shownFilter: ListFilter? = null
+    private val groups = LinkedHashMap<String, TransactionGroup>()
+    private var loadedPages = 0
+
+    private var job: Job? = null
+    private var generation = 0
+    private var runningReload: ReloadKind? = null
+
+    /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
+    internal val changeGate: ChangeGate
+
+    init {
+        reload(ReloadKind.Filter)
+        viewModelScope.launch {
+            queryInput
+                .debounce(SEARCH_DEBOUNCE_MS)
+                .map { it.trim() }
+                .collect { applyQuery(it) }
+        }
+        changeGate = ChangeGate(viewModelScope, repository.changes) { reload(ReloadKind.Silent) }
+    }
+
+    fun onQueryChange(text: String) {
+        _state.update { it.copy(query = text) }
+        queryInput.value = text
+    }
+
+    /** Keyboard search action: apply the text now instead of after the debounce. */
+    fun onSearch() {
+        applyQuery(_state.value.query.trim())
+    }
+
+    fun onClearQuery() {
+        onQueryChange("")
+        applyQuery("")
+    }
+
+    fun onTypeChange(type: TransactionListType) {
+        if (_state.value.type == type) return
+        _state.update { it.copy(type = type) }
+        reload(ReloadKind.Filter)
+    }
+
+    fun onPeriodChange(period: Period?) {
+        if (_state.value.period == period) return
+        _state.update { it.copy(period = period) }
+        reload(ReloadKind.Filter)
+    }
+
+    fun onClearFilters() {
+        val current = _state.value
+        if (current.type == TransactionListType.ALL && current.period == null) return
+        _state.update { it.copy(type = TransactionListType.ALL, period = null) }
+        reload(ReloadKind.Filter)
+    }
+
+    fun refresh() = reload(ReloadKind.Refresh)
+
+    fun retry() = reload(ReloadKind.Filter)
+
+    fun onMessageShown() {
+        _state.update { it.copy(message = null) }
+    }
+
+    fun retryLoadMore() {
+        _state.update { it.copy(loadMoreError = null) }
+        loadMore()
+    }
+
+    /** Loads the next page; ignored while anything else loads, after the last page or after a paging error. */
+    fun loadMore() {
+        val current = _state.value
+        val filter = shownFilter
+        if (filter == null || loadedPages == 0 || runningReload != null) return
+        if (current.loading || current.refreshing || current.loadingMore || current.endReached) return
+        if (current.loadMoreError != null || current.error != null) return
+
+        val gen = generation
+        val nextPage = loadedPages + 1
+        _state.update { it.copy(loadingMore = true) }
+        job = viewModelScope.launch {
+            try {
+                val page = fetch(filter, nextPage)
+                if (gen != generation) return@launch
+                // Merge, not dedupe: the splits of one group can arrive on several pages (see mergedWith).
+                page.items.forEach { group -> groups[group.id] = groups[group.id]?.mergedWith(group) ?: group }
+                loadedPages = nextPage
+                _state.update {
+                    it.copy(
+                        days = groupByDay(groups.values.toList()),
+                        loadingMore = false,
+                        endReached = !page.hasMore || page.items.isEmpty(),
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (gen == generation) _state.update { it.copy(loadingMore = false, loadMoreError = e) }
+            }
+        }
+    }
+
+    private fun applyQuery(query: String) {
+        if (query == appliedQuery) return
+        appliedQuery = query
+        reload(ReloadKind.Filter)
+    }
+
+    private fun reload(requested: ReloadKind) {
+        // A stronger reload that is still running (e.g. new filters) must not be downgraded to a silent one.
+        val running = runningReload
+        val kind = if (running != null && running.strength > requested.strength) running else requested
+        job?.cancel()
+        val gen = ++generation
+        runningReload = kind
+        val current = _state.value
+        val filter = ListFilter(appliedQuery, current.type, current.period)
+
+        _state.update {
+            when (kind) {
+                ReloadKind.Filter -> it.copy(
+                    loading = true,
+                    error = null,
+                    refreshing = false,
+                    loadingMore = false,
+                    loadMoreError = null,
+                )
+                ReloadKind.Refresh -> it.copy(refreshing = true, loadingMore = false, loadMoreError = null)
+                ReloadKind.Silent -> it.copy(loadingMore = false, loadMoreError = null)
+            }
+        }
+
+        job = viewModelScope.launch {
+            try {
+                // A silent reload (after a write) keeps the pages the user has already scrolled through.
+                val pagesToLoad = if (kind == ReloadKind.Silent) loadedPages.coerceIn(1, MAX_SILENT_PAGES) else 1
+                val fresh = LinkedHashMap<String, TransactionGroup>()
+                var pagesLoaded = 0
+                var endReached = false
+                for (pageNumber in 1..pagesToLoad) {
+                    val page = fetch(filter, pageNumber)
+                    page.items.forEach { group -> fresh[group.id] = fresh[group.id]?.mergedWith(group) ?: group }
+                    pagesLoaded = pageNumber
+                    endReached = !page.hasMore || page.items.isEmpty()
+                    if (endReached) break
+                }
+                if (gen != generation) return@launch
+                groups.clear()
+                groups.putAll(fresh)
+                loadedPages = pagesLoaded
+                shownFilter = filter
+                runningReload = null
+                _state.update {
+                    it.copy(
+                        shownQuery = filter.query,
+                        days = groupByDay(fresh.values.toList()),
+                        loading = false,
+                        error = null,
+                        refreshing = false,
+                        loadingMore = false,
+                        loadMoreError = null,
+                        endReached = endReached,
+                        scrollToTopSignal = if (kind == ReloadKind.Filter) it.scrollToTopSignal + 1 else it.scrollToTopSignal,
+                    )
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (gen != generation) return@launch
+                runningReload = null
+                val keepData = kind != ReloadKind.Filter && _state.value.days.isNotEmpty()
+                if (keepData) {
+                    _state.update { it.copy(refreshing = false, loading = false, message = e) }
+                } else {
+                    groups.clear()
+                    loadedPages = 0
+                    shownFilter = null
+                    _state.update {
+                        it.copy(
+                            shownQuery = filter.query,
+                            days = emptyList(),
+                            loading = false,
+                            refreshing = false,
+                            error = e,
+                            endReached = false,
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    private suspend fun fetch(filter: ListFilter, page: Int): Page<TransactionGroup> =
+        if (filter.query.isNotBlank()) {
+            repository.searchTransactions(buildSearchQuery(filter.query, filter.type, filter.period), page)
+        } else {
+            repository.transactions(page, filter.type, filter.period?.start, filter.period?.end)
+        }
+
+    private data class ListFilter(val query: String, val type: TransactionListType, val period: Period?)
+
+    private enum class ReloadKind(val strength: Int) {
+        /** Background reload after a write; the list stays as it is until the new data arrives. */
+        Silent(0),
+
+        /** Pull-to-refresh. */
+        Refresh(1),
+
+        /** New filters or the first load: the list is replaced and scrolled to the top. */
+        Filter(2),
+    }
+
+    private companion object {
+        const val SEARCH_DEBOUNCE_MS = 400L
+        const val MAX_SILENT_PAGES = 4
+    }
+}
+
+/**
+ * Firefly III search query for the user's [text] combined with the list filters as search operators: `type:` for a
+ * transaction type and inclusive `date_after:` / `date_before:` for a period. The user's text is passed through, so
+ * operators typed by hand (e.g. `amount_more:100`) work too.
+ */
+internal fun buildSearchQuery(text: String, type: TransactionListType, period: Period?): String =
+    buildList {
+        add(text.trim())
+        if (type != TransactionListType.ALL) add("type:${type.apiValue}")
+        if (period != null) {
+            add("date_after:${period.start}")
+            add("date_before:${period.end}")
+        }
+    }.filter { it.isNotEmpty() }.joinToString(" ")
+
+/** Groups transactions by their (server-local) date, keeping the order in which days first appear. */
+internal fun groupByDay(groups: List<TransactionGroup>): List<TransactionDay> {
+    val byDate = LinkedHashMap<LocalDate, MutableList<TransactionGroup>>()
+    for (group in groups) {
+        byDate.getOrPut(group.date.toLocalDate()) { ArrayList() }.add(group)
+    }
+    return byDate.map { (date, dayGroups) -> TransactionDay(date, dayGroups, dayNet(dayGroups)) }
+}
+
+/**
+ * Net sum of the groups per currency: deposits add, withdrawals subtract, transfers and other types (reconciliation,
+ * opening balance, ...) are ignored. Currencies without any deposit or withdrawal are left out.
+ */
+internal fun dayNet(groups: List<TransactionGroup>): List<Money> {
+    val sums = LinkedHashMap<String, Pair<Currency, BigDecimal>>()
+    for (group in groups) {
+        for (split in group.splits) {
+            val signed = when (split.type) {
+                TransactionType.WITHDRAWAL -> split.amount.abs().negate()
+                TransactionType.DEPOSIT -> split.amount.abs()
+                else -> continue
+            }
+            val previous = sums[split.currency.code]?.second ?: BigDecimal.ZERO
+            sums[split.currency.code] = split.currency to previous.add(signed)
+        }
+    }
+    return sums.values.map { (currency, amount) -> Money(amount, currency) }
+}

@@ -1,0 +1,193 @@
+package cz.vymak.lampyris.domain
+
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountListType
+import cz.vymak.lampyris.domain.model.AccountSuggestion
+import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.Category
+import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.PiggyBank
+import cz.vymak.lampyris.domain.model.ServerInfo
+import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.Summary
+import cz.vymak.lampyris.domain.model.Tag
+import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionListType
+import kotlinx.coroutines.flow.SharedFlow
+import java.math.BigDecimal
+import java.time.LocalDate
+
+/**
+ * Everything the UI needs from a Firefly III server. Implemented by
+ * [cz.vymak.lampyris.data.repository.RemoteFireflyRepository] (REST API v1) and
+ * [cz.vymak.lampyris.data.demo.DemoFireflyRepository] (offline sample data).
+ *
+ * All functions are main-safe (they switch to IO themselves) and throw [FireflyException] on failure.
+ * Date ranges are inclusive and interpreted in the server's time zone, as the API does.
+ */
+interface FireflyRepository {
+
+    /**
+     * Emits after every successful write (create/update/delete transaction, piggy bank change, ...), so screens
+     * can reload. ViewModels collect it and refresh their data.
+     */
+    val changes: SharedFlow<Unit>
+
+    suspend fun serverInfo(): ServerInfo
+
+    suspend fun primaryCurrency(): Currency
+
+    // ---- Accounts ----
+
+    /** All accounts of the type (all pages), active and inactive. */
+    suspend fun accounts(type: AccountListType): List<Account>
+
+    suspend fun account(id: String): Account
+
+    /**
+     * One page of the account's transactions (all types, including opening balances and reconciliations), newest
+     * first. [start] and [end] are optional and independent (a missing bound means open-ended). Paging as in
+     * [transactions].
+     */
+    suspend fun accountTransactions(
+        accountId: String,
+        page: Int,
+        start: LocalDate? = null,
+        end: LocalDate? = null,
+    ): Page<TransactionGroup>
+
+    // ---- Transactions ----
+
+    /**
+     * One page of transaction groups, newest first. Every paged transaction list ([accountTransactions],
+     * [searchTransactions], [budgetTransactions], [categoryTransactions]) pages by SPLIT: a split group can come
+     * back on several pages, each time with only some of its splits. Callers that append pages must MERGE them by
+     * group id and journal id with [cz.vymak.lampyris.domain.model.mergePage] (keeping the first copy of a group id
+     * keeps a partial group), and detail screens load the full group with [transaction].
+     */
+    suspend fun transactions(
+        page: Int,
+        type: TransactionListType = TransactionListType.ALL,
+        start: LocalDate? = null,
+        end: LocalDate? = null,
+    ): Page<TransactionGroup>
+
+    /** Firefly III search syntax, e.g. `"rohlik" amount_more:100`. */
+    suspend fun searchTransactions(query: String, page: Int): Page<TransactionGroup>
+
+    suspend fun transaction(id: String): TransactionGroup
+
+    suspend fun createTransaction(draft: TransactionDraft): TransactionGroup
+
+    suspend fun updateTransaction(id: String, draft: TransactionDraft): TransactionGroup
+
+    suspend fun deleteTransaction(id: String)
+
+    // ---- Dashboard data ----
+
+    suspend fun summary(start: LocalDate, end: LocalDate): Summary
+
+    /**
+     * Balance history, one series per account with [ChartSeries.id] set to the account id. [accountIds] null = all
+     * ACTIVE asset accounts; otherwise exactly these accounts (any type).
+     *
+     * Points are SAMPLES, not bucket aggregates: dates are ascending inside [start]..[end], the first point is at
+     * [start] and the LAST point is always the balance at the end of [end] (equal to the account's current balance
+     * when [end] is today). Points in between are one per [period]: the server (chart/account/overview) samples at
+     * [start] + n * [period] (calendar arithmetic; month steps can drift at month ends), each value being the
+     * balance at the end of that day; the demo data uses calendar buckets dated at their start with the balance at
+     * the bucket's end. So a point's date is not guaranteed to be a calendar bucket boundary.
+     */
+    suspend fun accountBalanceHistory(
+        start: LocalDate,
+        end: LocalDate,
+        period: ChartPeriod,
+        accountIds: List<String>? = null,
+    ): List<ChartSeries>
+
+    /**
+     * Income (deposits) and expenses (withdrawals) per calendar-aligned bucket of [period] (weeks start on Monday);
+     * transfers and reconciliations are NOT counted. Labels "earned" and "spent", values positive, one point per
+     * bucket dated at the bucket start (the first bucket is clipped to [start]). When the range would give too many
+     * buckets the period may be coarsened (the server implementation: more than 24 buckets, DAY -> WEEK -> MONTH ...).
+     *
+     * The first two series ("earned", then "spent") are in the main currency: the primary currency when there is
+     * anything in it, else the currency with the largest totals. Amounts in other currencies are never silently
+     * dropped: the server implementation does not convert them and returns them as further "earned"/"spent" pairs,
+     * one pair per currency, ordered by currency code; the demo data converts everything to the primary currency
+     * and returns only the first pair. Callers that show one currency take the first "earned" and "spent" series.
+     */
+    suspend fun incomeExpenseHistory(start: LocalDate, end: LocalDate, period: ChartPeriod): List<ChartSeries>
+
+    /** Expenses per category in the period, positive amounts, largest first. */
+    suspend fun expensesByCategory(start: LocalDate, end: LocalDate): List<NamedAmount>
+
+    /**
+     * Expenses per budget (active and inactive budgets) plus the expenses without a budget, in the period, positive
+     * amounts, largest first.
+     */
+    suspend fun expensesByBudget(start: LocalDate, end: LocalDate): List<NamedAmount>
+
+    // ---- Budgets, categories, piggy banks, subscriptions, tags ----
+
+    /** Budgets (active and inactive) with spent amounts and the budget limits overlapping the period. */
+    suspend fun budgets(start: LocalDate, end: LocalDate): List<Budget>
+
+    suspend fun budgetTransactions(budgetId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup>
+
+    suspend fun categories(start: LocalDate, end: LocalDate): List<Category>
+
+    suspend fun categoryTransactions(categoryId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup>
+
+    suspend fun piggyBanks(): List<PiggyBank>
+
+    /**
+     * Adds (positive [delta]) or removes (negative) money in a piggy bank, on the given linked account.
+     * Throws [FireflyException.Validation] if the result would be below zero or above the target.
+     *
+     * [expectedCurrent] is the account's saved amount the user started from. With it, a retry after a lost answer is
+     * safe: when the stored amount already is [expectedCurrent] + [delta], the earlier attempt was stored and the
+     * piggy bank is returned without a second write; when it is neither, a [FireflyException.Validation] says that
+     * the amount changed meanwhile (nothing is written).
+     */
+    suspend fun changePiggyBankAmount(
+        piggyBankId: String,
+        accountId: String,
+        delta: BigDecimal,
+        expectedCurrent: BigDecimal? = null,
+    ): PiggyBank
+
+    /**
+     * Subscriptions (formerly bills) with pay dates and paid dates inside the period. [Subscription.nextExpectedMatch]
+     * is the first expected date inside the period, else the first expected date on or after today (may lie after
+     * the period), else null.
+     */
+    suspend fun subscriptions(start: LocalDate, end: LocalDate): List<Subscription>
+
+    suspend fun tags(): List<Tag>
+
+    // ---- Autocomplete (for the transaction editor) ----
+
+    /** [types] are API display types: "Asset account", "Expense account", "Revenue account", "Loan", "Debt", "Mortgage". */
+    suspend fun autocompleteAccounts(query: String, types: List<String>): List<AccountSuggestion>
+
+    /** Categories whose name contains [query]. A blank query returns ALL categories (not just the first suggestions). */
+    suspend fun autocompleteCategories(query: String): List<Suggestion>
+
+    /**
+     * Active budgets whose name contains [query]. A blank query returns ALL active budgets (not just the first page of
+     * suggestions): the transaction editor's budget dropdown has no search field.
+     */
+    suspend fun autocompleteBudgets(query: String): List<Suggestion>
+
+    suspend fun autocompleteTags(query: String): List<Suggestion>
+
+    /** Descriptions of earlier transactions. */
+    suspend fun autocompleteDescriptions(query: String): List<Suggestion>
+}

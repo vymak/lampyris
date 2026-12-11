@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transaction list and transaction detail (prefix tx_). Shared texts come from strings_common.xml. -->
+<resources>
+    <!-- List -->
+    <string name="tx_search_placeholder">Hledat transakce</string>
+    <string name="tx_period_filter">Filtrovat podle období</string>
+    <string name="tx_add">Přidat transakci</string>
+    <string name="tx_empty_title">Zatím žádné transakce</string>
+    <string name="tx_empty_message">Přidejte první transakci a mějte přehled o svých penězích.</string>
+    <string name="tx_empty_filtered_message">Zvoleným filtrům žádná transakce neodpovídá.</string>
+    <string name="tx_clear_filters">Zrušit filtry</string>
+    <string name="tx_clear_search">Zrušit hledání</string>
+    <string name="tx_load_more_error">Další transakce se nepodařilo načíst.</string>
+    <string name="tx_end_of_list">To je vše</string>
+    <string name="tx_day_net">Bilance dne: %1$s</string>
+
+    <!-- Detail -->
+    <string name="tx_detail_split_part">Část %1$d z %2$d</string>
+    <string name="tx_detail_from">Z účtu</string>
+    <string name="tx_detail_to">Na účet</string>
+    <!-- Source of a deposit (revenue account) and destination of a withdrawal (expense account). -->
+    <string name="tx_detail_from_payer">Od koho</string>
+    <string name="tx_detail_to_payee">Komu</string>
+    <string name="tx_detail_subscription">Pravidelná platba</string>
+    <string name="tx_detail_date_time">%1$s, %2$s</string>
+    <string name="tx_detail_open_account">Otevřít účet</string>
+    <string name="tx_detail_no_description">Bez popisu</string>
+    <string name="tx_detail_id">ID transakce %1$s</string>
+    <string name="tx_detail_delete_title">Smazat transakci?</string>
+    <string name="tx_detail_delete_text">Transakce „%1$s“ bude trvale smazána. Tuto akci nelze vrátit zpět.</string>
+    <string name="tx_detail_delete_text_split">Transakce „%1$s“ bude trvale smazána i se všemi %2$d částmi. Tuto akci nelze vrátit zpět.</string>
+    <string name="tx_detail_not_found_title">Transakce neexistuje</string>
+    <string name="tx_detail_not_found_message">Mohla být mezitím smazána.</string>
+
+    <!-- Attachments card in the detail (header "Přílohy" = common_attachments) -->
+    <string name="tx_attachments_add">Přidat přílohu</string>
+    <string name="tx_attachments_take_photo">Vyfotit</string>
+    <string name="tx_attachments_pick_file">Vybrat soubor</string>
+    <string name="tx_attachments_load_error">Přílohy se nepodařilo načíst.</string>
+    <!-- A split reports attachments, but the server lists none that finished uploading. -->
+    <string name="tx_attachments_none">Žádné přílohy k zobrazení.</string>
+    <plurals name="tx_attachments_count">
+        <item quantity="one">%d příloha</item>
+        <item quantity="few">%d přílohy</item>
+        <item quantity="many">%d přílohy</item>
+        <item quantity="other">%d příloh</item>
+    </plurals>
+    <string name="tx_attachment_unnamed">Příloha bez názvu</string>
+    <!-- After the size and date of an attachment of a split transaction. -->
+    <string name="tx_attachment_split_part">Část %1$d</string>
+    <string name="tx_attachment_open">Otevřít přílohu</string>
+    <string name="tx_attachment_options">Možnosti přílohy %1$s</string>
+    <string name="tx_attachment_downloading">Stahuje se…</string>
+    <string name="tx_attachment_deleting">Maže se…</string>
+    <string name="tx_attachment_delete_title">Smazat přílohu?</string>
+    <string name="tx_attachment_delete_text">Příloha „%1$s“ se trvale smaže ze serveru. Tuto akci nelze vrátit zpět.</string>
+    <string name="tx_attachment_deleted">Příloha byla smazána.</string>
+    <string name="tx_attachment_no_viewer">Žádná aplikace v telefonu neumí tento soubor otevřít.</string>
+    <string name="tx_attachment_no_camera">V telefonu není aplikace fotoaparátu.</string>
+    <string name="tx_attachment_camera_failed">Fotoaparát se nepodařilo spustit.</string>
+    <string name="tx_attachment_no_picker">V telefonu není aplikace pro výběr souborů.</string>
+    <string name="tx_attachment_read_failed">Soubor se nepodařilo načíst.</string>
+    <!-- %1$s = the size limit, e.g. "20 MB". -->
+    <string name="tx_attachment_too_large">Soubor je příliš velký. Příloha může mít nejvýš %1$s.</string>
+    <string name="tx_attachment_preparing">Připravuje se soubor…</string>
+    <string name="tx_attachment_uploading">Nahrává se %1$s…</string>
+    <string name="tx_attachment_uploaded">Příloha byla nahrána.</string>
+    <string name="tx_attachment_upload_failed">Soubor „%1$s“ se nepodařilo nahrát.</string>
+    <string name="tx_attachment_discard">Zahodit</string>
+    <string name="tx_attachment_choose_split_title">Ke které části přiložit?</string>
+    <string name="tx_attachment_choose_split_text">Soubor „%1$s“ se přiloží k vybrané části transakce.</string>
+
+    <!-- Links card in the detail (Firefly III transaction links) -->
+    <string name="tx_links_title">Propojení</string>
+    <plurals name="tx_links_count">
+        <item quantity="one">%d propojení</item>
+        <item quantity="few">%d propojení</item>
+        <item quantity="many">%d propojení</item>
+        <item quantity="other">%d propojení</item>
+    </plurals>
+    <string name="tx_links_add">Propojit s jinou transakcí</string>
+    <string name="tx_links_load_error">Propojení se nepodařilo načíst.</string>
+    <!-- Czech names of the four link types Firefly III seeds (Related, Refund, Paid, Reimbursement). -->
+    <string name="tx_link_type_related">Související</string>
+    <string name="tx_link_type_refund">Vrácení peněz</string>
+    <string name="tx_link_type_paid">Zaplaceno</string>
+    <string name="tx_link_type_reimbursement">Náhrada</string>
+    <!-- Phrases after "Tato transakce": outward = this transaction refunds/pays/reimburses the other one,
+         inward = this transaction is refunded/paid/reimbursed by the other one ("transakce" is feminine). -->
+    <string name="tx_link_phrase_related">souvisí s</string>
+    <string name="tx_link_phrase_refund_outward">(částečně) vrací peníze za</string>
+    <string name="tx_link_phrase_refund_inward">je (částečně) vrácena transakcí</string>
+    <string name="tx_link_phrase_paid_outward">(částečně) platí za</string>
+    <string name="tx_link_phrase_paid_inward">je (částečně) zaplacena transakcí</string>
+    <string name="tx_link_phrase_reimbursement_outward">(částečně) proplácí</string>
+    <string name="tx_link_phrase_reimbursement_inward">je (částečně) proplacena transakcí</string>
+    <!-- A link whose type no longer exists on the server. -->
+    <string name="tx_link_phrase_unknown">je propojena s</string>
+    <!-- %1$s = one of the phrases above. -->
+    <string name="tx_link_sentence">Tato transakce %1$s</string>
+    <!-- Split transaction: %1$d = number of this transaction's split, %2$s = phrase. -->
+    <string name="tx_link_sentence_split">Část %1$d této transakce %2$s</string>
+    <!-- %1$s = sentence above, %2$s = title of the other transaction. -->
+    <string name="tx_link_sentence_with_other">%1$s „%2$s“</string>
+    <string name="tx_link_other_quoted">„%1$s“</string>
+    <!-- Stands for the other transaction in the editor's sentence until one is picked. -->
+    <string name="tx_link_other_placeholder">…</string>
+    <string name="tx_link_open">Otevřít propojenou transakci</string>
+    <string name="tx_link_options">Možnosti propojení s transakcí %1$s</string>
+    <string name="tx_link_delete">Odebrat propojení</string>
+    <string name="tx_link_delete_title">Odebrat propojení?</string>
+    <string name="tx_link_delete_text">Propojení s transakcí „%1$s“ se smaže ze serveru. Obě transakce zůstanou beze změny.</string>
+    <string name="tx_link_deleting">Odebírá se…</string>
+    <string name="tx_link_deleted">Propojení bylo odebráno.</string>
+    <string name="tx_link_created">Transakce byly propojeny.</string>
+    <string name="tx_link_error_already_linked">Tyto transakce už jsou propojené. Mezi dvěma transakcemi může být jen jedno propojení.</string>
+
+    <!-- "Propojit s jinou transakcí" editor -->
+    <string name="tx_link_editor_title">Propojit transakci</string>
+    <string name="tx_link_editor_create">Propojit</string>
+    <string name="tx_link_editor_type">Typ propojení</string>
+    <string name="tx_link_editor_types_error">Typy propojení se nepodařilo načíst.</string>
+    <string name="tx_link_editor_swap">Prohodit směr</string>
+    <string name="tx_link_editor_own_split">Která část této transakce?</string>
+    <string name="tx_link_editor_transaction">Druhá transakce</string>
+    <string name="tx_link_editor_search">Hledat transakci</string>
+    <string name="tx_link_editor_recent">Poslední transakce</string>
+    <string name="tx_link_editor_results">Výsledky hledání</string>
+    <string name="tx_link_editor_results_error">Transakce se nepodařilo načíst.</string>
+    <string name="tx_link_editor_more_results">Zobrazují se jen první výsledky. Upřesněte hledání.</string>
+    <string name="tx_link_editor_selected">Vybraná transakce</string>
+    <string name="tx_link_editor_change">Změnit</string>
+    <string name="tx_link_editor_target_split">Která část vybrané transakce?</string>
+    <string name="tx_link_editor_target_error">Transakci se nepodařilo načíst.</string>
+    <string name="tx_link_editor_notes">Poznámka k propojení</string>
+</resources>

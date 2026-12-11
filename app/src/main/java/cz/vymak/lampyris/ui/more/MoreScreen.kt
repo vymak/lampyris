@@ -1,0 +1,361 @@
+package cz.vymak.lampyris.ui.more
+
+import android.content.res.Configuration
+import androidx.annotation.StringRes
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Sell
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Workspaces
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LargeTopAppBar
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.ConnectionMode
+import cz.vymak.lampyris.ui.components.CircleIcon
+import cz.vymak.lampyris.ui.components.HeroCard
+import cz.vymak.lampyris.ui.theme.LampyrisTheme
+
+/**
+ * Top-level "Více" screen: a connection summary and grouped entries to the secondary sections of the app, the
+ * statistics ("Statistiky", [onOpenInsights]) first. Lives inside the shell's Scaffold (bottom bar insets are already
+ * consumed there).
+ */
+@Composable
+fun MoreScreen(
+    onOpenCategories: () -> Unit,
+    onOpenTags: () -> Unit,
+    onOpenObjectGroups: () -> Unit,
+    onOpenPiggyBanks: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    onOpenRecurrences: () -> Unit,
+    onOpenRules: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenInsights: () -> Unit,
+) {
+    val container = LocalAppContainer.current
+    val viewModel: MoreViewModel = viewModel {
+        MoreViewModel(container.settingsRepository, container.repository)
+    }
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    MoreContent(
+        state = state,
+        onOpenCategories = onOpenCategories,
+        onOpenTags = onOpenTags,
+        onOpenObjectGroups = onOpenObjectGroups,
+        onOpenPiggyBanks = onOpenPiggyBanks,
+        onOpenSubscriptions = onOpenSubscriptions,
+        onOpenRecurrences = onOpenRecurrences,
+        onOpenRules = onOpenRules,
+        onOpenSettings = onOpenSettings,
+        onOpenAbout = onOpenAbout,
+        onOpenInsights = onOpenInsights,
+    )
+}
+
+/** One entry of the "Více" list. */
+private class MoreEntry(
+    val key: String,
+    val icon: ImageVector,
+    @param:StringRes val title: Int,
+    @param:StringRes val description: Int,
+    val onClick: () -> Unit,
+)
+
+/** Tonal icon colours of a group, so the three groups are easy to tell apart. */
+private enum class GroupTone { Secondary, Tertiary, Neutral }
+
+/** Stateless "Více" screen (previewable). */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun MoreContent(
+    state: MoreUiState,
+    onOpenCategories: () -> Unit,
+    onOpenTags: () -> Unit,
+    onOpenObjectGroups: () -> Unit,
+    onOpenPiggyBanks: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
+    onOpenRecurrences: () -> Unit,
+    onOpenRules: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenInsights: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val classification = listOf(
+        MoreEntry("insights", Icons.Rounded.QueryStats, R.string.more_insights, R.string.more_insights_description, onOpenInsights),
+        MoreEntry("categories", Icons.Rounded.Category, R.string.common_categories, R.string.more_categories_description, onOpenCategories),
+        MoreEntry("tags", Icons.Rounded.Sell, R.string.common_tags, R.string.more_tags_description, onOpenTags),
+        MoreEntry("groups", Icons.Rounded.Workspaces, R.string.more_object_groups, R.string.more_object_groups_description, onOpenObjectGroups),
+    )
+    val planning = listOf(
+        MoreEntry("piggy", Icons.Rounded.Savings, R.string.common_piggy_banks, R.string.more_piggy_banks_description, onOpenPiggyBanks),
+        MoreEntry("subscriptions", Icons.Rounded.EventRepeat, R.string.more_subscriptions, R.string.more_subscriptions_description, onOpenSubscriptions),
+        MoreEntry("recurrences", Icons.Rounded.Autorenew, R.string.more_recurrences, R.string.more_recurrences_description, onOpenRecurrences),
+        MoreEntry("rules", Icons.Rounded.AutoFixHigh, R.string.more_rules, R.string.more_rules_description, onOpenRules),
+    )
+    val app = listOf(
+        MoreEntry("settings", Icons.Rounded.Settings, R.string.common_settings, R.string.more_settings_description, onOpenSettings),
+        MoreEntry("about", Icons.Rounded.Info, R.string.more_about, R.string.more_about_description, onOpenAbout),
+    )
+
+    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val layoutDirection = LocalLayoutDirection.current
+    Scaffold(
+        modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        topBar = {
+            LargeTopAppBar(
+                title = { Text(stringResource(R.string.common_more)) },
+                scrollBehavior = scrollBehavior,
+            )
+        },
+    ) { innerPadding ->
+        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            LazyColumn(
+                modifier = Modifier
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = innerPadding.calculateStartPadding(layoutDirection) + 16.dp,
+                    end = innerPadding.calculateEndPadding(layoutDirection) + 16.dp,
+                    top = innerPadding.calculateTopPadding() + 8.dp,
+                    bottom = innerPadding.calculateBottomPadding() + 24.dp,
+                ),
+                verticalArrangement = Arrangement.spacedBy(24.dp),
+            ) {
+                if (state.connectionMode == ConnectionMode.SERVER || state.connectionMode == ConnectionMode.DEMO) {
+                    item(key = "connection") {
+                        ConnectionHeader(state = state, onClick = onOpenSettings)
+                    }
+                }
+                item(key = "classification") {
+                    MoreSection(R.string.more_section_classification, classification, GroupTone.Secondary)
+                }
+                item(key = "planning") {
+                    MoreSection(R.string.more_section_planning, planning, GroupTone.Tertiary)
+                }
+                item(key = "app") {
+                    MoreSection(R.string.more_section_app, app, GroupTone.Neutral)
+                }
+            }
+        }
+    }
+}
+
+/** Where the app is connected: the server (address, version, user) or demo data. Opens Settings. */
+@Composable
+private fun ConnectionHeader(state: MoreUiState, onClick: () -> Unit) {
+    val demo = state.connectionMode == ConnectionMode.DEMO
+    val title = if (demo) {
+        stringResource(R.string.common_demo_mode)
+    } else {
+        state.serverUrl?.substringAfter("://") ?: stringResource(R.string.common_unknown)
+    }
+    val subtitle = if (demo) {
+        stringResource(R.string.more_header_demo_text)
+    } else {
+        listOfNotNull(
+            state.serverVersion?.let { stringResource(R.string.more_header_server_version, it) },
+            state.userEmail?.takeIf { it.isNotBlank() },
+        ).joinToString(" · ").ifEmpty { null }
+    }
+    HeroCard(
+        onClick = onClick,
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            CircleIcon(
+                icon = if (demo) Icons.Rounded.Science else Icons.Rounded.Dns,
+                contentDescription = null,
+                size = 48.dp,
+                containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),
+                contentColor = MaterialTheme.colorScheme.primary,
+            )
+            Spacer(Modifier.width(16.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MoreSection(
+    @StringRes title: Int,
+    entries: List<MoreEntry>,
+    tone: GroupTone,
+) {
+    val scheme = MaterialTheme.colorScheme
+    val (iconContainer, iconContent) = when (tone) {
+        GroupTone.Secondary -> scheme.secondaryContainer to scheme.onSecondaryContainer
+        GroupTone.Tertiary -> scheme.tertiaryContainer to scheme.onTertiaryContainer
+        GroupTone.Neutral -> scheme.surfaceContainerHighest to scheme.onSurfaceVariant
+    }
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = stringResource(title),
+            style = MaterialTheme.typography.titleSmall,
+            color = scheme.primary,
+            modifier = Modifier
+                .padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+                .semantics { heading() },
+        )
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = MaterialTheme.shapes.large,
+            colors = CardDefaults.cardColors(containerColor = scheme.surfaceContainer),
+        ) {
+            Column(modifier = Modifier.padding(vertical = 4.dp)) {
+                entries.forEach { entry ->
+                    MoreRow(entry = entry, iconContainer = iconContainer, iconContent = iconContent)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MoreRow(entry: MoreEntry, iconContainer: Color, iconContent: Color) {
+    ListItem(
+        headlineContent = { Text(stringResource(entry.title)) },
+        modifier = Modifier.clickable(onClick = entry.onClick),
+        supportingContent = {
+            Text(
+                text = stringResource(entry.description),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        leadingContent = {
+            CircleIcon(
+                icon = entry.icon,
+                contentDescription = null,
+                size = 40.dp,
+                containerColor = iconContainer,
+                contentColor = iconContent,
+            )
+        },
+        trailingContent = {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        },
+        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+    )
+}
+
+// ---- Previews ----
+
+@Preview(name = "More", showBackground = true, heightDp = 1000)
+@Composable
+private fun MorePreview() {
+    LampyrisTheme(dynamicColor = false) {
+        MoreContent(
+            state = MoreUiState(
+                connectionMode = ConnectionMode.SERVER,
+                serverUrl = "https://firefly.example.cz",
+                serverVersion = "6.7.15",
+                userEmail = "jana@example.cz",
+            ),
+            onOpenCategories = {},
+            onOpenTags = {},
+            onOpenObjectGroups = {},
+            onOpenPiggyBanks = {},
+            onOpenSubscriptions = {},
+            onOpenRecurrences = {},
+            onOpenRules = {},
+            onOpenSettings = {},
+            onOpenAbout = {},
+            onOpenInsights = {},
+        )
+    }
+}
+
+@Preview(name = "More demo (dark)", showBackground = true, heightDp = 1000, uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+private fun MoreDemoPreview() {
+    LampyrisTheme(dynamicColor = false) {
+        MoreContent(
+            state = MoreUiState(connectionMode = ConnectionMode.DEMO),
+            onOpenCategories = {},
+            onOpenTags = {},
+            onOpenObjectGroups = {},
+            onOpenPiggyBanks = {},
+            onOpenSubscriptions = {},
+            onOpenRecurrences = {},
+            onOpenRules = {},
+            onOpenSettings = {},
+            onOpenAbout = {},
+            onOpenInsights = {},
+        )
+    }
+}

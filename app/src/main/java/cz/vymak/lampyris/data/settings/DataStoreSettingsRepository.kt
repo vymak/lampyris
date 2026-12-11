@@ -1,0 +1,131 @@
+package cz.vymak.lampyris.data.settings
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import cz.vymak.lampyris.domain.AppSettings
+import cz.vymak.lampyris.domain.ConnectionMode
+import cz.vymak.lampyris.domain.Credentials
+import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.ThemeMode
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+
+class DataStoreSettingsRepository(
+    context: Context,
+    private val cipher: TokenCipher = TokenCipher(),
+) : SettingsRepository {
+
+    private val dataStore = context.applicationContext.settingsDataStore
+
+    private val preferences: Flow<Preferences> = dataStore.data.catch { e ->
+        if (e is IOException) emit(emptyPreferences()) else throw e
+    }
+
+    override val settings: Flow<AppSettings> = preferences.map { it.toSettings() }.distinctUntilChanged()
+
+    override suspend fun credentials(): Credentials? {
+        val prefs = preferences.first()
+        if (prefs.connectionMode() != ConnectionMode.SERVER) return null
+        val url = prefs[SERVER_URL] ?: return null
+        val stored = prefs[TOKEN] ?: return null
+        val token = withContext(Dispatchers.IO) { cipher.decrypt(stored) } ?: return null
+        return Credentials(url, token)
+    }
+
+    override suspend fun saveCredentials(baseUrl: String, token: String) {
+        val encrypted = withContext(Dispatchers.IO) { cipher.encrypt(token.trim()) }
+        dataStore.edit {
+            it[SERVER_URL] = baseUrl
+            it[TOKEN] = encrypted
+            it[MODE] = ConnectionMode.SERVER.name
+        }
+    }
+
+    override suspend fun enableDemo() {
+        dataStore.edit { it[MODE] = ConnectionMode.DEMO.name }
+    }
+
+    override suspend fun signOut() {
+        dataStore.edit {
+            it.remove(TOKEN)
+            it.remove(SERVER_URL)
+            it.remove(DEFAULT_ACCOUNT)
+            it.remove(LOCAL_NETWORK_DECLINED)
+            it[MODE] = ConnectionMode.NONE.name
+        }
+        withContext(Dispatchers.IO) { cipher.deleteKey() }
+    }
+
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[THEME] = mode.name }
+    }
+
+    override suspend fun setDynamicColor(enabled: Boolean) {
+        dataStore.edit { it[DYNAMIC_COLOR] = enabled }
+    }
+
+    override suspend fun setAppLock(enabled: Boolean) {
+        dataStore.edit { it[APP_LOCK] = enabled }
+    }
+
+    override suspend fun setDefaultAccountId(id: String?) {
+        dataStore.edit { if (id == null) it.remove(DEFAULT_ACCOUNT) else it[DEFAULT_ACCOUNT] = id }
+    }
+
+    override suspend fun setHideAmounts(enabled: Boolean) {
+        dataStore.edit { it[HIDE_AMOUNTS] = enabled }
+    }
+
+    override suspend fun setAiTipDismissed(dismissed: Boolean) {
+        dataStore.edit { it[AI_TIP_DISMISSED] = dismissed }
+    }
+
+    override suspend fun setLocalNetworkDeclinedFor(serverUrl: String?) {
+        dataStore.edit {
+            if (serverUrl == null) it.remove(LOCAL_NETWORK_DECLINED) else it[LOCAL_NETWORK_DECLINED] = serverUrl
+        }
+    }
+
+    private fun Preferences.connectionMode(): ConnectionMode =
+        this[MODE]?.let { name -> ConnectionMode.entries.firstOrNull { it.name == name } } ?: ConnectionMode.NONE
+
+    private fun Preferences.toSettings() = AppSettings(
+        connectionMode = connectionMode(),
+        serverUrl = this[SERVER_URL],
+        // Defaults (dark brand theme, no dynamic color) apply only while the user has never set these preferences.
+        themeMode = this[THEME]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.DARK,
+        dynamicColor = this[DYNAMIC_COLOR] ?: false,
+        appLock = this[APP_LOCK] ?: false,
+        defaultAccountId = this[DEFAULT_ACCOUNT],
+        hideAmounts = this[HIDE_AMOUNTS] ?: false,
+        aiTipDismissed = this[AI_TIP_DISMISSED] ?: false,
+        localNetworkDeclinedFor = this[LOCAL_NETWORK_DECLINED],
+    )
+
+    private companion object {
+        val MODE = stringPreferencesKey("connection_mode")
+        val SERVER_URL = stringPreferencesKey("server_url")
+        val TOKEN = stringPreferencesKey("token_encrypted")
+        val THEME = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val APP_LOCK = booleanPreferencesKey("app_lock")
+        val DEFAULT_ACCOUNT = stringPreferencesKey("default_account_id")
+        val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
+        val AI_TIP_DISMISSED = booleanPreferencesKey("ai_tip_dismissed")
+        val LOCAL_NETWORK_DECLINED = stringPreferencesKey("local_network_declined_for")
+    }
+}

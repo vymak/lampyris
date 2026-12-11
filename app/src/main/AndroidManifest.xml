@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <!-- Android 17+ (targetSdk 37): needed to reach a Firefly III server on the local network (192.168.x.x, *.local,
+         ...). Runtime permission of the NEARBY_DEVICES group, requested only when the server URL is local
+         (ui/permissions). Unknown to older Android versions, where it is simply ignored. -->
+    <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- No CAMERA permission on purpose: photos are taken by the system camera app (ACTION_IMAGE_CAPTURE), which
+         would throw a SecurityException if CAMERA were declared but not granted. -->
+
+    <!-- No backup and no device transfer: the API token is encrypted with a device-bound Keystore key and could not
+         be decrypted after a restore anyway; settings are cheap to re-enter. allowBackup=false covers Android < 12
+         (backup_rules.xml only restates it), dataExtractionRules also excludes everything from device-to-device
+         transfers on Android 12+, which allowBackup=false alone no longer prevents.
+         tools:targetApi: dataExtractionRules (API 31) and enableOnBackInvokedCallback (API 33) are simply ignored on
+         older versions, which is intended (silences lint UnusedAttribute). -->
+    <application
+        android:name=".LampyrisApp"
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="@xml/backup_rules"
+        android:enableOnBackInvokedCallback="true"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.Lampyris.Starting"
+        tools:targetApi="33">
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.Lampyris.Starting"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Camera targets, receipt images and downloaded attachments (cache/camera, cache/receipts,
+             cache/attachments; see res/xml/file_paths.xml). -->
+        <provider
+            android:name=".files.AppFileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+
+</manifest>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App lock (prefix lock_). -->
+<resources>
+    <string name="lock_message">Aplikace je zamčená. Pro pokračování ověřte svou totožnost.</string>
+    <string name="lock_unlock">Odemknout</string>
+
+    <!-- System biometric / screen lock prompt -->
+    <string name="lock_prompt_title">Odemknout Lampyris</string>
+    <string name="lock_prompt_subtitle">Použijte otisk prstu, obličej nebo zámek obrazovky</string>
+</resources>

@@ -1,0 +1,25 @@
+build/
+.gradle/
+.kotlin/
+local.properties
+.idea/*
+!.idea/codeStyles/
+*.iml
+*.apk
+*.aab
+captures/
+.DS_Store
+
+# Signing keys and their passwords; never commit them
+app/keystore.properties
+*.jks
+*.keystore
+
+# Real API responses for the optional parsing test (private financial data)
+samples/
+
+# Test server credentials for write integration tests (test user only); never commit
+test-server.env
+
+# Design asset bundle (source of the launcher and splash icons already in app/src/main/res)
+lampyris_android_assets_v*.zip

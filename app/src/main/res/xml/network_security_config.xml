@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Firefly III is self-hosted: many servers run on a LAN over plain HTTP or behind a private CA.
+     Cleartext is allowed (the app warns when the server URL is http://) and user-installed CAs are trusted. -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+    <!-- Google Gemini API (generativelanguage.googleapis.com): the AI Studio key and receipt photos travel here.
+         It never needs a private CA, so only system CAs are trusted: a user-installed CA (home server, MDM or
+         TLS-inspecting proxy) cannot read the key. HTTPS only. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">googleapis.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

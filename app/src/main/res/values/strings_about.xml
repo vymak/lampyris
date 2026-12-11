@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- About screen (prefix about_). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="cs">
+    <string name="about_title">O aplikaci</string>
+    <string name="about_subtitle">Klient pro Firefly III</string>
+    <string name="about_version">Verze %1$s</string>
+    <string name="about_description">Moderní klient pro váš vlastní server Firefly III. Přehled, transakce, účty a rozpočty máte vždy po ruce.</string>
+
+    <string name="about_section_author">Autor</string>
+    <string name="about_author_email_action">Napsat e-mail autorovi</string>
+    <string name="about_email_unavailable">Aplikaci pro e-mail se nepodařilo otevřít. Napište na %1$s.</string>
+    <string name="about_browser_unavailable">Prohlížeč se nepodařilo otevřít.</string>
+
+    <string name="about_unofficial_title">Neoficiální klient</string>
+    <string name="about_unofficial_text">Lampyris není spojena s projektem Firefly III ani s jeho autorem. Firefly III je open-source software, jehož autorem je James Cole.</string>
+    <string name="about_firefly_link" translatable="false">www.firefly-iii.org</string>
+    <string name="about_open_firefly_web">Otevřít web Firefly III</string>
+
+    <string name="about_section_privacy">Soukromí</string>
+    <string name="about_privacy_server_title">Data jen na vašem serveru</string>
+    <string name="about_privacy_server_text">Aplikace komunikuje jen s vaším serverem Firefly III. Výjimkou je volitelné čtení účtenek přes Google AI. Žádná analytika, reklamy ani sledování.</string>
+    <string name="about_privacy_token_title">Šifrovaný token</string>
+    <string name="about_privacy_token_text">Přístupový token je v telefonu uložen šifrovaně klíčem z Android Keystore a nezálohuje se.</string>
+    <string name="about_privacy_ai_title">Účtenky a Google AI</string>
+    <string name="about_privacy_ai_text">Fotka účtenky (případně i názvy vašich kategorií) se odešle do Google Gemini API pod vaším vlastním klíčem jen ve chvíli, kdy účtenku naskenujete. Bez klíče Google AI Studio aplikace do Googlu nic neposílá. Klíč je v telefonu uložen šifrovaně.</string>
+
+    <string name="about_section_libraries">Open-source knihovny</string>
+    <string name="about_license_apache" translatable="false">Apache License 2.0</string>
+    <string name="about_lib_compose_name" translatable="false">Jetpack Compose, Material 3</string>
+    <string name="about_lib_compose_text">Uživatelské rozhraní</string>
+    <string name="about_lib_androidx_name" translatable="false">AndroidX Lifecycle, Navigation, DataStore, Biometric</string>
+    <string name="about_lib_androidx_text">Architektura, navigace, nastavení a zámek</string>
+    <string name="about_lib_kotlin_name" translatable="false">Kotlin, kotlinx.coroutines, kotlinx.serialization</string>
+    <string name="about_lib_kotlin_text">Jazyk, souběžnost a JSON</string>
+    <string name="about_lib_network_name" translatable="false">Retrofit, OkHttp</string>
+    <string name="about_lib_network_text">Komunikace se serverem</string>
+    <string name="about_lib_icons_name" translatable="false">Material Icons</string>
+    <string name="about_lib_icons_text">Ikony</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App shell: bottom navigation / navigation rail and launcher shortcuts (prefix shell_).
+     The other tab labels reuse common_transactions, common_accounts, common_budgets and common_more. -->
+<resources>
+    <string name="shell_nav_dashboard">Přehled</string>
+
+    <!-- Launcher shortcut (long press on the app icon); the long label is used when the launcher has room. -->
+    <string name="shell_shortcut_new_transaction">Nová transakce</string>
+    <string name="shell_shortcut_new_transaction_long">Přidat novou transakci</string>
+</resources>

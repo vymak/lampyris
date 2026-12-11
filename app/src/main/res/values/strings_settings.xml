@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Settings (prefix settings_). -->
+<resources>
+    <!-- Appearance -->
+    <string name="settings_section_appearance">Vzhled</string>
+    <string name="settings_theme">Motiv</string>
+    <string name="settings_theme_system">Podle systému</string>
+    <string name="settings_theme_light">Světlý</string>
+    <string name="settings_theme_dark">Tmavý</string>
+    <!-- Option in the theme dialog: dark is the default theme. -->
+    <string name="settings_theme_dark_default">Tmavý (výchozí)</string>
+    <string name="settings_dynamic_color">Barvy podle tapety (Material You)</string>
+    <string name="settings_dynamic_color_supporting">Místo barev Lampyris použije barvy z tapety telefonu. Ve výchozím stavu vypnuto.</string>
+
+    <!-- Privacy -->
+    <string name="settings_section_privacy">Soukromí</string>
+    <string name="settings_app_lock">Zámek aplikace</string>
+    <string name="settings_app_lock_supporting">Při spuštění a po návratu do aplikace ověřit otiskem, obličejem nebo zámkem obrazovky.</string>
+    <string name="settings_app_lock_unavailable">Nastavte zámek obrazovky v telefonu</string>
+    <string name="settings_hide_amounts_supporting">Místo částek se zobrazí •••, hodí se na veřejnosti.</string>
+
+    <!-- Transactions -->
+    <string name="settings_default_account">Výchozí účet</string>
+    <string name="settings_default_account_hint">Předvyplní se jako zdrojový účet nové transakce.</string>
+    <string name="settings_default_account_none">Žádný</string>
+    <string name="settings_default_account_missing">Vybraný účet není dostupný</string>
+    <string name="settings_default_account_empty">Nemáte žádný aktivní účet aktiv.</string>
+
+    <!-- Connection -->
+    <string name="settings_section_connection">Připojení</string>
+    <string name="settings_server_url">Adresa serveru</string>
+    <string name="settings_server_version">Verze Firefly III</string>
+    <string name="settings_server_version_value">%1$s (API %2$s)</string>
+    <string name="settings_user">Uživatel</string>
+    <string name="settings_server_info_error">Informace o serveru se nepodařilo načíst</string>
+    <string name="settings_manage_token">Spravovat token</string>
+    <string name="settings_manage_token_supporting">Otevře stránku tokenů na serveru (Vzdálený přístup a tokeny). Nový token vložíte po volbě Odhlásit.</string>
+    <string name="settings_manage_token_open">Otevřít stránku tokenů v prohlížeči</string>
+    <string name="settings_browser_unavailable">Prohlížeč se nepodařilo otevřít.</string>
+    <string name="settings_sign_out">Odhlásit</string>
+    <string name="settings_signing_out">Odhlašování…</string>
+    <string name="settings_sign_out_title">Odhlásit se?</string>
+    <string name="settings_sign_out_text">Aplikace zapomene adresu serveru a přístupový token. Data na serveru zůstanou beze změny. Pro nové připojení budete potřebovat token.</string>
+    <string name="settings_demo_title">Režim demo</string>
+    <string name="settings_demo_text">Prohlížíte ukázková data uložená jen v telefonu. Změny se po ukončení aplikace ztratí.</string>
+    <string name="settings_connect_own_server">Připojit vlastní server</string>
+
+    <!-- About -->
+    <string name="settings_section_about">O aplikaci</string>
+    <string name="settings_app_version">Verze aplikace</string>
+</resources>

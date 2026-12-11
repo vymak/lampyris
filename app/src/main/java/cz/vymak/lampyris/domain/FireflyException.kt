@@ -1,0 +1,54 @@
+package cz.vymak.lampyris.domain
+
+/**
+ * Every failure of the data layer reaches the UI as one of these. ViewModels map them to Czech messages with
+ * [cz.vymak.lampyris.ui.components.errorMessage].
+ */
+sealed class FireflyException(message: String, cause: Throwable? = null) : Exception(message, cause) {
+
+    /** No connection, DNS failure, timeout, TLS problem. */
+    class Network(cause: Throwable) : FireflyException(cause.message ?: "network error", cause)
+
+    /** 401: missing, expired or revoked Personal Access Token. */
+    class Unauthorized(message: String = "unauthorized") : FireflyException(message)
+
+    /** 403. */
+    class Forbidden(message: String = "forbidden") : FireflyException(message)
+
+    /** 404. */
+    class NotFound(message: String = "not found") : FireflyException(message)
+
+    /**
+     * 422: the server rejected the input. [fieldErrors] maps API field paths (e.g. "transactions.0.amount") to the
+     * server's messages.
+     */
+    class Validation(
+        message: String,
+        val fieldErrors: Map<String, List<String>>,
+    ) : FireflyException(message)
+
+    /** Any other HTTP error, or a response the app could not parse. */
+    class Server(val code: Int, message: String) : FireflyException(message)
+
+    /**
+     * The server answered with a redirect or an HTML page instead of the API: a wrong URL, http vs https, or a
+     * reverse proxy / SSO login (e.g. Authelia) in front of /api. [code] is the HTTP status.
+     */
+    class NotFireflyApi(val code: Int) : FireflyException("not a Firefly III API response ($code)")
+
+    /** The app has no server URL or token yet. */
+    class NotConfigured : FireflyException("not configured")
+}
+
+/**
+ * True when a failed write may still have been stored by the server: a network error (e.g. a timeout while rules
+ * run, or a connection reset before the answer), a proxy page instead of the API's answer (502/504), or a 5xx or
+ * unreadable answer. Redirects and 4xx answers mean the server did not store anything.
+ */
+val FireflyException.writeOutcomeUnknown: Boolean
+    get() = when (this) {
+        is FireflyException.Network -> true
+        is FireflyException.NotFireflyApi -> code !in 300..499
+        is FireflyException.Server -> code == 0 || code >= 500
+        else -> false
+    }

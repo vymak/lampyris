@@ -1,0 +1,193 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Accounts list, account detail and account editor (prefix accounts_). Shared texts come from strings_common.xml. -->
+<resources>
+    <!-- List: tabs -->
+    <string name="accounts_tab_asset">Majetek</string>
+    <string name="accounts_tab_expense">Výdajové</string>
+    <string name="accounts_tab_revenue">Příjmové</string>
+    <string name="accounts_tab_liabilities">Závazky</string>
+
+    <!-- List: new account (FAB) -->
+    <string name="accounts_add">Nový účet</string>
+
+    <!-- List: search -->
+    <string name="accounts_search_open">Hledat účet</string>
+    <string name="accounts_search_close">Zavřít hledání</string>
+    <string name="accounts_search_placeholder">Název nebo číslo účtu</string>
+
+    <!-- List: totals -->
+    <string name="accounts_total_assets">Celkový zůstatek</string>
+    <string name="accounts_total_assets_caption">Aktivní účty započítané do čistého jmění</string>
+    <string name="accounts_total_liabilities">Závazky celkem</string>
+    <string name="accounts_total_liabilities_caption">Aktivní závazky</string>
+
+    <!-- List: rows and inactive accounts -->
+    <string name="accounts_show_inactive">Zobrazit neaktivní (%1$d)</string>
+    <string name="accounts_all_inactive">Všechny účty v této skupině jsou neaktivní.</string>
+    <string name="accounts_in_primary">≈ %1$s</string>
+    <string name="accounts_last_activity_short">Poslední pohyb %1$s</string>
+    <string name="accounts_direction_debit_short">dlužím</string>
+    <string name="accounts_direction_credit_short">dluží mi</string>
+
+    <!-- List: empty tabs -->
+    <string name="accounts_empty_asset_title">Žádné účty</string>
+    <string name="accounts_empty_asset_message">Založte první účet tlačítkem Nový účet.</string>
+    <string name="accounts_empty_expense_title">Žádné výdajové účty</string>
+    <string name="accounts_empty_expense_message">Vzniknou samy, když zadáte výdaj u nového obchodníka, nebo je založte tlačítkem Nový účet.</string>
+    <string name="accounts_empty_revenue_title">Žádné příjmové účty</string>
+    <string name="accounts_empty_revenue_message">Vzniknou samy s prvním příjmem od nového plátce, nebo je založte tlačítkem Nový účet.</string>
+    <string name="accounts_empty_liabilities_title">Žádné závazky</string>
+    <string name="accounts_empty_liabilities_message">Půjčky, dluhy a hypotéky přidáte tlačítkem Nový účet.</string>
+
+    <!-- Detail: top bar -->
+    <string name="accounts_detail_edit">Upravit účet</string>
+
+    <!-- Detail: header -->
+    <string name="accounts_detail_spent_total">Utraceno celkem</string>
+    <string name="accounts_detail_earned_total">Přijato celkem</string>
+    <string name="accounts_detail_iban">IBAN</string>
+    <string name="accounts_detail_account_number">Číslo účtu</string>
+    <string name="accounts_detail_copy_iban">Kopírovat IBAN</string>
+    <string name="accounts_detail_copy_account_number">Kopírovat číslo účtu</string>
+
+    <!-- Detail: balance chart -->
+    <string name="accounts_detail_balance_history">Vývoj zůstatku</string>
+    <string name="accounts_detail_change">Změna za období</string>
+    <string name="accounts_detail_chart_error">Graf se nepodařilo načíst.</string>
+    <string name="accounts_range_1m">1M</string>
+    <string name="accounts_range_3m">3M</string>
+    <string name="accounts_range_6m">6M</string>
+    <string name="accounts_range_1y">1R</string>
+    <string name="accounts_range_1m_description">Poslední měsíc</string>
+    <string name="accounts_range_3m_description">Poslední 3 měsíce</string>
+    <string name="accounts_range_6m_description">Posledních 6 měsíců</string>
+    <string name="accounts_range_1y_description">Poslední rok</string>
+
+    <!-- Detail: info -->
+    <string name="accounts_detail_info">Podrobnosti</string>
+    <string name="accounts_detail_type">Typ</string>
+    <string name="accounts_detail_direction">Směr</string>
+    <string name="accounts_direction_debit_long">Dlužím já</string>
+    <string name="accounts_direction_credit_long">Dluží mi někdo</string>
+    <string name="accounts_detail_net_worth_included">Započítává se</string>
+    <string name="accounts_detail_net_worth_excluded">Nezapočítává se</string>
+    <string name="accounts_detail_status">Stav</string>
+    <string name="accounts_detail_last_activity">Poslední pohyb</string>
+
+    <!-- Detail: transactions -->
+    <string name="accounts_detail_new_transaction">Nová transakce</string>
+    <string name="accounts_detail_empty_transactions_message">Na tomto účtu zatím nejsou žádné transakce.</string>
+    <string name="accounts_detail_load_more_failed">Další transakce se nepodařilo načíst.</string>
+
+    <!-- Editor: titles and type -->
+    <string name="accounts_editor_title_new_asset">Nový účet aktiv</string>
+    <string name="accounts_editor_title_new_expense">Nový výdajový účet</string>
+    <string name="accounts_editor_title_new_revenue">Nový příjmový účet</string>
+    <string name="accounts_editor_title_new_liability">Nový závazek</string>
+    <string name="accounts_editor_title_edit">Upravit účet</string>
+    <string name="accounts_editor_type">Typ účtu</string>
+    <string name="accounts_editor_type_locked">Typ účtu nelze po založení změnit.</string>
+    <string name="accounts_editor_type_hint_asset">Bankovní a spořicí účty, karty a hotovost: peníze, které máte.</string>
+    <string name="accounts_editor_type_hint_expense">Obchodníci a další příjemci vašich plateb.</string>
+    <string name="accounts_editor_type_hint_revenue">Zaměstnavatel a další plátci, od kterých dostáváte peníze.</string>
+    <string name="accounts_editor_type_hint_liability">Půjčky, dluhy a hypotéky, ať dlužíte vy, nebo někdo vám.</string>
+    <string name="accounts_editor_name_placeholder_asset">Např. Běžný účet</string>
+    <string name="accounts_editor_name_placeholder_expense">Např. Albert</string>
+    <string name="accounts_editor_name_placeholder_revenue">Např. Zaměstnavatel</string>
+    <string name="accounts_editor_name_placeholder_liability">Např. Hypotéka</string>
+
+    <!-- Editor: sections -->
+    <string name="accounts_editor_section_account">Účet</string>
+    <string name="accounts_editor_section_balance">Zůstatek</string>
+    <string name="accounts_editor_section_liability">Závazek</string>
+    <string name="accounts_editor_section_liability_amount">Výše závazku</string>
+    <string name="accounts_editor_section_bank">Bankovní údaje</string>
+    <string name="accounts_editor_section_other">Další nastavení</string>
+
+    <!-- Editor: asset role -->
+    <string name="accounts_editor_role">Druh účtu</string>
+    <string name="accounts_role_default">Běžný účet</string>
+    <string name="accounts_role_shared">Sdílený účet</string>
+    <string name="accounts_role_saving">Spořicí účet</string>
+    <string name="accounts_role_credit_card">Kreditní karta</string>
+    <string name="accounts_role_cash_wallet">Hotovostní peněženka</string>
+    <string name="accounts_role_default_description">Účet pro každodenní platby</string>
+    <string name="accounts_role_shared_description">Účet, který sdílíte s někým dalším</string>
+    <string name="accounts_role_saving_description">Peníze, které si odkládáte stranou</string>
+    <string name="accounts_role_credit_card_description">Karta, kterou každý měsíc splácíte</string>
+    <string name="accounts_role_cash_wallet_description">Hotovost v peněžence</string>
+    <string name="accounts_editor_monthly_payment_date">Datum měsíční splátky</string>
+    <string name="accounts_editor_monthly_payment_date_hint">Kdy kartu každý měsíc splácíte.</string>
+
+    <!-- Editor: currency -->
+    <string name="accounts_editor_currency_default">%1$s (hlavní měna)</string>
+    <string name="accounts_editor_currency_primary">Hlavní měna</string>
+    <string name="accounts_editor_currency_changed">Změna měny nepřepočítá existující transakce účtu.</string>
+    <string name="accounts_editor_currencies_error">Seznam měn se nepodařilo načíst.</string>
+
+    <!-- Editor: balances -->
+    <string name="accounts_editor_opening_balance">Počáteční zůstatek</string>
+    <string name="accounts_editor_opening_balance_hint">Volitelné. Zůstatek ke dni níže, může být i záporný.</string>
+    <string name="accounts_editor_opening_balance_removed">Uložením se smaže transakce počátečního zůstatku a změní se zůstatek účtu.</string>
+    <string name="accounts_editor_opening_balance_date">Ke dni</string>
+    <string name="accounts_editor_liability_amount">Počáteční výše</string>
+    <string name="accounts_editor_liability_amount_hint">Volitelné. Kladná částka, kdo komu dluží, určuje směr.</string>
+    <string name="accounts_editor_liability_date">Datum počátku</string>
+    <string name="accounts_editor_virtual_balance">Virtuální zůstatek</string>
+    <string name="accounts_editor_virtual_balance_hint">Volitelné, větší než nula (např. úvěrový rámec karty).</string>
+
+    <!-- Editor: liability -->
+    <string name="accounts_editor_liability_type">Druh závazku</string>
+    <string name="accounts_editor_direction_credit">Dluží mi</string>
+    <string name="accounts_editor_direction_debit_hint">Peníze dlužíte vy, například bance.</string>
+    <string name="accounts_editor_direction_credit_hint">Peníze dluží někdo vám.</string>
+    <string name="accounts_editor_interest">Úrok</string>
+    <string name="accounts_editor_interest_period">Úročení</string>
+
+    <!-- Editor: bank details -->
+    <string name="accounts_editor_account_number_placeholder">Např. 123456789/0800</string>
+    <string name="accounts_editor_iban_placeholder">CZ65 0800 0000 1920 0014 5399</string>
+    <string name="accounts_editor_bic">BIC (SWIFT)</string>
+    <string name="accounts_editor_bic_placeholder">Např. GIBACZPX</string>
+
+    <!-- Editor: other -->
+    <string name="accounts_editor_net_worth">Započítat do čistého jmění</string>
+    <string name="accounts_editor_net_worth_hint">Zůstatek účtu se počítá do celkového majetku.</string>
+    <string name="accounts_editor_active_hint">Neaktivní účty se v seznamu účtů skrývají.</string>
+
+    <!-- Editor: save, discard -->
+    <string name="accounts_editor_fix_errors">Zkontrolujte zvýrazněná pole.</string>
+    <string name="accounts_editor_discard_title">Zahodit změny?</string>
+    <string name="accounts_editor_discard_text">Provedené úpravy nebudou uloženy.</string>
+    <string name="accounts_editor_discard_confirm">Zahodit</string>
+    <string name="accounts_editor_keep_editing">Pokračovat v úpravách</string>
+
+    <!-- Editor: delete -->
+    <string name="accounts_editor_delete">Smazat účet</string>
+    <string name="accounts_editor_delete_title">Smazat účet „%1$s“?</string>
+    <string name="accounts_editor_delete_text">Smaže se účet i VŠECHNY jeho transakce (včetně převodů) a opakované transakce, které ho používají. Tuto akci nelze vrátit.</string>
+    <plurals name="accounts_editor_delete_count">
+        <item quantity="one">Na účtu je %d transakce.</item>
+        <item quantity="few">Na účtu jsou %d transakce.</item>
+        <item quantity="many">Na účtu je %d transakce.</item>
+        <item quantity="other">Na účtu je %d transakcí.</item>
+    </plurals>
+    <string name="accounts_editor_delete_transfers">Převody z tohoto účtu a na něj zmizí i z druhých účtů, takže se změní i jejich zůstatky.</string>
+    <string name="accounts_editor_delete_piggy">Přijdou o něj i pokladničky: %1$s. Pokladnička navázaná jen na tento účet zmizí.</string>
+    <string name="accounts_editor_delete_hint">Pokud účet jen nepoužíváte, stačí vypnout přepínač Aktivní.</string>
+
+    <!-- Editor: field errors -->
+    <string name="accounts_error_name_required">Zadejte název účtu.</string>
+    <string name="accounts_error_too_long">Text je příliš dlouhý.</string>
+    <string name="accounts_error_payment_date_required">Vyberte datum splátky.</string>
+    <string name="accounts_error_amount_invalid">Zadejte platnou částku, např. 1 250,50.</string>
+    <string name="accounts_error_amount_positive">Zadejte kladnou částku.</string>
+    <string name="accounts_error_virtual_positive">Virtuální zůstatek musí být větší než nula.</string>
+    <string name="accounts_error_liability_type_required">Vyberte druh závazku.</string>
+    <string name="accounts_error_direction_required">Vyberte, kdo komu dluží.</string>
+    <string name="accounts_error_interest_invalid">Zadejte úrok v procentech, např. 4,5.</string>
+    <string name="accounts_error_interest_range" formatted="false">Úrok musí být mezi 0 a 100&#160;%.</string>
+    <string name="accounts_error_iban_chars">IBAN smí obsahovat jen písmena bez diakritiky a číslice.</string>
+    <string name="accounts_error_iban_invalid">Tohle není platný IBAN, zkontrolujte ho prosím.</string>
+    <string name="accounts_error_bic_invalid">BIC má 8 nebo 11 znaků, např. GIBACZPX.</string>
+</resources>

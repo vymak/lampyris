@@ -1,0 +1,302 @@
+package cz.vymak.lampyris.ui.editor
+
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.ai.AiException
+import cz.vymak.lampyris.domain.ai.ReceiptItem
+import cz.vymak.lampyris.domain.ai.ReceiptScan
+import cz.vymak.lampyris.domain.model.AccountSuggestion
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.TransactionType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertSame
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.io.IOException
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.LocalTime
+
+class ReceiptLogicTest {
+
+    private val czk = Currency(id = "1", code = "CZK", symbol = "Kč", decimals = 2)
+    private val checking = AccountField(text = "Běžný účet", id = "1", type = API_TYPE_ASSET, currency = czk)
+    private val formDate = LocalDate.of(2026, 12, 10)
+    private val formTime = LocalTime.of(14, 35)
+
+    private fun scan(
+        merchant: String? = "Albert",
+        date: LocalDate? = LocalDate.of(2026, 12, 8),
+        total: String? = "486.50",
+        currency: String? = "CZK",
+        description: String? = "Nákup potravin",
+        category: String? = "Potraviny",
+        notes: String? = "Rohlík 10× 3,90 Kč\nMléko 2× 24,90 Kč",
+        warnings: List<String> = emptyList(),
+    ) = ReceiptScan(
+        merchant = merchant,
+        date = date,
+        total = total?.let(::BigDecimal),
+        currencyCode = currency,
+        items = listOf(ReceiptItem("Rohlík", BigDecimal.TEN, BigDecimal("39.00"))),
+        description = description,
+        categoryName = category,
+        notes = notes,
+        warnings = warnings,
+    )
+
+    private fun form(
+        type: TransactionType = TransactionType.WITHDRAWAL,
+        splits: List<SplitForm> = listOf(SplitForm(key = 1)),
+    ) = EditorForm(type = type, asset = checking, date = formDate, time = formTime, splits = splits)
+
+    private val albertAccount = AccountField(text = "Albert", id = "20", type = API_TYPE_EXPENSE)
+
+    // ---- withReceipt ----
+
+    @Test
+    fun `fills the only split and the date but keeps the time of day`() {
+        val result = form().withReceipt(scan(), albertAccount, amountDecimals = 2)
+
+        val split = result.splits.single()
+        assertEquals("486,50", split.amount)
+        assertEquals("Nákup potravin", split.description)
+        assertEquals(albertAccount, split.counterparty)
+        assertEquals("Potraviny", split.category)
+        assertEquals("Rohlík 10× 3,90 Kč\nMléko 2× 24,90 Kč", split.notes)
+        assertEquals(LocalDate.of(2026, 12, 8), result.date)
+        assertEquals(formTime, result.time)
+        assertEquals(checking, result.asset)
+        assertEquals(TransactionType.WITHDRAWAL, result.type)
+    }
+
+    @Test
+    fun `a whole total is written without decimals and a negative one as its size`() {
+        assertEquals("250", form().withReceipt(scan(total = "250.00"), null, 2).splits.single().amount)
+        assertEquals("99,90", form().withReceipt(scan(total = "-99.90"), null, 2).splits.single().amount)
+    }
+
+    @Test
+    fun `missing values of the receipt keep what the form has`() {
+        val filled = form(
+            splits = listOf(
+                SplitForm(
+                    key = 1,
+                    amount = "100",
+                    description = "Moje",
+                    counterparty = AccountField(text = "Lidl"),
+                    category = "Jídlo",
+                    notes = "Poznámka",
+                ),
+            ),
+        )
+        val empty = scan(
+            merchant = null,
+            date = null,
+            total = null,
+            description = null,
+            category = " ",
+            notes = null,
+        )
+
+        val result = filled.withReceipt(empty, counterparty = null, amountDecimals = 2)
+
+        assertEquals(filled, result)
+    }
+
+    @Test
+    fun `zero total keeps the typed amount`() {
+        val typed = form(splits = listOf(SplitForm(key = 1, amount = "12")))
+        assertEquals("12", typed.withReceipt(scan(total = "0"), null, 2).splits.single().amount)
+    }
+
+    @Test
+    fun `merchant is the description when the scan has none`() {
+        val result = form().withReceipt(scan(description = "  "), null, 2)
+        assertEquals("Albert", result.splits.single().description)
+    }
+
+    @Test
+    fun `notes are appended after the existing ones and not repeated`() {
+        val withNotes = form(splits = listOf(SplitForm(key = 1, notes = "Platba kartou")))
+
+        val once = withNotes.withReceipt(scan(notes = "Chléb 1× 45,90 Kč"), null, 2)
+        assertEquals("Platba kartou\n\nChléb 1× 45,90 Kč", once.splits.single().notes)
+
+        val twice = once.withReceipt(scan(notes = "Chléb 1× 45,90 Kč"), null, 2)
+        assertEquals("Platba kartou\n\nChléb 1× 45,90 Kč", twice.splits.single().notes)
+    }
+
+    @Test
+    fun `a split transaction gets the receipt in its first split only`() {
+        val split = form(
+            splits = listOf(
+                SplitForm(key = 1, amount = "300", description = "Jídlo"),
+                SplitForm(key = 2, amount = "150", description = "Drogerie", category = "Domácnost"),
+            ),
+        )
+
+        val result = split.withReceipt(scan(), albertAccount, 2)
+
+        assertEquals("486,50", result.splits[0].amount)
+        assertEquals("Nákup potravin", result.splits[0].description)
+        assertEquals(albertAccount, result.splits[0].counterparty)
+        assertEquals(split.splits[1], result.splits[1])
+    }
+
+    @Test
+    fun `a transfer has no counterparty to fill`() {
+        val transfer = form(type = TransactionType.TRANSFER)
+        val result = transfer.withReceipt(scan(), albertAccount, 2)
+        assertEquals(AccountField(), result.splits.single().counterparty)
+        assertEquals("486,50", result.splits.single().amount)
+    }
+
+    @Test
+    fun `a deposit gets the merchant as its source`() {
+        val shop = AccountField(text = "Albert", id = "30", type = API_TYPE_REVENUE)
+        val result = form(type = TransactionType.DEPOSIT).withReceipt(scan(), shop, 2)
+        assertEquals(shop, result.splits.single().counterparty)
+    }
+
+    @Test
+    fun `an account of the wrong type is used by name only`() {
+        // The type was switched to a deposit while an expense account was looked up.
+        val result = form(type = TransactionType.DEPOSIT).withReceipt(scan(), albertAccount, 2)
+        assertEquals(AccountField(text = "Albert"), result.splits.single().counterparty)
+    }
+
+    @Test
+    fun `undo restores the form from before the scan`() {
+        // The ViewModel keeps the form it called withReceipt on; withReceipt never changes it.
+        val before = form(splits = listOf(SplitForm(key = 1, amount = "10", notes = "a")))
+        val snapshot = before.copy()
+
+        val after = before.withReceipt(scan(), albertAccount, 2)
+
+        assertNotEquals(before, after)
+        assertEquals(snapshot, before)
+        assertEquals(before.splits.single().key, after.splits.single().key)
+    }
+
+    @Test
+    fun `filled fields cover what withReceipt can change`() {
+        val fields = receiptFilledFields(7).map { it.field }.toSet()
+        assertEquals(
+            setOf(
+                EditorField.DATE,
+                EditorField.AMOUNT,
+                EditorField.DESCRIPTION,
+                EditorField.COUNTERPARTY,
+                EditorField.CATEGORY,
+                EditorField.NOTES,
+            ),
+            fields,
+        )
+        assertTrue(receiptFilledFields(7).filter { it.field != EditorField.DATE }.all { it.splitKey == 7L })
+    }
+
+    // ---- Counterparty ----
+
+    private fun suggestion(id: String, name: String) =
+        AccountSuggestion(id = id, name = name, nameWithBalance = null, type = API_TYPE_EXPENSE, currency = null)
+
+    @Test
+    fun `merchant matches an existing account ignoring case`() {
+        val field = receiptCounterparty("ALBERT", listOf(suggestion("5", "Albert Hypermarket"), suggestion("6", "Albert")))
+        assertEquals(AccountField(text = "Albert", id = "6", type = API_TYPE_EXPENSE), field)
+    }
+
+    @Test
+    fun `an exact name wins over a case-insensitive one`() {
+        val field = receiptCounterparty("albert", listOf(suggestion("6", "Albert"), suggestion("7", "albert")))
+        assertEquals("7", field?.id)
+    }
+
+    @Test
+    fun `without a match the merchant is free text`() {
+        assertEquals(AccountField(text = "Pekárna U Nás"), receiptCounterparty(" Pekárna U Nás ", listOf(suggestion("5", "Pekárna"))))
+        assertNull(receiptCounterparty("  ", listOf(suggestion("5", "Albert"))))
+        assertNull(receiptCounterparty(null, emptyList()))
+    }
+
+    @Test
+    fun `counterparty type follows the transaction type`() {
+        assertEquals(API_TYPE_EXPENSE, receiptCounterpartyType(TransactionType.WITHDRAWAL))
+        assertEquals(API_TYPE_REVENUE, receiptCounterpartyType(TransactionType.DEPOSIT))
+        assertNull(receiptCounterpartyType(TransactionType.TRANSFER))
+    }
+
+    // ---- Notes, currency, result ----
+
+    @Test
+    fun `appendNotes handles blanks`() {
+        assertEquals("", appendNotes("", null))
+        assertEquals("x", appendNotes("x", "   "))
+        assertEquals("položky", appendNotes("  ", " položky "))
+        assertEquals("a\n\nb", appendNotes("a\n", "b"))
+    }
+
+    @Test
+    fun `currency mismatch only for a different known code`() {
+        assertEquals("EUR", receiptCurrencyMismatch("eur", "CZK"))
+        assertNull(receiptCurrencyMismatch("CZK", "czk"))
+        assertNull(receiptCurrencyMismatch(null, "CZK"))
+        assertNull(receiptCurrencyMismatch("EUR", null))
+        assertNull(receiptCurrencyMismatch("Kč", "CZK"))
+    }
+
+    @Test
+    fun `result keeps distinct warnings and the foreign currency`() {
+        val result = receiptResultOf(
+            scan(currency = "EUR", warnings = listOf(" Součet nesedí. ", "Součet nesedí.", "")),
+            accountCurrency = "CZK",
+        )
+        assertEquals(listOf("Součet nesedí."), result.warnings)
+        assertEquals("EUR", result.receiptCurrency)
+        assertEquals("CZK", result.accountCurrency)
+        assertTrue(result.canUndo)
+        assertNull(receiptResultOf(scan(), "CZK").receiptCurrency)
+    }
+
+    // ---- Error messages ----
+
+    @Test
+    fun `each AI error has its Czech message`() {
+        assertEquals(R.string.editor_receipt_error_invalid_key, receiptErrorMessage(AiException.InvalidKey()).res)
+        assertEquals(R.string.editor_receipt_error_not_configured, receiptErrorMessage(AiException.NotConfigured()).res)
+        assertEquals(R.string.editor_receipt_error_permission, receiptErrorMessage(AiException.PermissionDenied("x")).res)
+        assertEquals(R.string.editor_receipt_error_quota, receiptErrorMessage(AiException.QuotaExceeded(null)).res)
+        assertEquals(R.string.editor_receipt_error_model, receiptErrorMessage(AiException.ModelNotFound("m")).res)
+        assertEquals(R.string.editor_receipt_error_blocked, receiptErrorMessage(AiException.Blocked("SPII")).res)
+        // The repository's Czech reason is shown as it is; a blank one falls back to the generic text.
+        val truncated = receiptErrorMessage(AiException.Unreadable("Odpověď modelu byla zkrácená."))
+        assertEquals(R.string.editor_receipt_error_unreadable_detail, truncated.res)
+        assertEquals(listOf<Any>("Odpověď modelu byla zkrácená."), truncated.args)
+        assertEquals(R.string.editor_receipt_error_unreadable, receiptErrorMessage(AiException.Unreadable(" ")).res)
+        assertEquals(R.string.editor_receipt_error_network, receiptErrorMessage(AiException.Network(IOException())).res)
+        val server = receiptErrorMessage(AiException.Server(503, "overloaded"))
+        assertEquals(R.string.editor_receipt_error_server, server.res)
+        assertEquals(listOf<Any>(503), server.args)
+        assertTrue(server.long)
+        // No "HTTP 0" for an answer that was not a Gemini response, and local storage is not blamed on Google.
+        assertEquals(R.string.editor_receipt_error_server_unknown, receiptErrorMessage(AiException.Server(0, "x")).res)
+        assertEquals(R.string.editor_receipt_error_storage, receiptErrorMessage(AiException.Storage(IOException())).res)
+    }
+
+    @Test
+    fun `a photo that cannot be read and other errors`() {
+        assertEquals(R.string.editor_receipt_error_photo, receiptErrorMessage(IOException("decode")).res)
+        assertEquals(R.string.editor_receipt_error_photo, receiptErrorMessage(SecurityException("grant")).res)
+        assertEquals(R.string.editor_receipt_error_generic, receiptErrorMessage(IllegalStateException()).res)
+    }
+
+    @Test
+    fun `withReceipt keeps the same form instance values when nothing applies`() {
+        val base = form(type = TransactionType.TRANSFER)
+        val nothing = scan(merchant = null, date = null, total = null, description = null, category = null, notes = null)
+        assertEquals(base, base.withReceipt(nothing, null, 2))
+        assertSame(base.asset, base.withReceipt(nothing, null, 2).asset)
+    }
+}

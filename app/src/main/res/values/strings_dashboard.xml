@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Dashboard (prefix dashboard_). Shared words (Účty, Příjmy, Výdaje, Vše, Ostatní, ...) come from strings_common.xml. -->
+<resources>
+    <string name="dashboard_title">Přehled</string>
+    <string name="dashboard_add_transaction">Přidat transakci</string>
+    <string name="dashboard_value_missing" translatable="false">–</string>
+
+    <!-- Hero -->
+    <string name="dashboard_trend_period">za 30 dní</string>
+
+    <!-- KPI tiles -->
+    <string name="dashboard_kpi_unpaid_bills">Nezaplacené platby</string>
+
+    <!-- Accounts -->
+    <string name="dashboard_accounts_empty">Žádné aktivní účty</string>
+
+    <!-- Income and expenses -->
+    <string name="dashboard_cash_flow_title">Příjmy a výdaje</string>
+    <string name="dashboard_cash_flow_net">Bilance tohoto měsíce</string>
+    <string name="dashboard_cash_flow_empty">Za posledních 6 měsíců nejsou žádné příjmy ani výdaje.</string>
+
+    <!-- Categories -->
+    <string name="dashboard_categories_title">Výdaje podle kategorií</string>
+    <string name="dashboard_categories_empty">Tento měsíc zatím žádné výdaje</string>
+    <string name="dashboard_categories_open">Zobrazit „%1$s“</string>
+    <string name="dashboard_categories_other_currencies">Jen v %1$s; další měny vynechány</string>
+
+    <!-- Top merchants -->
+    <string name="dashboard_top_merchants_title">Top obchodníci</string>
+    <string name="dashboard_top_merchants_empty">Tento měsíc zatím žádné výdaje u obchodníků</string>
+    <plurals name="dashboard_top_merchants_more">
+        <item quantity="one">a %d další obchodník</item>
+        <item quantity="few">a %d další obchodníci</item>
+        <item quantity="many">a %d dalšího obchodníka</item>
+        <item quantity="other">a %d dalších obchodníků</item>
+    </plurals>
+
+    <!-- Budgets -->
+    <string name="dashboard_budget_spent_of">Utraceno %1$s z %2$s</string>
+    <string name="dashboard_budget_left">Zbývá %1$s</string>
+    <string name="dashboard_budget_overspent">Překročeno o %1$s</string>
+    <string name="dashboard_budgets_empty">Na tento měsíc nemáte nastavené limity rozpočtů.</string>
+    <string name="dashboard_budgets_none">Zatím nemáte žádné aktivní rozpočty.</string>
+    <string name="dashboard_budget_edit_limit">Upravit limit rozpočtu %1$s</string>
+    <string name="dashboard_budgets_without_limit">Bez limitu</string>
+    <string name="dashboard_budget_set_limit">Nastavit limit</string>
+    <string name="dashboard_budget_set_limit_description">Nastavit limit rozpočtu %1$s</string>
+    <string name="dashboard_budget_unlimited_spent">Utraceno %1$s</string>
+    <string name="dashboard_budget_unlimited_nothing">Tento měsíc bez výdajů</string>
+    <string name="dashboard_budget_limit_changed">Limit rozpočtu byl změněn</string>
+    <plurals name="dashboard_budgets_more_unlimited">
+        <item quantity="one">a %d další rozpočet bez limitu</item>
+        <item quantity="few">a %d další rozpočty bez limitu</item>
+        <item quantity="many">a %d dalšího rozpočtu bez limitu</item>
+        <item quantity="other">a %d dalších rozpočtů bez limitu</item>
+    </plurals>
+
+    <!-- Upcoming payments -->
+    <string name="dashboard_upcoming_title">Nadcházející platby</string>
+    <string name="dashboard_upcoming_empty">V příštích 30 dnech vás nečeká žádná platba.</string>
+    <plurals name="dashboard_upcoming_more">
+        <item quantity="one">a %d další platba</item>
+        <item quantity="few">a %d další platby</item>
+        <item quantity="many">a %d další platby</item>
+        <item quantity="other">a %d dalších plateb</item>
+    </plurals>
+
+    <!-- Recent transactions -->
+    <string name="dashboard_recent_title">Poslední transakce</string>
+    <string name="dashboard_recent_empty">Zatím tu nejsou žádné transakce.</string>
+</resources>

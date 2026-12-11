@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window theme behind Compose: dark-first Lampyris, deep petrol window background, transparent system bars
+         (edge-to-edge is set up by MainActivity.enableEdgeToEdge(); LampyrisTheme switches the bar icons). -->
+    <style name="Theme.Lampyris" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/lampyris_deep_base</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+    </style>
+
+    <!-- Splash screen (androidx core-splashscreen: Android 12+ system splash, compat splash on 8-11): the crystal
+         firefly on Deep Base. The icon background colour equals the splash background, so the icon circle is
+         invisible and the artwork's glow blends into the background. MainActivity calls installSplashScreen()
+         before super.onCreate(), which switches to postSplashScreenTheme. -->
+    <style name="Theme.Lampyris.Starting" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/lampyris_deep_base</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_splash_lampyris</item>
+        <item name="windowSplashScreenIconBackgroundColor">@color/lampyris_deep_base</item>
+        <item name="postSplashScreenTheme">@style/Theme.Lampyris</item>
+    </style>
+</resources>

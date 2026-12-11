@@ -1,0 +1,278 @@
+package cz.vymak.lampyris.data.repository
+
+import cz.vymak.lampyris.data.api.FireflyJson
+import cz.vymak.lampyris.data.api.dto.PiggyBankUpdateRequest
+import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.PiggyBank
+import cz.vymak.lampyris.domain.model.PiggyBankAccount
+import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionType
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.time.OffsetDateTime
+import java.time.ZoneOffset
+
+class WriteRequestsTest {
+
+    private val date = OffsetDateTime.of(2026, 12, 10, 14, 35, 0, 0, ZoneOffset.ofHours(1))
+
+    private fun json(request: TransactionWriteRequest): JsonObject =
+        FireflyJson.encodeToJsonElement(TransactionWriteRequest.serializer(), request).jsonObject
+
+    private fun JsonObject.split(index: Int): JsonObject = getValue("transactions").jsonArray[index].jsonObject
+
+    private fun JsonObject.str(key: String): String? = (get(key) as? JsonPrimitive)?.content
+
+    @Test
+    fun `create withdrawal body`() {
+        val draft = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            splits = listOf(
+                SplitDraft(
+                    date = date,
+                    amount = BigDecimal("1E+3"),
+                    description = "Nákup",
+                    sourceId = "1",
+                    sourceName = "Ignored because the id wins",
+                    destinationName = "Pekárna U Rohu",
+                    categoryName = "Potraviny",
+                    budgetId = "3",
+                    tags = listOf(" nákup ", "", "nákup"),
+                    notes = "Řádek 1\nŘádek 2",
+                    currencyCode = "CZK",
+                    subscriptionId = "8",
+                ),
+            ),
+        )
+        val body = json(WriteRequests.createTransaction(draft))
+        assertEquals("false", body.str("error_if_duplicate_hash"))
+        assertEquals("true", body.str("apply_rules"))
+        assertEquals("true", body.str("fire_webhooks"))
+        assertFalse(body.containsKey("group_title"))
+        val split = body.split(0)
+        assertEquals("withdrawal", split.str("type"))
+        assertEquals("2026-12-10T14:35:00+01:00", split.str("date"))
+        assertEquals("1000", split.str("amount"))
+        assertTrue((split["amount"] as JsonPrimitive).isString)
+        assertEquals("1", split.str("source_id"))
+        assertFalse(split.containsKey("source_name"))
+        assertEquals("Pekárna U Rohu", split.str("destination_name"))
+        assertFalse(split.containsKey("destination_id"))
+        assertEquals("Potraviny", split.str("category_name"))
+        assertEquals("3", split.str("budget_id"))
+        assertEquals("8", split.str("bill_id"))
+        assertEquals(listOf("nákup"), split.getValue("tags").jsonArray.map { it.jsonPrimitive.content })
+        assertEquals("Řádek 1\nŘádek 2", split.str("notes"))
+        // Never sent: reconciled, currency fields, journal id on create, subscription_id.
+        for (key in listOf("reconciled", "currency_code", "currency_id", "transaction_journal_id", "subscription_id")) {
+            assertFalse(split.containsKey(key), key)
+        }
+    }
+
+    @Test
+    fun `budget and bill only for withdrawals and empty optional values omitted on create`() {
+        val draft = TransactionDraft(
+            type = TransactionType.DEPOSIT,
+            splits = listOf(
+                SplitDraft(date = date, amount = BigDecimal("25000.00"), description = "Výplata",
+                    sourceName = "Zaměstnavatel", destinationId = "1", budgetId = "3", subscriptionId = "8"),
+            ),
+        )
+        val split = json(WriteRequests.createTransaction(draft)).split(0)
+        assertEquals("deposit", split.str("type"))
+        assertEquals("25000.00", split.str("amount"))
+        for (key in listOf("budget_id", "bill_id", "category_name", "notes", "tags", "foreign_amount")) {
+            assertFalse(split.containsKey(key), key)
+        }
+    }
+
+    @Test
+    fun `group title is required for split transactions`() {
+        val splits = listOf(
+            SplitDraft(date = date, amount = BigDecimal("300"), description = "Jídlo", sourceId = "1", destinationName = "Obchod"),
+            SplitDraft(date = date, amount = BigDecimal("150.5"), description = "Drogerie", sourceId = "1", destinationName = "Obchod"),
+        )
+        val blank = json(WriteRequests.createTransaction(TransactionDraft(TransactionType.WITHDRAWAL, "  ", splits)))
+        assertEquals("Jídlo", blank.str("group_title"))
+        val titled = json(WriteRequests.createTransaction(TransactionDraft(TransactionType.WITHDRAWAL, "Velký nákup", splits)))
+        assertEquals("Velký nákup", titled.str("group_title"))
+        assertEquals(2, titled.getValue("transactions").jsonArray.size)
+        // The form position is sent as order, so the server lists the splits as typed (else all are 0).
+        assertEquals(listOf("0", "1"), listOf(titled.split(0).str("order"), titled.split(1).str("order")))
+
+        // The first non-blank description, not just the first split's ("" would become null and fail on the server).
+        val firstBlank = listOf(splits[0].copy(description = " "), splits[1])
+        val fallback = json(WriteRequests.updateTransaction(TransactionDraft(TransactionType.WITHDRAWAL, null, firstBlank)))
+        assertEquals("Drogerie", fallback.str("group_title"))
+        val allBlank = firstBlank.map { it.copy(description = "") }
+        val error = assertThrows(FireflyException.Validation::class.java) {
+            WriteRequests.createTransaction(TransactionDraft(TransactionType.WITHDRAWAL, " ", allBlank))
+        }
+        assertTrue(error.fieldErrors.containsKey("group_title"))
+    }
+
+    @Test
+    fun `update clears empty values and keeps journal ids`() {
+        val draft = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            groupTitle = "Nákup",
+            splits = listOf(
+                SplitDraft(journalId = "902", date = date, amount = BigDecimal("320"), description = "Jídlo", sourceId = "1", destinationId = "10"),
+                SplitDraft(journalId = null, date = date, amount = BigDecimal("80"), description = "Nová položka", sourceId = "1", destinationId = "10", budgetId = "3"),
+            ),
+        )
+        val body = json(WriteRequests.updateTransaction(draft))
+        assertFalse(body.containsKey("error_if_duplicate_hash"))
+        assertEquals("Nákup", body.str("group_title"))
+        val first = body.split(0)
+        assertEquals("902", first.str("transaction_journal_id"))
+        assertEquals("", first.str("category_name"))
+        assertEquals("", first.str("budget_id"))
+        assertEquals("", first.str("notes"))
+        assertEquals("", first.str("bill_id"))
+        assertEquals(JsonArray(emptyList()), first["tags"])
+        assertFalse(first.containsKey("reconciled"))
+        // No foreign amount on update: exactly "0" (the only value that clears a stored one), no currency.
+        assertEquals("0", first.str("foreign_amount"))
+        assertTrue((first["foreign_amount"] as JsonPrimitive).isString)
+        assertFalse(first.containsKey("foreign_currency_code"))
+        val second = body.split(1)
+        assertFalse(second.containsKey("transaction_journal_id"))
+        assertEquals("3", second.str("budget_id"))
+        assertEquals("0", first.str("order"))
+        assertEquals("1", second.str("order"))
+    }
+
+    @Test
+    fun `update of a transfer clears bill and budget`() {
+        val draft = TransactionDraft(
+            type = TransactionType.TRANSFER,
+            splits = listOf(SplitDraft(journalId = "5", date = date, amount = BigDecimal("5000"), description = "Převod", sourceId = "1", destinationId = "2", budgetId = "3")),
+        )
+        val split = json(WriteRequests.updateTransaction(draft)).split(0)
+        assertEquals("transfer", split.str("type"))
+        assertEquals("", split.str("budget_id"))
+        assertEquals("", split.str("bill_id"))
+    }
+
+    @Test
+    fun `changing a withdrawal into a deposit drops its stale budget`() {
+        // The server only touches the budget when budget_id is present; "" (null) makes it sync no budget.
+        val draft = TransactionDraft(
+            type = TransactionType.DEPOSIT,
+            splits = listOf(SplitDraft(journalId = "7", date = date, amount = BigDecimal("100"), description = "Vratka",
+                sourceName = "Obchod", destinationId = "1", budgetId = "3", subscriptionId = "8")),
+        )
+        val split = json(WriteRequests.updateTransaction(draft)).split(0)
+        assertEquals("deposit", split.str("type"))
+        assertEquals("", split.str("budget_id"))
+        assertEquals("", split.str("bill_id"))
+    }
+
+    @Test
+    fun `update keeps a foreign amount the editor still has`() {
+        val draft = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            splits = listOf(SplitDraft(journalId = "9", date = date, amount = BigDecimal("25.00"), description = "Káva",
+                sourceId = "1", destinationName = "Kavárna", foreignAmount = BigDecimal("1.00"), foreignCurrencyCode = "EUR")),
+        )
+        val split = json(WriteRequests.updateTransaction(draft)).split(0)
+        assertEquals("1.00", split.str("foreign_amount"))
+        assertEquals("EUR", split.str("foreign_currency_code"))
+    }
+
+    @Test
+    fun `foreign amount only together with its currency`() {
+        val draft = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            splits = listOf(SplitDraft(date = date, amount = BigDecimal("25.00"), description = "Káva", sourceId = "1",
+                destinationName = "Kavárna", foreignAmount = BigDecimal("1.00"), foreignCurrencyCode = "EUR")),
+        )
+        val split = json(WriteRequests.createTransaction(draft)).split(0)
+        assertEquals("1.00", split.str("foreign_amount"))
+        assertEquals("EUR", split.str("foreign_currency_code"))
+
+        val withoutCurrency = draft.copy(splits = listOf(draft.splits[0].copy(foreignCurrencyCode = null)))
+        assertFalse(json(WriteRequests.createTransaction(withoutCurrency)).split(0).containsKey("foreign_amount"))
+    }
+
+    @Test
+    fun `invalid drafts are rejected locally`() {
+        val zero = TransactionDraft(TransactionType.WITHDRAWAL, splits = listOf(SplitDraft(date = date, amount = BigDecimal.ZERO, description = "x")))
+        val error = assertThrows(FireflyException.Validation::class.java) { WriteRequests.createTransaction(zero) }
+        assertTrue(error.fieldErrors.containsKey("transactions.0.amount"))
+
+        val noSplits = TransactionDraft(TransactionType.WITHDRAWAL, splits = emptyList())
+        assertThrows(FireflyException.Validation::class.java) { WriteRequests.createTransaction(noSplits) }
+
+        val credit = TransactionDraft(TransactionType.LIABILITY_CREDIT, splits = listOf(SplitDraft(date = date, amount = BigDecimal.ONE, description = "x")))
+        assertThrows(FireflyException.Validation::class.java) { WriteRequests.createTransaction(credit) }
+        val reconciliation = credit.copy(type = TransactionType.RECONCILIATION)
+        assertThrows(FireflyException.Validation::class.java) { WriteRequests.createTransaction(reconciliation) }
+        // On update a system type is simply not sent, so the server keeps the stored one.
+        assertFalse(json(WriteRequests.updateTransaction(credit)).split(0).containsKey("type"))
+        assertFalse(json(WriteRequests.updateTransaction(reconciliation)).split(0).containsKey("type"))
+        assertEquals("transfer", WriteRequests.writeType(TransactionType.TRANSFER))
+    }
+
+    // ---- Piggy banks ----
+
+    private val piggyBank = PiggyBank(
+        id = "1",
+        name = "Dovolená",
+        currency = Currency("31", "CZK", "Kč", 2, "Czech koruna"),
+        targetAmount = BigDecimal("20000.00"),
+        currentAmount = BigDecimal("7000.00"),
+        leftToSave = BigDecimal("13000.00"),
+        percentage = 35.0,
+        startDate = null,
+        targetDate = null,
+        accounts = listOf(
+            PiggyBankAccount("1", "Běžný účet", BigDecimal("2000.00")),
+            PiggyBankAccount("2", "Spořicí účet", BigDecimal("5000.00")),
+        ),
+        groupTitle = null,
+        notes = null,
+        active = true,
+        order = 1,
+    )
+
+    @Test
+    fun `piggy bank change sends the new absolute amount and every account`() {
+        val body = WriteRequests.piggyBankAmount(piggyBank, "2", BigDecimal("500"))
+        val json = FireflyJson.encodeToString(PiggyBankUpdateRequest.serializer(), body)
+        assertEquals("""{"accounts":[{"account_id":"1"},{"account_id":"2","current_amount":"5500.00"}]}""", json)
+
+        val removal = WriteRequests.piggyBankAmount(piggyBank, "1", BigDecimal("-2000"))
+        assertEquals("0.00", removal.accounts[0].currentAmount)
+    }
+
+    @Test
+    fun `piggy bank change is validated locally`() {
+        val tooMuchOut = assertThrows(FireflyException.Validation::class.java) {
+            WriteRequests.piggyBankAmount(piggyBank, "1", BigDecimal("-2000.01"))
+        }
+        assertTrue(tooMuchOut.fieldErrors.containsKey("accounts.0.current_amount"))
+        assertThrows(FireflyException.Validation::class.java) {
+            WriteRequests.piggyBankAmount(piggyBank, "2", BigDecimal("13000.01"))
+        }
+        assertThrows(FireflyException.Validation::class.java) {
+            WriteRequests.piggyBankAmount(piggyBank, "99", BigDecimal("1"))
+        }
+        // Exactly reaching the target is fine.
+        assertEquals("18000.00", WriteRequests.piggyBankAmount(piggyBank, "2", BigDecimal("13000")).accounts[1].currentAmount)
+    }
+}

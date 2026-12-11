@@ -1,0 +1,534 @@
+package cz.vymak.lampyris.ui.editor
+
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.model.AccountSuggestion
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionSplit
+import cz.vymak.lampyris.domain.model.TransactionType
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+
+class EditorLogicTest {
+
+    private val czk = Currency(id = "1", code = "CZK", symbol = "Kč", decimals = 2)
+    private val eur = Currency(id = "2", code = "EUR", symbol = "€", decimals = 2)
+    private val date = LocalDate.of(2026, 12, 10)
+    private val stored = OffsetDateTime.of(2026, 12, 10, 14, 35, 0, 0, ZoneOffset.ofHours(1))
+
+    private val checking = AccountField(text = "Běžný účet", id = "1", type = API_TYPE_ASSET, currency = czk)
+    private val savings = AccountField(text = "Spořicí účet", id = "2", type = API_TYPE_ASSET, currency = czk)
+    private val euroAccount = AccountField(text = "Eurový účet", id = "3", type = API_TYPE_ASSET, currency = eur)
+
+    private fun split(
+        journalId: String,
+        type: TransactionType,
+        amount: String,
+        description: String,
+        sourceId: String?,
+        sourceName: String?,
+        sourceType: String?,
+        destinationId: String?,
+        destinationName: String?,
+        destinationType: String?,
+        foreignAmount: String? = null,
+        foreignCurrency: Currency? = null,
+        budgetId: String? = null,
+        subscriptionId: String? = null,
+    ) = TransactionSplit(
+        journalId = journalId,
+        type = type,
+        date = stored,
+        amount = BigDecimal(amount),
+        currency = czk,
+        foreignAmount = foreignAmount?.let(::BigDecimal),
+        foreignCurrency = foreignCurrency,
+        description = description,
+        sourceId = sourceId,
+        sourceName = sourceName,
+        sourceType = sourceType,
+        destinationId = destinationId,
+        destinationName = destinationName,
+        destinationType = destinationType,
+        categoryId = "7",
+        categoryName = "Potraviny",
+        budgetId = budgetId,
+        budgetName = budgetId?.let { "Rozpočet $it" },
+        subscriptionId = subscriptionId,
+        subscriptionName = subscriptionId?.let { "Předplatné $it" },
+        tags = listOf("týden"),
+        notes = "Poznámka",
+        reconciled = false,
+        hasAttachments = false,
+        order = 0,
+    )
+
+    private fun withdrawalGroup() = TransactionGroup(
+        id = "641",
+        title = "Nákup Albert",
+        splits = listOf(
+            split(
+                "11", TransactionType.WITHDRAWAL, "300.000000000000", "Jídlo",
+                "1", "Běžný účet", API_TYPE_ASSET, "20", "Albert", API_TYPE_EXPENSE,
+                budgetId = "3", subscriptionId = "9",
+            ),
+            split(
+                "12", TransactionType.WITHDRAWAL, "150.500000000000", "Drogerie",
+                "1", "Běžný účet", API_TYPE_ASSET, "99", "(cash)", API_TYPE_CASH,
+            ),
+        ),
+    )
+
+    private fun keys(): () -> Long {
+        var key = 0L
+        return { ++key }
+    }
+
+    private fun form(
+        type: TransactionType = TransactionType.WITHDRAWAL,
+        asset: AccountField = checking,
+        destination: AccountField = AccountField(),
+        splits: List<SplitForm> = listOf(SplitForm(key = 1, amount = "450", description = "Nákup")),
+        groupTitle: String = "",
+    ) = EditorForm(
+        type = type,
+        groupTitle = groupTitle,
+        asset = asset,
+        destination = destination,
+        date = date,
+        time = LocalTime.of(14, 35),
+        splits = splits,
+    )
+
+    // ---- Building the form ----
+
+    @Test
+    fun initialTypeAcceptsNamesAndApiValues() {
+        assertEquals(TransactionType.WITHDRAWAL, initialTypeOf(null))
+        assertEquals(TransactionType.DEPOSIT, initialTypeOf("DEPOSIT"))
+        assertEquals(TransactionType.TRANSFER, initialTypeOf("transfer"))
+        assertEquals(TransactionType.WITHDRAWAL, initialTypeOf("OPENING_BALANCE"))
+        assertEquals(TransactionType.WITHDRAWAL, initialTypeOf("nonsense"))
+    }
+
+    @Test
+    fun editKeepsJournalIdsAndMapsAccounts() {
+        val keys = keys()
+        val form = withdrawalGroup().toEditorForm(keepJournalIds = true, date = date, time = LocalTime.of(14, 35), nextKey = keys)
+        assertEquals(TransactionType.WITHDRAWAL, form.type)
+        assertEquals("Nákup Albert", form.groupTitle)
+        assertEquals("1", form.asset.id)
+        assertEquals(czk, form.asset.currency)
+        assertEquals(listOf("11", "12"), form.splits.map { it.journalId })
+        assertEquals("300", form.splits[0].amount)
+        assertEquals("150,50", form.splits[1].amount)
+        assertEquals("20", form.splits[0].counterparty.id)
+        assertEquals("Albert", form.splits[0].counterparty.text)
+        // The cash account is shown as an empty counterparty.
+        assertTrue(form.splits[1].counterparty.isBlank)
+        assertEquals("3", form.splits[0].budgetId)
+        assertEquals("9", form.splits[0].subscriptionId)
+        assertEquals(listOf("týden"), form.splits[0].tags)
+        assertEquals("Poznámka", form.splits[0].notes)
+        assertEquals(listOf(1L, 2L), form.splits.map { it.key })
+    }
+
+    @Test
+    fun duplicateDropsJournalIds() {
+        val form = withdrawalGroup().toEditorForm(keepJournalIds = false, date = date, time = null, nextKey = keys())
+        assertTrue(form.splits.all { it.journalId == null })
+        assertNull(form.time)
+    }
+
+    @Test
+    fun transferInTwoCurrenciesUsesForeignCurrencyForDestination() {
+        val group = TransactionGroup(
+            id = "1",
+            title = null,
+            splits = listOf(
+                split(
+                    "5", TransactionType.TRANSFER, "2500", "Spoření",
+                    "1", "Běžný účet", API_TYPE_ASSET, "3", "Eurový účet", API_TYPE_ASSET,
+                    foreignAmount = "100.000000000000", foreignCurrency = eur,
+                ),
+            ),
+        )
+        val form = group.toEditorForm(keepJournalIds = true, date = date, time = null, nextKey = keys())
+        assertEquals(eur, form.destination.currency)
+        assertEquals("100", form.splits[0].foreignAmount)
+        assertEquals("EUR", form.splits[0].foreignCurrencyCode)
+        assertTrue(form.foreignRequired)
+        assertTrue(form.splits[0].counterparty.isBlank)
+    }
+
+    @Test
+    fun storedTimeAtMidnightMeansNoTime() {
+        assertNull(OffsetDateTime.of(2026, 12, 10, 0, 0, 0, 0, ZoneOffset.UTC).toFormTime())
+        assertEquals(LocalTime.of(14, 35), stored.toFormTime())
+        assertEquals(date, stored.toFormDate())
+    }
+
+    // ---- Type change ----
+
+    @Test
+    fun typeChangeClearsIncompatibleFields() {
+        val start = form(
+            splits = listOf(
+                SplitForm(
+                    key = 1,
+                    amount = "450",
+                    description = "Nákup",
+                    counterparty = AccountField(text = "Albert", id = "20", type = API_TYPE_EXPENSE),
+                    budgetId = "3",
+                    budgetName = "Jídlo",
+                    subscriptionId = "9",
+                    foreignAmount = "18",
+                    foreignCurrencyCode = "EUR",
+                ),
+            ),
+        )
+        val deposit = start.withType(TransactionType.DEPOSIT)
+        val split = deposit.splits.single()
+        assertEquals(TransactionType.DEPOSIT, deposit.type)
+        assertEquals(checking, deposit.asset)
+        assertEquals("Albert", split.counterparty.text)
+        assertNull(split.counterparty.id)
+        assertNull(split.budgetId)
+        assertNull(split.subscriptionId)
+        assertEquals("18", split.foreignAmount)
+        assertEquals("450", split.amount)
+
+        val transfer = start.withType(TransactionType.TRANSFER)
+        assertTrue(transfer.splits.single().counterparty.isBlank)
+        assertEquals("", transfer.splits.single().foreignAmount)
+        assertTrue(transfer.destination.isBlank)
+    }
+
+    // ---- Validation ----
+
+    @Test
+    fun validFormHasNoErrors() {
+        assertTrue(form().validate(czk).isEmpty())
+    }
+
+    @Test
+    fun missingValuesAreNotEagerButMalformedAreEager() {
+        val errors = form(
+            asset = AccountField(),
+            splits = listOf(SplitForm(key = 1), SplitForm(key = 2, amount = "12.3.4", description = "x")),
+        ).validate(czk)
+        val missingAmount = errors.getValue(FieldKey(EditorField.AMOUNT, 1))
+        assertEquals(R.string.editor_error_amount_required, missingAmount.res)
+        assertFalse(missingAmount.eager)
+        assertFalse(errors.getValue(FieldKey(EditorField.DESCRIPTION, 1)).eager)
+        assertFalse(errors.getValue(FieldKey(EditorField.ASSET)).eager)
+        val malformed = errors.getValue(FieldKey(EditorField.AMOUNT, 2))
+        assertEquals(R.string.editor_error_amount_invalid, malformed.res)
+        assertTrue(malformed.eager)
+        assertEquals(R.string.editor_error_group_title_required, errors.getValue(FieldKey(EditorField.GROUP_TITLE)).res)
+    }
+
+    @Test
+    fun zeroAmountIsRejected() {
+        val errors = form(splits = listOf(SplitForm(key = 1, amount = "0", description = "x"))).validate(czk)
+        assertEquals(R.string.editor_error_amount_positive, errors.getValue(FieldKey(EditorField.AMOUNT, 1)).res)
+    }
+
+    @Test
+    fun transferNeedsTwoDifferentAccounts() {
+        val missing = form(type = TransactionType.TRANSFER).validate(czk)
+        assertEquals(R.string.editor_error_account_required, missing.getValue(FieldKey(EditorField.DESTINATION)).res)
+        val same = form(type = TransactionType.TRANSFER, destination = checking).validate(czk)
+        val error = same.getValue(FieldKey(EditorField.DESTINATION))
+        assertEquals(R.string.editor_error_same_account, error.res)
+        assertTrue(error.eager)
+        assertTrue(form(type = TransactionType.TRANSFER, destination = savings).validate(czk).isEmpty())
+    }
+
+    @Test
+    fun transferInTwoCurrenciesNeedsForeignAmount() {
+        val transfer = form(type = TransactionType.TRANSFER, destination = euroAccount)
+        assertEquals(
+            R.string.editor_error_foreign_amount_required,
+            transfer.validate(czk).getValue(FieldKey(EditorField.FOREIGN_AMOUNT, 1)).res,
+        )
+        val complete = transfer.copy(splits = listOf(transfer.splits.single().copy(foreignAmount = "18,40")))
+        assertTrue(complete.validate(czk).isEmpty())
+    }
+
+    @Test
+    fun foreignAmountOfWithdrawalNeedsCurrencyCode() {
+        val withdrawal = form(splits = listOf(SplitForm(key = 1, amount = "450", description = "x", foreignAmount = "18")))
+        assertEquals(
+            R.string.editor_error_currency_required,
+            withdrawal.validate(czk).getValue(FieldKey(EditorField.FOREIGN_CURRENCY, 1)).res,
+        )
+    }
+
+    // ---- Draft ----
+
+    @Test
+    fun withdrawalDraftUsesIdsForPickedAndNamesForTypedAccounts() {
+        val draft = form(
+            splits = listOf(
+                SplitForm(
+                    key = 1,
+                    journalId = "11",
+                    amount = "1 249,90",
+                    description = " Nákup ",
+                    counterparty = AccountField(text = "Albert", id = "20", type = API_TYPE_EXPENSE),
+                    category = " Potraviny ",
+                    budgetId = "3",
+                    tags = listOf("týden"),
+                    tagInput = "rodina, Týden",
+                    notes = "  ",
+                    subscriptionId = "9",
+                ),
+                SplitForm(key = 2, amount = "50", description = "Taška", counterparty = AccountField(text = "Nový obchod")),
+            ),
+            groupTitle = " Albert ",
+        ).toDraft(stored, czk)
+        assertEquals(TransactionType.WITHDRAWAL, draft.type)
+        assertEquals("Albert", draft.groupTitle)
+        assertTrue(draft.applyRules)
+        assertTrue(draft.fireWebhooks)
+        val first = draft.splits[0]
+        assertEquals("11", first.journalId)
+        assertEquals(0, BigDecimal("1249.90").compareTo(first.amount))
+        assertEquals("Nákup", first.description)
+        assertEquals("1", first.sourceId)
+        assertEquals("20", first.destinationId)
+        assertEquals("Potraviny", first.categoryName)
+        assertEquals("3", first.budgetId)
+        assertEquals(listOf("týden", "rodina"), first.tags)
+        assertNull(first.notes)
+        assertEquals("9", first.subscriptionId)
+        assertEquals(stored, first.date)
+        val second = draft.splits[1]
+        assertNull(second.journalId)
+        assertNull(second.destinationId)
+        assertEquals("Nový obchod", second.destinationName)
+        assertEquals("1", second.sourceId)
+    }
+
+    @Test
+    fun singleSplitDraftHasNoGroupTitle() {
+        assertNull(form(groupTitle = "Ignorováno").toDraft(stored, czk).groupTitle)
+    }
+
+    @Test
+    fun depositDraftPutsOwnAccountOnDestination() {
+        val draft = form(
+            type = TransactionType.DEPOSIT,
+            splits = listOf(
+                SplitForm(key = 1, amount = "25000", description = "Výplata", counterparty = AccountField(text = "Zaměstnavatel"), budgetId = "3"),
+            ),
+        ).toDraft(stored, czk)
+        val split = draft.splits.single()
+        assertEquals("1", split.destinationId)
+        assertNull(split.sourceId)
+        assertEquals("Zaměstnavatel", split.sourceName)
+        assertNull(split.budgetId)
+    }
+
+    @Test
+    fun transferDraftSendsDestinationCurrencyAsForeign() {
+        val draft = form(
+            type = TransactionType.TRANSFER,
+            destination = euroAccount,
+            splits = listOf(SplitForm(key = 1, amount = "2500", description = "Spoření", foreignAmount = "100", foreignCurrencyCode = "USD")),
+        ).toDraft(stored, czk)
+        val split = draft.splits.single()
+        assertEquals("1", split.sourceId)
+        assertEquals("3", split.destinationId)
+        assertEquals(0, BigDecimal("100").compareTo(split.foreignAmount))
+        assertEquals("EUR", split.foreignCurrencyCode)
+    }
+
+    private fun withdrawalWithForeign(amount: String, currency: Currency) = TransactionGroup(
+        id = "1",
+        title = null,
+        splits = listOf(
+            split(
+                "5", TransactionType.WITHDRAWAL, "450", "Nákup",
+                "1", "Běžný účet", API_TYPE_ASSET, "20", "Obchod", API_TYPE_EXPENSE,
+                foreignAmount = amount, foreignCurrency = currency,
+            ),
+        ),
+    )
+
+    @Test
+    fun foreignAmountWithThreeDecimalsRoundTrips() {
+        val kwd = Currency(id = "9", code = "KWD", symbol = "KD", decimals = 3)
+        for (stored in listOf("12.345000000000", "12.300000000000")) {
+            val form = withdrawalWithForeign(stored, kwd)
+                .toEditorForm(keepJournalIds = true, date = date, time = null, nextKey = keys())
+            assertTrue(form.validate(czk).isEmpty(), "valid: $stored")
+            val split = form.toDraft(this.stored, czk).splits.single()
+            assertEquals(0, BigDecimal(stored).compareTo(split.foreignAmount), "round trip of $stored: ${split.foreignAmount}")
+            assertEquals("KWD", split.foreignCurrencyCode)
+        }
+    }
+
+    @Test
+    fun foreignAmountWithEightDecimalsValidatesAndRoundTrips() {
+        val btc = Currency(id = "10", code = "BTC", symbol = "₿", decimals = 8)
+        val form = withdrawalWithForeign("0.001234560000", btc)
+            .toEditorForm(keepJournalIds = true, date = date, time = null, nextKey = keys())
+        assertTrue(form.validate(czk).isEmpty())
+        val split = form.toDraft(stored, czk).splits.single()
+        assertEquals(0, BigDecimal("0.00123456").compareTo(split.foreignAmount))
+        assertEquals("BTC", split.foreignCurrencyCode)
+    }
+
+    @Test
+    fun foreignDecimalsApplyOnlyWhileTheStoredCodeIsKept() {
+        val kwd = Currency(id = "9", code = "KWD", symbol = "KD", decimals = 3)
+        val form = withdrawalWithForeign("12.345", kwd)
+            .toEditorForm(keepJournalIds = true, date = date, time = null, nextKey = keys())
+        val split = form.splits.single()
+        assertEquals(kwd, form.foreignCurrencyOf(split))
+        assertNull(form.foreignCurrencyOf(split.copy(foreignCurrencyCode = "USD")))
+        assertEquals(kwd, form.foreignCurrencyOf(split.copy(foreignCurrencyCode = "kwd")))
+    }
+
+    @Test
+    fun typedNamesBecomeExistingOnesThatDifferOnlyInCase() {
+        val known = listOf(
+            SuggestionItem(id = "20", name = "Rohlik.cz", accountType = API_TYPE_EXPENSE),
+            SuggestionItem(id = "21", name = "rohlik.cz", accountType = API_TYPE_REVENUE),
+        )
+        val typed = form(
+            splits = listOf(
+                SplitForm(
+                    key = 1, amount = "450", description = "Nákup",
+                    counterparty = AccountField(text = "rohlik.cz"),
+                    category = "jídlo", tags = listOf("týden", "Nový"),
+                ),
+            ),
+        )
+        val split = typed.withExistingNames(known, listOf("Jídlo", "jídla"), listOf("Týden")).splits.single()
+        assertEquals("20", split.counterparty.id)
+        assertEquals("Rohlik.cz", split.counterparty.text)
+        assertEquals("Jídlo", split.category)
+        assertEquals(listOf("Týden", "Nový"), split.tags)
+
+        // An exact match wins, a picked account stays, unknown values are kept as typed.
+        val exact = typed.withExistingNames(known, listOf("jídlo", "Jídlo"), emptyList()).splits.single()
+        assertEquals("jídlo", exact.category)
+        val picked = typed.copy(splits = listOf(typed.splits.single().copy(counterparty = AccountField(text = "rohlik.cz", id = "99"))))
+        assertEquals("99", picked.withExistingNames(known, emptyList(), emptyList()).splits.single().counterparty.id)
+        val deposit = typed.copy(type = TransactionType.DEPOSIT).withExistingNames(known, emptyList(), emptyList())
+        assertEquals("21", deposit.splits.single().counterparty.id)
+        val unknown = typed.withExistingNames(emptyList(), emptyList(), emptyList()).splits.single()
+        assertNull(unknown.counterparty.id)
+        assertEquals("rohlik.cz", unknown.counterparty.text)
+    }
+
+    @Test
+    fun foreignCodeWithoutAmountIsNotSent() {
+        val draft = form(
+            splits = listOf(SplitForm(key = 1, amount = "10", description = "x", foreignCurrencyCode = "eur")),
+        ).toDraft(stored, czk)
+        assertNull(draft.splits.single().foreignAmount)
+        assertNull(draft.splits.single().foreignCurrencyCode)
+        val withAmount = form(
+            splits = listOf(SplitForm(key = 1, amount = "10", description = "x", foreignAmount = "0,40", foreignCurrencyCode = "eur")),
+        ).toDraft(stored, czk)
+        assertEquals("EUR", withAmount.splits.single().foreignCurrencyCode)
+    }
+
+    @Test
+    fun unchangedDateKeepsStoredValue() {
+        val unchanged = form().dateTime(stored, date, LocalTime.of(14, 35))
+        assertEquals(stored, unchanged)
+        val zone = ZoneId.of("Europe/Prague")
+        val changed = form().copy(time = null).dateTime(stored, date, LocalTime.of(14, 35), zone)
+        assertEquals(OffsetDateTime.of(2026, 12, 10, 0, 0, 0, 0, ZoneOffset.ofHours(1)), changed)
+        val fresh = form().dateTime(null, null, null, zone)
+        assertEquals(OffsetDateTime.of(2026, 12, 10, 14, 35, 0, 0, ZoneOffset.ofHours(1)), fresh)
+    }
+
+    // ---- Server errors ----
+
+    @Test
+    fun serverErrorsMapToFields() {
+        val f = form(splits = listOf(SplitForm(key = 5, amount = "1", description = "a"), SplitForm(key = 6, amount = "2", description = "b")))
+        val mapped = f.mapServerErrors(
+            mapOf(
+                "transactions.0.amount" to listOf("Částka musí být kladná."),
+                "transactions.1.destination_name" to listOf("", "Neplatný účet."),
+                "transactions.0.source_id" to listOf("Zdroj chybí."),
+                "group_title" to listOf("Název je povinný."),
+                "transactions.0.type" to listOf("Typy se liší."),
+                "transactions.9.amount" to listOf("Neexistující položka."),
+            ),
+        )
+        assertEquals("Částka musí být kladná.", mapped.fields[FieldKey(EditorField.AMOUNT, 5)])
+        assertEquals("Neplatný účet.", mapped.fields[FieldKey(EditorField.COUNTERPARTY, 6)])
+        assertEquals("Zdroj chybí.", mapped.fields[FieldKey(EditorField.ASSET)])
+        assertEquals("Název je povinný.", mapped.fields[FieldKey(EditorField.GROUP_TITLE)])
+        assertEquals(setOf("transactions.0.type", "transactions.9.amount"), mapped.unmapped.keys)
+    }
+
+    @Test
+    fun depositAndTransferErrorsMapToTheirAccounts() {
+        val deposit = form(type = TransactionType.DEPOSIT).mapServerErrors(
+            mapOf("transactions.0.source_name" to listOf("a"), "transactions.0.destination_id" to listOf("b")),
+        )
+        assertEquals("a", deposit.fields[FieldKey(EditorField.COUNTERPARTY, 1)])
+        assertEquals("b", deposit.fields[FieldKey(EditorField.ASSET)])
+        val transfer = form(type = TransactionType.TRANSFER, destination = euroAccount).mapServerErrors(
+            mapOf("transactions.0.destination_id" to listOf("c"), "transactions.0.foreign_currency_code" to listOf("d")),
+        )
+        assertEquals("c", transfer.fields[FieldKey(EditorField.DESTINATION)])
+        assertEquals("d", transfer.fields[FieldKey(EditorField.FOREIGN_AMOUNT, 1)])
+    }
+
+    // ---- Helpers ----
+
+    @Test
+    fun balanceLabelIsTakenFromNameWithBalance() {
+        val suggestion = AccountSuggestion("1", "Běžný účet", "Běžný účet (1 234,00 Kč)", API_TYPE_ASSET, czk)
+        assertEquals("1 234,00 Kč", suggestion.balanceLabel())
+        assertNull(suggestion.copy(nameWithBalance = "Běžný účet").balanceLabel())
+        assertNull(suggestion.copy(nameWithBalance = null).balanceLabel())
+    }
+
+    @Test
+    fun transferDestinationsFollowSourceKind() {
+        assertEquals(listOf(API_TYPE_ASSET), transferDestinationTypes(API_TYPE_ASSET))
+        assertEquals(API_LIABILITY_TYPES, transferDestinationTypes("Loan"))
+        assertEquals(API_OWN_ACCOUNT_TYPES, transferDestinationTypes(null))
+        assertFalse(isTransferCompatible(checking, checking))
+        assertFalse(isTransferCompatible(checking, AccountField(text = "Hypotéka", id = "8", type = "Mortgage")))
+        assertTrue(isTransferCompatible(checking, savings))
+        assertTrue(isTransferCompatible(checking, AccountField()))
+    }
+
+    @Test
+    fun tagsAreMergedWithoutDuplicates() {
+        assertEquals(listOf("a", "b"), mergeTags(listOf("a"), parseTagInput(" b, A ,, ")))
+    }
+
+    @Test
+    fun totalIgnoresUnparsableAmounts() {
+        val f = form(
+            splits = listOf(
+                SplitForm(key = 1, amount = "300"),
+                SplitForm(key = 2, amount = "150,50"),
+                SplitForm(key = 3, amount = "x"),
+            ),
+        )
+        assertEquals(0, BigDecimal("450.50").compareTo(f.total(czk)))
+    }
+}

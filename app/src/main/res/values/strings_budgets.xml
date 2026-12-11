@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Budgets (prefix budgets_). Shared words (Rozpočty, Utraceno, Zbývá, Celkem, ...) come from strings_common.xml. -->
+<resources>
+    <!-- Budgets overview -->
+    <string name="budgets_budgeted">Rozpočtováno</string>
+    <string name="budgets_section_limited">S limitem</string>
+    <string name="budgets_section_unlimited">Bez limitu</string>
+    <string name="budgets_chart_title">Výdaje podle rozpočtů</string>
+    <string name="budgets_spent_of_limit">%1$s z %2$s</string>
+    <string name="budgets_show_inactive">Zobrazit neaktivní (%1$d)</string>
+    <string name="budgets_hide_inactive">Skrýt neaktivní</string>
+    <string name="budgets_empty_title">Zatím žádné rozpočty</string>
+    <string name="budgets_empty_message">Založte první rozpočet tlačítkem „Nový rozpočet“ a nastavte mu limit. Tady pak uvidíte, kolik z něj ještě zbývá.</string>
+    <string name="budgets_no_active">Žádný rozpočet není aktivní.</string>
+    <string name="budgets_no_limits_note">Žádný rozpočet nemá v tomto období limit.</string>
+    <string name="budgets_unlimited_note">Dalších %1$s v rozpočtech bez limitu</string>
+    <string name="budgets_other_currencies">Další měny: %1$s</string>
+    <string name="budgets_ring_spent">Vyčerpáno %1$d %%</string>
+    <string name="budgets_ring_overspent">Překročeno, vyčerpáno %1$d %%</string>
+
+    <!-- Days left in the current period -->
+    <plurals name="budgets_days_left_per_day">
+        <item quantity="one">Zbývá %1$d den, tj. %2$s na den</item>
+        <item quantity="few">Zbývají %1$d dny, tj. %2$s na den</item>
+        <item quantity="many">Zbývá %1$d dne, tj. %2$s na den</item>
+        <item quantity="other">Zbývá %1$d dní, tj. %2$s na den</item>
+    </plurals>
+    <plurals name="budgets_days_left_exhausted">
+        <item quantity="one">Limit je vyčerpaný a do konce období zbývá %1$d den</item>
+        <item quantity="few">Limit je vyčerpaný a do konce období zbývají %1$d dny</item>
+        <item quantity="many">Limit je vyčerpaný a do konce období zbývá %1$d dne</item>
+        <item quantity="other">Limit je vyčerpaný a do konce období zbývá %1$d dní</item>
+    </plurals>
+
+    <!-- Budget detail -->
+    <string name="budgets_detail_limit">Limit</string>
+    <string name="budgets_detail_of_limit">z %1$s</string>
+    <string name="budgets_detail_daily_average">Průměr za den</string>
+    <string name="budgets_detail_projection">Projekce na celé období</string>
+    <string name="budgets_projection_over">o %1$s nad limitem</string>
+    <string name="budgets_projection_within">v rámci limitu</string>
+    <string name="budgets_detail_no_limit">V tomto období nemá rozpočet nastavený limit.</string>
+    <string name="budgets_detail_chart_title">Průběh čerpání</string>
+    <string name="budgets_detail_chart_error">Graf se nepodařilo načíst.</string>
+    <string name="budgets_detail_chart_too_many">Na graf je v tomto období příliš mnoho transakcí. Zkuste kratší období.</string>
+    <string name="budgets_load_more_error">Další transakce se nepodařilo načíst.</string>
+
+    <!-- Management: list and detail actions -->
+    <string name="budgets_add">Nový rozpočet</string>
+    <string name="budgets_set_limit">Nastavit limit</string>
+    <string name="budgets_change_amount">Změnit částku</string>
+    <string name="budgets_edit_limit_description">Upravit limit rozpočtu %1$s</string>
+    <string name="budgets_set_limit_description">Nastavit limit rozpočtu %1$s</string>
+    <string name="budgets_edit_budget">Upravit rozpočet</string>
+    <string name="budgets_limit_changed">Limit rozpočtu byl změněn</string>
+    <string name="budgets_detail_inactive_note">Rozpočet je neaktivní. Limit mu nastavíte, až ho v úpravách znovu aktivujete.</string>
+    <string name="budgets_value_missing" translatable="false">–</string>
+
+    <!-- Budget limit sheet (amount of one period) -->
+    <string name="budgets_limit_title">Limit rozpočtu</string>
+    <string name="budgets_limit_subtitle">%1$s · %2$s</string>
+    <string name="budgets_limit_current">Současný limit</string>
+    <string name="budgets_limit_none">Bez limitu</string>
+    <string name="budgets_limit_amount_label">Částka limitu</string>
+    <string name="budgets_limit_amount_hint_remove">Prázdné pole nebo 0 limit zruší.</string>
+    <string name="budgets_limit_amount_required">Zadejte částku limitu.</string>
+    <string name="budgets_limit_like_last_month">Jako minulý měsíc: %1$s</string>
+    <string name="budgets_limit_like_last_period">Jako minulé období: %1$s</string>
+    <string name="budgets_limit_by_spent">Podle utraceného: %1$s</string>
+    <string name="budgets_limit_remove">Zrušit limit</string>
+    <string name="budgets_limit_keep">Ponechat</string>
+    <string name="budgets_limit_remove_title">Zrušit limit?</string>
+    <string name="budgets_limit_remove_text">Limit %1$s rozpočtu „%2$s“ na období %3$s se smaže. Transakce ani limity jiných období se nezmění.</string>
+    <string name="budgets_limit_one_day">Limit musí trvat alespoň dva dny. Vyberte delší období.</string>
+    <string name="budgets_limit_overlap">V tomto období platí i jiný limit (%1$s). Firefly III oba limity sčítá.</string>
+    <string name="budgets_limit_overlap_new">V tomto období už platí jiný limit (%1$s). Nový limit se k němu přičte.</string>
+    <string name="budgets_limit_auto_note">Rozpočet má automatickou částku (%1$s, %2$s %3$s). Změna platí jen pro toto období, další období nastaví server automaticky.</string>
+    <string name="budgets_limit_auto_note_short">Rozpočet má automatickou částku (%1$s). Změna platí jen pro toto období, další období nastaví server automaticky.</string>
+    <string name="budgets_limit_auto_carry">Ovlivní ale i výpočet částky pro příští období.</string>
+
+    <!-- Amount checks (limit sheet and editor) -->
+    <string name="budgets_error_amount_required">Zadejte částku.</string>
+    <string name="budgets_error_amount_invalid">Zadejte platnou částku.</string>
+    <string name="budgets_error_amount_positive">Částka musí být větší než nula.</string>
+    <string name="budgets_error_amount_too_large">Částka je příliš velká.</string>
+    <string name="budgets_error_amount_whole">Zadejte celou částku bez desetinných míst.</string>
+    <plurals name="budgets_error_amount_decimals">
+        <item quantity="one">Částka může mít nejvýše %d desetinné místo.</item>
+        <item quantity="few">Částka může mít nejvýše %d desetinná místa.</item>
+        <item quantity="many">Částka může mít nejvýše %d desetinného místa.</item>
+        <item quantity="other">Částka může mít nejvýše %d desetinných míst.</item>
+    </plurals>
+
+    <!-- Auto-budget types -->
+    <string name="budgets_auto_none">Žádný</string>
+    <string name="budgets_auto_reset">Pevná částka</string>
+    <string name="budgets_auto_rollover">Převádět zůstatek</string>
+    <string name="budgets_auto_adjusted">Upravovat podle utraceného</string>
+    <string name="budgets_auto_none_description">Částky limitů nastavujete ručně pro každé období.</string>
+    <string name="budgets_auto_reset_description">Každé období začne se stejnou částkou.</string>
+    <string name="budgets_auto_rollover_description">K částce se přičte, co v minulém období zbylo. Přečerpání se nepřenáší.</string>
+    <string name="budgets_auto_adjusted_description">K částce se přičte zbytek minulého období a přečerpání se od ní odečte.</string>
+
+    <!-- Budget editor -->
+    <string name="budgets_editor_title_new">Nový rozpočet</string>
+    <string name="budgets_editor_title_edit">Upravit rozpočet</string>
+    <string name="budgets_editor_section_basic">Rozpočet</string>
+    <string name="budgets_editor_name_required">Zadejte název rozpočtu.</string>
+    <string name="budgets_editor_name_too_long">Název může mít nejvýše 100 znaků.</string>
+    <string name="budgets_editor_active_description">Neaktivní rozpočty jsou v přehledu skryté a server jim nevytváří automatické limity.</string>
+    <string name="budgets_editor_notes_description">Poznámka se uloží jako jeden řádek.</string>
+    <string name="budgets_editor_section_auto">Automatický rozpočet</string>
+    <string name="budgets_editor_auto_amount">Částka za období</string>
+    <string name="budgets_editor_auto_currency_primary">%1$s (hlavní měna)</string>
+    <string name="budgets_editor_auto_cron_note">Limity dalších období vytváří server Firefly III při běhu cronu na začátku každého období.</string>
+    <string name="budgets_editor_auto_info_new">Po uložení server hned vytvoří limit pro aktuální období.</string>
+    <string name="budgets_editor_auto_info_enable">Server začne limity vytvářet od příštího období. Částku pro aktuální období nastavíte v detailu rozpočtu tlačítkem „Změnit částku“.</string>
+    <string name="budgets_editor_auto_info_change">Změna platí od příštího období; limit aktuálního období zůstane, jak je.</string>
+    <string name="budgets_editor_auto_info_disable">Automatický rozpočet se vypne. Už vytvořené limity zůstanou.</string>
+    <string name="budgets_editor_delete">Smazat rozpočet</string>
+    <string name="budgets_editor_delete_title">Smazat rozpočet?</string>
+    <string name="budgets_editor_delete_text">Smaže se rozpočet „%1$s“ a všechny jeho limity. Transakce zůstanou, jen bez rozpočtu. Pravidla, která tento rozpočet nastavují, přestanou fungovat. Akci nelze vrátit.</string>
+    <string name="budgets_editor_fix_errors">Opravte prosím zvýrazněná pole.</string>
+    <string name="budgets_editor_discard_title">Zahodit změny?</string>
+    <string name="budgets_editor_discard_text">Provedené úpravy rozpočtu nebudou uloženy.</string>
+    <string name="budgets_editor_discard_confirm">Zahodit</string>
+    <string name="budgets_editor_keep_editing">Pokračovat v úpravách</string>
+</resources>

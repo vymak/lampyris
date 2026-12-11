@@ -1,0 +1,194 @@
+package cz.vymak.lampyris.ui.dashboard
+
+import androidx.compose.runtime.Immutable
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.insights.InsightRow
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.YearMonth
+
+/** Independently loaded parts of the dashboard; each can be retried on its own. */
+enum class DashboardSection {
+    /** summary/basic: net worth (hero) and the KPI tiles. */
+    SUMMARY,
+
+    /** Total asset balance over the last 30 days (hero sparkline and change). */
+    BALANCE_TREND,
+    ACCOUNTS,
+    CASH_FLOW,
+    CATEGORIES,
+
+    /** Expenses per expense account this month (insight/expense/expense through ExtrasRepository). */
+    TOP_MERCHANTS,
+    BUDGETS,
+    UPCOMING,
+    RECENT,
+}
+
+/**
+ * Everything the dashboard shows. Every section has its own [LoadState], so one failing endpoint never blanks the
+ * whole screen. A refresh keeps the shown data; a failed refresh of a section that already has data keeps that data
+ * and reports the error once through [refreshError] (snackbar).
+ */
+@Immutable
+data class DashboardUiState(
+    val today: LocalDate,
+    val hideAmounts: Boolean = false,
+    /** True while a pull-to-refresh is running (not for the silent reload after a write). */
+    val isRefreshing: Boolean = false,
+    val summary: LoadState<SummaryData> = LoadState.Loading,
+    /** Success(null) = no asset account history to show. */
+    val balanceTrend: LoadState<BalanceTrend?> = LoadState.Loading,
+    val accounts: LoadState<List<Account>> = LoadState.Loading,
+    /** Success(null) = the server returned no series. */
+    val cashFlow: LoadState<CashFlowData?> = LoadState.Loading,
+    /** Success(null) = no expenses this month. */
+    val categories: LoadState<CategoryBreakdown?> = LoadState.Loading,
+    /** Success(null) = no expenses at merchants this month. */
+    val topMerchants: LoadState<TopMerchants?> = LoadState.Loading,
+    val budgets: LoadState<DashboardBudgets> = LoadState.Loading,
+    val upcoming: LoadState<List<UpcomingPayment>> = LoadState.Loading,
+    val recent: LoadState<List<TransactionGroup>> = LoadState.Loading,
+    /** Error of a refresh whose section kept its previous data; shown once as a snackbar, then consumed. */
+    val refreshError: Throwable? = null,
+) {
+    val month: YearMonth get() = YearMonth.from(today)
+}
+
+/** Values of summary/basic for the current month, already picked for the primary currency. */
+@Immutable
+data class SummaryData(
+    /** Net worth per currency, the primary currency first; empty when nothing is known. */
+    val netWorth: List<Money>,
+    /** Earned this month (positive), or null when the server sent nothing and no currency is known. */
+    val earned: Money?,
+    /** Spent this month as a positive amount, or null as for [earned]. */
+    val spent: Money?,
+    /** Budgeted minus spent (negative when overspent); null hides the tile (no budget limits). */
+    val leftToSpend: Money?,
+    /** Expected but unpaid subscriptions this month as a positive amount; null (or zero) hides the tile. */
+    val unpaidBills: Money?,
+)
+
+/** Sum of the active asset accounts' end-of-day balances, one value per day (oldest first). */
+@Immutable
+data class BalanceTrend(
+    val values: List<BigDecimal>,
+    val currency: Currency,
+) {
+    val latest: BigDecimal get() = values.lastOrNull() ?: BigDecimal.ZERO
+
+    /** Last minus first value (0 with fewer than two points). */
+    val change: BigDecimal
+        get() = if (values.size < 2) BigDecimal.ZERO else values.last() - values.first()
+}
+
+/** Income and expense per month, oldest month first; amounts positive. */
+@Immutable
+data class CashFlowData(
+    val months: List<YearMonth>,
+    val earned: List<BigDecimal>,
+    val spent: List<BigDecimal>,
+    val currency: Currency,
+) {
+    /** Earned minus spent in the last (current) month. */
+    val currentNet: BigDecimal
+        get() = (earned.lastOrNull() ?: BigDecimal.ZERO) - (spent.lastOrNull() ?: BigDecimal.ZERO)
+}
+
+/** One slice of the category donut. [isOther] = the folded "Ostatní" bucket (no id). */
+@Immutable
+data class CategorySlice(
+    val id: String?,
+    val name: String,
+    val amount: BigDecimal,
+    val isOther: Boolean = false,
+)
+
+/**
+ * Expenses of this month by category in one currency, largest first (the "other" bucket last). Amounts in different
+ * currencies are never added up: [omittedCurrencies] lists the codes of the currencies left out (the screen says so).
+ */
+@Immutable
+data class CategoryBreakdown(
+    val slices: List<CategorySlice>,
+    val total: BigDecimal,
+    val currency: Currency,
+    val omittedCurrencies: List<String> = emptyList(),
+)
+
+/**
+ * "Top obchodníci": the largest expense accounts of this month in one currency (the primary one when anything is in
+ * it). [InsightRow.share] is the part of all merchants' expenses in [currency]; [more] merchants are not shown and
+ * [omittedCurrencies] lists the codes of the currencies left out (never added up).
+ */
+@Immutable
+data class TopMerchants(
+    val rows: List<InsightRow>,
+    val currency: Currency,
+    val more: Int = 0,
+    val omittedCurrencies: List<String> = emptyList(),
+)
+
+/** Spending of one budget against its limit(s) this month, in one currency. */
+@Immutable
+data class BudgetProgress(
+    val budgetId: String,
+    val name: String,
+    /** Positive. */
+    val spent: BigDecimal,
+    /** Positive (or zero). */
+    val limit: BigDecimal,
+    val currency: Currency,
+) {
+    /** spent / limit; infinite when spending against a zero limit. */
+    val ratio: Double
+        get() = when {
+            limit.signum() > 0 -> spent.toDouble() / limit.toDouble()
+            spent.signum() > 0 -> Double.POSITIVE_INFINITY
+            else -> 0.0
+        }
+
+    val overspent: Boolean get() = spent > limit
+
+    /** Limit minus spent; negative when overspent. */
+    val remaining: BigDecimal get() = limit - spent
+}
+
+/**
+ * The "Rozpočty" section: the most consumed budgets with a limit this month ([limited]), a few active budgets without
+ * one ([unlimited], offered "Nastavit limit"; [moreUnlimited] more are not shown) and every loaded budget by id, which
+ * the limit dialog needs.
+ */
+@Immutable
+data class DashboardBudgets(
+    val limited: List<BudgetProgress>,
+    val unlimited: List<UnlimitedBudget> = emptyList(),
+    val moreUnlimited: Int = 0,
+    val byId: Map<String, Budget> = emptyMap(),
+) {
+    val isEmpty: Boolean get() = limited.isEmpty() && unlimited.isEmpty()
+}
+
+/** An active budget without a limit this month and what was spent in it (null = nothing). */
+@Immutable
+data class UnlimitedBudget(
+    val budgetId: String,
+    val name: String,
+    val spent: Money?,
+)
+
+/** One expected, not yet paid payment of a subscription. [amount] is the average of its min and max (positive). */
+@Immutable
+data class UpcomingPayment(
+    val subscriptionId: String,
+    val name: String,
+    val date: LocalDate,
+    val amount: BigDecimal,
+    val currency: Currency,
+)

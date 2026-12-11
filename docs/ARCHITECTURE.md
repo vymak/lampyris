@@ -1,0 +1,353 @@
+# Lampyris: architecture and contracts
+
+Native Android client for a self-hosted **Firefly III** server (tested against v6.7.15, REST API v1).
+This file is the source of truth for everyone writing code in this repository. The verified API details are in
+`docs/API_NOTES.md`.
+
+## Stack (fixed; do not change versions)
+
+- Gradle 9.8.1 (wrapper), AGP 9.4.1 with **built-in Kotlin** (no `org.jetbrains.kotlin.android` plugin),
+  Kotlin 2.4.21, Compose compiler plugin, kotlinx.serialization plugin. JDK: Android Studio JBR
+  (`export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"` in Git Bash).
+- compileSdk/targetSdk 37, minSdk 26, Java 17 bytecode.
+- Jetpack Compose (BOM 2026.09.00: material3 1.4.0, ui 1.12.x), material-icons-extended, Navigation Compose 2.10.2
+  (type-safe routes with `@Serializable`), Lifecycle 2.11 (ViewModel + `collectAsStateWithLifecycle`), DataStore
+  Preferences 1.2.1, Core SplashScreen, Biometric 1.4.0, Fragment 1.9.1 (`MainActivity` is a `FragmentActivity`
+  because `BiometricPrompt` needs one).
+- Networking: Retrofit 3.0.0 + `converter-kotlinx-serialization`, OkHttp 4.12.0 (+ logging-interceptor, debug only,
+  **never log the Authorization header**: use `redactHeader("Authorization")`).
+- Tests: JUnit 5 (Jupiter) on the JVM (`./gradlew :app:testDebugUnitTest`), kotlinx-coroutines-test, OkHttp
+  MockWebServer.
+- No Hilt/KSP/Room. Manual DI through `di/AppContainer.kt` and `LocalAppContainer`.
+- Charts are **our own Compose Canvas code** in `ui/charts` (no chart library).
+
+Not available, do not use: Accompanist, Coil (no images are loaded), Material Components XML themes.
+
+## Package layout (`app/src/main/java/cz/vymak/lampyris`)
+
+```
+LampyrisApp.kt            Application, creates AppContainer
+MainActivity.kt            FragmentActivity: splash, edge-to-edge, LocalAppContainer, AppRoot()
+di/AppContainer.kt         settingsRepository, repository (FireflyRepository), connectionTester (checks URL +
+                           token BEFORE saving: onboarding calls connectionTester.test(), then
+                           settingsRepository.saveCredentials(), which switches the app to SERVER mode)
+domain/                    pure Kotlin: models (domain/model/Models.kt), FireflyRepository, SettingsRepository,
+                           FireflyException. No Android imports except none. Shared contract: do not change
+                           signatures without updating every caller.
+data/api/                  Retrofit FireflyApi, DTOs (data/api/dto), Json config, tolerant serializers,
+                           ApiClientFactory (OkHttp + Retrofit per Credentials), error mapping to FireflyException
+data/repository/           RemoteFireflyRepository (FireflyRepository over the API), mappers DTO -> domain,
+                           RoutingFireflyRepository (SERVER -> remote, DEMO -> demo, NONE -> NotConfigured)
+data/settings/             DataStoreSettingsRepository, TokenCipher (Android Keystore AES/GCM)
+data/demo/                 DemoFireflyRepository: realistic Czech sample data, in memory, writable
+ui/theme/                  LampyrisTheme, colors, typography, shapes, financeColors
+ui/format/                 money / date / period formatting (Czech)
+ui/common/                 LoadState, Period, small helpers
+ui/components/             shared composables (MoneyText, cards, states, list items, pickers, ...)
+ui/charts/                 LineChart, BarChart, DonutChart, Sparkline, progress indicators
+ui/navigation/             Routes.kt (exists), AppNavHost
+ui/AppRoot.kt              theme + onboarding/app-lock gate + shell with bottom bar / navigation rail
+ui/lock/                   biometric app lock
+ui/onboarding/  ui/dashboard/  ui/accounts/  ui/transactions/  ui/editor/  ui/budgets/  ui/categories/
+ui/piggybanks/  ui/subscriptions/  ui/more/  ui/settings/
+ui/tags/  ui/groups/  ui/rules/  ui/recurrences/   (phase 2: management)
+```
+
+## Conventions
+
+- **Language**: UI texts are Czech, in string resources. `res/values` is Czech (the only locale). Each feature owns
+  its own file `res/values/strings_<feature>.xml` and prefixes its names (`dashboard_`, `accounts_`, `tx_`,
+  `editor_`, `budgets_`, `categories_`, `piggy_`, `subs_`, `more_`, `settings_`, `onboarding_`, `lock_`, `about_`,
+  `shell_`). Shared texts live in `strings_common.xml` with prefix `common_`. Counts use `<plurals>` with Czech forms
+  `one`, `few`, `many`, `other` and `pluralStringResource`. Apostrophes must be escaped (`\'`). Code, identifiers and
+  comments are English.
+- **Screens**: each screen is `@Composable fun XScreen(...)` with the exact signature listed below, a
+  `XViewModel` in the same package and a `XUiState`. ViewModels get dependencies through the constructor and are
+  created in the screen with `val container = LocalAppContainer.current` and
+  `viewModel(key = <id if any>) { XViewModel(container.repository, ...) }` (lifecycle-viewmodel-compose
+  `viewModel(initializer = ...)`). Expose `StateFlow`, collect with `collectAsStateWithLifecycle()`.
+- ViewModels reload when `repository.changes` emits, but only while their screen is visible: create
+  `internal val changeGate = ChangeGate(viewModelScope, repository.changes) { load(SILENT) }` (ui/common) and call
+  `ReloadOnChangesWhileVisible(viewModel.changeGate)` in the screen. A change while the screen is hidden (other tab,
+  below an editor or detail, app in background or locked) marks it stale; it reloads once when shown again.
+- Errors: catch `FireflyException` (and `CancellationException` must be rethrown), show them with
+  `ErrorState`/snackbar and the Czech text from `errorMessage(throwable)` (ui/components).
+- Money: `BigDecimal` everywhere; format only through `ui/format` (`formatMoney`). Never use Double for amounts
+  except to feed chart geometry.
+- Dates: `java.time`. Transaction dates from the API are `OffsetDateTime`; periods are `LocalDate` (inclusive).
+- Lists: `LazyColumn` with stable `key`s; pull-to-refresh with Material 3 `PullToRefreshBox`.
+- Each top-level screen (Dashboard, Transactions, Accounts, Budgets, More) has its own `Scaffold` with a
+  `TopAppBar` (and FAB where listed). The shell places them inside its own Scaffold with the bottom bar and passes
+  the consumed insets; screens must not add bottom navigation themselves.
+- Detail screens have a back arrow (`Icons.AutoMirrored.Rounded.ArrowBack`, like the rest of the Rounded icon set) calling
+  `onBack`. While a detail screen deletes by itself, back is blocked (`BackHandler(enabled = deleting)`), as in editors.
+- Previews are welcome but must not need a repository (preview the stateless content composable).
+- Accessibility: content descriptions on icon buttons, touch targets >= 48dp, amounts never colour-only (sign or
+  icon as well).
+
+## Screen contracts (exact signatures; package `cz.vymak.lampyris.ui.<feature>`)
+
+```kotlin
+// ui/onboarding
+@Composable fun OnboardingScreen(onConnected: () -> Unit)
+// ui/dashboard
+@Composable fun DashboardScreen(
+    onOpenAccount: (accountId: String) -> Unit,
+    onOpenTransaction: (transactionId: String) -> Unit,
+    onAddTransaction: () -> Unit,
+    onOpenBudget: (budgetId: String) -> Unit,
+    onOpenCategory: (categoryId: String) -> Unit,
+    onOpenAllAccounts: () -> Unit,
+    onOpenAllTransactions: () -> Unit,
+    onOpenSubscriptions: () -> Unit,
+)
+// ui/accounts
+@Composable fun AccountsScreen(onOpenAccount: (accountId: String) -> Unit)
+@Composable fun AccountDetailScreen(
+    accountId: String,
+    onBack: () -> Unit,
+    onOpenTransaction: (transactionId: String) -> Unit,
+    onAddTransaction: (accountId: String) -> Unit,
+)
+// ui/transactions
+@Composable fun TransactionsScreen(onOpenTransaction: (transactionId: String) -> Unit, onAddTransaction: () -> Unit)
+@Composable fun TransactionDetailScreen(
+    transactionId: String,
+    onBack: () -> Unit,
+    onEdit: (transactionId: String) -> Unit,
+    onDuplicate: (transactionId: String) -> Unit,
+    onOpenAccount: (accountId: String) -> Unit,
+    onDeleted: () -> Unit,
+)
+// ui/editor
+@Composable fun TransactionEditorScreen(
+    transactionId: String?,      // null = new
+    initialType: String?,        // TransactionType name for a new one, e.g. "DEPOSIT"; null = WITHDRAWAL
+    initialAccountId: String?,   // preselected asset account
+    duplicateOf: String?,        // copy this transaction into a new one
+    onClose: () -> Unit,
+    onSaved: (transactionId: String) -> Unit,
+)
+// ui/budgets
+@Composable fun BudgetsScreen(onOpenBudget: (budgetId: String) -> Unit)
+@Composable fun BudgetDetailScreen(budgetId: String, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
+// ui/categories
+@Composable fun CategoriesScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String) -> Unit)
+@Composable fun CategoryDetailScreen(categoryId: String, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
+// ui/piggybanks
+@Composable fun PiggyBanksScreen(onBack: () -> Unit)
+// ui/subscriptions
+@Composable fun SubscriptionsScreen(onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
+// ui/more
+@Composable fun MoreScreen(
+    onOpenCategories: () -> Unit,
+    onOpenTags: () -> Unit,
+    onOpenObjectGroups: () -> Unit,
+    onOpenPiggyBanks: () -> Unit,
+    onOpenSubscriptions: () -> Unit,     // "Pravidelné platby" (Firefly III subscriptions, formerly bills)
+    onOpenRecurrences: () -> Unit,       // "Opakované transakce"
+    onOpenRules: () -> Unit,             // "Pravidla"
+    onOpenSettings: () -> Unit,
+    onOpenAbout: () -> Unit,
+)
+// ui/settings
+@Composable fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit)
+@Composable fun AboutScreen(onBack: () -> Unit)
+```
+
+Routes are in `ui/navigation/Routes.kt`. Top-level: Dashboard, Transactions, Accounts, Budgets, More (bottom bar on
+phones, navigation rail when the window is wide). The shell shows the bottom bar only on top-level destinations.
+
+## Data rules (summary; details in docs/API_NOTES.md)
+
+- Auth: `Authorization: Bearer <Personal Access Token>`, `Accept: application/json` on every request,
+  `Content-Type: application/json` on every non-GET request (also DELETE, else 415). Redirects are not followed:
+  a 3xx or an HTML page becomes `FireflyException.NotFireflyApi` (wrong URL or an SSO proxy such as Authelia in
+  front of /api). Base URL entered by the user is normalized to `<scheme>://<host>[:port][/path]` and the client
+  appends `/api/v1/`.
+- Transaction list pagination counts splits: a page can hold fewer groups, and the splits of one split group can be
+  spread over several (even non-adjacent) pages, each copy holding only some splits. This applies to every paged
+  list (transactions, account, budget, category and search results). ViewModels that append pages **must merge
+  groups by group id and journal id** with `existing.mergePage(page.items)` (`domain/model/TransactionPaging.kt`);
+  keeping the first copy of a group id (`putIfAbsent`, `distinctBy { it.id }`) keeps a partial group with a wrong
+  total. Detail screens always load the full group with `repository.transaction(id)`.
+- JSON: `Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true; explicitNulls = false }`.
+  Amounts are strings; ids are strings but some nested `currency_id` are numbers; PHP serializes empty maps as `[]`
+  (e.g. chart `entries`, `pc_entries`), so map-like fields must accept both `{}` and `[]`.
+- `pc_*` fields are amounts converted to the primary currency; they are often null. Prefer the plain field and the
+  item's own currency.
+- Writes emit on `FireflyRepository.changes`.
+
+## Security
+
+- Token: encrypted at rest with an Android Keystore AES-256/GCM key (alias `lampyris_token`), stored in DataStore as
+  Base64 IV + ciphertext. Never logged, never shown after entry. `android:allowBackup="false"`.
+- Cleartext HTTP is allowed (LAN servers) but the UI warns when the URL is `http://` and the host is not a private
+  address. User CAs are trusted (self-signed home servers), except for `googleapis.com` (Gemini key and receipt
+  photos): system CAs only, HTTPS only (res/xml/network_security_config.xml).
+- Optional app lock: `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (on API < 30 use
+  `BIOMETRIC_WEAK or DEVICE_CREDENTIAL`); asks on cold start and after 60 s in background.
+  While locked the shell is not composed at all (`AppLockGate` keeps its saveable state and the ViewModels survive),
+  so no dialog, sheet, menu or focusable view of the app can sit above or behind the lock screen.
+
+## Phase 2: management (create / edit / delete)
+
+Data: `domain/ManagementRepository.kt` + `domain/model/ManagementModels.kt` (read their KDoc), available as
+`LocalAppContainer.current.management`. Server rules: `docs/API_MANAGEMENT_NOTES.md` (reviewer corrections at the
+end override). Remote: `data/repository/RemoteManagementRepository(settings, enableHttpLogging)` with its own Retrofit
+interface `data/api/ManagementApi.kt`; demo: `data/demo/DemoManagementRepository(demo: DemoFireflyRepository)` sharing
+the demo ledger. Every write emits on `management.changes`, which is merged into `repository.changes`.
+
+Rules for every editor: a full-screen editor with Close (X) + Save in the top bar, local validation before sending,
+mapping of `FireflyException.Validation.fieldErrors` keys to fields, confirm on discarding changes, destructive
+actions (delete, apply rule) behind a `ConfirmDialog(destructive = true)` that says exactly what is lost.
+
+Screen contracts (new or CHANGED signatures; the shell wires them in `AppNavHost`):
+
+```kotlin
+// ui/accounts (CHANGED: AccountsScreen and AccountDetailScreen get new callbacks)
+@Composable fun AccountsScreen(onOpenAccount: (accountId: String) -> Unit, onAddAccount: (type: String) -> Unit)
+@Composable fun AccountDetailScreen(accountId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
+    onAddTransaction: (accountId: String) -> Unit, onEdit: (accountId: String) -> Unit)
+@Composable fun AccountEditorScreen(accountId: String?, initialType: String?, onClose: () -> Unit,
+    onSaved: (accountId: String) -> Unit, onDeleted: () -> Unit)
+// ui/categories (signatures unchanged; create/edit/delete via dialogs inside the screens, delete -> onBack)
+// ui/tags
+@Composable fun TagsScreen(onBack: () -> Unit, onOpenTag: (tagId: String) -> Unit)
+@Composable fun TagDetailScreen(tagId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit)
+// ui/groups
+@Composable fun ObjectGroupsScreen(onBack: () -> Unit, onOpenGroup: (groupId: String) -> Unit)
+@Composable fun ObjectGroupDetailScreen(groupId: String, onBack: () -> Unit, onOpenAccount: (String) -> Unit,
+    onOpenCategory: (String) -> Unit)
+/** Shared field for every editor that can put an object into a group: text with suggestions of existing groups. */
+@Composable fun ObjectGroupField(value: String, onValueChange: (String) -> Unit, modifier: Modifier = Modifier,
+    enabled: Boolean = true)
+// ui/budgets (CHANGED: BudgetsScreen and BudgetDetailScreen get new callbacks)
+@Composable fun BudgetsScreen(onOpenBudget: (budgetId: String) -> Unit, onAddBudget: () -> Unit)
+@Composable fun BudgetDetailScreen(budgetId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
+    onEdit: (budgetId: String) -> Unit)
+@Composable fun BudgetEditorScreen(budgetId: String?, onClose: () -> Unit, onSaved: (budgetId: String) -> Unit,
+    onDeleted: () -> Unit)
+/** Dialog to set the budget amount of one period (create/update/delete limit); used by budgets AND the dashboard. */
+@Composable fun BudgetLimitDialog(budget: Budget, start: LocalDate, end: LocalDate, onDismiss: () -> Unit,
+    onSaved: () -> Unit)
+// ui/subscriptions (CHANGED)
+@Composable fun SubscriptionsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
+    onAddSubscription: () -> Unit, onEditSubscription: (subscriptionId: String) -> Unit)
+@Composable fun SubscriptionEditorScreen(subscriptionId: String?, onClose: () -> Unit,
+    onSaved: (subscriptionId: String) -> Unit, onDeleted: () -> Unit)
+// ui/piggybanks (CHANGED)
+@Composable fun PiggyBanksScreen(onBack: () -> Unit, onAddPiggyBank: () -> Unit,
+    onEditPiggyBank: (piggyBankId: String) -> Unit)
+@Composable fun PiggyBankEditorScreen(piggyBankId: String?, onClose: () -> Unit,
+    onSaved: (piggyBankId: String) -> Unit, onDeleted: () -> Unit)
+// ui/rules
+@Composable fun RulesScreen(onBack: () -> Unit, onOpenRule: (ruleId: String) -> Unit,
+    onAddRule: (groupId: String?) -> Unit, onTestGroup: (groupId: String) -> Unit)
+@Composable fun RuleEditorScreen(ruleId: String?, initialGroupId: String?, onClose: () -> Unit,
+    onSaved: (ruleId: String) -> Unit, onDeleted: () -> Unit, onTest: (ruleId: String) -> Unit)
+@Composable fun RuleTestScreen(ruleId: String?, groupId: String?, onBack: () -> Unit,
+    onOpenTransaction: (String) -> Unit)
+// ui/recurrences
+@Composable fun RecurrencesScreen(onBack: () -> Unit, onOpenRecurrence: (recurrenceId: String) -> Unit,
+    onAddRecurrence: () -> Unit)
+@Composable fun RecurrenceDetailScreen(recurrenceId: String, onBack: () -> Unit, onEdit: (recurrenceId: String) -> Unit,
+    onOpenTransaction: (String) -> Unit, onDeleted: () -> Unit)
+@Composable fun RecurrenceEditorScreen(recurrenceId: String?, onClose: () -> Unit,
+    onSaved: (recurrenceId: String) -> Unit, onDeleted: () -> Unit)
+```
+
+Routes for all of them are in `ui/navigation/Routes.kt` (AccountEditorRoute, TagsRoute, TagDetailRoute,
+ObjectGroupsRoute, ObjectGroupDetailRoute, BudgetEditorRoute, SubscriptionEditorRoute, PiggyBankEditorRoute, RulesRoute,
+RuleEditorRoute, RuleTestRoute, RecurrencesRoute, RecurrenceDetailRoute, RecurrenceEditorRoute).
+
+Navigation semantics in `AppNavHost`: editor routes rise like a sheet over the screen below. `onSaved` pops the editor;
+for a NEW account, budget or recurrence it then opens its detail (AccountDetailRoute, BudgetDetailRoute,
+RecurrenceDetailRoute). `onDeleted` pops the editor together with the deleted object's detail screen right below it,
+so the user lands on the list. Detail screens that delete by themselves (category, tag, object group, recurrence) pop
+only themselves.
+
+## Phase 3: Lampyris brand, AI receipts, attachments, local network
+
+Specs: `docs/AI_ATTACHMENTS_NOTES.md` (Gemini REST, Firefly III attachments, Android camera/picker; reviewer
+corrections at the end override). Brand: Lampyris (see `CLAUDE.md`); theme defaults are dark with dynamic color OFF.
+
+Contracts (already in the code, do not change signatures):
+- `domain/ai/AiRepository.kt` (AiRepository, AiSettings, AiModel, ReceiptScan, ReceiptItem, AiException) →
+  `LocalAppContainer.current.ai`, implemented by `data/ai/GeminiAiRepository(context: Context, enableHttpLogging: Boolean)`.
+  Its OkHttp client is SEPARATE from the Firefly one (ApiClientFactory adds the Firefly bearer token to every request):
+  key only in the `x-goog-api-key` header, redacted in logs, never in URLs.
+- `domain/AttachmentRepository.kt` (AttachmentRepository, Attachment) → `LocalAppContainer.current.attachments`,
+  implemented by `data/attachments/{RemoteAttachmentRepository(settings, enableHttpLogging),
+  DemoAttachmentRepository(demoRepository) (needs the demo FireflyRepository to map a group id to its journal ids),
+  RoutingAttachmentRepository(settings, remote, demo)}`.
+- FileProvider: `files/AppFileProvider` (authority `AppFileProvider.authority(context.packageName)`), roots
+  `cache/camera`, `cache/receipts`, `cache/attachments` (res/xml/file_paths.xml). Manifest is DONE (provider,
+  ACCESS_LOCAL_NETWORK permission, icons, theme): do not edit AndroidManifest.xml.
+
+Shared Android file helpers, package `cz.vymak.lampyris.files`, file `MediaFiles.kt` (written by the attachments-data
+agent; everyone else calls exactly these):
+
+```kotlin
+/** A file copied into the app cache from a content Uri. */
+data class CachedFile(val file: File, val displayName: String, val mime: String?, val size: Long)
+object MediaFiles {
+    /** New empty file in cache/camera for ActivityResultContracts.TakePicture; returns it and its content Uri. */
+    fun newCameraTarget(context: Context): Pair<File, Uri>
+    fun uriFor(context: Context, file: File): Uri
+    /** Copies a picked document/photo into cache/attachments (IO dispatcher); throws IOException when larger than [maxBytes]. */
+    suspend fun copyToCache(context: Context, uri: Uri, maxBytes: Long = 20L * 1024 * 1024): CachedFile
+    /** Decodes [source] (respecting EXIF orientation), downscales to [maxEdge] px and writes a JPEG into cache/receipts. */
+    suspend fun downscaledJpeg(context: Context, source: Uri, maxEdge: Int = 1600, quality: Int = 85): File
+    /** Opens [file] in another app (ACTION_VIEW + read grant); returns false when no app can open it. */
+    fun openWithViewer(context: Context, file: File, mime: String?): Boolean
+    /** Deletes stale files (older than 1 day) in the cache dirs, except [keep]. */
+    fun cleanCache(context: Context, keep: Set<File> = emptySet())
+    /** MIME types the attachment picker offers (Firefly III allowed types: images, PDF, text, office docs). */
+    val ATTACHMENT_MIME_TYPES: Array<String>
+}
+```
+
+Local network permission (package `cz.vymak.lampyris.ui.permissions`, written by the network agent):
+```kotlin
+/** True when this Android version knows ACCESS_LOCAL_NETWORK and it is not granted yet, and [serverUrl] is local. */
+fun needsLocalNetworkPermission(context: Context, serverUrl: String?): Boolean
+/** Remembers a launcher; call request() before connecting to a local server. onResult(granted). */
+@Composable fun rememberLocalNetworkPermission(onResult: (Boolean) -> Unit): LocalNetworkPermissionRequester
+```
+
+## Phase 4: AI sentence/voice entry, AI rule suggestions, insights, links, recurrence trigger, CSV export
+
+Specs: `docs/PHASE4_NOTES.md` (reviewer corrections at the end override) + `docs/AI_ATTACHMENTS_NOTES.md` (Gemini).
+Contracts already in the code (do not change):
+- `domain/ExtrasRepository.kt` (LinkType, TransactionLink, links, insights, CSV export) → `LocalAppContainer.current.extras`,
+  implemented by `data/extras/{RemoteExtrasRepository(settings, enableHttpLogging), DemoExtrasRepository(demo: DemoFireflyRepository), RoutingExtrasRepository(settings, remote, demo)}`.
+- `AiRepository.parseTransaction(text, TransactionParseContext)` and `AiRepository.suggestRules(...)` with
+  `ParsedTransaction`, `RuleCandidate`, `RuleSuggestion` (domain/ai/AiRepository.kt).
+- `ManagementRepository.triggerRecurrence(id, date)`.
+- Routes: `InsightsRoute`, `RuleSuggestionsRoute`.
+- Additive (review fixes): `AiSettings.textEntryConsentGiven` + `AiRepository.setTextEntryConsent(given)` — "Zadat
+  větou" (typed or dictated) has its own consent (`AiTextEntryConsentDialog`, F4 wording), separate from the receipt
+  consent `consentGiven`; `ParsedTransaction.currencyCode` — the editor compares it with the chosen account's currency
+  and puts a different one into the foreign amount (F1.5 #10).
+- Rules created from AI suggestions carry a guard trigger: `has_no_category` for set_category, `has_no_budget` for
+  set_budget (a deliberate addition to the F2.7 example), so they never replace a category or budget the user set.
+  "Použít na existující transakce" re-reads each rule, skips deleted ones and lists matched transactions whose
+  category or budget would still be replaced (e.g. after the guard was removed in the editor).
+
+Screen contracts (new or CHANGED; the integrator wires them in AppNavHost):
+```kotlin
+// ui/insights (new)
+@Composable fun InsightsScreen(onBack: () -> Unit, onOpenAccount: (accountId: String) -> Unit)
+// ui/dashboard (CHANGED: + onOpenInsights)
+@Composable fun DashboardScreen(..., onOpenSubscriptions: () -> Unit, onOpenInsights: () -> Unit)
+// ui/more (CHANGED: + onOpenInsights, shown as "Statistiky" in the first section)
+@Composable fun MoreScreen(..., onOpenAbout: () -> Unit, onOpenInsights: () -> Unit)
+// ui/rules (new screen; RulesScreen CHANGED: + onSuggestRules)
+@Composable fun RuleSuggestionsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit, onOpenRule: (ruleId: String) -> Unit)
+@Composable fun RulesScreen(onBack: () -> Unit, onOpenRule: (String) -> Unit, onAddRule: (String?) -> Unit,
+    onTestGroup: (String) -> Unit, onSuggestRules: () -> Unit)
+// ui/transactions (CHANGED: + onOpenTransaction for linked transactions)
+@Composable fun TransactionDetailScreen(transactionId: String, onBack: () -> Unit, onEdit: (String) -> Unit,
+    onDuplicate: (String) -> Unit, onOpenAccount: (String) -> Unit, onDeleted: () -> Unit, onOpenTransaction: (String) -> Unit)
+```

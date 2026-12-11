@@ -1,0 +1,530 @@
+package cz.vymak.lampyris.ui.editor
+
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountSuggestion
+import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionSplit
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.format.formatAmountPlain
+import cz.vymak.lampyris.ui.format.parseAmount
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.ZoneId
+
+/*
+ * Pure editor logic (no Android, no Compose): building the form from a stored transaction, type changes,
+ * validation, the TransactionDraft sent to the repository and the mapping of server validation errors to fields.
+ */
+
+// ---- Parsing ----
+
+/** Amount typed in a field of [currency] (more than 2 decimals allowed for currencies that have them). */
+internal fun parseAmountFor(text: String, currency: Currency?): BigDecimal? =
+    parseAmount(text, maxFractionDigits = currency?.decimals ?: 2)
+
+/** Tags typed into the tag input, split on commas. */
+internal fun parseTagInput(text: String): List<String> =
+    text.split(',').map { it.trim() }.filter { it.isNotEmpty() }
+
+/** Adds [newTags] to [tags], skipping duplicates (case-insensitive, as tags differ only by case rarely on purpose). */
+internal fun mergeTags(tags: List<String>, newTags: List<String>): List<String> {
+    val result = tags.toMutableList()
+    for (tag in newTags) {
+        if (result.none { it.equals(tag, ignoreCase = true) }) result += tag
+    }
+    return result
+}
+
+/** Sum of the amounts that parse (the running total of a split transaction). */
+internal fun EditorForm.total(currency: Currency?): BigDecimal =
+    splits.fold(BigDecimal.ZERO) { acc, split ->
+        val amount = parseAmountFor(split.amount, currency)
+        if (amount != null && amount.signum() > 0) acc + amount else acc
+    }
+
+/**
+ * A transfer between own accounts in different currencies needs the amount that arrives on the destination
+ * (foreign amount in the destination currency); the server rejects it otherwise.
+ */
+internal val EditorForm.foreignRequired: Boolean
+    get() {
+        if (type != TransactionType.TRANSFER) return false
+        val source = asset.currency ?: return false
+        val target = destination.currency ?: return false
+        return !source.code.equals(target.code, ignoreCase = true)
+    }
+
+/**
+ * Currency whose decimals the foreign amount of [split] is typed in: the destination's for a transfer in two
+ * currencies, otherwise the stored foreign currency while the code is unchanged (null = 2 decimals).
+ */
+internal fun EditorForm.foreignCurrencyOf(split: SplitForm): Currency? =
+    if (foreignRequired) {
+        destination.currency
+    } else {
+        split.knownForeignCurrency?.takeIf { it.code.equals(split.foreignCurrencyCode.trim(), ignoreCase = true) }
+    }
+
+// ---- Account helpers ----
+
+/** Account type and liability type of an API display type, for icons and labels. */
+internal fun accountKindOf(apiType: String?): Pair<AccountType, String?> = when (apiType?.trim()?.lowercase()) {
+    "asset account", "default account" -> AccountType.ASSET to null
+    "loan" -> AccountType.LIABILITY to "loan"
+    "debt" -> AccountType.LIABILITY to "debt"
+    "mortgage" -> AccountType.LIABILITY to "mortgage"
+    "credit card" -> AccountType.LIABILITY to null
+    "expense account", "beneficiary account" -> AccountType.EXPENSE to null
+    "revenue account" -> AccountType.REVENUE to null
+    "cash account" -> AccountType.CASH to null
+    "initial balance account" -> AccountType.INITIAL_BALANCE to null
+    "reconciliation account" -> AccountType.RECONCILIATION to null
+    else -> AccountType.OTHER to null
+}
+
+/** API display type of a loaded account ("Asset account", "Loan", ...), or null for other types. */
+internal fun Account.apiType(): String? = when (type) {
+    AccountType.ASSET -> API_TYPE_ASSET
+    AccountType.LIABILITY -> when (liabilityType?.lowercase()) {
+        "loan" -> "Loan"
+        "debt" -> "Debt"
+        "mortgage" -> "Mortgage"
+        else -> null
+    }
+    AccountType.EXPENSE -> API_TYPE_EXPENSE
+    AccountType.REVENUE -> API_TYPE_REVENUE
+    AccountType.CASH -> API_TYPE_CASH
+    else -> null
+}
+
+internal fun Account.toAccountField(): AccountField = AccountField(
+    text = name,
+    id = id,
+    type = apiType(),
+    currency = currency,
+    balance = balance,
+)
+
+internal fun AccountSuggestion.toAccountField(): AccountField = AccountField(
+    text = name,
+    id = id,
+    type = type.ifBlank { null },
+    currency = currency,
+    balanceLabel = balanceLabel(),
+)
+
+internal fun SuggestionItem.toAccountField(): AccountField = AccountField(
+    text = name,
+    id = id,
+    type = accountType,
+    currency = currency,
+)
+
+/** The balance part of `name_with_balance` ("Běžný účet (1 234,00 Kč)" -> "1 234,00 Kč"), or null. */
+internal fun AccountSuggestion.balanceLabel(): String? {
+    val full = nameWithBalance?.trim() ?: return null
+    val prefix = "$name ("
+    if (!full.startsWith(prefix) || !full.endsWith(")")) return null
+    return full.substring(prefix.length, full.length - 1).trim().ifEmpty { null }
+}
+
+/**
+ * Destination types of a transfer from an account of [sourceType]: asset to asset, liability to liability (the
+ * server rejects the other combinations). Unknown source: all own-account types.
+ */
+internal fun transferDestinationTypes(sourceType: String?): List<String> = when {
+    sourceType == null -> API_OWN_ACCOUNT_TYPES
+    sourceType.equals(API_TYPE_ASSET, ignoreCase = true) -> listOf(API_TYPE_ASSET)
+    API_LIABILITY_TYPES.any { it.equals(sourceType, ignoreCase = true) } -> API_LIABILITY_TYPES
+    else -> API_OWN_ACCOUNT_TYPES
+}
+
+/** Whether [destination] can receive a transfer from [source] (unknown types are allowed). */
+internal fun isTransferCompatible(source: AccountField, destination: AccountField): Boolean {
+    if (destination.isBlank) return true
+    if (source.id != null && source.id == destination.id) return false
+    val destinationType = destination.type ?: return true
+    return transferDestinationTypes(source.type).any { it.equals(destinationType, ignoreCase = true) }
+}
+
+// ---- Building the form ----
+
+/** An empty form for a new transaction. */
+internal fun newEditorForm(type: TransactionType, date: LocalDate, time: LocalTime?, firstSplitKey: Long): EditorForm =
+    EditorForm(
+        type = if (type in EDITABLE_TYPES) type else TransactionType.WITHDRAWAL,
+        date = date,
+        time = time,
+        splits = listOf(SplitForm(key = firstSplitKey)),
+    )
+
+/** The type for a new transaction from a navigation argument ("DEPOSIT", "deposit", ...); withdrawal by default. */
+internal fun initialTypeOf(name: String?): TransactionType {
+    if (name.isNullOrBlank()) return TransactionType.WITHDRAWAL
+    val type = TransactionType.entries.firstOrNull { it.name.equals(name.trim(), ignoreCase = true) }
+        ?: TransactionType.fromApi(name)
+    return if (type in EDITABLE_TYPES) type else TransactionType.WITHDRAWAL
+}
+
+/** Date and time of a stored transaction as shown in the form (in the offset the server sent). */
+internal fun OffsetDateTime.toFormDate(): LocalDate = toLocalDate()
+
+internal fun OffsetDateTime.toFormTime(): LocalTime? {
+    val time = toLocalTime().withNano(0)
+    return if (time == LocalTime.MIDNIGHT) null else time
+}
+
+/**
+ * The form for an existing transaction group. With [keepJournalIds] (edit) every split keeps its journal id so the
+ * server updates it in place; without (duplicate) all splits are new.
+ */
+internal fun TransactionGroup.toEditorForm(
+    keepJournalIds: Boolean,
+    date: LocalDate,
+    time: LocalTime?,
+    nextKey: () -> Long,
+): EditorForm {
+    val first = splits.first()
+    val type = first.type
+    val asset: AccountField
+    val destination: AccountField
+    when (type) {
+        TransactionType.WITHDRAWAL -> {
+            asset = first.sourceField(first.currency)
+            destination = AccountField()
+        }
+        TransactionType.DEPOSIT -> {
+            asset = first.destinationField(first.currency)
+            destination = AccountField()
+        }
+        else -> {
+            asset = first.sourceField(first.currency)
+            // A transfer to an account in another currency stores the arriving amount as the foreign amount.
+            val destinationCurrency = first.foreignCurrency?.takeIf { first.foreignAmount != null } ?: first.currency
+            destination = first.destinationField(destinationCurrency)
+        }
+    }
+    return EditorForm(
+        type = type,
+        groupTitle = title?.trim().orEmpty().ifEmpty { if (isSplit) first.description else "" },
+        asset = asset,
+        destination = destination,
+        date = date,
+        time = time,
+        splits = splits.map { split -> split.toSplitForm(type, keepJournalIds, nextKey()) },
+    )
+}
+
+private fun TransactionSplit.toSplitForm(type: TransactionType, keepJournalId: Boolean, key: Long): SplitForm {
+    val foreign = foreignAmount?.takeIf { it.signum() > 0 && foreignCurrency != null }
+    return SplitForm(
+        key = key,
+        journalId = if (keepJournalId) journalId.ifBlank { null } else null,
+        amount = formatAmountPlain(amount, currency.decimals),
+        description = description,
+        counterparty = when (type) {
+            TransactionType.WITHDRAWAL -> destinationField(null).withoutCashAccount()
+            TransactionType.DEPOSIT -> sourceField(null).withoutCashAccount()
+            else -> AccountField()
+        },
+        category = categoryName.orEmpty(),
+        budgetId = budgetId,
+        budgetName = budgetName,
+        tags = tags,
+        notes = notes.orEmpty(),
+        foreignAmount = foreign?.let { formatAmountPlain(it, foreignCurrency?.decimals ?: 2) }.orEmpty(),
+        foreignCurrencyCode = if (foreign != null) foreignCurrency?.code.orEmpty() else "",
+        knownForeignCurrency = if (foreign != null) foreignCurrency else null,
+        subscriptionId = subscriptionId,
+        subscriptionName = subscriptionName,
+    )
+}
+
+private fun TransactionSplit.sourceField(currency: Currency?) = AccountField(
+    text = sourceName.orEmpty(),
+    id = sourceId,
+    type = sourceType,
+    currency = currency,
+)
+
+private fun TransactionSplit.destinationField(currency: Currency?) = AccountField(
+    text = destinationName.orEmpty(),
+    id = destinationId,
+    type = destinationType,
+    currency = currency,
+)
+
+/**
+ * The special "Cash account" is shown as an empty counterparty: an empty field means cash for the server anyway
+ * (and on update an omitted account stays unchanged).
+ */
+private fun AccountField.withoutCashAccount(): AccountField =
+    if (type.equals(API_TYPE_CASH, ignoreCase = true)) AccountField() else this
+
+// ---- Existing names ----
+
+/**
+ * Replaces typed values by existing ones that differ only in case: a counterparty typed without picking it gets the
+ * existing account (by id), a category or tag the existing exact name. The server looks names up exactly
+ * (case-sensitive on PostgreSQL) and creates a new expense/revenue account, category or tag on a miss, so
+ * "rohlik.cz" would become a second account next to "Rohlik.cz". An exact match wins over a case-insensitive one.
+ */
+internal fun EditorForm.withExistingNames(
+    counterparties: Collection<SuggestionItem>,
+    categories: Collection<String>,
+    tags: Collection<String>,
+): EditorForm {
+    val counterpartyType = when (type) {
+        TransactionType.WITHDRAWAL -> API_TYPE_EXPENSE
+        TransactionType.DEPOSIT -> API_TYPE_REVENUE
+        else -> null
+    }
+    val accounts = counterparties.filter { it.id != null && it.accountType.equals(counterpartyType, ignoreCase = true) }
+    return copy(
+        splits = splits.map { split ->
+            val counterparty = if (counterpartyType != null && split.counterparty.id == null) {
+                accounts.matching(split.counterparty.text) { it.name }?.toAccountField() ?: split.counterparty
+            } else {
+                split.counterparty
+            }
+            split.copy(
+                counterparty = counterparty,
+                category = categories.matching(split.category) { it } ?: split.category,
+                tags = split.tags.map { tag -> tags.matching(tag) { it } ?: tag }.distinct(),
+            )
+        },
+    )
+}
+
+/** The item whose [name] equals [text] (trimmed): exactly, else ignoring case; null for a blank [text]. */
+internal fun <T> Collection<T>.matching(text: String, name: (T) -> String): T? {
+    val typed = text.trim()
+    if (typed.isEmpty()) return null
+    return firstOrNull { name(it) == typed } ?: firstOrNull { name(it).equals(typed, ignoreCase = true) }
+}
+
+// ---- Type change ----
+
+/**
+ * Switches the type and clears what does not fit the new type: counterparties of transfers, picked expense/revenue
+ * accounts (their typed name is kept as free text), budgets and subscription links outside withdrawals, foreign
+ * amounts when a transfer is involved, and the transfer destination.
+ */
+internal fun EditorForm.withType(newType: TransactionType): EditorForm {
+    if (newType == type || newType !in EDITABLE_TYPES || !isFullyEditable) return this
+    val transferInvolved = newType == TransactionType.TRANSFER || type == TransactionType.TRANSFER
+    val withdrawal = newType == TransactionType.WITHDRAWAL
+    return copy(
+        type = newType,
+        destination = AccountField(),
+        splits = splits.map { split ->
+            split.copy(
+                counterparty = if (newType == TransactionType.TRANSFER) {
+                    AccountField()
+                } else {
+                    AccountField(text = split.counterparty.text)
+                },
+                budgetId = if (withdrawal) split.budgetId else null,
+                budgetName = if (withdrawal) split.budgetName else null,
+                subscriptionId = if (withdrawal) split.subscriptionId else null,
+                subscriptionName = if (withdrawal) split.subscriptionName else null,
+                foreignAmount = if (transferInvolved) "" else split.foreignAmount,
+                foreignCurrencyCode = if (transferInvolved) "" else split.foreignCurrencyCode,
+            )
+        },
+    )
+}
+
+// ---- Validation ----
+
+/**
+ * Local checks before sending: positive amounts, descriptions, the own account(s), different transfer accounts, a
+ * group title for split transactions and complete foreign amounts.
+ */
+internal fun EditorForm.validate(assetCurrency: Currency?): Map<FieldKey, LocalError> {
+    val errors = LinkedHashMap<FieldKey, LocalError>()
+    if (isFullyEditable) {
+        if (asset.id == null) {
+            errors[FieldKey(EditorField.ASSET)] = LocalError(R.string.editor_error_account_required, eager = false)
+        }
+        if (type == TransactionType.TRANSFER) {
+            when {
+                destination.id == null -> errors[FieldKey(EditorField.DESTINATION)] =
+                    LocalError(R.string.editor_error_account_required, eager = false)
+                destination.id == asset.id -> errors[FieldKey(EditorField.DESTINATION)] =
+                    LocalError(R.string.editor_error_same_account, eager = true)
+            }
+        }
+    }
+    if (isSplit && groupTitle.isBlank()) {
+        errors[FieldKey(EditorField.GROUP_TITLE)] = LocalError(R.string.editor_error_group_title_required, eager = false)
+    }
+    val foreignRequired = foreignRequired
+    for (split in splits) {
+        val amountKey = FieldKey(EditorField.AMOUNT, split.key)
+        if (split.amount.isBlank()) {
+            errors[amountKey] = LocalError(R.string.editor_error_amount_required, eager = false)
+        } else {
+            val amount = parseAmountFor(split.amount, assetCurrency)
+            when {
+                amount == null -> errors[amountKey] = LocalError(R.string.editor_error_amount_invalid, eager = true)
+                amount.signum() <= 0 -> errors[amountKey] = LocalError(R.string.editor_error_amount_positive, eager = true)
+            }
+        }
+        if (split.description.isBlank()) {
+            errors[FieldKey(EditorField.DESCRIPTION, split.key)] =
+                LocalError(R.string.editor_error_description_required, eager = false)
+        }
+        val foreignKey = FieldKey(EditorField.FOREIGN_AMOUNT, split.key)
+        if (split.foreignAmount.isBlank()) {
+            if (foreignRequired) {
+                errors[foreignKey] = LocalError(R.string.editor_error_foreign_amount_required, eager = false)
+            }
+        } else {
+            val foreign = parseAmountFor(split.foreignAmount, foreignCurrencyOf(split))
+            when {
+                foreign == null -> errors[foreignKey] = LocalError(R.string.editor_error_amount_invalid, eager = true)
+                foreign.signum() <= 0 -> errors[foreignKey] = LocalError(R.string.editor_error_amount_positive, eager = true)
+                !foreignRequired && split.foreignCurrencyCode.isBlank() ->
+                    errors[FieldKey(EditorField.FOREIGN_CURRENCY, split.key)] =
+                        LocalError(R.string.editor_error_currency_required, eager = false)
+            }
+        }
+    }
+    return errors
+}
+
+// ---- Draft ----
+
+/**
+ * Date and time to send: the stored value when the user did not change date or time (keeps the server's offset),
+ * otherwise the chosen local date and time in the device's time zone.
+ */
+internal fun EditorForm.dateTime(
+    original: OffsetDateTime?,
+    originalDate: LocalDate?,
+    originalTime: LocalTime?,
+    zone: ZoneId = ZoneId.systemDefault(),
+): OffsetDateTime {
+    if (original != null && date == originalDate && time == originalTime) return original
+    return LocalDateTime.of(date, time ?: LocalTime.MIDNIGHT).atZone(zone).toOffsetDateTime()
+}
+
+/**
+ * The draft for the repository. Expects a form without [validate] errors. Accounts picked from suggestions are sent
+ * by id, typed ones by name (the server finds or creates expense/revenue accounts). Rules and webhooks run.
+ */
+internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currency?): TransactionDraft {
+    val foreignRequired = foreignRequired
+    val withdrawal = type == TransactionType.WITHDRAWAL
+    return TransactionDraft(
+        type = type,
+        groupTitle = if (isSplit) groupTitle.trim() else null,
+        splits = splits.map { split ->
+            val (source, target) = when (type) {
+                TransactionType.WITHDRAWAL -> asset to split.counterparty
+                TransactionType.DEPOSIT -> split.counterparty to asset
+                else -> asset to destination
+            }
+            val foreignAmount = split.foreignAmount.takeIf { it.isNotBlank() }
+                ?.let { parseAmountFor(it, foreignCurrencyOf(split)) }
+                ?.takeIf { it.signum() > 0 }
+            val foreignCode = if (foreignRequired) {
+                destination.currency?.code
+            } else {
+                split.foreignCurrencyCode.trim().uppercase().ifEmpty { null }
+            }
+            SplitDraft(
+                journalId = split.journalId,
+                date = dateTime,
+                amount = parseAmountFor(split.amount, assetCurrency) ?: BigDecimal.ZERO,
+                description = split.description.trim(),
+                sourceId = source.id,
+                sourceName = source.text.trim().ifEmpty { null },
+                destinationId = target.id,
+                destinationName = target.text.trim().ifEmpty { null },
+                categoryName = split.category.trim().ifEmpty { null },
+                budgetId = if (withdrawal) split.budgetId else null,
+                tags = mergeTags(split.tags, parseTagInput(split.tagInput)),
+                notes = split.notes.trim().ifEmpty { null },
+                currencyCode = assetCurrency?.code,
+                foreignAmount = if (foreignCode != null) foreignAmount else null,
+                foreignCurrencyCode = if (foreignAmount != null) foreignCode else null,
+                subscriptionId = if (withdrawal) split.subscriptionId else null,
+            )
+        },
+        applyRules = true,
+        fireWebhooks = true,
+    )
+}
+
+// ---- Server errors ----
+
+internal data class MappedServerErrors(
+    val fields: Map<FieldKey, String>,
+    /** Errors without a matching field, for a snackbar. */
+    val unmapped: Map<String, List<String>>,
+)
+
+/**
+ * Maps 422 field paths ("transactions.0.amount", "transactions.1.destination_name", "group_title") to form fields.
+ * Split indexes follow the order of the draft, which is the order of [EditorForm.splits].
+ */
+internal fun EditorForm.mapServerErrors(fieldErrors: Map<String, List<String>>): MappedServerErrors {
+    val fields = LinkedHashMap<FieldKey, String>()
+    val unmapped = LinkedHashMap<String, List<String>>()
+    for ((path, messages) in fieldErrors) {
+        val message = messages.firstOrNull { it.isNotBlank() }?.trim()
+        val key = fieldKeyOf(path)
+        if (key != null && message != null) {
+            if (key !in fields) fields[key] = message
+        } else if (message != null) {
+            unmapped[path] = messages
+        }
+    }
+    return MappedServerErrors(fields, unmapped)
+}
+
+private fun EditorForm.fieldKeyOf(path: String): FieldKey? {
+    if (path == "group_title") return FieldKey(EditorField.GROUP_TITLE)
+    val parts = path.split('.')
+    if (parts.size < 3 || parts[0] != "transactions") return null
+    val split = parts[1].toIntOrNull()?.let { splits.getOrNull(it) } ?: return null
+    val sourceKey = when (type) {
+        TransactionType.DEPOSIT -> FieldKey(EditorField.COUNTERPARTY, split.key)
+        else -> FieldKey(EditorField.ASSET)
+    }
+    val destinationKey = when (type) {
+        TransactionType.WITHDRAWAL -> FieldKey(EditorField.COUNTERPARTY, split.key)
+        TransactionType.DEPOSIT -> FieldKey(EditorField.ASSET)
+        else -> FieldKey(EditorField.DESTINATION)
+    }
+    return when (parts[2]) {
+        "amount" -> FieldKey(EditorField.AMOUNT, split.key)
+        "description" -> FieldKey(EditorField.DESCRIPTION, split.key)
+        "date" -> FieldKey(EditorField.DATE)
+        "source_id", "source_name", "source_iban", "source_number" -> sourceKey
+        "destination_id", "destination_name", "destination_iban", "destination_number" -> destinationKey
+        "category_id", "category_name" -> FieldKey(EditorField.CATEGORY, split.key)
+        "budget_id", "budget_name" ->
+            if (type == TransactionType.WITHDRAWAL) FieldKey(EditorField.BUDGET, split.key) else null
+        "tags" -> FieldKey(EditorField.TAGS, split.key)
+        "notes" -> FieldKey(EditorField.NOTES, split.key)
+        "foreign_amount" -> FieldKey(EditorField.FOREIGN_AMOUNT, split.key)
+        // For a transfer in two currencies the code is fixed to the destination's, so show it on the amount.
+        "foreign_currency_id", "foreign_currency_code" -> if (foreignRequired) {
+            FieldKey(EditorField.FOREIGN_AMOUNT, split.key)
+        } else {
+            FieldKey(EditorField.FOREIGN_CURRENCY, split.key)
+        }
+        else -> null
+    }
+}

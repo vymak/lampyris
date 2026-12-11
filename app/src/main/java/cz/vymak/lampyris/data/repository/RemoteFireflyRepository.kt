@@ -1,0 +1,634 @@
+package cz.vymak.lampyris.data.repository
+
+import cz.vymak.lampyris.data.api.ApiClientFactory
+import cz.vymak.lampyris.data.api.ApiErrors
+import cz.vymak.lampyris.data.api.FireflyApi
+import cz.vymak.lampyris.data.api.FireflyApi.Companion.AUTOCOMPLETE_LIMIT
+import cz.vymak.lampyris.data.api.FireflyApi.Companion.PAGE_SIZE
+import cz.vymak.lampyris.data.api.dto.AutocompleteAccountDto
+import cz.vymak.lampyris.data.api.dto.AutocompleteItemDto
+import cz.vymak.lampyris.data.api.dto.ChartDataSetDto
+import cz.vymak.lampyris.data.api.dto.InsightEntryDto
+import cz.vymak.lampyris.data.api.dto.ListResponse
+import cz.vymak.lampyris.data.api.dto.Resource
+import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
+import cz.vymak.lampyris.domain.Credentials
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.writeOutcomeUnknown
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountListType
+import cz.vymak.lampyris.domain.model.AccountSuggestion
+import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.Category
+import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.PiggyBank
+import cz.vymak.lampyris.domain.model.ServerInfo
+import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.Summary
+import cz.vymak.lampyris.domain.model.Tag
+import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionListType
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.JsonElement
+import retrofit2.HttpException
+import java.math.BigDecimal
+import java.time.Clock
+import java.time.LocalDate
+
+/**
+ * [FireflyRepository] over the Firefly III REST API v1 (verified against v6.7.15; details in docs/API_NOTES.md).
+ *
+ * The Retrofit service is created per [Credentials] (read from [SettingsRepository] on every call) and rebuilt when
+ * they change. Every call runs on the IO dispatcher inside [ApiErrors.call], so only [FireflyException] escapes.
+ *
+ * Transaction lists: Firefly III pages by SPLIT rows (ordered by date, split order, id), so a page may hold fewer
+ * groups than the page size and the splits of one group can land on several, even non-adjacent pages. Copies of a
+ * group inside one page are merged here; callers that append pages must MERGE groups across pages by group id and
+ * journal id with [cz.vymak.lampyris.domain.model.mergePage] (deduplicating keeps a partial group), and open
+ * details with [transaction].
+ */
+class RemoteFireflyRepository internal constructor(
+    private val settings: SettingsRepository,
+    private val apiFactory: (Credentials) -> FireflyApi,
+    private val clock: Clock = Clock.systemDefaultZone(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+) : FireflyRepository {
+
+    constructor(settings: SettingsRepository, enableHttpLogging: Boolean) : this(
+        settings = settings,
+        apiFactory = { credentials -> ApiClientFactory.create(credentials, enableHttpLogging) },
+    )
+
+    private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    override val changes: SharedFlow<Unit> = mutableChanges.asSharedFlow()
+
+    /** The service of one server + token, with the primary currency cached for it. */
+    private class Session(val credentials: Credentials, val api: FireflyApi) {
+        @Volatile
+        var primaryCurrency: Currency? = null
+    }
+
+    private val sessionLock = Mutex()
+
+    @Volatile
+    private var session: Session? = null
+
+    private suspend fun session(): Session {
+        val credentials = settings.credentials() ?: throw FireflyException.NotConfigured()
+        session?.let { if (it.credentials == credentials) return it }
+        return sessionLock.withLock {
+            session?.takeIf { it.credentials == credentials }
+                ?: Session(credentials, apiFactory(credentials)).also { session = it }
+        }
+    }
+
+    private suspend fun <T> call(block: suspend (Session) -> T): T = withContext(ioDispatcher) {
+        ApiErrors.call { block(session()) }
+    }
+
+    private fun notifyChanged() {
+        mutableChanges.tryEmit(Unit)
+    }
+
+    // ---- Server ----
+
+    override suspend fun serverInfo(): ServerInfo = call { s ->
+        coroutineScope {
+            val about = async { s.api.about() }
+            val user = async { s.api.aboutUser() }
+            val currency = async { primaryOrNull(s) }
+            val data = about.await().data
+            ServerInfo(
+                version = data.version.orEmpty(),
+                apiVersion = data.apiVersion.orEmpty(),
+                userEmail = user.await().data.attributes.email,
+                primaryCurrency = currency.await(),
+            )
+        }
+    }
+
+    override suspend fun primaryCurrency(): Currency = call { s -> primary(s) }
+
+    private suspend fun primary(s: Session): Currency {
+        s.primaryCurrency?.let { return it }
+        val resource = s.api.primaryCurrency().data
+        val currency = resource.attributes.toCurrency(resource.id)
+            ?: throw FireflyException.Server(0, "The primary currency has no code")
+        s.primaryCurrency = currency
+        return currency
+    }
+
+    /** The primary currency, or null when it cannot be loaded (used only to label rows without full currency data). */
+    private suspend fun primaryOrNull(s: Session): Currency? = try {
+        primary(s)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        null
+    }
+
+    // ---- Accounts ----
+
+    override suspend fun accounts(type: AccountListType): List<Account> = call { s -> loadAccounts(s, type) }
+
+    private suspend fun loadAccounts(s: Session, type: AccountListType): List<Account> =
+        allPages { page -> s.api.accounts(type.apiValue, page, PAGE_SIZE) }
+            .filter { type != AccountListType.ALL || !isSystemAccountType(it.attributes.type) }
+            .map { it.toAccount() }
+
+    override suspend fun account(id: String): Account = call { s -> s.api.account(id).data.toAccount() }
+
+    /** Same paging caveat as [transactions]; includes opening balances and reconciliations of the account. */
+    override suspend fun accountTransactions(
+        accountId: String,
+        page: Int,
+        start: LocalDate?,
+        end: LocalDate?,
+    ): Page<TransactionGroup> = call { s ->
+        // The API needs start and end together and start strictly before end (DateRangeRequest); no `types` filter.
+        // A missing bound is open-ended (the API's date window); a single day is requested as day..day+1 and the
+        // splits of the extra day are dropped again.
+        val (from, to) = if (start == null && end == null) {
+            null to null
+        } else {
+            ordered(start ?: MIN_API_DATE, end ?: MAX_API_DATE)
+        }
+        val range = if (from != null && to != null) strictRange(from, to) else null
+        val result = s.api.accountTransactions(accountId, page.coerceAtLeast(1), PAGE_SIZE, range?.first, range?.second)
+            .toTransactionPage()
+        if (from != null && from == to) result.splitsBetween(from, to) else result
+    }
+
+    // ---- Transactions ----
+
+    /**
+     * One page of transaction groups (newest first). Pages count SPLITS: a page may hold fewer groups than the page
+     * size and a split group may appear again on later pages with other splits, so callers appending pages must
+     * merge them with [cz.vymak.lampyris.domain.model.mergePage] (by group id and journal id, not just dedupe).
+     */
+    override suspend fun transactions(
+        page: Int,
+        type: TransactionListType,
+        start: LocalDate?,
+        end: LocalDate?,
+    ): Page<TransactionGroup> = call { s ->
+        // No `type` for ALL: the server default is withdrawal + deposit + transfer ("all" would add system types).
+        val apiType = if (type == TransactionListType.ALL) null else type.apiValue
+        s.api.transactions(page.coerceAtLeast(1), PAGE_SIZE, start?.toApi(), end?.toApi(), apiType)
+            .toTransactionPage()
+    }
+
+    /**
+     * [query] is passed unchanged (Firefly III search syntax; results are not type-filtered). The server answers an
+     * unparsable query with HTTP 500, which is reported as [FireflyException.Validation] on the field "query".
+     * Same paging caveat as [transactions].
+     */
+    override suspend fun searchTransactions(query: String, page: Int): Page<TransactionGroup> = call { s ->
+        val response = try {
+            s.api.searchTransactions(query, page.coerceAtLeast(1), PAGE_SIZE)
+        } catch (e: HttpException) {
+            // Firefly III answers an unparsable query (e.g. a stray operator or quote) with HTTP 500.
+            if (e.code() == 500) {
+                throw FireflyException.Validation(SEARCH_QUERY_ERROR, mapOf("query" to listOf(SEARCH_QUERY_ERROR)))
+            }
+            throw e
+        }
+        response.toTransactionPage()
+    }
+
+    override suspend fun transaction(id: String): TransactionGroup = call { s ->
+        s.api.transaction(id).data.toTransactionGroup()
+            ?: throw FireflyException.Server(0, "Transaction $id has no readable split")
+    }
+
+    /** A create whose outcome is unknown: [body] (with error_if_duplicate_hash) is resent for the same [draft]. */
+    private class PendingCreate(
+        val credentials: Credentials,
+        val draft: TransactionDraft,
+        val body: TransactionWriteRequest,
+    )
+
+    @Volatile
+    private var pendingCreate: PendingCreate? = null
+
+    /**
+     * A first attempt sends error_if_duplicate_hash=false (two real identical purchases are allowed). When it fails
+     * in a way that may have stored it anyway ([writeOutcomeUnknown]: timeout while rules run, connection reset,
+     * proxy 502/504, 5xx), the exact body is kept, and saving the SAME draft again resends that body (same date
+     * string, so the same hash) with error_if_duplicate_hash=true. The server's 422 "Duplicate of transaction #N."
+     * then means the first attempt was stored: group N is returned as the result. A changed draft is a new create.
+     */
+    override suspend fun createTransaction(draft: TransactionDraft): TransactionGroup {
+        val credentials = settings.credentials()
+        val pending = pendingCreate?.takeIf { it.draft == draft && it.credentials == credentials }
+        val body = pending?.body ?: WriteRequests.createTransaction(draft)
+        try {
+            return call { s ->
+                val response = s.api.createTransaction(body)
+                pendingCreate = null
+                notifyChanged()
+                response.data.toTransactionGroup() ?: throw FireflyException.Server(0, "Stored transaction has no split")
+            }
+        } catch (e: FireflyException) {
+            val duplicateOf = if (pending != null && e is FireflyException.Validation) duplicateGroupId(e) else null
+            if (duplicateOf != null) {
+                // The first attempt was stored as group N. The pending body is kept until N could be read, so a
+                // failing read followed by another Save still cannot create a duplicate.
+                return try {
+                    call { s ->
+                        val stored = s.api.transaction(duplicateOf).data.toTransactionGroup()
+                            ?: throw FireflyException.Server(0, "Transaction $duplicateOf has no readable split")
+                        pendingCreate = null
+                        notifyChanged()
+                        stored
+                    }
+                } catch (_: FireflyException.NotFound) {
+                    // The duplicate was deleted meanwhile (the hash lookup includes deleted ones): create it anew.
+                    pendingCreate = null
+                    createTransaction(draft)
+                }
+            }
+            when {
+                e.writeOutcomeUnknown && credentials != null -> {
+                    pendingCreate = PendingCreate(credentials, draft, body.copy(errorIfDuplicateHash = true))
+                    // The lists show the transaction if it was stored after all.
+                    withContext(ioDispatcher) { notifyChanged() }
+                }
+                pending != null && e is FireflyException.Validation -> pendingCreate = null
+            }
+            throw e
+        }
+    }
+
+    /** Group id of a 422 "Duplicate of transaction #N." (untranslated server text), or null. */
+    private fun duplicateGroupId(e: FireflyException.Validation): String? =
+        (sequenceOf(e.message.orEmpty()) + e.fieldErrors.values.asSequence().flatten())
+            .firstNotNullOfOrNull { DUPLICATE_PATTERN.find(it)?.groupValues?.get(1) }
+
+    /**
+     * On PUT the server silently skips a NEW split (no journal id) that fails its account checks and still answers
+     * 200, so the stored split count is compared with the draft: fewer splits are reported as
+     * [FireflyException.Validation] on "transactions" (the rest of the update is stored; saving again is safe).
+     */
+    override suspend fun updateTransaction(id: String, draft: TransactionDraft): TransactionGroup {
+        val body = WriteRequests.updateTransaction(draft)
+        return call { s ->
+            val response = s.api.updateTransaction(id, body)
+            notifyChanged()
+            val group = response.data.toTransactionGroup()
+                ?: throw FireflyException.Server(0, "Updated transaction has no split")
+            if (group.splits.size < draft.splits.size) {
+                val message = "Server uložil jen ${group.splits.size} z ${draft.splits.size} položek. " +
+                    "Zkontrolujte účty u nových položek a uložte znovu."
+                throw FireflyException.Validation(message, mapOf("transactions" to listOf(message)))
+            }
+            group
+        }
+    }
+
+    override suspend fun deleteTransaction(id: String) {
+        call { s ->
+            val response = s.api.deleteTransaction(id)
+            if (!response.isSuccessful) {
+                throw ApiErrors.fromHttp(response.code(), response.errorBody()?.string())
+            }
+            notifyChanged()
+        }
+    }
+
+    // ---- Dashboard ----
+
+    override suspend fun summary(start: LocalDate, end: LocalDate): Summary = call { s ->
+        val (from, to) = ordered(start, end)
+        val element = s.api.summaryBasic(from.toApi(), to.toApi())
+        summaryOf(element, CurrencyResolver(primaryOrNull(s)))
+    }
+
+    override suspend fun accountBalanceHistory(
+        start: LocalDate,
+        end: LocalDate,
+        period: ChartPeriod,
+        accountIds: List<String>?,
+    ): List<ChartSeries> = call { s ->
+        val (from, to) = ordered(start, end)
+        val ids: List<String>
+        var namesById: Map<String, String> = emptyMap()
+        if (accountIds == null) {
+            val assets = loadAccounts(s, AccountListType.ASSET).filter { it.active }
+            ids = assets.map { it.id }
+            namesById = assets.associate { it.id to it.name }
+        } else {
+            ids = accountIds.filter { it.isNotBlank() }.distinct()
+        }
+        // Never call the chart without accounts[]: it would fall back to the user's frontpage preference.
+        if (ids.isEmpty()) return@call emptyList()
+        val datasets = decodeElements(
+            s.api.chartAccountOverview(from.toApi(), to.toApi(), period.apiValue, ids),
+            ChartDataSetDto.serializer(),
+        )
+        if (namesById.isEmpty() && ids.size > 1 && datasets.size != ids.size) {
+            // Some ids were skipped by the server, so the order no longer matches: match datasets by name.
+            namesById = accountNames(s, ids)
+        }
+        val series = balanceSeries(datasets, ids, namesById)
+        // The server samples at start + n * period and includes `to` only when a step lands on it: add the balance
+        // at `to` (a one-day request, start == end is allowed) so the last point is always the balance at the end.
+        if (series.none { it.points.isNotEmpty() && it.points.last().date.isBefore(to) }) return@call series
+        val endDatasets = decodeElements(
+            s.api.chartAccountOverview(to.toApi(), to.toApi(), ChartPeriod.DAY.apiValue, ids),
+            ChartDataSetDto.serializer(),
+        )
+        withEndPoints(series, balanceSeries(endDatasets, ids, namesById), to)
+    }
+
+    private suspend fun accountNames(s: Session, ids: List<String>): Map<String, String> = coroutineScope {
+        val semaphore = Semaphore(CONCURRENCY)
+        ids.map { id ->
+            async {
+                semaphore.withPermit {
+                    try {
+                        id to s.api.account(id).data.attributes.name.orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        null
+                    }
+                }
+            }
+        }.awaitAll().filterNotNull().toMap()
+    }
+
+    override suspend fun incomeExpenseHistory(
+        start: LocalDate,
+        end: LocalDate,
+        period: ChartPeriod,
+    ): List<ChartSeries> = call { s ->
+        // Pure income vs expense (no transfers): insight totals per calendar bucket. chart/balance/balance is not
+        // used: it counts transfers and reconciliations, and its 3M/6M buckets are broken in 6.7.15.
+        val buckets = ChartBuckets.plan(start, end, period)
+        val semaphore = Semaphore(CONCURRENCY)
+        val totals = coroutineScope {
+            buckets.map { bucket ->
+                val from = bucket.start.toApi()
+                val to = bucket.end.toApi()
+                val income = async {
+                    semaphore.withPermit { decodeElements(s.api.insightIncomeTotal(from, to), InsightEntryDto.serializer()) }
+                }
+                val expense = async {
+                    semaphore.withPermit { decodeElements(s.api.insightExpenseTotal(from, to), InsightEntryDto.serializer()) }
+                }
+                income to expense
+            }.map { (income, expense) -> income.await() to expense.await() }
+        }
+        val primary = primaryOrNull(s)
+        incomeExpenseSeries(buckets, totals, CurrencyResolver(primary), primary)
+    }
+
+    override suspend fun expensesByCategory(start: LocalDate, end: LocalDate): List<NamedAmount> = call { s ->
+        val (from, to) = ordered(start, end)
+        coroutineScope {
+            val rows = async { s.api.insightExpenseCategory(from.toApi(), to.toApi()).insightRows() }
+            val none = async { s.api.insightExpenseNoCategory(from.toApi(), to.toApi()).insightRows() }
+            val primary = async { primaryOrNull(s) }
+            namedAmounts(rows.await(), none.await(), NO_CATEGORY_NAME, CurrencyResolver(primary.await()))
+        }
+    }
+
+    override suspend fun expensesByBudget(start: LocalDate, end: LocalDate): List<NamedAmount> = call { s ->
+        val (from, to) = ordered(start, end)
+        coroutineScope {
+            val rows = async {
+                // Without budgets[] the server counts only ACTIVE budgets, and no-budget only withdrawals without any
+                // budget: spending on inactive budgets would be in neither row. So ask for every budget explicitly.
+                val budgetIds = allPages { page -> s.api.budgets(null, null, page, PAGE_SIZE) }.map { it.id }
+                s.api.insightExpenseBudget(from.toApi(), to.toApi(), budgetIds.ifEmpty { null }).insightRows()
+            }
+            val none = async { s.api.insightExpenseNoBudget(from.toApi(), to.toApi()).insightRows() }
+            val primary = async { primaryOrNull(s) }
+            namedAmounts(rows.await(), none.await(), NO_BUDGET_NAME, CurrencyResolver(primary.await()))
+        }
+    }
+
+    // ---- Budgets, categories ----
+
+    override suspend fun budgets(start: LocalDate, end: LocalDate): List<Budget> = call { s ->
+        val (from, to) = ordered(start, end)
+        val limitRange = strictRange(from, to)
+        coroutineScope {
+            val budgets = async { allPages { page -> s.api.budgets(from.toApi(), to.toApi(), page, PAGE_SIZE) } }
+            val limits = async {
+                allPages { page -> s.api.budgetLimits(limitRange.first, limitRange.second, page, PAGE_SIZE) }
+            }
+            // The limit range may be one day wider than asked (strict start < end): keep only overlapping limits.
+            budgetsOf(budgets.await(), limits.await(), from, to)
+        }
+    }
+
+    override suspend fun budgetTransactions(
+        budgetId: String,
+        page: Int,
+        start: LocalDate,
+        end: LocalDate,
+    ): Page<TransactionGroup> = call { s ->
+        val (from, to) = ordered(start, end)
+        s.api.budgetTransactions(budgetId, from.toApi(), to.toApi(), page.coerceAtLeast(1), PAGE_SIZE)
+            .toTransactionPage()
+    }
+
+    override suspend fun categories(start: LocalDate, end: LocalDate): List<Category> = call { s ->
+        val (from, to) = ordered(start, end)
+        val range = strictRange(from, to)
+        if (from != to) {
+            return@call allPages { page -> s.api.categories(range.first, range.second, page, PAGE_SIZE) }
+                .map { it.toCategory() }
+        }
+        // A single day: the category list needs start < end, so its sums would include the next day. Spent and
+        // earned of the day come from the insight endpoints instead (start == end is allowed there).
+        coroutineScope {
+            val categories = async {
+                allPages { page -> s.api.categories(range.first, range.second, page, PAGE_SIZE) }.map { it.toCategory() }
+            }
+            val expenses = async { s.api.insightExpenseCategory(from.toApi(), to.toApi()).insightRows() }
+            val income = async { s.api.insightIncomeCategory(from.toApi(), to.toApi()).insightRows() }
+            val primary = async { primaryOrNull(s) }
+            withInsightSums(categories.await(), expenses.await(), income.await(), CurrencyResolver(primary.await()))
+        }
+    }
+
+    override suspend fun categoryTransactions(
+        categoryId: String,
+        page: Int,
+        start: LocalDate,
+        end: LocalDate,
+    ): Page<TransactionGroup> = call { s ->
+        val (from, to) = ordered(start, end)
+        s.api.categoryTransactions(categoryId, from.toApi(), to.toApi(), page.coerceAtLeast(1), PAGE_SIZE)
+            .toTransactionPage()
+    }
+
+    // ---- Piggy banks ----
+
+    override suspend fun piggyBanks(): List<PiggyBank> = call { s ->
+        allPages { page -> s.api.piggyBanks(page, PAGE_SIZE) }.map { it.toPiggyBank() }
+    }
+
+    /**
+     * Read-modify-write: the server takes the NEW ABSOLUTE amount, so it is computed from a fresh read. With
+     * [expectedCurrent] a retry after a lost answer does not apply [delta] twice (see [FireflyRepository]).
+     */
+    override suspend fun changePiggyBankAmount(
+        piggyBankId: String,
+        accountId: String,
+        delta: BigDecimal,
+        expectedCurrent: BigDecimal?,
+    ): PiggyBank =
+        call { s ->
+            val current = s.api.piggyBank(piggyBankId).data.toPiggyBank()
+            when (WriteRequests.piggyBankRetryCheck(current, accountId, delta, expectedCurrent)) {
+                WriteRequests.PiggyRetry.ALREADY_APPLIED -> {
+                    notifyChanged()
+                    return@call current
+                }
+                WriteRequests.PiggyRetry.APPLY -> Unit
+            }
+            val body = WriteRequests.piggyBankAmount(current, accountId, delta) // validates locally
+            if (delta.signum() == 0) return@call current
+            val response = s.api.updatePiggyBank(piggyBankId, body)
+            notifyChanged()
+            response.data.toPiggyBank()
+        }
+
+    // ---- Subscriptions, tags ----
+
+    override suspend fun subscriptions(start: LocalDate, end: LocalDate): List<Subscription> = call { s ->
+        val (from, to) = ordered(start, end)
+        // A single day is requested as day..day+1; toSubscription drops dates outside from..to again.
+        val range = strictRange(from, to)
+        val today = LocalDate.now(clock)
+        allPages { page -> s.api.subscriptions(range.first, range.second, page, PAGE_SIZE) }
+            .map { it.toSubscription(from, to, today) }
+    }
+
+    override suspend fun tags(): List<Tag> = call { s ->
+        allPages { page -> s.api.tags(page, PAGE_SIZE) }.map { it.toTag() }
+    }
+
+    // ---- Autocomplete ----
+
+    override suspend fun autocompleteAccounts(query: String, types: List<String>): List<AccountSuggestion> =
+        call { s ->
+            // Comma-joined WITHOUT spaces: the server splits on "," and does not trim (" Loan" gives 422).
+            val typesParam = types.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                .joinToString(",").takeIf { it.isNotEmpty() }
+            decodeElements(
+                s.api.autocompleteAccounts(query.trim(), typesParam, AUTOCOMPLETE_LIMIT),
+                AutocompleteAccountDto.serializer(),
+            ).mapNotNull { it.toAccountSuggestion() }
+        }
+
+    override suspend fun autocompleteCategories(query: String): List<Suggestion> = call { s ->
+        // A blank query lists every category (pickers and the AI receipt prompt need the whole list).
+        val text = query.trim()
+        s.api.autocompleteCategories(text, if (text.isEmpty()) ALL_CATEGORIES_LIMIT else AUTOCOMPLETE_LIMIT)
+            .suggestions()
+    }
+
+    override suspend fun autocompleteBudgets(query: String): List<Suggestion> = call { s ->
+        val text = query.trim()
+        s.api.autocompleteBudgets(text, if (text.isEmpty()) ALL_BUDGETS_LIMIT else AUTOCOMPLETE_LIMIT).suggestions()
+    }
+
+    override suspend fun autocompleteTags(query: String): List<Suggestion> = call { s ->
+        s.api.autocompleteTags(query.trim(), AUTOCOMPLETE_LIMIT).suggestions()
+    }
+
+    override suspend fun autocompleteDescriptions(query: String): List<Suggestion> = call { s ->
+        decodeElements(s.api.autocompleteTransactions(query.trim(), AUTOCOMPLETE_LIMIT), AutocompleteItemDto.serializer())
+            .mapNotNull { it.toDescriptionSuggestion() }
+            .distinctBy { it.name }
+    }
+
+    // ---- Helpers ----
+
+    private fun JsonElement.insightRows(): List<InsightEntryDto> = decodeElements(this, InsightEntryDto.serializer())
+
+    private fun JsonElement.suggestions(): List<Suggestion> =
+        decodeElements(this, AutocompleteItemDto.serializer()).mapNotNull { it.toSuggestion() }
+
+    /**
+     * Loads every page of a list endpoint by `meta.pagination` (never `links.next`) and drops duplicate ids
+     * (items can shift between pages while paging).
+     */
+    private suspend fun <T> allPages(fetch: suspend (page: Int) -> ListResponse<T>): List<Resource<T>> {
+        val items = ArrayList<Resource<T>>()
+        var page = 1
+        while (true) {
+            val response = fetch(page)
+            items += response.data
+            val totalPages = response.meta.pagination.totalPages
+            if (response.data.isEmpty() || page >= totalPages || page >= MAX_PAGES) break
+            page++
+        }
+        return items.distinctBy { it.id }
+    }
+
+    private fun ordered(start: LocalDate, end: LocalDate): Pair<LocalDate, LocalDate> =
+        if (end.isBefore(start)) end to start else start to end
+
+    /**
+     * Dates for endpoints validated by DateRangeRequest, where start must be STRICTLY before end (same day -> 422):
+     * when end is not after start, end = start + 1 day. Both bounds are inclusive whole days, so every caller must
+     * drop the data of that extra day again (see accountTransactions, budgets, categories, subscriptions).
+     */
+    private fun strictRange(start: LocalDate, end: LocalDate): Pair<String, String> {
+        val fixedEnd = if (end.isAfter(start)) end else start.plusDays(1)
+        return start.toApi() to fixedEnd.toApi()
+    }
+
+    internal companion object {
+        /** Safety stop for paging loops (10 000 items at 50 per page). */
+        private const val MAX_PAGES = 200
+
+        /** Parallel requests for charts built from several calls. */
+        private const val CONCURRENCY = 4
+
+        /** Limit of the unfiltered budget list (every active budget; the server accepts up to 131337). */
+        private const val ALL_BUDGETS_LIMIT = 1000
+
+        /** Limit of the unfiltered category list (every category; the AI receipt prompt trims it itself). */
+        private const val ALL_CATEGORIES_LIMIT = 1000
+
+        /** 422 of error_if_duplicate_hash: "Duplicate of transaction #N." (sprintf, not translated). */
+        private val DUPLICATE_PATTERN = Regex("""Duplicate of transaction #(\d+)""")
+
+        /** Date window of DateRangeRequest (after:1970-01-02, before:2038-01-17), used for open-ended ranges. */
+        private val MIN_API_DATE: LocalDate = LocalDate.of(1970, 1, 3)
+        private val MAX_API_DATE: LocalDate = LocalDate.of(2038, 1, 16)
+
+        const val NO_CATEGORY_NAME = "Bez kategorie"
+        const val NO_BUDGET_NAME = "Bez rozpočtu"
+        const val SEARCH_QUERY_ERROR = "Vyhledávací dotaz se nepodařilo zpracovat. Zkontrolujte jeho zápis."
+    }
+}

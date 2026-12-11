@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lampyris brand palette for XML (splash, window background, notifications: setColor(lampyris_glow_cyan)). Compose
+     uses ui/theme (Color.kt, FinanceColors.kt). The whole palette is kept as tokens even where nothing uses a colour
+     yet, hence tools:ignore. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="UnusedResources">
+    <!-- Core brand palette -->
+    <color name="lampyris_deep_base">#081E26</color>
+    <color name="lampyris_surface_dark">#0D2933</color>
+    <color name="lampyris_surface_elevated">#133642</color>
+    <color name="lampyris_glow_cyan">#00D4B2</color>
+    <color name="lampyris_electric_teal">#00888B</color>
+    <color name="lampyris_amber_gold">#FFD000</color>
+    <color name="lampyris_amber_warm">#FF9F1C</color>
+    <color name="lampyris_light_ice">#E0F7FA</color>
+    <color name="lampyris_muted_ice">#8FB5BE</color>
+
+    <!-- Semantic finance colours (dark theme) -->
+    <color name="lampyris_income_green">#2CEAA3</color>
+    <color name="lampyris_expense_coral">#FF5A5F</color>
+    <color name="lampyris_transfer_cyan">#00D4B2</color>
+    <color name="lampyris_warning_amber">#FFD000</color>
+</resources>

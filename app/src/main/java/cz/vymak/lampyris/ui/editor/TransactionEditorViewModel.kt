@@ -1,0 +1,1528 @@
+package cz.vymak.lampyris.ui.editor
+
+import android.net.Uri
+import android.os.Bundle
+import androidx.compose.runtime.Stable
+import androidx.core.os.bundleOf
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.AttachmentRepository
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.ai.AiRepository
+import cz.vymak.lampyris.domain.ai.ParsedTransaction
+import cz.vymak.lampyris.domain.ai.ReceiptScan
+import cz.vymak.lampyris.domain.ai.TransactionParseContext
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountListType
+import cz.vymak.lampyris.domain.model.AccountSuggestion
+import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.writeOutcomeUnknown
+import cz.vymak.lampyris.ui.common.LoadState
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
+
+/** Everything the editor UI can ask for. The ViewModel implements it; previews use a no-op object. */
+@Stable
+interface TransactionEditorActions {
+    fun onRetryLoad()
+    fun onSave()
+    fun onTypeChange(type: TransactionType)
+    fun onGroupTitleChange(text: String)
+    fun onDateChange(date: LocalDate)
+    fun onTimeChange(time: LocalTime?)
+    fun onAmountChange(splitKey: Long, text: String)
+    fun onDescriptionChange(splitKey: Long, text: String)
+    fun onDescriptionPick(splitKey: Long, item: SuggestionItem)
+    fun onCounterpartyChange(splitKey: Long, text: String)
+    fun onCounterpartyPick(splitKey: Long, item: SuggestionItem)
+    fun onCategoryChange(splitKey: Long, text: String)
+    fun onCategoryPick(splitKey: Long, item: SuggestionItem)
+    fun onBudgetChange(splitKey: Long, budget: Suggestion?)
+    fun onBudgetMenuOpen()
+    fun onTagInputChange(splitKey: Long, text: String)
+    fun onTagInputCommit(splitKey: Long)
+    fun onTagPick(splitKey: Long, item: SuggestionItem)
+    fun onTagRemove(splitKey: Long, tag: String)
+    fun onNotesChange(splitKey: Long, text: String)
+    fun onForeignAmountChange(splitKey: Long, text: String)
+    fun onForeignCurrencyChange(splitKey: Long, text: String)
+    fun onSubscriptionUnlink(splitKey: Long)
+    fun onAddSplit()
+    fun onRemoveSplit(splitKey: Long)
+    /** A text field gained or lost focus; drives autocomplete and "touched" errors. */
+    fun onFieldFocus(key: FieldKey, focused: Boolean)
+    fun onFocusRequestHandled()
+    fun onOpenAccountPicker(target: PickerTarget)
+    fun onAccountPickerQueryChange(query: String)
+    fun onAccountPickerRetry()
+    fun onAccountPick(target: PickerTarget, account: AccountSuggestion)
+    fun onAccountPickerDismiss()
+    fun onSwapTransferAccounts()
+    // ---- Receipts and attachments (the launchers live in the screen and call the ViewModel directly) ----
+    fun onReceiptScanCancel()
+    /** Restores the form as it was before the last scan. */
+    fun onReceiptUndo()
+    fun onReceiptResultDismiss()
+    fun onAttachReceiptChange(attach: Boolean)
+    fun onRemoveAttachment(id: Long)
+    /** The user saw that some attachments failed; the editor closes. */
+    fun onUploadFailureAcknowledged()
+    // ---- "Zadat větou" (filling starts in the screen, after the consent check) ----
+    fun onSentenceChange(text: String)
+    fun onSentenceCancel()
+}
+
+/**
+ * State holder of [TransactionEditorScreen]: loads the transaction to edit or duplicate (or preselects the account
+ * of a new one), keeps the form, runs autocomplete (debounced 300 ms) and saves the result through
+ * [FireflyRepository.createTransaction] / [FireflyRepository.updateTransaction].
+ *
+ * Receipts: a photo is downscaled ([EditorFiles.downscaledJpeg]), read by [AiRepository.scanReceipt] and applied to
+ * the first split ([withReceipt]); the form before the scan can be restored. "Zadat větou": a typed or dictated
+ * sentence is read by [AiRepository.parseTransaction] with the names of the user's accounts, categories and budgets,
+ * and applied the same way ([withParsedSentence]), with the same undo. Attachments: picked files and photos
+ * are kept as app-private cache copies and uploaded to the first split of the saved transaction
+ * ([AttachmentRepository.upload]); the cache files of this editor are deleted afterwards or when it is closed.
+ *
+ * The form is not reloaded on [FireflyRepository.changes] (that would discard the user's input); only the budget
+ * list is refreshed.
+ */
+class TransactionEditorViewModel(
+    private val repository: FireflyRepository,
+    private val settingsRepository: SettingsRepository,
+    private val ai: AiRepository,
+    private val attachments: AttachmentRepository,
+    /** Cache files of photos and picked documents ([MediaEditorFiles] in the app). */
+    private val files: EditorFiles,
+    private val transactionId: String?,
+    initialType: String?,
+    private val initialAccountId: String?,
+    private val duplicateOf: String?,
+    /** Keeps the typed form and the pending files across a process death (see EditorSnapshot.kt). */
+    private val savedState: SavedStateHandle? = null,
+) : ViewModel(), TransactionEditorActions {
+
+    private val mode: EditorMode = when {
+        transactionId != null -> EditorMode.EDIT
+        duplicateOf != null -> EditorMode.DUPLICATE
+        else -> EditorMode.NEW
+    }
+
+    private val requestedType: TransactionType = initialTypeOf(initialType)
+    private val typeWasRequested: Boolean = !initialType.isNullOrBlank()
+
+    private var keyCounter = 0L
+    private fun nextKey(): Long = ++keyCounter
+
+    /** The form as loaded or initialised; the form differs from it = unsaved changes. */
+    private var baseline: EditorForm? = null
+
+    /** Stored date of the edited transaction, sent back unchanged unless the user changes date or time. */
+    private var originalDateTime: OffsetDateTime? = null
+
+    private val _state = MutableStateFlow(derive(initialState()))
+    val state: StateFlow<EditorUiState> = _state.asStateFlow()
+
+    private val _events = Channel<EditorEvent>(Channel.BUFFERED)
+    val events: Flow<EditorEvent> = _events.receiveAsFlow()
+
+    private data class SuggestionQuery(val target: SuggestionTarget, val text: String)
+
+    private val suggestionQueries = MutableSharedFlow<SuggestionQuery?>(
+        extraBufferCapacity = 16,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+
+    /** The autocomplete field that has focus; results for other fields are dropped. */
+    private var focusedTarget: SuggestionTarget? = null
+
+    /**
+     * Existing counterparties (by id), categories and tags seen in autocomplete answers. On save, a value typed
+     * without picking it ("rohlik.cz") is replaced by the existing one that matches ignoring case ("Rohlik.cz"):
+     * the server would otherwise create a second account, category or tag that differs only in case.
+     */
+    private val knownCounterparties = LinkedHashMap<String, SuggestionItem>()
+    private val knownCategories = LinkedHashSet<String>()
+    private val knownTags = LinkedHashSet<String>()
+
+    private var loadJob: Job? = null
+    private var pickerJob: Job? = null
+    private var budgetsJob: Job? = null
+    private var scanJob: Job? = null
+
+    /** Identifies the running scan; a cancelled or replaced scan must not touch the state any more. */
+    private var scanToken = 0L
+
+    /** The form right before the last receipt scan or sentence was applied, for "Vrátit". */
+    private var beforeScan: EditorForm? = null
+
+    private var sentenceJob: Job? = null
+
+    /** Identifies the running sentence fill; a cancelled or replaced one must not touch the state any more. */
+    private var sentenceToken = 0L
+
+    /** Cache files created for this editor (photos, copies); deleted after the upload or when the editor closes. */
+    private val sessionFiles = LinkedHashSet<File>()
+    private var attachmentCounter = 0L
+
+    /** Input of an editor that the system killed (e.g. while the camera was open); applied once the form is loaded. */
+    private var pendingRestore: EditorSnapshot? =
+        decodeEditorSnapshot(savedState?.get<Bundle>(SNAPSHOT_PROVIDER)?.getString(SNAPSHOT_KEY))
+
+    init {
+        pendingRestore?.let { restored ->
+            // The cache copies are still on disk: list them again (and delete them with the session's files).
+            val restoredFiles = restored.existingAttachments(firstId = attachmentCounter + 1)
+            attachmentCounter += restoredFiles.size
+            sessionFiles += restoredFiles.map { it.file }
+            setState { it.copy(pendingAttachments = restoredFiles, attachReceipt = restored.attachReceipt) }
+        }
+        savedState?.setSavedStateProvider(SNAPSHOT_PROVIDER) { bundleOf(SNAPSHOT_KEY to snapshotToSave()) }
+        // A dictated sentence arrives while the recognizer covers the app; keep it across a process death too.
+        savedState?.get<String>(SENTENCE_KEY)?.takeIf { it.isNotEmpty() }?.let { text ->
+            setState { it.copy(sentence = text) }
+        }
+        viewModelScope.launch {
+            try {
+                val currency = repository.primaryCurrency()
+                setState { it.copy(primaryCurrency = currency) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Only a fallback for showing a currency symbol before an account is chosen.
+            }
+        }
+        viewModelScope.launch {
+            ai.settings
+                .catch { /* Without readable AI settings the receipt card is simply not offered. */ }
+                .collect { settings -> setState { it.copy(ai = settings) } }
+        }
+        viewModelScope.launch {
+            settingsRepository.settings
+                .map { it.aiTipDismissed }
+                .distinctUntilChanged()
+                .catch { /* Unreadable settings: the tip stays hidden. */ }
+                .collect { dismissed -> setState { it.copy(aiTipDismissed = dismissed) } }
+        }
+        loadBudgets()
+        observeSuggestionQueries()
+        viewModelScope.launch {
+            repository.changes.collect { loadBudgets() }
+        }
+        load()
+    }
+
+    private fun initialState(): EditorUiState {
+        val now = LocalTime.now().truncatedTo(ChronoUnit.MINUTES)
+        val form = newEditorForm(requestedType, LocalDate.now(), now, nextKey())
+        return if (mode == EditorMode.NEW) {
+            baseline = form
+            EditorUiState(
+                mode = mode,
+                load = LoadState.Success(Unit),
+                form = form,
+                focusRequest = form.splits.first().key,
+            )
+        } else {
+            EditorUiState(mode = mode, load = LoadState.Loading, form = form)
+        }
+    }
+
+    // ---- Loading ----
+
+    private fun load() {
+        loadJob?.cancel()
+        loadJob = viewModelScope.launch {
+            when (mode) {
+                // A restored form already has the user's accounts; the preselection would only fill blanked ones.
+                EditorMode.NEW -> if (pendingRestore != null) {
+                    setState { state ->
+                        val form = restoredFormOr(state.form)
+                        state.copy(form = form, focusRequest = form.splits.first().key)
+                    }
+                } else {
+                    preselectAccount()
+                }
+                EditorMode.EDIT, EditorMode.DUPLICATE -> loadExisting()
+            }
+        }
+    }
+
+    /**
+     * The form kept across a process death instead of [loaded] (once). [loaded] stays the baseline, so the restored
+     * input counts as unsaved changes.
+     */
+    private fun restoredFormOr(loaded: EditorForm): EditorForm {
+        val restored = pendingRestore?.form?.toForm() ?: return loaded
+        pendingRestore = null
+        keyCounter = maxOf(keyCounter, restored.splits.maxOf { it.key })
+        return restored
+    }
+
+    /** JSON of the input worth restoring after a process death; null when there is none. */
+    private fun snapshotToSave(): String? {
+        val state = _state.value
+        // Not loaded yet: keep what is still waiting to be restored. Saving: the editor closes, nothing to keep.
+        if (!state.isLoaded) return pendingRestore?.encode()
+        if (!state.dirty || state.saving) return null
+        return editorSnapshotOf(state.form, state.pendingAttachments, state.attachReceipt).encode()
+    }
+
+    private suspend fun loadExisting() {
+        setState { it.copy(load = LoadState.Loading) }
+        try {
+            val id = if (mode == EditorMode.EDIT) transactionId else duplicateOf
+            val group = repository.transaction(requireNotNull(id))
+            val form = if (mode == EditorMode.EDIT) {
+                originalDateTime = group.date
+                group.toEditorForm(
+                    keepJournalIds = true,
+                    date = group.date.toFormDate(),
+                    time = group.date.toFormTime(),
+                    nextKey = ::nextKey,
+                )
+            } else {
+                val hadTime = group.date.toFormTime() != null
+                group.toEditorForm(
+                    keepJournalIds = false,
+                    date = LocalDate.now(),
+                    time = if (hadTime) LocalTime.now().truncatedTo(ChronoUnit.MINUTES) else null,
+                    nextKey = ::nextKey,
+                )
+            }
+            baseline = form
+            val shown = restoredFormOr(form)
+            setState {
+                it.copy(
+                    load = LoadState.Success(Unit),
+                    form = shown,
+                    serverErrors = emptyMap(),
+                    touched = emptySet(),
+                )
+            }
+            if (mode == EditorMode.EDIT) loadExistingAttachments(group.id)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            setState { it.copy(load = LoadState.Error(e)) }
+        }
+    }
+
+    /** Number of files the edited transaction already has (shown in "Přílohy"; managed in the detail). */
+    private fun loadExistingAttachments(groupId: String) {
+        viewModelScope.launch {
+            try {
+                val count = attachments.transactionAttachments(groupId).size
+                setState { it.copy(existingAttachments = count) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Only informative; the section then shows no count.
+            }
+        }
+    }
+
+    /**
+     * New transaction: the account from navigation (or the default account from settings) becomes the own account;
+     * an expense or revenue account becomes the counterparty instead. Applied to the baseline as well, so it does
+     * not count as an unsaved change, and only to fields the user has not filled meanwhile.
+     */
+    private suspend fun preselectAccount() {
+        val defaultAccountId = if (initialAccountId != null) {
+            null
+        } else {
+            try {
+                settingsRepository.settings.first().defaultAccountId
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val accountId = initialAccountId ?: defaultAccountId ?: return
+        val account = try {
+            repository.account(accountId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        // An inactive default account is not offered by the pickers either; an explicit one is respected.
+        if (initialAccountId == null && !account.active) return
+        val field = account.toAccountField()
+        val preset: (EditorForm) -> EditorForm = { form ->
+            when (account.type) {
+                AccountType.ASSET, AccountType.LIABILITY ->
+                    if (form.asset.isBlank) form.copy(asset = field) else form
+                AccountType.EXPENSE ->
+                    if (form.type == TransactionType.WITHDRAWAL) form.withFirstCounterparty(field) else form
+                AccountType.REVENUE -> when {
+                    form.type == TransactionType.DEPOSIT -> form.withFirstCounterparty(field)
+                    form.type == TransactionType.WITHDRAWAL && !typeWasRequested ->
+                        form.withType(TransactionType.DEPOSIT).withFirstCounterparty(field)
+                    else -> form
+                }
+                else -> form
+            }
+        }
+        baseline = baseline?.let(preset)
+        setState { it.copy(form = preset(it.form)) }
+    }
+
+    private fun EditorForm.withFirstCounterparty(field: AccountField): EditorForm {
+        val first = splits.first()
+        if (!first.counterparty.isBlank) return this
+        return copy(splits = listOf(first.copy(counterparty = field)) + splits.drop(1))
+    }
+
+    private fun loadBudgets() {
+        budgetsJob?.cancel()
+        budgetsJob = viewModelScope.launch {
+            try {
+                val budgets = repository.autocompleteBudgets("")
+                setState { it.copy(budgets = budgets) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The dropdown then offers only "Bez rozpočtu"; it retries when opened.
+            }
+        }
+    }
+
+    override fun onRetryLoad() = load()
+
+    override fun onBudgetMenuOpen() {
+        if (_state.value.budgets.isEmpty() && budgetsJob?.isActive != true) loadBudgets()
+    }
+
+    // ---- State plumbing ----
+
+    /** Applies [transform] and recomputes the derived fields (dirty, visible errors, canSave). */
+    private fun setState(transform: (EditorUiState) -> EditorUiState) {
+        _state.update { derive(transform(it)) }
+    }
+
+    private fun derive(state: EditorUiState): EditorUiState {
+        val local = state.form.validate(state.assetCurrency)
+        val visible = LinkedHashMap<FieldKey, FieldError>()
+        for ((key, error) in local) {
+            if (error.eager || key in state.touched) visible[key] = FieldError.Local(error.res)
+        }
+        for ((key, message) in state.serverErrors) visible[key] = FieldError.Server(message)
+        val base = baseline
+        val formDirty = state.isLoaded && base != null && when (state.mode) {
+            // A new transaction with only the type, date or time changed has nothing worth confirming.
+            EditorMode.NEW -> state.form.copy(type = base.type, date = base.date, time = base.time) != base
+            EditorMode.EDIT, EditorMode.DUPLICATE -> state.form != base
+        }
+        // Added files would be lost by closing as well.
+        val dirty = formDirty || (state.isLoaded && state.pendingAttachments.isNotEmpty())
+        return state.copy(
+            dirty = dirty,
+            errors = visible,
+            // While a receipt or a sentence is read or a file is copied, saving would race with them.
+            canSave = state.isLoaded && !state.saving && local.isEmpty() &&
+                !state.scanningReceipt && !state.parsingSentence && state.preparingAttachments == 0,
+        )
+    }
+
+    /** Changes the form and forgets server errors of [cleared] fields (they were edited). */
+    private fun updateForm(vararg cleared: FieldKey, transform: (EditorForm) -> EditorForm) {
+        setState { state ->
+            if (!state.isLoaded || state.saving) return@setState state
+            val serverErrors = if (cleared.isEmpty()) {
+                state.serverErrors
+            } else {
+                state.serverErrors.filterKeys { it !in cleared }
+            }
+            state.copy(form = transform(state.form), serverErrors = serverErrors)
+        }
+    }
+
+    private fun updateSplit(splitKey: Long, vararg cleared: FieldKey, transform: (SplitForm) -> SplitForm) {
+        updateForm(*cleared) { form ->
+            form.copy(splits = form.splits.map { if (it.key == splitKey) transform(it) else it })
+        }
+    }
+
+    private fun split(splitKey: Long): SplitForm? = _state.value.form.splits.firstOrNull { it.key == splitKey }
+
+    // ---- Form actions ----
+
+    override fun onTypeChange(type: TransactionType) {
+        if (type == _state.value.form.type) return
+        clearSuggestions()
+        setState { state ->
+            if (!state.isLoaded || state.saving || !state.form.isFullyEditable) return@setState state
+            val form = state.form.withType(type)
+            state.copy(
+                form = form,
+                // Account errors belonged to the old type's fields.
+                serverErrors = state.serverErrors.filterKeys {
+                    it.field != EditorField.ASSET && it.field != EditorField.DESTINATION &&
+                        it.field != EditorField.COUNTERPARTY && it.field != EditorField.BUDGET &&
+                        it.field != EditorField.FOREIGN_AMOUNT && it.field != EditorField.FOREIGN_CURRENCY
+                },
+                touched = state.touched.filterTo(HashSet()) {
+                    it.field != EditorField.DESTINATION && it.field != EditorField.COUNTERPARTY
+                },
+            )
+        }
+    }
+
+    override fun onGroupTitleChange(text: String) =
+        updateForm(FieldKey(EditorField.GROUP_TITLE)) { it.copy(groupTitle = text) }
+
+    override fun onDateChange(date: LocalDate) = updateForm(FieldKey(EditorField.DATE)) { it.copy(date = date) }
+
+    override fun onTimeChange(time: LocalTime?) = updateForm(FieldKey(EditorField.DATE)) { it.copy(time = time) }
+
+    override fun onAmountChange(splitKey: Long, text: String) {
+        val clean = text.filter { it in '0'..'9' || it == ',' || it == '.' || it == ' ' }.take(MAX_AMOUNT_LENGTH)
+        updateSplit(splitKey, FieldKey(EditorField.AMOUNT, splitKey)) { it.copy(amount = clean) }
+    }
+
+    override fun onDescriptionChange(splitKey: Long, text: String) {
+        updateSplit(splitKey, FieldKey(EditorField.DESCRIPTION, splitKey)) { it.copy(description = text) }
+        query(SuggestionTarget(SuggestionKind.DESCRIPTION, splitKey), text)
+    }
+
+    override fun onDescriptionPick(splitKey: Long, item: SuggestionItem) {
+        clearSuggestions()
+        updateSplit(splitKey, FieldKey(EditorField.DESCRIPTION, splitKey)) { it.copy(description = item.name) }
+        val groupId = item.id ?: return
+        viewModelScope.launch { fillFromEarlierTransaction(splitKey, item.name, groupId) }
+    }
+
+    /**
+     * After an earlier description was picked, fills the still empty counterparty, category and budget (and the own
+     * account) from that earlier transaction of the same type, the way Firefly III users usually repeat payments.
+     */
+    private suspend fun fillFromEarlierTransaction(splitKey: Long, description: String, groupId: String) {
+        val group = try {
+            repository.transaction(groupId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            return
+        }
+        val source = group.splits.firstOrNull { it.description == description } ?: group.first
+        val current = _state.value.form
+        if (source.type != current.type || !current.isFullyEditable) return
+        val counterparty = when (source.type) {
+            TransactionType.WITHDRAWAL -> AccountField(
+                text = source.destinationName.orEmpty(),
+                id = source.destinationId,
+                type = source.destinationType,
+            )
+            TransactionType.DEPOSIT -> AccountField(
+                text = source.sourceName.orEmpty(),
+                id = source.sourceId,
+                type = source.sourceType,
+            )
+            else -> null
+        }?.takeUnless { it.type.equals(API_TYPE_CASH, ignoreCase = true) || it.text.isBlank() }
+        val ownAccount = when (source.type) {
+            TransactionType.WITHDRAWAL, TransactionType.TRANSFER -> AccountField(
+                text = source.sourceName.orEmpty(),
+                id = source.sourceId,
+                type = source.sourceType,
+                currency = source.currency,
+            )
+            TransactionType.DEPOSIT -> AccountField(
+                text = source.destinationName.orEmpty(),
+                id = source.destinationId,
+                type = source.destinationType,
+                currency = source.currency,
+            )
+            else -> null
+        }?.takeIf { it.id != null }
+        updateForm { form ->
+            if (form.type != source.type) return@updateForm form
+            val splits = form.splits.map { split ->
+                if (split.key != splitKey || split.description != description) return@map split
+                split.copy(
+                    counterparty = if (split.counterparty.isBlank && counterparty != null) counterparty else split.counterparty,
+                    category = split.category.ifBlank { source.categoryName.orEmpty() },
+                    budgetId = if (form.type == TransactionType.WITHDRAWAL && split.budgetId == null) source.budgetId else split.budgetId,
+                    budgetName = if (form.type == TransactionType.WITHDRAWAL && split.budgetId == null) source.budgetName else split.budgetName,
+                )
+            }
+            val asset = if (form.asset.isBlank && ownAccount != null && !form.isSplit) ownAccount else form.asset
+            form.copy(splits = splits, asset = asset)
+        }
+    }
+
+    override fun onCounterpartyChange(splitKey: Long, text: String) {
+        updateSplit(splitKey, FieldKey(EditorField.COUNTERPARTY, splitKey)) {
+            it.copy(counterparty = it.counterparty.withText(text))
+        }
+        query(SuggestionTarget(SuggestionKind.COUNTERPARTY, splitKey), text)
+    }
+
+    override fun onCounterpartyPick(splitKey: Long, item: SuggestionItem) {
+        clearSuggestions()
+        updateSplit(splitKey, FieldKey(EditorField.COUNTERPARTY, splitKey)) {
+            it.copy(counterparty = item.toAccountField())
+        }
+    }
+
+    override fun onCategoryChange(splitKey: Long, text: String) {
+        updateSplit(splitKey, FieldKey(EditorField.CATEGORY, splitKey)) { it.copy(category = text) }
+        query(SuggestionTarget(SuggestionKind.CATEGORY, splitKey), text)
+    }
+
+    override fun onCategoryPick(splitKey: Long, item: SuggestionItem) {
+        clearSuggestions()
+        updateSplit(splitKey, FieldKey(EditorField.CATEGORY, splitKey)) { it.copy(category = item.name) }
+    }
+
+    override fun onBudgetChange(splitKey: Long, budget: Suggestion?) =
+        updateSplit(splitKey, FieldKey(EditorField.BUDGET, splitKey)) {
+            it.copy(budgetId = budget?.id, budgetName = budget?.name)
+        }
+
+    override fun onTagInputChange(splitKey: Long, text: String) {
+        val tagsKey = FieldKey(EditorField.TAGS, splitKey)
+        if (text.contains(',')) {
+            val parts = text.split(',')
+            val committed = parseTagInput(parts.dropLast(1).joinToString(","))
+            val rest = parts.last().trimStart()
+            updateSplit(splitKey, tagsKey) { it.copy(tags = mergeTags(it.tags, committed), tagInput = rest) }
+            query(SuggestionTarget(SuggestionKind.TAG, splitKey), rest)
+        } else {
+            updateSplit(splitKey, tagsKey) { it.copy(tagInput = text) }
+            query(SuggestionTarget(SuggestionKind.TAG, splitKey), text)
+        }
+    }
+
+    override fun onTagInputCommit(splitKey: Long) {
+        commitTagInput(splitKey)
+        query(SuggestionTarget(SuggestionKind.TAG, splitKey), "")
+    }
+
+    private fun commitTagInput(splitKey: Long) {
+        if (split(splitKey)?.tagInput.isNullOrBlank()) return
+        updateSplit(splitKey, FieldKey(EditorField.TAGS, splitKey)) {
+            it.copy(tags = mergeTags(it.tags, parseTagInput(it.tagInput)), tagInput = "")
+        }
+    }
+
+    override fun onTagPick(splitKey: Long, item: SuggestionItem) {
+        updateSplit(splitKey, FieldKey(EditorField.TAGS, splitKey)) {
+            it.copy(tags = mergeTags(it.tags, listOf(item.name)), tagInput = "")
+        }
+        query(SuggestionTarget(SuggestionKind.TAG, splitKey), "")
+    }
+
+    override fun onTagRemove(splitKey: Long, tag: String) =
+        updateSplit(splitKey, FieldKey(EditorField.TAGS, splitKey)) { split ->
+            split.copy(tags = split.tags.filterNot { it == tag })
+        }
+
+    override fun onNotesChange(splitKey: Long, text: String) =
+        updateSplit(splitKey, FieldKey(EditorField.NOTES, splitKey)) { it.copy(notes = text) }
+
+    override fun onForeignAmountChange(splitKey: Long, text: String) {
+        val clean = text.filter { it in '0'..'9' || it == ',' || it == '.' || it == ' ' }.take(MAX_AMOUNT_LENGTH)
+        updateSplit(
+            splitKey,
+            FieldKey(EditorField.FOREIGN_AMOUNT, splitKey),
+            FieldKey(EditorField.FOREIGN_CURRENCY, splitKey),
+        ) { it.copy(foreignAmount = clean) }
+    }
+
+    override fun onForeignCurrencyChange(splitKey: Long, text: String) {
+        val clean = text.filter { it.isLetter() }.uppercase().take(MAX_CURRENCY_CODE_LENGTH)
+        updateSplit(
+            splitKey,
+            FieldKey(EditorField.FOREIGN_AMOUNT, splitKey),
+            FieldKey(EditorField.FOREIGN_CURRENCY, splitKey),
+        ) { it.copy(foreignCurrencyCode = clean) }
+    }
+
+    override fun onSubscriptionUnlink(splitKey: Long) =
+        updateSplit(splitKey) { it.copy(subscriptionId = null, subscriptionName = null) }
+
+    override fun onAddSplit() {
+        val state = _state.value
+        if (!state.isLoaded || state.saving || !state.form.isFullyEditable || state.form.splits.size >= MAX_SPLITS) return
+        clearSuggestions()
+        val key = nextKey()
+        updateForm { form ->
+            val last = form.splits.last()
+            val keepCounterparty = form.type != TransactionType.TRANSFER
+            form.copy(
+                groupTitle = form.groupTitle.ifBlank { form.splits.first().description.trim() },
+                splits = form.splits + SplitForm(
+                    key = key,
+                    counterparty = if (keepCounterparty) last.counterparty else AccountField(),
+                ),
+            )
+        }
+        setState { it.copy(focusRequest = key) }
+    }
+
+    override fun onRemoveSplit(splitKey: Long) {
+        clearSuggestions()
+        setState { state ->
+            if (!state.isLoaded || state.saving || state.form.splits.size <= 1) return@setState state
+            state.copy(
+                form = state.form.copy(splits = state.form.splits.filterNot { it.key == splitKey }),
+                serverErrors = state.serverErrors.filterKeys { it.splitKey != splitKey },
+                touched = state.touched.filterTo(HashSet()) { it.splitKey != splitKey },
+            )
+        }
+    }
+
+    override fun onFocusRequestHandled() = setState { it.copy(focusRequest = null) }
+
+    override fun onFieldFocus(key: FieldKey, focused: Boolean) {
+        val target = key.splitKey?.let { splitKey -> suggestionKindOf(key.field)?.let { SuggestionTarget(it, splitKey) } }
+        if (focused) {
+            if (target != null) {
+                focusedTarget = target
+                val split = split(target.splitKey) ?: return
+                val text = when (target.kind) {
+                    SuggestionKind.DESCRIPTION -> split.description
+                    SuggestionKind.COUNTERPARTY -> split.counterparty.text
+                    SuggestionKind.CATEGORY -> split.category
+                    SuggestionKind.TAG -> split.tagInput
+                }
+                query(target, text)
+            }
+        } else {
+            if (target != null && focusedTarget == target) clearSuggestions()
+            // A tag typed without Enter is kept when the field is left.
+            if (key.field == EditorField.TAGS && key.splitKey != null) commitTagInput(key.splitKey)
+            setState { state ->
+                if (!state.isLoaded || key in state.touched) state else state.copy(touched = state.touched + key)
+            }
+        }
+    }
+
+    private fun suggestionKindOf(field: EditorField): SuggestionKind? = when (field) {
+        EditorField.DESCRIPTION -> SuggestionKind.DESCRIPTION
+        EditorField.COUNTERPARTY -> SuggestionKind.COUNTERPARTY
+        EditorField.CATEGORY -> SuggestionKind.CATEGORY
+        EditorField.TAGS -> SuggestionKind.TAG
+        else -> null
+    }
+
+    // ---- Autocomplete ----
+
+    private fun query(target: SuggestionTarget, text: String) {
+        focusedTarget = target
+        // Earlier descriptions only after the first letter; the other lists are useful right away.
+        if (target.kind == SuggestionKind.DESCRIPTION && text.isBlank()) {
+            clearSuggestions(keepFocus = true)
+            return
+        }
+        suggestionQueries.tryEmit(SuggestionQuery(target, text))
+    }
+
+    private fun clearSuggestions(keepFocus: Boolean = false) {
+        if (!keepFocus) focusedTarget = null
+        suggestionQueries.tryEmit(null)
+        if (_state.value.suggestions != null) setState { it.copy(suggestions = null) }
+    }
+
+    @OptIn(FlowPreview::class)
+    private fun observeSuggestionQueries() {
+        viewModelScope.launch {
+            suggestionQueries
+                .debounce(AUTOCOMPLETE_DEBOUNCE_MS)
+                .collectLatest { query ->
+                    if (query == null) return@collectLatest
+                    val items = try {
+                        fetchSuggestions(query)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                    if (focusedTarget != query.target) return@collectLatest
+                    setState { it.copy(suggestions = Suggestions(query.target, items)) }
+                }
+        }
+    }
+
+    private suspend fun fetchSuggestions(query: SuggestionQuery): List<SuggestionItem> {
+        val text = query.text.trim()
+        val split = split(query.target.splitKey) ?: return emptyList()
+        val items = when (query.target.kind) {
+            SuggestionKind.DESCRIPTION ->
+                repository.autocompleteDescriptions(text).map { SuggestionItem(it.id, it.name) }
+            SuggestionKind.CATEGORY ->
+                repository.autocompleteCategories(text).map { SuggestionItem(it.id, it.name) }
+                    .also { found -> knownCategories += found.map { it.name } }
+            SuggestionKind.TAG ->
+                repository.autocompleteTags(text)
+                    .also { found -> knownTags += found.map { it.name } }
+                    .filter { suggestion -> split.tags.none { it.equals(suggestion.name, ignoreCase = true) } }
+                    .map { SuggestionItem(it.id, it.name) }
+            SuggestionKind.COUNTERPARTY -> {
+                val types = when (_state.value.form.type) {
+                    TransactionType.WITHDRAWAL -> listOf(API_TYPE_EXPENSE)
+                    TransactionType.DEPOSIT -> listOf(API_TYPE_REVENUE)
+                    else -> return emptyList()
+                }
+                repository.autocompleteAccounts(text, types).map {
+                    SuggestionItem(id = it.id, name = it.name, accountType = it.type, currency = it.currency)
+                }.also { found -> found.forEach { item -> item.id?.let { knownCounterparties[it] = item } } }
+            }
+        }
+        // Nothing to suggest when the only hit is exactly what is typed already. Case matters: the server looks
+        // names up exactly (case-sensitive on PostgreSQL), so "Rohlik.cz" must stay visible for a typed "rohlik.cz".
+        if (items.size == 1 && items.first().name == text) return emptyList()
+        return items.take(MAX_SUGGESTIONS)
+    }
+
+    // ---- Account picker ----
+
+    override fun onOpenAccountPicker(target: PickerTarget) {
+        val state = _state.value
+        if (!state.isLoaded || state.saving || !state.form.isFullyEditable) return
+        if (target == PickerTarget.DESTINATION && state.form.type != TransactionType.TRANSFER) return
+        clearSuggestions()
+        setState { it.copy(picker = AccountPickerState(target = target)) }
+        searchAccounts(immediate = true)
+    }
+
+    override fun onAccountPickerQueryChange(query: String) {
+        setState { state -> state.copy(picker = state.picker?.copy(query = query)) }
+        searchAccounts(immediate = false)
+    }
+
+    override fun onAccountPickerRetry() = searchAccounts(immediate = true)
+
+    private fun searchAccounts(immediate: Boolean) {
+        pickerJob?.cancel()
+        pickerJob = viewModelScope.launch {
+            if (!immediate) delay(AUTOCOMPLETE_DEBOUNCE_MS)
+            val picker = _state.value.picker ?: return@launch
+            setState { state ->
+                val current = state.picker ?: return@setState state
+                val keepOld = current.results is LoadState.Success
+                state.copy(
+                    picker = current.copy(
+                        results = if (keepOld) current.results else LoadState.Loading,
+                        searching = keepOld,
+                    ),
+                )
+            }
+            val form = _state.value.form
+            val types = when (picker.target) {
+                PickerTarget.ASSET -> API_OWN_ACCOUNT_TYPES
+                PickerTarget.DESTINATION -> transferDestinationTypes(form.asset.type)
+            }
+            val results: LoadState<List<AccountSuggestion>> = try {
+                val accounts = repository.autocompleteAccounts(picker.query, types).distinctBy { it.id }
+                LoadState.Success(
+                    if (picker.target == PickerTarget.DESTINATION) {
+                        accounts.filter { it.id != form.asset.id }
+                    } else {
+                        accounts
+                    },
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                LoadState.Error(e)
+            }
+            setState { state ->
+                val current = state.picker
+                if (current == null || current.target != picker.target || current.query != picker.query) {
+                    state
+                } else {
+                    state.copy(picker = current.copy(results = results, searching = false))
+                }
+            }
+        }
+    }
+
+    override fun onAccountPick(target: PickerTarget, account: AccountSuggestion) {
+        pickerJob?.cancel()
+        val field = account.toAccountField()
+        setState { state ->
+            if (!state.isLoaded || state.saving) return@setState state.copy(picker = null)
+            val form = state.form
+            val newForm = when (target) {
+                PickerTarget.ASSET -> {
+                    val destination = if (form.type == TransactionType.TRANSFER && !isTransferCompatible(field, form.destination)) {
+                        AccountField()
+                    } else {
+                        form.destination
+                    }
+                    form.copy(asset = field, destination = destination)
+                }
+                PickerTarget.DESTINATION -> form.copy(destination = field)
+            }
+            val cleared = if (target == PickerTarget.ASSET) EditorField.ASSET else EditorField.DESTINATION
+            state.copy(
+                form = newForm,
+                picker = null,
+                serverErrors = state.serverErrors.filterKeys {
+                    it.field != cleared && it.field != EditorField.FOREIGN_AMOUNT && it.field != EditorField.FOREIGN_CURRENCY
+                },
+            )
+        }
+    }
+
+    override fun onAccountPickerDismiss() {
+        pickerJob?.cancel()
+        setState { state ->
+            val target = state.picker?.target ?: return@setState state
+            val key = FieldKey(if (target == PickerTarget.ASSET) EditorField.ASSET else EditorField.DESTINATION)
+            state.copy(picker = null, touched = state.touched + key)
+        }
+    }
+
+    override fun onSwapTransferAccounts() {
+        updateForm(FieldKey(EditorField.ASSET), FieldKey(EditorField.DESTINATION)) { form ->
+            if (form.type != TransactionType.TRANSFER) form else form.copy(asset = form.destination, destination = form.asset)
+        }
+    }
+
+    // ---- Save ----
+
+    override fun onSave() {
+        val state = _state.value
+        if (!state.isLoaded || state.saving || state.scanningReceipt || state.parsingSentence ||
+            state.preparingAttachments > 0
+        ) {
+            return
+        }
+        clearSuggestions()
+        // Commit tags still being typed so they are not lost.
+        val form = state.form.copy(
+            splits = state.form.splits.map { split ->
+                if (split.tagInput.isBlank()) split else split.copy(tags = mergeTags(split.tags, parseTagInput(split.tagInput)), tagInput = "")
+            },
+        ).withExistingNames(knownCounterparties.values, knownCategories, knownTags)
+        val local = form.validate(state.assetCurrency)
+        if (local.isNotEmpty()) {
+            setState { it.copy(form = form, touched = it.touched + local.keys) }
+            _events.trySend(EditorEvent.Message(R.string.editor_fix_errors))
+            return
+        }
+        setState { it.copy(form = form, saving = true, serverErrors = emptyMap()) }
+        viewModelScope.launch {
+            val saved = try {
+                val dateTime = form.dateTime(
+                    original = originalDateTime,
+                    originalDate = baseline?.date,
+                    originalTime = baseline?.time,
+                )
+                val draft = form.toDraft(dateTime, state.assetCurrency)
+                if (mode == EditorMode.EDIT) {
+                    repository.updateTransaction(requireNotNull(transactionId), draft)
+                } else {
+                    repository.createTransaction(draft)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FireflyException.Validation) {
+                val mapped = form.mapServerErrors(e.fieldErrors)
+                setState { it.copy(saving = false, serverErrors = mapped.fields) }
+                when {
+                    mapped.unmapped.isNotEmpty() ->
+                        _events.send(EditorEvent.Failure(FireflyException.Validation(e.message.orEmpty(), mapped.unmapped)))
+                    mapped.fields.isNotEmpty() -> _events.send(EditorEvent.Message(R.string.editor_fix_errors))
+                    else -> _events.send(EditorEvent.Failure(e))
+                }
+                return@launch
+            } catch (e: Exception) {
+                setState { it.copy(saving = false) }
+                if (mode != EditorMode.EDIT && e is FireflyException && e.writeOutcomeUnknown) {
+                    // The repository resends the same body with duplicate detection, so saving again is safe.
+                    _events.send(EditorEvent.Message(R.string.editor_save_outcome_unknown, long = true))
+                } else {
+                    _events.send(EditorEvent.Failure(e))
+                }
+                return@launch
+            }
+            // Stay in the saving state: the screen closes now and must not allow a second save.
+            baseline = form
+            setState { it.copy(dirty = false) }
+            finishSave(saved)
+        }
+    }
+
+    /**
+     * After the transaction was stored: uploads the pending files one by one to the form's FIRST split, then closes
+     * the editor. Failed uploads never resend the transaction; the user is told how many files are missing first.
+     */
+    private suspend fun finishSave(saved: TransactionGroup) {
+        val uploads = _state.value.attachmentsToUpload
+        val failed = uploadAttachments(
+            attachments = attachments,
+            journalId = attachmentTargetJournal(saved, _state.value.form.splits.firstOrNull()?.journalId),
+            files = uploads,
+        ) { current, total ->
+            setState { it.copy(upload = UploadProgress(current = current, total = total)) }
+        }
+        cleanUpSessionFiles()
+        if (failed > 0) {
+            setState {
+                it.copy(
+                    upload = null,
+                    pendingAttachments = emptyList(),
+                    uploadFailure = UploadFailure(transactionId = saved.id, failed = failed, total = uploads.size),
+                )
+            }
+        } else {
+            setState { it.copy(upload = null, pendingAttachments = emptyList()) }
+            _events.send(EditorEvent.Saved(saved.id))
+        }
+    }
+
+    override fun onUploadFailureAcknowledged() {
+        val failure = _state.value.uploadFailure ?: return
+        setState { it.copy(uploadFailure = null) }
+        _events.trySend(EditorEvent.Saved(failure.transactionId))
+    }
+
+    // ---- Receipts ----
+
+    /** "Skrýt tip": the AI tip is hidden at once and for good (stored in the app settings). */
+    fun onAiTipDismissed() {
+        setState { it.copy(aiTipDismissed = true) }
+        viewModelScope.launch {
+            try {
+                settingsRepository.setAiTipDismissed(true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Not stored: the tip comes back in the next editor.
+            }
+        }
+    }
+
+    /** Gives the consent to send receipt photos to Google (asked before the first scan). */
+    fun onAiConsentGiven() {
+        // Shown at once: the settings flow follows when DataStore has written it.
+        setState { state -> state.copy(ai = state.ai?.copy(consentGiven = true)) }
+        viewModelScope.launch {
+            try {
+                ai.setConsent(true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Not stored: the dialog is shown again next time.
+            }
+        }
+    }
+
+    /**
+     * Gives the separate consent to send typed or dictated sentences (with the names of accounts, categories and
+     * budgets) to Google; asked before the first "Vyplnit" or dictation. The receipt consent stays as it was.
+     */
+    fun onTextEntryConsentGiven() {
+        // Shown at once: the settings flow follows when DataStore has written it.
+        setState { state -> state.copy(ai = state.ai?.copy(textEntryConsentGiven = true)) }
+        viewModelScope.launch {
+            try {
+                ai.setTextEntryConsent(true)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Not stored: the dialog is shown again next time.
+            }
+        }
+    }
+
+    /** A receipt photo from the camera ([photo] is the full-size camera file; it is deleted after downscaling). */
+    fun onReceiptPhotoTaken(photo: File) {
+        sessionFiles += photo
+        startScan(original = photo) { files.uriFor(photo) }
+    }
+
+    /** A receipt image from the photo picker (read at once: the picker's grant does not outlive the process). */
+    fun onReceiptImagePicked(uri: Uri) = startScan(original = null) { uri }
+
+    /** Downscales the image from [source], reads it with the AI and fills the form. [original] is deleted. */
+    private fun startScan(original: File?, source: () -> Uri) {
+        val state = _state.value
+        // One AI fill at a time: the undo keeps only the form before the last one.
+        if (state.saving || state.scanningReceipt || state.parsingSentence) {
+            original?.let(::discardFile)
+            return
+        }
+        clearSuggestions()
+        val token = ++scanToken
+        setState { it.copy(scanningReceipt = true, receiptResult = null) }
+        scanJob = viewModelScope.launch {
+            var jpeg: File? = null
+            var applied = false
+            try {
+                val image = files.downscaledJpeg(source(), maxEdge = RECEIPT_MAX_EDGE)
+                jpeg = image
+                sessionFiles += image
+                original?.let(::discardFile)
+                val bytes = withContext(Dispatchers.IO) { image.readBytes() }
+                // After a process death the photo can arrive while the edited transaction is still loading.
+                val loaded = _state.first { it.load !is LoadState.Loading }
+                if (!loaded.isLoaded || loaded.saving) return@launch
+                val scan = ai.scanReceipt(
+                    jpeg = bytes,
+                    categories = categoryNames(),
+                    preferredCurrency = loaded.assetCurrency?.code,
+                )
+                val counterpartyType = receiptCounterpartyType(_state.value.form.type)
+                val suggestions = if (counterpartyType != null) {
+                    accountSuggestions(scan.merchant, counterpartyType)
+                } else {
+                    emptyList()
+                }
+                val counterparty = receiptCounterparty(scan.merchant, suggestions)
+                applied = applyScan(scan, counterparty, image, bytes.size.toLong())
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.send(receiptErrorMessage(e))
+            } finally {
+                if (!applied) jpeg?.let(::discardFile)
+                original?.let(::discardFile)
+                // A cancelled scan already reset the state (and a newer one may run meanwhile).
+                if (token == scanToken) setState { it.copy(scanningReceipt = false) }
+            }
+        }
+    }
+
+    /** Names of the user's categories the AI may choose from (empty when they cannot be loaded). */
+    private suspend fun categoryNames(): List<String> = try {
+        repository.autocompleteCategories("")
+            .map { it.name.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .also { knownCategories += it }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** Existing expense/revenue accounts named like the merchant (empty on errors: the name is used as typed). */
+    private suspend fun accountSuggestions(merchant: String?, type: String): List<AccountSuggestion> {
+        val name = merchant?.trim()?.ifEmpty { null } ?: return emptyList()
+        return try {
+            repository.autocompleteAccounts(name, listOf(type)).also { found ->
+                found.forEach { knownCounterparties[it.id] = SuggestionItem(it.id, it.name, it.type, it.currency) }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    /**
+     * Fills the form from [scan] (remembering the form before it for undo) and adds the receipt photo [jpeg] as a
+     * pending attachment, replacing the photo of an earlier scan. False when the editor can no longer take it.
+     */
+    private fun applyScan(scan: ReceiptScan, counterparty: AccountField?, jpeg: File, size: Long): Boolean {
+        val current = _state.value
+        if (!current.isLoaded || current.saving) return false
+        val before = current.form
+        val replaced = current.pendingAttachments.filter { it.isReceipt }
+        val photoId = ++attachmentCounter
+        setState { state ->
+            val form = state.form.withReceipt(scan, counterparty, state.assetCurrency?.decimals ?: 2)
+            val cleared = receiptFilledFields(state.form.splits.first().key)
+            val photo = PendingAttachment(
+                id = photoId,
+                file = jpeg,
+                name = receiptAttachmentName(scan.date ?: form.date),
+                mime = JPEG_MIME,
+                size = size,
+                isReceipt = true,
+            )
+            state.copy(
+                form = form,
+                serverErrors = state.serverErrors.filterKeys { it !in cleared },
+                receiptResult = receiptResultOf(scan, state.assetCurrency?.code),
+                pendingAttachments = state.pendingAttachments.filterNot { it.isReceipt } + photo,
+                attachReceipt = true,
+            )
+        }
+        beforeScan = before
+        replaced.forEach { discardFile(it.file) }
+        return true
+    }
+
+    override fun onReceiptScanCancel() {
+        scanToken++
+        scanJob?.cancel()
+        scanJob = null
+        setState { it.copy(scanningReceipt = false) }
+    }
+
+    override fun onReceiptUndo() {
+        val before = beforeScan ?: return
+        if (!_state.value.isLoaded || _state.value.saving) return
+        beforeScan = null
+        clearSuggestions()
+        // The receipt photo stays (its switch decides): a misread receipt is still a valid document.
+        setState { it.copy(form = before, receiptResult = null, serverErrors = emptyMap()) }
+    }
+
+    override fun onReceiptResultDismiss() {
+        beforeScan = null
+        setState { it.copy(receiptResult = null) }
+    }
+
+    override fun onAttachReceiptChange(attach: Boolean) = setState { it.copy(attachReceipt = attach) }
+
+    // ---- "Zadat větou" ----
+
+    override fun onSentenceChange(text: String) {
+        // One sentence: a line break (Enter on keyboards that ignore "Done") would only confuse the AI.
+        val clean = text.replace('\n', ' ').replace('\r', ' ')
+        setState { it.copy(sentence = clean) }
+        savedState?.set(SENTENCE_KEY, clean)
+    }
+
+    /** The speech recognizer's transcript replaces the text; the user checks it before tapping "Vyplnit". */
+    fun onSentenceRecognized(text: String) = onSentenceChange(text.trim())
+
+    /**
+     * "Vyplnit" (the screen asked for the text-entry consent first): sends the sentence with the names of the active own
+     * accounts, categories and budgets to the AI and fills the form from the answer. Nothing is saved.
+     */
+    fun onSentenceSubmit() {
+        val state = _state.value
+        val text = state.sentence.trim()
+        if (!state.canFillFromSentence) return
+        clearSuggestions()
+        val token = ++sentenceToken
+        setState { it.copy(parsingSentence = true, receiptResult = null) }
+        sentenceJob = viewModelScope.launch {
+            try {
+                val input = loadSentenceInput()
+                val parsed = ai.parseTransaction(text, input.context)
+                // The counterparty is looked up among the accounts of the type the form will have.
+                val type = parsedTransactionType(parsed.type) ?: _state.value.form.type
+                val counterpartyType = receiptCounterpartyType(type)
+                val counterparty = if (counterpartyType != null) {
+                    receiptCounterparty(parsed.counterparty, accountSuggestions(parsed.counterparty, counterpartyType))
+                } else {
+                    null
+                }
+                val tags = matchSentenceTags(parsed.tags, existingTags(parsed.tags))
+                if (token == sentenceToken) applySentence(parsed, input, counterparty, tags)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (token == sentenceToken) _events.send(sentenceErrorMessage(e))
+            } finally {
+                // A cancelled fill already reset the state (and a newer one may run meanwhile).
+                if (token == sentenceToken) setState { it.copy(parsingSentence = false) }
+            }
+        }
+    }
+
+    override fun onSentenceCancel() {
+        sentenceToken++
+        sentenceJob?.cancel()
+        sentenceJob = null
+        setState { it.copy(parsingSentence = false) }
+    }
+
+    /** What a sentence is read with, and what its answer is resolved against. */
+    private class SentenceInput(
+        val context: TransactionParseContext,
+        /** Active own accounts (asset and liability) as form fields, matched by name. */
+        val ownAccounts: List<AccountField>,
+        val categories: List<String>,
+        val budgets: List<Suggestion>,
+    )
+
+    /**
+     * Loads the names sent with the sentence. Lists that cannot be loaded are sent empty (the AI then leaves those
+     * fields out) rather than failing the whole fill.
+     */
+    private suspend fun loadSentenceInput(): SentenceInput = coroutineScope {
+        val accounts = listOf(AccountListType.ASSET, AccountListType.LIABILITIES).map { type ->
+            async { accountsOrEmpty(type) }
+        }
+        val categories = async { categoryNames() }
+        val budgets = async { budgetsOrCurrent() }
+        val defaultAccountId = async {
+            try {
+                settingsRepository.settings.first().defaultAccountId
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+        }
+        val currencyCode = async { primaryCurrencyCode() }
+        val own = ownSentenceAccounts(accounts.awaitAll().flatten())
+        val budgetList = budgets.await()
+        val categoryList = categories.await()
+        val context = sentenceParseContext(
+            today = LocalDate.now(),
+            ownAccounts = own,
+            categories = categoryList,
+            budgets = budgetList,
+            // The account already in the form (navigation, default, user's pick) wins over the settings default.
+            preferredAccountIds = listOf(_state.value.form.asset.id, initialAccountId, defaultAccountId.await()),
+            currencyCode = currencyCode.await(),
+        )
+        SentenceInput(
+            context = context,
+            ownAccounts = own.map { it.toAccountField() },
+            categories = categoryList,
+            budgets = budgetList,
+        )
+    }
+
+    private suspend fun accountsOrEmpty(type: AccountListType): List<Account> = try {
+        repository.accounts(type)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        emptyList()
+    }
+
+    /** Active budgets (also refreshes the dropdown); the ones already loaded when the server cannot be reached. */
+    private suspend fun budgetsOrCurrent(): List<Suggestion> = try {
+        repository.autocompleteBudgets("").also { budgets -> setState { it.copy(budgets = budgets) } }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        _state.value.budgets
+    }
+
+    private suspend fun primaryCurrencyCode(): String? {
+        _state.value.primaryCurrency?.let { return it.code }
+        return try {
+            repository.primaryCurrency().also { currency -> setState { it.copy(primaryCurrency = currency) } }.code
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Existing tags whose names contain the proposed ones (empty on errors: unknown tags are then left out). */
+    private suspend fun existingTags(proposed: List<String>): List<String> {
+        val queries = proposed.map { it.trim() }.filter { it.isNotEmpty() }
+            .distinctBy { it.lowercase() }
+            .take(MAX_SENTENCE_TAGS)
+        if (queries.isEmpty()) return emptyList()
+        return coroutineScope {
+            queries.map { query ->
+                async {
+                    try {
+                        repository.autocompleteTags(query).map { it.name }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        emptyList()
+                    }
+                }
+            }.awaitAll().flatten().distinct().also { knownTags += it }
+        }
+    }
+
+    /** Fills the form from [parsed] and remembers the form before it for undo. */
+    private fun applySentence(
+        parsed: ParsedTransaction,
+        input: SentenceInput,
+        counterparty: AccountField?,
+        tags: SentenceTags,
+    ) {
+        val current = _state.value
+        if (!current.isLoaded || current.saving) return
+        val before = current.form
+        setState { state ->
+            val form = state.form.withParsedSentence(
+                parsed = parsed,
+                ownAccounts = input.ownAccounts,
+                counterparty = counterparty,
+                categories = input.categories,
+                budgets = input.budgets,
+                tags = tags.kept,
+                fallbackCurrency = state.primaryCurrency,
+            )
+            val cleared = sentenceFilledFields(state.form.splits.first().key)
+            state.copy(
+                form = form,
+                serverErrors = state.serverErrors.filterKeys { it !in cleared },
+                receiptResult = sentenceResultOf(parsed, tags.skipped, form, state.primaryCurrency),
+            )
+        }
+        beforeScan = before
+    }
+
+    // ---- Attachments ----
+
+    /** A document from the picker: copied into the cache at once (the grant may not outlive the process). */
+    fun onAttachmentPicked(uri: Uri) = prepareAttachment {
+        val cached = files.copyToCache(uri)
+        sessionFiles += cached.file
+        if (!isAllowedAttachmentMime(cached.mime, files.attachmentMimeTypes)) {
+            discardFile(cached.file)
+            _events.send(EditorEvent.Message(R.string.editor_attachment_type_not_allowed, long = true))
+            return@prepareAttachment null
+        }
+        PendingAttachment(
+            id = ++attachmentCounter,
+            file = cached.file,
+            name = cached.displayName,
+            mime = cached.mime,
+            size = cached.size,
+        )
+    }
+
+    /** A photo taken as an attachment: downscaled (EXIF orientation applied, location data dropped). */
+    fun onAttachmentPhotoTaken(photo: File) {
+        if (_state.value.saving) {
+            photo.delete()
+            return
+        }
+        sessionFiles += photo
+        prepareAttachment {
+            try {
+                val jpeg = files.downscaledJpeg(files.uriFor(photo), maxEdge = ATTACHMENT_PHOTO_MAX_EDGE)
+                sessionFiles += jpeg
+                PendingAttachment(
+                    id = ++attachmentCounter,
+                    file = jpeg,
+                    name = attachmentPhotoName(LocalDateTime.now()),
+                    mime = JPEG_MIME,
+                    size = withContext(Dispatchers.IO) { jpeg.length() },
+                )
+            } finally {
+                discardFile(photo)
+            }
+        }
+    }
+
+    private fun prepareAttachment(block: suspend () -> PendingAttachment?) {
+        if (_state.value.saving) return
+        setState { it.copy(preparingAttachments = it.preparingAttachments + 1) }
+        viewModelScope.launch {
+            try {
+                val item = block()
+                if (item != null) {
+                    if (_state.value.saving) {
+                        discardFile(item.file)
+                    } else {
+                        setState { it.copy(pendingAttachments = it.pendingAttachments + item) }
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.send(attachmentErrorMessage(e))
+            } finally {
+                setState { it.copy(preparingAttachments = (it.preparingAttachments - 1).coerceAtLeast(0)) }
+            }
+        }
+    }
+
+    override fun onRemoveAttachment(id: Long) {
+        val item = _state.value.pendingAttachments.firstOrNull { it.id == id } ?: return
+        if (_state.value.saving) return
+        setState { state -> state.copy(pendingAttachments = state.pendingAttachments.filterNot { it.id == id }) }
+        discardFile(item.file)
+    }
+
+    // ---- Cache files ----
+
+    /**
+     * Deletes a cache file of this editor right away. Unlinking one file is cheap, and unlike a background job it
+     * also happens while the ViewModel is being cleared.
+     */
+    private fun discardFile(file: File) {
+        sessionFiles -= file
+        file.delete()
+    }
+
+    /** After the upload: deletes this editor's files and stale ones of earlier sessions (none is needed any more). */
+    private suspend fun cleanUpSessionFiles() {
+        val done = sessionFiles.toList()
+        sessionFiles.clear()
+        withContext(Dispatchers.IO) {
+            done.forEach { it.delete() }
+            try {
+                files.cleanCache(keep = emptySet())
+            } catch (_: Exception) {
+                // Stale files are tried again after the next save.
+            }
+        }
+    }
+
+    override fun onCleared() {
+        scanJob?.cancel()
+        sentenceJob?.cancel()
+        // Closed without saving (or during the upload): drop the copies; a few small files, so done right here.
+        val leftovers = sessionFiles.toList()
+        sessionFiles.clear()
+        leftovers.forEach { it.delete() }
+    }
+
+    private companion object {
+        const val AUTOCOMPLETE_DEBOUNCE_MS = 300L
+        const val MAX_SUGGESTIONS = 8
+        const val MAX_AMOUNT_LENGTH = 16
+        const val MAX_CURRENCY_CODE_LENGTH = 10
+        const val MAX_SPLITS = 50
+        const val JPEG_MIME = "image/jpeg"
+
+        /** SavedStateHandle key of the snapshot provider and the key of the JSON inside its bundle. */
+        const val SNAPSHOT_PROVIDER = "transactionEditorInput"
+        const val SNAPSHOT_KEY = "snapshot"
+
+        /** SavedStateHandle key of the "Zadat větou" text. */
+        const val SENTENCE_KEY = "transactionEditorSentence"
+
+        /** Tags of one sentence looked up on the server (each is one autocomplete call). */
+        const val MAX_SENTENCE_TAGS = 5
+
+        /** Long edge of the photo sent to the AI (and attached as the receipt), as in the AI spec. */
+        const val RECEIPT_MAX_EDGE = 1600
+
+        /** Photos taken as attachments stay readable as documents but are not full camera size. */
+        const val ATTACHMENT_PHOTO_MAX_EDGE = 2560
+    }
+}
