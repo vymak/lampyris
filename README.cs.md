@@ -111,6 +111,9 @@ FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '*LiveServerWriteT
 
 Integrační testy odmítnou běžet pod vlastníkem instance nebo na účtu s více než 200 transakcemi a po sobě uklidí.
 
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) spouští unit testy a lint při každém pushi do
+`main` a u každého pull requestu. Integrační testy se tam samy přeskočí.
+
 ## Licence
 
 Copyright © 2026 Libor Vymětalík. Zdrojový kód je zveřejněný pod licencí

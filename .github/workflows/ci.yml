@@ -1,0 +1,60 @@
+# Unit tests and Android lint on every push to main and on every pull request.
+# Public repository: standard GitHub-hosted runners cost nothing. No secrets are used, so pull requests from forks
+# run with the same workflow. The live server tests (LiveServerWriteTest, SampleResponsesParsingTest) skip
+# themselves here: they need FIREFLY_LIVE_TESTS / FIREFLY_SAMPLES_DIR and local files that never enter git.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-lint:
+    name: Unit tests and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      # v7 detects the SHA-256 object format of this repository by itself.
+      - uses: actions/checkout@v7
+
+      # Rejects a gradle-wrapper.jar that does not match an official Gradle release.
+      - uses: gradle/actions/wrapper-validation@v6
+
+      # Same major JDK as the JBR of Android Studio used locally. The Gradle cache of setup-java (MIT) is used
+      # instead of gradle/actions/setup-gradle, whose caching is a separately licensed component since v6.
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+
+      # compileSdk 37 resolves to the platform package android-37.0; AGP would otherwise download it mid-build.
+      - name: Install Android SDK packages
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0"'
+
+      - name: Unit tests
+        run: ./gradlew :app:testDebugUnitTest
+
+      # Runs even when a test failed, so one push reports both.
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: ./gradlew :app:lintDebug
+
+      - name: Upload test and lint reports
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: reports
+          path: |
+            app/build/reports/tests/
+            app/build/reports/lint-results-debug.*
+          retention-days: 7

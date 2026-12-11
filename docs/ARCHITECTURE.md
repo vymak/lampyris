@@ -18,6 +18,10 @@ API details are in `docs/API_NOTES.md`.
   **never log the Authorization header**: use `redactHeader("Authorization")`).
 - Tests: JUnit 5 (Jupiter) on the JVM (`./gradlew :app:testDebugUnitTest`), kotlinx-coroutines-test, OkHttp
   MockWebServer.
+- CI: `.github/workflows/ci.yml` (GitHub Actions, ubuntu-latest, Temurin JDK 25) runs `testDebugUnitTest` and
+  `lintDebug` on pushes to `main` and on pull requests. Tests must not depend on the default time zone, locale or
+  path separator (the runner is Linux with UTC and English). Gradle caching comes from `actions/setup-java`
+  (`cache: gradle`), not from `gradle/actions/setup-gradle`, whose cache is a separately licensed component since v6.
 - No Hilt/KSP/Room. Manual DI through `di/AppContainer.kt` and `LocalAppContainer`.
 - Charts are **our own Compose Canvas code** in `ui/charts` (no chart library).
 

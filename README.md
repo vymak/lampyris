@@ -119,6 +119,9 @@ FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '*LiveServerWriteT
 The integration tests refuse to run as the instance owner or on an account with more than 200 transactions, and they
 clean up after themselves.
 
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the unit tests and lint on every push to
+`main` and on every pull request. The integration tests skip themselves there.
+
 ## License
 
 Copyright © 2026 Libor Vymětalík. The source code is published under the

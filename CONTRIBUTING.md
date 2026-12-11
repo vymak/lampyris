@@ -94,6 +94,9 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 ./gradlew :app:lintDebug
 ```
 
+GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the unit tests and lint on every push to
+`main` and on every pull request, on Linux with UTC and an English locale. A pull request should pass it.
+
 You do not need a Firefly III server for most work: Demo mode has in-memory sample data. If you test against a server,
 use a separate test instance or a dedicated test user, never your real finances.
 
