@@ -123,4 +123,5 @@ permits, contact info@vymak.cz.
 
 Bug reports, ideas and pull requests are welcome. Report bugs and ideas through
 [Issues](https://github.com/vymak/lampyris/issues). Before you send a pull request, read
-[CONTRIBUTING.md](CONTRIBUTING.md): it explains the terms, the development setup and the coding conventions.
+[CONTRIBUTING.md](CONTRIBUTING.md): it explains the terms, the development setup and the coding conventions. Before
+your first pull request is merged, you sign the [Contributor License Agreement](CLA.md) online through CLA Assistant.

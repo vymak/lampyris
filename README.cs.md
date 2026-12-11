@@ -117,4 +117,5 @@ info@vymak.cz.
 
 Hlášení chyb, nápady i pull requesty jsou vítané. Chyby a nápady hlaste přes
 [Issues](https://github.com/vymak/lampyris/issues), klidně česky. Než pošlete pull request, přečtěte si
-[CONTRIBUTING.md](CONTRIBUTING.md): najdete tam podmínky, nastavení vývojového prostředí a konvence kódu.
+[CONTRIBUTING.md](CONTRIBUTING.md): najdete tam podmínky, nastavení vývojového prostředí a konvence kódu. Před
+sloučením prvního pull requestu podepíšete online přes CLA Assistant [smlouvu o příspěvcích (CLA)](CLA.md).

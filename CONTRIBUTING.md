@@ -29,19 +29,31 @@ This permission does **not** allow you to:
 Anything that this permission and the license do not allow remains reserved. If you need something else, contact
 info@vymak.cz.
 
-## Licensing of your contributions
+## Contributor License Agreement (CLA)
 
-By submitting a pull request, you confirm that:
+Before your first pull request can be merged, you need to sign the
+[Lampyris Individual Contributor License Agreement](CLA.md). You sign it only once; you will be asked again only if
+a new version of the agreement is published.
+
+Signing is handled by [CLA Assistant](https://cla-assistant.io). When you open a pull request, it adds a comment
+with a link. Sign in with your GitHub account, fill in the short form (name, e-mail and whether you sign for yourself
+or for your employer) and accept the agreement. The pull request then gets a passing `license/cla` check.
+
+In short, the CLA says that:
 
 - the contribution is your own work, or you have the right to submit it;
 - it contains no third-party code unless that code is clearly marked in the pull request and comes under a permissive
   license (for example MIT, BSD or Apache-2.0) that allows it to be distributed as part of Lampyris;
 - you grant the licensor a perpetual, worldwide, non-exclusive, royalty-free and irrevocable license to use,
   reproduce, modify, publish, distribute and sublicense your contribution, and to license it under any terms,
-  including the PolyForm Strict License 1.0.0, other licenses and commercial terms;
+  including the PolyForm Strict License 1.0.0, other licenses and commercial terms, plus a matching patent license;
 - you expect no payment for the contribution.
 
-You keep the copyright to your contribution, and your authorship stays visible in the git history.
+You keep the copyright to your contribution, and your authorship stays visible in the git history. The full text in
+[CLA.md](CLA.md) is what applies.
+
+The data from the form and your GitHub user name are stored by CLA Assistant, a service provided by SAP, and are
+visible to the licensor. They are used only to keep a record of who signed the agreement.
 
 ## Reporting bugs and suggesting features
 
@@ -125,7 +137,7 @@ Firefly III API details that were verified against the server are in [docs/API_N
 4. Write commit messages in English, with a short subject in the imperative mood ("Fix budget limit rounding").
 5. In the pull request, describe what you changed and why, and link the related issue.
 6. For UI changes, add screenshots taken in **Demo mode**, in both light and dark theme if the change affects colours.
-7. Confirm the checklist in the pull request template, including your agreement with this document.
+7. Confirm the checklist in the pull request template and sign the CLA when CLA Assistant asks you to.
 
 I review pull requests in my free time, so it may take a while. I may ask for changes, or decline a contribution that
 does not fit the direction of the app.

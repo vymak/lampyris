@@ -13,6 +13,7 @@ Uživatel komunikuje česky, takže odpovídej česky. Kód, identifikátory a k
 - `docs/API_NOTES.md` – ověřené detaily Firefly III API (cesty, parametry, tvary JSON, záludnosti).
 - `README.md` (anglicky, hlavní) a `README.cs.md` (česky) – popis pro lidi (funkce, instalace, připojení k serveru). Při změně uprav obě verze.
 - `CONTRIBUTING.md` – podmínky přispívání (výjimka z licence pro pull requesty, licencování příspěvků) a konvence pro přispěvatele.
+- `CLA.md` – smlouva o příspěvcích, podepisuje se přes cla-assistant.io (Gist se stejným textem + soubor `metadata` z `.github/cla/metadata`). Při změně CLA zvyš verzi a aktualizuj i Gist.
 
 ## Příkazy (Git Bash)
 ```bash
