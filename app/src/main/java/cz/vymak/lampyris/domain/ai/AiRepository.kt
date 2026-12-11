@@ -38,6 +38,12 @@ data class AiSettings(
      * the audio to its servers (docs/PHASE4_NOTES.md F3/F4; shown once before the first sentence or dictation).
      */
     val textEntryConsentGiven: Boolean = false,
+    /**
+     * The user confirmed, separately from the other features, that chat questions and the data the AI reads to answer
+     * them (account names and balances, transactions, categories, budgets, ...) are sent to Google (shown once before
+     * the first chat message).
+     */
+    val chatConsentGiven: Boolean = false,
 ) {
     val isReady: Boolean get() = hasKey && modelId != null
 }
@@ -190,6 +196,9 @@ interface AiRepository {
     /** Consent for sentence and voice entry ([AiSettings.textEntryConsentGiven]); independent of the receipt one. */
     suspend fun setTextEntryConsent(given: Boolean)
 
+    /** Consent for the chat ([AiSettings.chatConsentGiven]); independent of the other consents. */
+    suspend fun setChatConsent(given: Boolean)
+
     /**
      * Reads a receipt photo (JPEG bytes, already downscaled to ~1600 px). [categories] are the user's category
      * names the model may choose from (may be empty). [preferredCurrency] is the account currency hint.
@@ -211,4 +220,18 @@ interface AiRepository {
         categories: List<String>,
         budgets: List<String>,
     ): List<RuleSuggestion>
+
+    /**
+     * Sends [message] after [history] and lets the model call the read-only [toolbox] tools (several rounds, at most
+     * a fixed number) until it answers in text. Only the message, the tool declarations, [context] and the tool
+     * results go to Google. Throws [AiException] (also when the model gives no usable answer).
+     */
+    suspend fun chat(
+        history: ChatHistory,
+        message: String,
+        context: ChatContext,
+        toolbox: ChatToolbox,
+        /** Called with a tool's name right before the app runs it (progress in the UI); on the caller's dispatcher. */
+        onToolCall: (name: String) -> Unit = {},
+    ): ChatAnswer
 }

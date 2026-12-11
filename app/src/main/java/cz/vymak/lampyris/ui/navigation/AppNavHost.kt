@@ -31,6 +31,7 @@ import cz.vymak.lampyris.ui.budgets.BudgetDetailScreen
 import cz.vymak.lampyris.ui.budgets.BudgetEditorScreen
 import cz.vymak.lampyris.ui.budgets.BudgetsScreen
 import cz.vymak.lampyris.ui.categories.CategoriesScreen
+import cz.vymak.lampyris.ui.chat.ChatScreen
 import cz.vymak.lampyris.ui.categories.CategoryDetailScreen
 import cz.vymak.lampyris.ui.dashboard.DashboardScreen
 import cz.vymak.lampyris.ui.editor.TransactionEditorScreen
@@ -124,6 +125,10 @@ fun AppNavHost(
                 onOpenBudget = { id -> navController.navigateFrom(entry, BudgetDetailRoute(budgetId = id)) },
                 onAddBudget = { navController.navigateFrom(entry, BudgetEditorRoute()) },
             )
+        }
+
+        composable<ChatRoute> {
+            ChatScreen()
         }
 
         composable<MoreRoute> { entry ->

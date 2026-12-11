@@ -16,7 +16,7 @@
     <string name="ai_remove_key">Odebrat klíč</string>
     <string name="ai_removing_key">Odebírání…</string>
     <string name="ai_remove_title">Odebrat klíč?</string>
-    <string name="ai_remove_text">Lampyris zapomene klíč Google AI Studio, vybraný model i souhlasy s odesíláním účtenek a zadaného textu. Čtení účtenek, zadávání větou ani návrhy pravidel pak nebudou fungovat, dokud klíč znovu nepřidáte. V Google AI Studio klíč zůstane platný, zrušit ho můžete tam.</string>
+    <string name="ai_remove_text">Lampyris zapomene klíč Google AI Studio, vybraný model i souhlasy s odesíláním účtenek, zadaného textu a otázek z chatu. Čtení účtenek, zadávání větou, návrhy pravidel ani chat pak nebudou fungovat, dokud klíč znovu nepřidáte. V Google AI Studio klíč zůstane platný, zrušit ho můžete tam.</string>
     <string name="ai_remove_confirm">Odebrat</string>
     <string name="ai_consent">Souhlas s odesíláním účtenek do Googlu</string>
     <string name="ai_consent_on">Fotky účtenek se při skenování odesílají do Google Gemini API.</string>
@@ -24,7 +24,10 @@
     <string name="ai_text_consent">Souhlas s odesíláním zadaného textu do Googlu</string>
     <string name="ai_text_consent_on">Věta napsaná nebo nadiktovaná v editoru transakce se při vyplňování odesílá do Google Gemini API.</string>
     <string name="ai_text_consent_off">Před prvním zadáním větou nebo hlasem se aplikace zeptá.</string>
-    <string name="ai_privacy_note">Do Google Gemini API se pod vaším klíčem odesílá jen to, co právě použijete: při skenování fotka účtenky (případně i názvy vašich kategorií a měna účtu), při zadání větou text věty s názvy vašich účtů, kategorií a rozpočtů, při návrzích pravidel popisy, protistrany a částky vybraných transakcí bez kategorie s názvy kategorií a rozpočtů. Pro uživatele v EHP včetně Česka platí podle podmínek Google i u bezplatné kvóty pravidla placených služeb: obsah se nepoužívá ke zlepšování produktů Google, kvůli odhalování zneužití ho ale Google uchovává 55 dní. Podmínky Gemini API vyžadují věk alespoň 18 let.</string>
+    <string name="ai_chat_consent">Souhlas s chatem s AI</string>
+    <string name="ai_chat_consent_on">Otázky z chatu a data, která si AI k odpovědi přečte, se odesílají do Google Gemini API.</string>
+    <string name="ai_chat_consent_off">Před první zprávou v chatu se aplikace zeptá.</string>
+    <string name="ai_privacy_note">Do Google Gemini API se pod vaším klíčem odesílá jen to, co právě použijete: při skenování fotka účtenky (případně i názvy vašich kategorií a měna účtu), při zadání větou text věty s názvy vašich účtů, kategorií a rozpočtů, při návrzích pravidel popisy, protistrany a částky vybraných transakcí bez kategorie s názvy kategorií a rozpočtů, v chatu vaše otázky a data z Firefly III, která si AI k odpovědi přečte. Pro uživatele v EHP včetně Česka platí podle podmínek Google i u bezplatné kvóty pravidla placených služeb: obsah se nepoužívá ke zlepšování produktů Google, kvůli odhalování zneužití ho ale Google uchovává 55 dní. Podmínky Gemini API vyžadují věk alespoň 18 let.</string>
     <string name="ai_terms_link">Podmínky Gemini API</string>
     <string name="ai_open_terms">Otevřít podmínky Gemini API v prohlížeči</string>
 
@@ -36,6 +39,10 @@
     <!-- Consent dialog (before the first sentence or dictation in the editor; separate from receipts) -->
     <string name="ai_text_consent_title">Odesílat zadaný text do Googlu?</string>
     <string name="ai_text_consent_text">Text, který napíšete nebo nadiktujete, se spolu s názvy vašich účtů (včetně úvěrů a dluhů), kategorií a rozpočtů odešle ke zpracování do služby Google Gemini API pod vaším API klíčem. Názvy účtů mohou obsahovat i jména.\n\nHlasový vstup zpracovává aplikace pro rozpoznávání řeči v telefonu (obvykle Google), která zvuk může odeslat na své servery.\n\nPro uživatele v EHP (včetně Česka), ve Švýcarsku a ve Spojeném království platí podle podmínek Google i pro bezplatnou kvótu pravidla placených služeb: odeslaný obsah a odpovědi se nepoužívají ke zlepšování produktů Google. Google je však kvůli odhalování zneužití uchovává 55 dní. Mimo tyto země může Google u bezplatné úrovně obsah používat ke zlepšování svých produktů a mohou ho číst lidští hodnotitelé.\n\nPodmínky Gemini API vyžadují věk alespoň 18 let. Do věty nepište citlivé údaje, například číslo platební karty.</string>
+
+    <!-- Consent dialog (before the first chat message; separate from the other features) -->
+    <string name="ai_chat_consent_title">Odesílat otázky a data do Googlu?</string>
+    <string name="ai_chat_consent_text">Vaše otázky se odešlou ke zpracování do služby Google Gemini API pod vaším API klíčem. Aby na ně mohla odpovědět, čte si AI přes aplikaci data z Firefly III a ta se odesílají také: názvy a zůstatky účtů (včetně úvěrů, dluhů, obchodů a plátců), transakce s datem, popisem, částkou, protistranou, kategorií, rozpočtem a štítky a součty kategorií, rozpočtů, pravidelných plateb a pokladniček. Čísla účtů ani poznámky se neodesílají. Názvy a popisy mohou obsahovat i jména.\n\nAI data jen čte. Nic nevytvoří, nezmění ani nesmaže.\n\nPro uživatele v EHP (včetně Česka), ve Švýcarsku a ve Spojeném království platí podle podmínek Google i pro bezplatnou kvótu pravidla placených služeb: odeslaný obsah a odpovědi se nepoužívají ke zlepšování produktů Google. Google je však kvůli odhalování zneužití uchovává 55 dní. Mimo tyto země může Google u bezplatné úrovně obsah používat ke zlepšování svých produktů a mohou ho číst lidští hodnotitelé.\n\nPodmínky Gemini API vyžadují věk alespoň 18 let. Odpovědi mohou být nepřesné: důležité údaje si ověřte v aplikaci.</string>
 
     <!-- Sheet: add / change key, pick model -->
     <string name="ai_sheet_add_title">Klíč Google AI Studio</string>

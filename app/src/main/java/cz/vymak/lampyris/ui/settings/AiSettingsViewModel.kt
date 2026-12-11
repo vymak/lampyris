@@ -323,6 +323,18 @@ class AiSettingsViewModel(private val ai: AiRepository) : ViewModel() {
         }
     }
 
+    fun setChatConsent(given: Boolean) {
+        viewModelScope.launch {
+            try {
+                ai.setChatConsent(given)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e) }
+            }
+        }
+    }
+
     fun eventShown() {
         _state.update { it.copy(event = null) }
     }

@@ -1,0 +1,125 @@
+package cz.vymak.lampyris.data.ai
+
+import cz.vymak.lampyris.data.demo.DemoFireflyRepository
+import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.ZoneId
+
+/** [FireflyChatTools] over the demo data: shapes of the results, data minimisation and argument errors. */
+class FireflyChatToolsTest {
+
+    private val clock: Clock = Clock.fixed(Instant.parse("2026-12-10T09:00:00Z"), ZoneId.of("Europe/Prague"))
+    private val tools = FireflyChatTools(DemoFireflyRepository(clock = clock, latencyMs = 0), demo = true)
+
+    private fun args(vararg pairs: Pair<String, Any>): JsonObject = buildJsonObject {
+        pairs.forEach { (key, value) ->
+            when (value) {
+                is Int -> put(key, value)
+                else -> put(key, value.toString())
+            }
+        }
+    }
+
+    @Test
+    fun `every declaration is a valid object schema with a safe name`() {
+        val names = tools.tools.map { it.name }
+        assertEquals(names.distinct(), names)
+        tools.tools.forEach { tool ->
+            assertTrue(Regex("^[a-z_]{1,64}$").matches(tool.name), tool.name)
+            assertEquals("object", tool.parameters["type"]!!.jsonPrimitive.content)
+            assertTrue(tool.description.isNotBlank())
+        }
+    }
+
+    @Test
+    fun `accounts carry balances but no numbers, IBANs or notes`() = runTest {
+        val result = tools.call(FireflyChatTools.LIST_ACCOUNTS, args("type" to "asset"))
+        val accounts = result["accounts"]!!.jsonArray
+        assertTrue(accounts.isNotEmpty())
+        val first = accounts[0].jsonObject
+        assertNotNull(first["name"])
+        assertNotNull(first["balance"])
+        assertNotNull(first["currency"])
+        val text = result.toString()
+        listOf("iban", "account_number", "notes", "\"id\"").forEach { assertFalse(text.contains(it), it) }
+    }
+
+    @Test
+    fun `summary, categories and history answer for a period`() = runTest {
+        val period = arrayOf("start" to "2026-12-01", "end" to "2026-12-10")
+        val summary = tools.call(FireflyChatTools.GET_SUMMARY, args(*period))
+        assertNull(summary["error"], summary.toString())
+        assertTrue(summary["spent"]!!.jsonArray.isNotEmpty())
+
+        val categories = tools.call(FireflyChatTools.EXPENSES_BY_CATEGORY, args(*period))
+        assertTrue(categories["items"]!!.jsonArray.isNotEmpty())
+
+        val history = tools.call(
+            FireflyChatTools.INCOME_EXPENSE_HISTORY,
+            args("start" to "2026-06-01", "end" to "2026-12-10", "step" to "month"),
+        )
+        assertTrue(history["series"]!!.jsonArray.isNotEmpty())
+    }
+
+    @Test
+    fun `transactions come in pages without ids and notes`() = runTest {
+        val page = tools.call(
+            FireflyChatTools.LIST_TRANSACTIONS,
+            args("start" to "2026-11-01", "end" to "2026-12-10", "type" to "withdrawal"),
+        )
+        assertEquals(1, page["page"]!!.jsonPrimitive.int)
+        val transactions = page["transactions"]!!.jsonArray
+        assertTrue(transactions.isNotEmpty())
+        transactions.forEach { assertEquals("withdrawal", it.jsonObject["type"]!!.jsonPrimitive.content) }
+        val text = page.toString()
+        assertFalse(text.contains("notes"))
+        assertFalse(text.contains("\"id\""))
+    }
+
+    @Test
+    fun `search uses the query and refuses an empty one`() = runTest {
+        val found = tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to "type:deposit"))
+        val transactions = found["transactions"]!!.jsonArray
+        assertTrue(transactions.isNotEmpty())
+        transactions.forEach { assertEquals("deposit", it.jsonObject["type"]!!.jsonPrimitive.content) }
+
+        assertNotNull(tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to "  "))["error"])
+    }
+
+    @Test
+    fun `bad arguments and unknown tools come back as errors, not exceptions`() = runTest {
+        assertNotNull(tools.call(FireflyChatTools.GET_SUMMARY, args("start" to "yesterday", "end" to "2026-12-10"))["error"])
+        assertNotNull(tools.call(FireflyChatTools.GET_SUMMARY, args("start" to "2026-12-10", "end" to "2026-12-01"))["error"])
+        assertNotNull(tools.call(FireflyChatTools.GET_SUMMARY, args("end" to "2026-12-01"))["error"])
+        assertNotNull(tools.call(FireflyChatTools.LIST_ACCOUNTS, args("type" to "cash"))["error"])
+        assertNotNull(
+            tools.call(FireflyChatTools.LIST_TRANSACTIONS, args("start" to "2026-12-01", "end" to "2026-12-10", "page" to 0))["error"],
+        )
+        assertNotNull(tools.call("delete_everything", args())["error"])
+    }
+
+    @Test
+    fun `other lists answer`() = runTest {
+        val period = arrayOf("start" to "2026-12-01", "end" to "2026-12-31")
+        assertNotNull(tools.call(FireflyChatTools.LIST_BUDGETS, args(*period))["budgets"])
+        assertNotNull(tools.call(FireflyChatTools.LIST_CATEGORIES, args(*period))["categories"])
+        assertNotNull(tools.call(FireflyChatTools.LIST_SUBSCRIPTIONS, args(*period))["subscriptions"])
+        assertNotNull(tools.call(FireflyChatTools.LIST_PIGGY_BANKS, args())["piggy_banks"])
+        assertNotNull(tools.call(FireflyChatTools.LIST_TAGS, args())["tags"])
+        assertNotNull(tools.call(FireflyChatTools.EXPENSES_BY_BUDGET, args(*period))["items"])
+    }
+}

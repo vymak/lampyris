@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- **AI chat:** a new Chat tab, shown once an AI key and a model are set. Ask about your own finances in plain words
+  ("How much did I spend this month?", "How am I doing with my budgets?"). The AI reads only the data it needs through
+  read-only tools (accounts, totals, categories, budgets, transactions, search, subscriptions, piggy banks, tags) and
+  cannot create, change or delete anything. Under each answer the app shows what the AI looked at. The chat asks for
+  its own consent before the first message (it can be turned off in Settings); the conversation is kept only in memory.
+
 ## 0.2.0 – 2026-12-11
 
 Lampyris now speaks English as well as Czech.

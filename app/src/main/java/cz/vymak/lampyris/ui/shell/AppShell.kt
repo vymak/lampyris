@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -31,23 +32,30 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
+import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.ui.navigation.AppNavHost
+import cz.vymak.lampyris.ui.navigation.DashboardRoute
 import cz.vymak.lampyris.ui.navigation.TransactionEditorRoute
 import cz.vymak.lampyris.ui.navigation.navigateToTopLevel
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 
 /** Windows at least this wide get a navigation rail instead of the bottom bar (Material "medium" width class). */
 private val RailMinWidth: Dp = 600.dp
 
 /**
  * The main app shell: [AppNavHost] with a bottom navigation bar on compact windows or a navigation rail on windows
- * >= 600 dp wide. The bar/rail is shown only on the five top-level destinations.
+ * >= 600 dp wide. The bar/rail is shown only on the top-level destinations; the Chat tab only while an AI key and
+ * model are set (removing them while the chat is open goes back to the dashboard).
  *
  * When [pendingNewTransaction] is true (launcher shortcut "Nová transakce"), the shell opens a new transaction editor
  * and calls [onNewTransactionHandled]. The caller passes true only while the app is unlocked.
@@ -69,6 +77,12 @@ fun AppShell(
     val currentTopLevel: TopLevelDestination? =
         if (destination == null) TopLevelDestination.DASHBOARD else destination.topLevelDestination()
     val showNavigation = currentTopLevel != null
+    val aiSettingsFlow = LocalAppContainer.current.ai.settings
+    // Null until DataStore is read: the Chat tab appears then (no flash of a tab that is not there).
+    val aiReady: Boolean? by remember(aiSettingsFlow) {
+        aiSettingsFlow.map<AiSettings, Boolean?> { it.isReady }.catch { emit(false) }
+    }.collectAsStateWithLifecycle(initialValue = null)
+    val destinations = visibleDestinations(aiReady = aiReady == true)
     val useRail = LocalWindowInfo.current.containerDpSize.width >= RailMinWidth
 
     val onSelect: (TopLevelDestination) -> Unit = { target ->
@@ -79,6 +93,13 @@ fun AppShell(
     // from saved state. The old controller would stay registered on the activity lifecycle: detach it.
     DisposableEffect(navController) {
         onDispose { navController.setLifecycleOwner(DetachedLifecycleOwner) }
+    }
+
+    // The key or the model was removed while the chat is shown: its tab is gone, so leave it.
+    LaunchedEffect(aiReady, currentTopLevel) {
+        if (aiReady == false && currentTopLevel == TopLevelDestination.CHAT) {
+            navController.navigateToTopLevel(DashboardRoute)
+        }
     }
 
     val currentOnNewTransactionHandled by rememberUpdatedState(onNewTransactionHandled)
@@ -102,7 +123,7 @@ fun AppShell(
                 enter = expandVertically(animationSpec = tween(250), expandFrom = Alignment.Top) + fadeIn(tween(250)),
                 exit = shrinkVertically(animationSpec = tween(200), shrinkTowards = Alignment.Top) + fadeOut(tween(150)),
             ) {
-                AppNavigationBar(selected = currentTopLevel, onSelect = onSelect)
+                AppNavigationBar(destinations = destinations, selected = currentTopLevel, onSelect = onSelect)
             }
         },
     ) { innerPadding ->
@@ -113,7 +134,7 @@ fun AppShell(
                     enter = expandHorizontally(animationSpec = tween(250)) + fadeIn(tween(250)),
                     exit = shrinkHorizontally(animationSpec = tween(200)) + fadeOut(tween(150)),
                 ) {
-                    AppNavigationRail(selected = currentTopLevel, onSelect = onSelect)
+                    AppNavigationRail(destinations = destinations, selected = currentTopLevel, onSelect = onSelect)
                 }
             }
             val railInsets = railWindowInsets().only(WindowInsetsSides.Start)

@@ -17,7 +17,7 @@
     <string name="ai_remove_key">Remove key</string>
     <string name="ai_removing_key">Removing…</string>
     <string name="ai_remove_title">Remove key?</string>
-    <string name="ai_remove_text">Lampyris will forget the Google AI Studio key, the selected model, and your consent to sending receipts and entered text. Receipt scanning, sentence entry, and rule suggestions won\'t work until you add a key again. The key stays valid in Google AI Studio, and you can revoke it there.</string>
+    <string name="ai_remove_text">Lampyris will forget the Google AI Studio key, the selected model, and your consents to sending receipts, entered text, and chat questions. Receipt scanning, sentence entry, rule suggestions, and the chat won\'t work until you add a key again. The key stays valid in Google AI Studio, and you can revoke it there.</string>
     <string name="ai_remove_confirm">Remove</string>
     <string name="ai_consent">Consent to sending receipts to Google</string>
     <string name="ai_consent_on">Receipt photos are sent to the Google Gemini API when scanning.</string>
@@ -25,7 +25,10 @@
     <string name="ai_text_consent">Consent to sending entered text to Google</string>
     <string name="ai_text_consent_on">A sentence typed or dictated in the transaction editor is sent to the Google Gemini API to fill in the form.</string>
     <string name="ai_text_consent_off">The app will ask before the first sentence or voice entry.</string>
-    <string name="ai_privacy_note">Only what you actually use is sent to the Google Gemini API under your key: when scanning, the receipt photo (and possibly the names of your categories and the account currency); with sentence entry, the text of the sentence along with the names of your accounts, categories, and budgets; with rule suggestions, the descriptions, counterparties, and amounts of the selected uncategorized transactions along with the names of categories and budgets. For users in the EEA, including Czechia, Google\'s terms apply the rules of paid services even to the free quota: content isn\'t used to improve Google products, but Google retains it for 55 days to detect abuse. The Gemini API terms require you to be at least 18 years old.</string>
+    <string name="ai_chat_consent">Consent to the AI chat</string>
+    <string name="ai_chat_consent_on">Your chat questions and the data the AI reads to answer them are sent to the Google Gemini API.</string>
+    <string name="ai_chat_consent_off">The app will ask before the first chat message.</string>
+    <string name="ai_privacy_note">Only what you actually use is sent to the Google Gemini API under your key: when scanning, the receipt photo (and possibly the names of your categories and the account currency); with sentence entry, the text of the sentence along with the names of your accounts, categories, and budgets; with rule suggestions, the descriptions, counterparties, and amounts of the selected uncategorized transactions along with the names of categories and budgets; in the chat, your questions and the data from Firefly III that the AI reads to answer them. For users in the EEA, including Czechia, Google\'s terms apply the rules of paid services even to the free quota: content isn\'t used to improve Google products, but Google retains it for 55 days to detect abuse. The Gemini API terms require you to be at least 18 years old.</string>
     <string name="ai_terms_link">Gemini API terms</string>
     <string name="ai_open_terms">Open Gemini API terms in browser</string>
 
@@ -37,6 +40,10 @@
     <!-- Consent dialog (before the first sentence or dictation in the editor; separate from receipts) -->
     <string name="ai_text_consent_title">Send entered text to Google?</string>
     <string name="ai_text_consent_text">The text you type or dictate, along with the names of your accounts (including loans and debts), categories, and budgets, is sent to the Google Gemini API for processing under your API key. Account names may contain personal names.\n\nVoice input is processed by the speech recognition app on your phone (usually Google), which may send the audio to its servers.\n\nFor users in the EEA (including Czechia), Switzerland, and the United Kingdom, Google\'s terms apply the rules of paid services even to the free quota: submitted content and responses are not used to improve Google products. However, Google retains them for 55 days to detect abuse. Outside these countries, on the free tier Google may use content to improve its products, and human reviewers may read it.\n\nThe Gemini API terms require you to be at least 18 years old. Don\'t include sensitive data in the sentence, such as a payment card number.</string>
+
+    <!-- Consent dialog (before the first chat message; separate from the other features) -->
+    <string name="ai_chat_consent_title">Send questions and data to Google?</string>
+    <string name="ai_chat_consent_text">Your questions are sent to the Google Gemini API for processing under your API key. To answer them, the AI reads data from Firefly III through the app, and that data is sent too: names and balances of accounts (including loans, debts, shops, and payers), transactions with dates, descriptions, amounts, counterparties, categories, budgets, and tags, and totals of categories, budgets, subscriptions, and piggy banks. Account numbers and notes are not sent. Names and descriptions may contain personal names.\n\nThe AI can only read your data. It can\'t create, change, or delete anything.\n\nFor users in the EEA (including Czechia), Switzerland, and the United Kingdom, Google\'s terms apply the rules of paid services even to the free quota: submitted content and responses are not used to improve Google products. However, Google retains them for 55 days to detect abuse. Outside these countries, on the free tier Google may use content to improve its products, and human reviewers may read it.\n\nThe Gemini API terms require you to be at least 18 years old. Answers can be wrong: check important figures in the app.</string>
 
     <!-- Sheet: add / change key, pick model -->
     <string name="ai_sheet_add_title">Google AI Studio key</string>

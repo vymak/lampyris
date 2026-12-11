@@ -24,6 +24,7 @@ internal data class StoredAiSettings(
     val modelDisplayName: String? = null,
     val consentGiven: Boolean = false,
     val textEntryConsentGiven: Boolean = false,
+    val chatConsentGiven: Boolean = false,
 )
 
 /** Persistence of the AI settings (a separate preferences DataStore in the app, an in-memory fake in JVM tests). */
@@ -78,6 +79,7 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         modelDisplayName = this[MODEL_NAME],
         consentGiven = this[CONSENT] ?: false,
         textEntryConsentGiven = this[TEXT_ENTRY_CONSENT] ?: false,
+        chatConsentGiven = this[CHAT_CONSENT] ?: false,
     )
 
     private fun MutablePreferences.write(settings: StoredAiSettings) {
@@ -86,6 +88,7 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         setOrRemove(MODEL_NAME, settings.modelDisplayName)
         if (settings.consentGiven) this[CONSENT] = true else remove(CONSENT)
         if (settings.textEntryConsentGiven) this[TEXT_ENTRY_CONSENT] = true else remove(TEXT_ENTRY_CONSENT)
+        if (settings.chatConsentGiven) this[CHAT_CONSENT] = true else remove(CHAT_CONSENT)
     }
 
     private fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
@@ -98,5 +101,6 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         val MODEL_NAME = stringPreferencesKey("model_display_name")
         val CONSENT = booleanPreferencesKey("consent_given")
         val TEXT_ENTRY_CONSENT = booleanPreferencesKey("text_entry_consent_given")
+        val CHAT_CONSENT = booleanPreferencesKey("chat_consent_given")
     }
 }

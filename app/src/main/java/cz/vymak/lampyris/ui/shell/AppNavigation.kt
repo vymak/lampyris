@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -34,15 +35,22 @@ internal fun railWindowInsets(): WindowInsets =
         .union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
 
-/** Bottom navigation bar for compact windows. [selected] null = none highlighted. */
+/** More bar items than this show a label only on the selected one. */
+private const val MAX_LABELLED_ITEMS = 5
+
+/** Bottom navigation bar for compact windows with [destinations]. [selected] null = none highlighted. */
 @Composable
 fun AppNavigationBar(
+    destinations: List<TopLevelDestination>,
     selected: TopLevelDestination?,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // Six tabs (with Chat) do not fit with labels on a 360 dp phone: only the selected tab shows its label then, and
+    // it may be wider than its slot (the neighbours have none). The hidden labels stay in the semantics.
+    val crowded = destinations.size > MAX_LABELLED_ITEMS
     NavigationBar(modifier = modifier) {
-        TopLevelDestination.entries.forEach { destination ->
+        destinations.forEach { destination ->
             val isSelected = destination == selected
             NavigationBarItem(
                 selected = isSelected,
@@ -54,21 +62,32 @@ fun AppNavigationBar(
                     )
                 },
                 label = {
-                    Text(
-                        text = stringResource(destination.labelRes),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    if (crowded) {
+                        Text(
+                            text = stringResource(destination.labelRes),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = TextOverflow.Visible,
+                            modifier = Modifier.wrapContentWidth(unbounded = true),
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(destination.labelRes),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 },
-                alwaysShowLabel = true,
+                alwaysShowLabel = !crowded,
             )
         }
     }
 }
 
-/** Navigation rail for medium and wider windows (>= 600 dp). Items are centred vertically. */
+/** Navigation rail for medium and wider windows (>= 600 dp) with [destinations]. Items are centred vertically. */
 @Composable
 fun AppNavigationRail(
+    destinations: List<TopLevelDestination>,
     selected: TopLevelDestination?,
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
@@ -82,7 +101,7 @@ fun AppNavigationRail(
             verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            TopLevelDestination.entries.forEach { destination ->
+            destinations.forEach { destination ->
                 val isSelected = destination == selected
                 NavigationRailItem(
                     selected = isSelected,
@@ -111,7 +130,7 @@ fun AppNavigationRail(
 @Composable
 private fun AppNavigationBarPreview() {
     LampyrisTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
-        AppNavigationBar(selected = TopLevelDestination.DASHBOARD, onSelect = {})
+        AppNavigationBar(destinations = TopLevelDestination.entries, selected = TopLevelDestination.DASHBOARD, onSelect = {})
     }
 }
 
@@ -119,7 +138,7 @@ private fun AppNavigationBarPreview() {
 @Composable
 private fun AppNavigationBarDarkPreview() {
     LampyrisTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
-        AppNavigationBar(selected = TopLevelDestination.BUDGETS, onSelect = {})
+        AppNavigationBar(destinations = visibleDestinations(aiReady = false), selected = TopLevelDestination.BUDGETS, onSelect = {})
     }
 }
 
@@ -127,6 +146,6 @@ private fun AppNavigationBarDarkPreview() {
 @Composable
 private fun AppNavigationRailPreview() {
     LampyrisTheme(themeMode = ThemeMode.LIGHT, dynamicColor = false) {
-        AppNavigationRail(selected = TopLevelDestination.ACCOUNTS, onSelect = {})
+        AppNavigationRail(destinations = TopLevelDestination.entries, selected = TopLevelDestination.ACCOUNTS, onSelect = {})
     }
 }

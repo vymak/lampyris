@@ -6,6 +6,10 @@ import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiModel
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.ai.ChatAnswer
+import cz.vymak.lampyris.domain.ai.ChatContext
+import cz.vymak.lampyris.domain.ai.ChatHistory
+import cz.vymak.lampyris.domain.ai.ChatToolbox
 import cz.vymak.lampyris.domain.ai.ParsedTransaction
 import cz.vymak.lampyris.domain.ai.ReceiptScan
 import cz.vymak.lampyris.domain.ai.RuleCandidate
@@ -83,6 +87,7 @@ class GeminiAiRepository internal constructor(
                 modelDisplayName = it.modelDisplayName,
                 consentGiven = it.consentGiven,
                 textEntryConsentGiven = it.textEntryConsentGiven,
+                chatConsentGiven = it.chatConsentGiven,
             )
         }
         .distinctUntilChanged()
@@ -141,6 +146,12 @@ class GeminiAiRepository internal constructor(
     override suspend fun setTextEntryConsent(given: Boolean) {
         withContext(ioDispatcher) {
             storage { store.update { it.copy(textEntryConsentGiven = given) } }
+        }
+    }
+
+    override suspend fun setChatConsent(given: Boolean) {
+        withContext(ioDispatcher) {
+            storage { store.update { it.copy(chatConsentGiven = given) } }
         }
     }
 
@@ -217,6 +228,60 @@ class GeminiAiRepository internal constructor(
             RuleSuggestionRequests.request(batch, categoryChoices, budgetChoices, thinking)
         }
         RuleSuggestionParser.parse(ReceiptParser.answerJson(body), batch, categoryChoices, budgetChoices)
+    }
+
+    /**
+     * Function-calling loop (docs: Gemini function calling): sends the trimmed history plus the new message; while the
+     * model asks for tools, runs them through [toolbox] (on the caller's dispatcher, the toolbox is main-safe) and
+     * sends their results back, at most [ChatRequests.MAX_TOOL_ROUNDS] rounds, then once more with calls forbidden.
+     * The model's turns are kept verbatim (thought signatures must go back unchanged). LOW thinking as for the other
+     * text features; a 400 naming "thinking" is retried once without it.
+     */
+    override suspend fun chat(
+        history: ChatHistory,
+        message: String,
+        context: ChatContext,
+        toolbox: ChatToolbox,
+        onToolCall: (name: String) -> Unit,
+    ): ChatAnswer {
+        val saved = withContext(ioDispatcher) { storage { savedConfig() } }
+        val modelId = saved.modelId ?: throw AiException.NotConfigured()
+        val text = ChatRequests.normalizeMessage(message)
+        if (text.isEmpty()) throw AiException.Unreadable("empty message")
+        if (text.length > ChatRequests.MAX_MESSAGE_LENGTH) throw AiException.Unreadable("message too long")
+
+        val contents = ChatRequests.trimmed(history.contents).toMutableList()
+        contents += ChatRequests.userText(text)
+        val used = LinkedHashSet<String>()
+        var thinking = GeminiRequests.receiptThinkingLevel(modelId)
+        var round = 0
+        while (true) {
+            val allowCalls = round < ChatRequests.MAX_TOOL_ROUNDS
+            val turn = try {
+                withContext(ioDispatcher) {
+                    val request = ChatRequests.request(contents, context, toolbox.tools, allowCalls, thinking)
+                    ChatRequests.parseTurn(generateContent(saved.key, modelId, request))
+                }
+            } catch (e: AiException.Server) {
+                if (thinking != null && e.code == 400 && e.message?.contains("thinking", ignoreCase = true) == true) {
+                    thinking = null
+                    continue
+                }
+                throw e
+            }
+            contents += turn.content
+            if (turn.calls.isEmpty() || !allowCalls) {
+                if (turn.text.isEmpty()) throw AiException.Unreadable("no text after the tool calls")
+                return ChatAnswer(text = turn.text, history = ChatHistory(contents.toList()), toolsUsed = used.toList())
+            }
+            val results = turn.calls.map { call ->
+                used += call.name
+                onToolCall(call.name)
+                toolbox.call(call.name, call.args)
+            }
+            contents += ChatRequests.functionResponses(turn.calls, results)
+            round++
+        }
     }
 
     /**

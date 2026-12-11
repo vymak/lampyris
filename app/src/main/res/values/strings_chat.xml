@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI chat tab (prefix chat_). The tab label is shell_nav_chat; the consent texts are ai_chat_consent_*. -->
+<resources>
+    <string name="chat_title">AI chat</string>
+    <string name="chat_new">New conversation</string>
+    <string name="chat_empty_title">Ask about your finances</string>
+    <string name="chat_empty_text">The AI reads the data it needs from Firefly III and answers. It can only read: it can\'t change anything. Answers can be wrong, so check what matters.</string>
+    <string name="chat_empty_model">Model: %1$s</string>
+    <string name="chat_suggestions">Try asking</string>
+    <string name="chat_suggestion_month">How much did I spend this month?</string>
+    <string name="chat_suggestion_categories">Where did most of my money go in the last 3 months?</string>
+    <string name="chat_suggestion_budgets">How am I doing with my budgets this month?</string>
+    <string name="chat_suggestion_subscriptions">Which subscriptions are still due this month?</string>
+    <string name="chat_input_hint">Ask about your data…</string>
+    <string name="chat_send">Send</string>
+    <string name="chat_thinking">Thinking…</string>
+    <string name="chat_reading">Reading %1$s…</string>
+    <string name="chat_stop">Stop</string>
+    <string name="chat_retry">Try again</string>
+    <string name="chat_used">Looked at: %1$s</string>
+    <string name="chat_not_ready">To use the chat, add a Google AI Studio key and choose a model in Settings.</string>
+
+    <!-- What the AI looked at (tool names), lower case: used in "Reading …" and "Looked at: …" -->
+    <string name="chat_tool_list_accounts">accounts</string>
+    <string name="chat_tool_get_summary">the summary</string>
+    <string name="chat_tool_get_expenses_by_category">expenses by category</string>
+    <string name="chat_tool_get_expenses_by_budget">expenses by budget</string>
+    <string name="chat_tool_get_income_expense_history">income and expenses over time</string>
+    <string name="chat_tool_list_budgets">budgets</string>
+    <string name="chat_tool_list_categories">categories</string>
+    <string name="chat_tool_list_transactions">transactions</string>
+    <string name="chat_tool_search_transactions">transaction search</string>
+    <string name="chat_tool_list_subscriptions">subscriptions</string>
+    <string name="chat_tool_list_piggy_banks">piggy banks</string>
+    <string name="chat_tool_list_tags">tags</string>
+    <string name="chat_tool_other">your data</string>
+</resources>

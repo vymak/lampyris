@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI chat tab (prefix chat_). The tab label is shell_nav_chat; the consent texts are ai_chat_consent_*. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="cs">
+    <string name="chat_title">Chat s AI</string>
+    <string name="chat_new">Nová konverzace</string>
+    <string name="chat_empty_title">Zeptejte se na své finance</string>
+    <string name="chat_empty_text">AI si potřebná data přečte z Firefly III a odpoví. Umí je jen číst, nic nezmění. Odpovědi mohou být nepřesné, důležité údaje si ověřte.</string>
+    <string name="chat_empty_model">Model: %1$s</string>
+    <string name="chat_suggestions">Zkuste se zeptat</string>
+    <string name="chat_suggestion_month">Kolik jsem tento měsíc utratil?</string>
+    <string name="chat_suggestion_categories">Za co jsem za poslední 3 měsíce utratil nejvíc?</string>
+    <string name="chat_suggestion_budgets">Jak si tento měsíc stojím s rozpočty?</string>
+    <string name="chat_suggestion_subscriptions">Které pravidelné platby mě tento měsíc ještě čekají?</string>
+    <string name="chat_input_hint">Zeptejte se na svá data…</string>
+    <string name="chat_send">Odeslat</string>
+    <string name="chat_thinking">Přemýšlím…</string>
+    <string name="chat_reading">Čtu %1$s…</string>
+    <string name="chat_stop">Zastavit</string>
+    <string name="chat_retry">Zkusit znovu</string>
+    <string name="chat_used">Prohlédnuto: %1$s</string>
+    <string name="chat_not_ready">Chat potřebuje klíč Google AI Studio a vybraný model. Nastavíte je v Nastavení.</string>
+
+    <!-- What the AI looked at (tool names), lower case: used in "Reading …" and "Looked at: …" -->
+    <string name="chat_tool_list_accounts">účty</string>
+    <string name="chat_tool_get_summary">souhrn</string>
+    <string name="chat_tool_get_expenses_by_category">výdaje podle kategorií</string>
+    <string name="chat_tool_get_expenses_by_budget">výdaje podle rozpočtů</string>
+    <string name="chat_tool_get_income_expense_history">příjmy a výdaje v čase</string>
+    <string name="chat_tool_list_budgets">rozpočty</string>
+    <string name="chat_tool_list_categories">kategorie</string>
+    <string name="chat_tool_list_transactions">transakce</string>
+    <string name="chat_tool_search_transactions">vyhledávání transakcí</string>
+    <string name="chat_tool_list_subscriptions">pravidelné platby</string>
+    <string name="chat_tool_list_piggy_banks">pokladničky</string>
+    <string name="chat_tool_list_tags">štítky</string>
+    <string name="chat_tool_other">vaše data</string>
+</resources>

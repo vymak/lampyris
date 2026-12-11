@@ -232,6 +232,7 @@ internal fun SettingsContent(
     var showRemoveAiKeyDialog by rememberSaveable { mutableStateOf(false) }
     var showAiConsentDialog by rememberSaveable { mutableStateOf(false) }
     var showTextEntryConsentDialog by rememberSaveable { mutableStateOf(false) }
+    var showChatConsentDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -292,6 +293,9 @@ internal fun SettingsContent(
                                 },
                                 onTextEntryConsentChange = { given ->
                                     if (given) showTextEntryConsentDialog = true else aiActions.onTextEntryConsentChange(false)
+                                },
+                                onChatConsentChange = { given ->
+                                    if (given) showChatConsentDialog = true else aiActions.onChatConsentChange(false)
                                 },
                                 onOpenInBrowser = openInBrowser,
                             )
@@ -364,6 +368,15 @@ internal fun SettingsContent(
                 aiActions.onTextEntryConsentChange(true)
             },
             onDismiss = { showTextEntryConsentDialog = false },
+        )
+    }
+    if (showChatConsentDialog) {
+        AiChatConsentDialog(
+            onAgree = {
+                showChatConsentDialog = false
+                aiActions.onChatConsentChange(true)
+            },
+            onDismiss = { showChatConsentDialog = false },
         )
     }
     if (showSignOutDialog) {
@@ -851,6 +864,7 @@ private val PreviewAiState = AiSettingsUiState(
         modelDisplayName = "Gemini 3.5 Flash-Lite",
         consentGiven = true,
         textEntryConsentGiven = true,
+        chatConsentGiven = true,
     ),
 )
 

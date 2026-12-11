@@ -3,6 +3,7 @@
      The other tab labels reuse common_transactions, common_accounts, common_budgets and common_more. -->
 <resources>
     <string name="shell_nav_dashboard">Overview</string>
+    <string name="shell_nav_chat">Chat</string>
 
     <!-- Launcher shortcut (long press on the app icon); the long label is used when the launcher has room. -->
     <string name="shell_shortcut_new_transaction">New transaction</string>

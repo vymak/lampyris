@@ -12,6 +12,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object TransactionsRoute
 @Serializable data object AccountsRoute
 @Serializable data object BudgetsRoute
+/** AI chat; a top-level destination only while an AI key and model are set. */
+@Serializable data object ChatRoute
 @Serializable data object MoreRoute
 
 @Serializable data class AccountDetailRoute(val accountId: String)

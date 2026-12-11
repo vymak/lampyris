@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -49,6 +50,7 @@ internal class AiSettingsActions(
     val onRemoveKey: () -> Unit,
     val onConsentChange: (Boolean) -> Unit,
     val onTextEntryConsentChange: (Boolean) -> Unit,
+    val onChatConsentChange: (Boolean) -> Unit,
     val onKeyChange: (String) -> Unit,
     val onKeyPasted: (String?) -> Unit,
     val onVerifyKey: () -> Unit,
@@ -68,6 +70,7 @@ internal class AiSettingsActions(
             onRemoveKey = viewModel::removeKey,
             onConsentChange = viewModel::setConsent,
             onTextEntryConsentChange = viewModel::setTextEntryConsent,
+            onChatConsentChange = viewModel::setChatConsent,
             onKeyChange = viewModel::onKeyChange,
             onKeyPasted = viewModel::onKeyPasted,
             onVerifyKey = viewModel::verifyKey,
@@ -82,7 +85,7 @@ internal class AiSettingsActions(
         )
 
         /** Does nothing; for previews. */
-        val None = AiSettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        val None = AiSettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -91,8 +94,8 @@ internal class AiSettingsActions(
  * its state (never any character of the key), the model, change / remove actions and the consent switch. Below the
  * card a short note on how Google handles the data.
  *
- * [onConsentChange] and [onTextEntryConsentChange] get the switches' new values; the caller asks with [AiConsentDialog]
- * and [AiTextEntryConsentDialog] before turning them on.
+ * [onConsentChange], [onTextEntryConsentChange] and [onChatConsentChange] get the switches' new values; the caller asks
+ * with [AiConsentDialog], [AiTextEntryConsentDialog] and [AiChatConsentDialog] before turning them on.
  * [onRemoveKeyClick] should confirm before removing.
  */
 @Composable
@@ -104,6 +107,7 @@ internal fun AiSettingsSection(
     onRemoveKeyClick: () -> Unit,
     onConsentChange: (Boolean) -> Unit,
     onTextEntryConsentChange: (Boolean) -> Unit,
+    onChatConsentChange: (Boolean) -> Unit,
     onOpenInBrowser: (url: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -125,6 +129,7 @@ internal fun AiSettingsSection(
                     onRemoveKeyClick = onRemoveKeyClick,
                     onConsentChange = onConsentChange,
                     onTextEntryConsentChange = onTextEntryConsentChange,
+                    onChatConsentChange = onChatConsentChange,
                 )
             }
         }
@@ -165,6 +170,7 @@ private fun SavedKeyItems(
     onRemoveKeyClick: () -> Unit,
     onConsentChange: (Boolean) -> Unit,
     onTextEntryConsentChange: (Boolean) -> Unit,
+    onChatConsentChange: (Boolean) -> Unit,
 ) {
     // Deliberately no part of the key: once saved it is only replaceable (never shown, not even masked).
     SettingsItem(
@@ -208,6 +214,16 @@ private fun SavedKeyItems(
         ),
         checked = settings.textEntryConsentGiven,
         onCheckedChange = onTextEntryConsentChange,
+        enabled = !removing,
+    )
+    SettingsSwitchItem(
+        title = stringResource(R.string.ai_chat_consent),
+        icon = Icons.AutoMirrored.Rounded.Chat,
+        supporting = stringResource(
+            if (settings.chatConsentGiven) R.string.ai_chat_consent_on else R.string.ai_chat_consent_off,
+        ),
+        checked = settings.chatConsentGiven,
+        onCheckedChange = onChatConsentChange,
         enabled = !removing,
     )
     SettingsItem(
@@ -287,6 +303,24 @@ fun AiTextEntryConsentDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
         icon = Icons.Rounded.TextFields,
         title = stringResource(R.string.ai_text_consent_title),
         text = stringResource(R.string.ai_text_consent_text),
+        onAgree = onAgree,
+        onDismiss = onDismiss,
+    )
+}
+
+/**
+ * Data-use notice shown before the first chat message, separate from the other consents: the questions and the data
+ * the AI reads through the read-only tools (names, balances, transactions without account numbers and notes) go to
+ * Google, the EEA rule, retention and the age limit. Call
+ * [cz.vymak.lampyris.domain.ai.AiRepository.setChatConsent] with true in [onAgree]; clear your `show` flag in both
+ * callbacks.
+ */
+@Composable
+fun AiChatConsentDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
+    ConsentDialog(
+        icon = Icons.AutoMirrored.Rounded.Chat,
+        title = stringResource(R.string.ai_chat_consent_title),
+        text = stringResource(R.string.ai_chat_consent_text),
         onAgree = onAgree,
         onDismiss = onDismiss,
     )

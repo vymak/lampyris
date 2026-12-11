@@ -4,6 +4,10 @@ import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiModel
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.ai.ChatAnswer
+import cz.vymak.lampyris.domain.ai.ChatContext
+import cz.vymak.lampyris.domain.ai.ChatHistory
+import cz.vymak.lampyris.domain.ai.ChatToolbox
 import cz.vymak.lampyris.domain.ai.ParsedTransaction
 import cz.vymak.lampyris.domain.ai.ReceiptScan
 import cz.vymak.lampyris.domain.ai.RuleCandidate
@@ -91,6 +95,18 @@ private class FakeAiRepository(initial: AiSettings = AiSettings()) : AiRepositor
         textEntryConsents += given
         state.update { it.copy(textEntryConsentGiven = given) }
     }
+
+    override suspend fun setChatConsent(given: Boolean) {
+        state.update { it.copy(chatConsentGiven = given) }
+    }
+
+    override suspend fun chat(
+        history: ChatHistory,
+        message: String,
+        context: ChatContext,
+        toolbox: ChatToolbox,
+        onToolCall: (name: String) -> Unit,
+    ): ChatAnswer = throw UnsupportedOperationException()
 
     override suspend fun scanReceipt(jpeg: ByteArray, categories: List<String>, preferredCurrency: String?): ReceiptScan =
         throw UnsupportedOperationException()
