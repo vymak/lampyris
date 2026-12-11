@@ -1,8 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.0 – 2026-12-11
 
-Lampyris can now notify you about upcoming payments, budgets and low balances, and offers quick actions on its icon.
+Lampyris can now notify you about upcoming payments, budgets and low balances, offers quick actions on its icon, and
+has a five-item bottom bar and a roomier transaction editor.
 
 ### New
 
@@ -18,25 +19,27 @@ Lampyris can now notify you about upcoming payments, budgets and low balances, a
 
 ### Changes
 
-- **Privacy:** notifications show only the kind of alert on the lock screen when the system hides sensitive content,
-  and with Hide amounts on they contain no amounts. The About screen describes the background check.
-- **Clearer figures:** Net worth says it is assets minus liabilities, and the Accounts total says it is before
-  liabilities. Left to spend notes it comes from budget limits; the Unpaid subscriptions tile is now Still to pay.
-  Piggy banks show how many have a target, and the subscriptions summary shows a monthly average.
-- **Look and feel:** the selected tab is cyan instead of amber, months in the period picker start with a capital letter,
-  an account's role is hidden when it repeats its name, and a payment due within 3 days has an amber chip.
-- **Fixes:** amounts in AI chat answers no longer break across lines and use currency symbols (€) instead of codes, and
-  the cursor in an empty amount field sits before "0 Kč" instead of on the "K".
 - **Bottom bar:** five items, all with their labels. The AI chat moved from its tab to a sparkle icon on the Overview
   (still shown only with AI set up); closing it and opening it again keeps the conversation.
 - **Transaction editor:** the type and the amount come first. Scan receipt and Describe it are one thin row under the
   amount, each opening a sheet (the sentence sheet with the field, dictation and the note on what Google Gemini
   processes), so much more of the form fits on the first screen.
 - **Transaction detail:** the category and the budget open their detail.
+- **Clearer figures:** Net worth says it is assets minus liabilities, and the Accounts total says it is before
+  liabilities. Left to spend notes it comes from budget limits; the Unpaid subscriptions tile is now Still to pay.
+  Piggy banks show how many have a target, and the subscriptions summary shows a monthly average.
+- **Look and feel:** the selected tab is cyan instead of amber, months in the period picker start with a capital
+  letter, an account's role is hidden when it repeats its name, and a payment due within 3 days has an amber chip.
+- **Privacy:** notifications show only the kind of alert on the lock screen when the system hides sensitive content,
+  and with Hide amounts on they contain no amounts. The About screen describes the background check.
+- **Fixes:** amounts in AI chat answers no longer break across lines and use currency symbols (€) instead of codes, and
+  the cursor in an empty amount field sits before "0 Kč" instead of on the "K".
 
 ### Upgrading
 
+- Nothing else to do. Your server, token and settings are kept.
 - Android 13+ asks for the notification permission when you turn the first notification on.
+- The AI chat is now the sparkle icon at the top of the Overview.
 
 ## 0.3.0 – 2026-12-11
 
