@@ -1,10 +1,25 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 – 2026-12-11
+
+Lampyris now speaks English as well as Czech.
+
+### New
 
 - **English UI:** the app is now in English and Czech. It follows the phone's language (English for any other
   language), and the language can be picked in Settings, on the first screen or in the system settings of the app
-  (Android 13+). Amounts, dates, demo data and AI answers follow the chosen language.
+  (Android 13+). Switching takes effect right away, without restarting the app.
+- **Formats that match the language:** amounts, numbers, dates and periods use English formats in English
+  ("$1,234.56", "Dec 9, 2026") and Czech formats in Czech ("1 234,56 Kč", "9. 12. 2026"). Lists of accounts,
+  categories, budgets and tags are sorted by the rules of the chosen language.
+- **Demo data and AI in your language:** the demo mode's sample data and the AI's answers and rule suggestions follow
+  the chosen language. A sentence for the AI can be typed in either language.
+- **Support the author:** the About screen links to Ko-fi and Buy Me a Coffee.
+
+### Upgrading
+
+- Nothing to do. Your server, token and settings are kept. If your phone is set to a language other than Czech, the
+  app starts in English; you can switch back to Czech in Settings.
 
 ## 0.1.0 – 2026-12-11
 
