@@ -69,6 +69,7 @@ import cz.vymak.lampyris.ui.format.currencySymbol
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatDateLong
 import cz.vymak.lampyris.ui.format.formatMaskedMoney
+import cz.vymak.lampyris.ui.format.formatMoney
 import cz.vymak.lampyris.ui.format.formatNumber
 import cz.vymak.lampyris.ui.format.formatPercent
 import cz.vymak.lampyris.ui.format.formatRelativeDays
@@ -410,10 +411,17 @@ private fun SubscriptionAmount(
     )
 }
 
-/** "449,00–520,00 Kč" (NBSP before the symbol, as [cz.vymak.lampyris.ui.format.formatMoney] does). */
+/**
+ * "449,00–520,00 Kč" (NBSP before the symbol, as [formatMoney] does). Where [formatMoney] puts the symbol first
+ * (English "$449.00"), both ends carry it: "$449.00–$520.00".
+ */
 internal fun formatAmountRange(min: BigDecimal, max: BigDecimal, currency: Currency): String {
     val decimals = currency.decimals.coerceIn(0, 8)
-    return formatNumber(min, decimals) + "–" + formatNumber(max, decimals) + NBSP + currencySymbol(currency)
+    val symbol = currencySymbol(currency)
+    if (formatMoney(BigDecimal.ONE, currency).startsWith(symbol)) {
+        return formatMoney(min, currency) + "–" + formatMoney(max, currency)
+    }
+    return formatNumber(min, decimals) + "–" + formatNumber(max, decimals) + NBSP + symbol
 }
 
 private data class ChipStyle(val container: Color, val content: Color, val icon: ImageVector, val label: String)

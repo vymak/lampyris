@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Page
@@ -11,15 +12,18 @@ import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.i18n.AppTexts
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.MonthDay
 import java.time.YearMonth
+import java.time.format.TextStyle
 import java.time.temporal.TemporalAdjusters
+import java.util.Locale
 
 /*
- * Recurring transactions of the demo: schedule maths (like Firefly III's occurrences list), Czech descriptions of
- * repetitions and CRUD with the server's validation. The demo creates transactions from recurrences only when the
+ * Recurring transactions of the demo: schedule maths (like Firefly III's occurrences list), descriptions of
+ * repetitions in the UI language and CRUD with the server's validation. The demo creates transactions from recurrences only when the
  * user asks for it ("Vytvořit teď", triggerRecurrence), never on a schedule; the seeded ones are linked to matching
  * sample transactions so their history is not empty.
  */
@@ -162,8 +166,46 @@ internal object DemoSchedule {
         "ledna", "února", "března", "dubna", "května", "června", "července", "srpna", "září", "října", "listopadu", "prosince",
     )
 
-    /** Czech description like the server's (e.g. "Každý měsíc, 15. den"); display only. */
-    fun describe(repetition: DemoRepetition): String {
+    /**
+     * Description like the server's in the UI language (e.g. "Každý měsíc, 15. den", "Every month on day 15");
+     * display only.
+     */
+    fun describe(repetition: DemoRepetition): String =
+        if (AppTexts.isCzech) describeCzech(repetition) else describeEnglish(repetition)
+
+    private fun englishDay(day: DayOfWeek): String = day.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+
+    private fun englishOrdinal(n: Int): String = when {
+        n % 100 in 11..13 -> "${n}th"
+        n % 10 == 1 -> "${n}st"
+        n % 10 == 2 -> "${n}nd"
+        n % 10 == 3 -> "${n}rd"
+        else -> "${n}th"
+    }
+
+    private fun describeEnglish(repetition: DemoRepetition): String {
+        val every = repetition.skip + 1
+        val moment = repetition.moment.trim()
+        fun prefix(unit: String) = if (every == 1) "Every $unit" else "Every $every ${unit}s"
+        return when (repetition.type) {
+            RepetitionType.DAILY -> prefix("day")
+            RepetitionType.WEEKLY -> {
+                val day = DayOfWeek.of(moment.toIntOrNull()?.coerceIn(1, 7) ?: 1)
+                "${prefix("week")} on ${englishDay(day)}"
+            }
+            RepetitionType.MONTHLY -> "${prefix("month")} on day ${moment.toIntOrNull() ?: 1}"
+            RepetitionType.NDOM -> {
+                val (week, day) = parseNdom(moment) ?: return prefix("month")
+                "${prefix("month")} on the ${englishOrdinal(week)} ${englishDay(day)}"
+            }
+            RepetitionType.YEARLY -> {
+                val monthDay = parseYearly(moment) ?: return prefix("year")
+                "${prefix("year")} on ${monthDay.dayOfMonth} ${monthDay.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}"
+            }
+        }
+    }
+
+    private fun describeCzech(repetition: DemoRepetition): String {
         val every = repetition.skip + 1
         val moment = repetition.moment.trim()
         return when (repetition.type) {
@@ -194,7 +236,7 @@ internal object DemoSchedule {
 // Read model
 
 internal fun DemoLedger.requireRecurrence(id: String): DemoRecurrence =
-    recurrences.firstOrNull { it.id == id } ?: throw FireflyException.NotFound("Opakovaná transakce $id neexistuje.")
+    recurrences.firstOrNull { it.id == id } ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_recurrence_not_found, id))
 
 internal fun DemoLedger.toDomain(recurrence: DemoRecurrence, today: LocalDate, generatedCount: Int): Recurrence {
     val remaining = recurrence.nrOfRepetitions?.let { it - generatedCount } ?: Int.MAX_VALUE
@@ -298,70 +340,69 @@ private fun DemoLedger.checkRecurrence(
 ): DemoRecurrence {
     val errors = DemoLedger.Errors()
     if (type != TransactionType.WITHDRAWAL && type != TransactionType.DEPOSIT && type != TransactionType.TRANSFER) {
-        errors.add("type", "Opakovaná transakce může být jen výdaj, příjem nebo převod.")
+        errors.add("type", AppTexts.string(R.string.demo_recurrence_type_unsupported))
     }
     val title = draft.title.trim()
     when {
-        title.isEmpty() -> errors.add("title", "Vyplňte název.")
-        title.length > 255 -> errors.add("title", "Název může mít nejvýše 255 znaků.")
+        title.isEmpty() -> errors.add("title", AppTexts.string(R.string.demo_title_missing))
+        title.length > 255 -> errors.add("title", AppTexts.string(R.string.demo_name_too_long, 255))
         recurrences.any { it.id != existing?.id && it.title.equals(title, ignoreCase = true) } -> errors.add("title", MSG_NAME_TAKEN)
     }
     // The description cannot be cleared on the server: blank keeps the stored one.
     val description = draft.description.clean() ?: existing?.description
-    if (description != null && description.length > 32768) errors.add("description", "Popis může mít nejvýše 32768 znaků.")
+    if (description != null && description.length > 32768) errors.add("description", AppTexts.string(R.string.demo_description_too_long, 32768))
     val repeatUntil = draft.repeatUntil
     val count = draft.nrOfRepetitions
     if (repeatUntil != null && count != null) {
-        val message = "Zadejte buď počet opakování, nebo datum konce, ne obojí."
+        val message = AppTexts.string(R.string.demo_recurrence_end_both)
         errors.add("repeat_until", message)
         errors.add("nr_of_repetitions", message)
     }
-    if (count != null && count !in 1..255) errors.add("nr_of_repetitions", "Počet opakování musí být 1 až 255.")
+    if (count != null && count !in 1..255) errors.add("nr_of_repetitions", AppTexts.string(R.string.demo_recurrence_count_range))
     if (repeatUntil != null && repeatUntil.isBefore(draft.firstDate)) {
-        errors.add("repeat_until", "Datum konce nesmí být před prvním datem.")
+        errors.add("repeat_until", AppTexts.string(R.string.demo_recurrence_until_before_first))
     }
     if (!DemoSchedule.isValidMoment(draft.repetitionType, draft.repetitionMoment)) {
-        errors.add("repetitions.0.moment", "Neplatný den opakování.")
+        errors.add("repetitions.0.moment", AppTexts.string(R.string.demo_recurrence_moment_invalid))
     }
-    if (draft.repetitionSkip !in 0..31) errors.add("repetitions.0.skip", "Vynechání musí být 0 až 31.")
+    if (draft.repetitionSkip !in 0..31) errors.add("repetitions.0.skip", AppTexts.string(R.string.demo_skip_range))
 
     val transactionDescription = draft.transactionDescription.trim()
     when {
-        transactionDescription.isEmpty() -> errors.add("transactions.0.description", "Vyplňte popis transakce.")
-        transactionDescription.length > 255 -> errors.add("transactions.0.description", "Popis může mít nejvýše 255 znaků.")
+        transactionDescription.isEmpty() -> errors.add("transactions.0.description", AppTexts.string(R.string.demo_recurrence_transaction_description_missing))
+        transactionDescription.length > 255 -> errors.add("transactions.0.description", AppTexts.string(R.string.demo_description_too_long, 255))
     }
     val amount = draft.amount.money()
-    if (amount.signum() <= 0) errors.add("transactions.0.amount", "Částka musí být větší než nula.")
+    if (amount.signum() <= 0) errors.add("transactions.0.amount", AppTexts.string(R.string.demo_amount_not_positive))
     val source = findAccount(draft.sourceId.trim())
     val destination = findAccount(draft.destinationId.trim())
     when {
-        source == null -> errors.add("transactions.0.source_id", "Vyberte zdrojový účet.")
+        source == null -> errors.add("transactions.0.source_id", AppTexts.string(R.string.demo_source_missing))
         !allowedSource(type, source.type) ->
-            errors.add("transactions.0.source_id", "Účet „${source.name}“ nemůže být zdrojem této transakce.")
+            errors.add("transactions.0.source_id", AppTexts.string(R.string.demo_account_not_source, source.name))
     }
     when {
-        destination == null -> errors.add("transactions.0.destination_id", "Vyberte cílový účet.")
+        destination == null -> errors.add("transactions.0.destination_id", AppTexts.string(R.string.demo_destination_missing))
         source != null && source.id == destination.id ->
-            errors.add("transactions.0.destination_id", "Zdrojový a cílový účet musí být různé.")
+            errors.add("transactions.0.destination_id", AppTexts.string(R.string.demo_accounts_must_differ))
         source != null && allowedSource(type, source.type) && !allowedPair(type, source.type, destination.type) ->
-            errors.add("transactions.0.destination_id", "Účet „${destination.name}“ nemůže být cílem této transakce.")
+            errors.add("transactions.0.destination_id", AppTexts.string(R.string.demo_account_not_destination, destination.name))
     }
     val own = if (type == TransactionType.DEPOSIT) destination else source
     val code = draft.currencyCode.clean()
     val currency = if (code == null) own?.currency ?: primary else DemoCurrencies.byCode(code)
-    if (currency == null) errors.add("transactions.0.currency_code", "Neznámá měna.")
+    if (currency == null) errors.add("transactions.0.currency_code", AppTexts.string(R.string.demo_currency_unknown))
     val bothOwn = listOf(source, destination).all { it != null && (it.type == AccountType.ASSET || it.type == AccountType.LIABILITY) }
     if (bothOwn && source!!.currency.code != destination!!.currency.code) {
         errors.add(
             "transactions.0.foreign_amount",
-            "Opakovaný převod mezi účty v různých měnách potřebuje i částku v cílové měně; " +
-                "nastavte ho ve webovém rozhraní Firefly III.",
+            AppTexts.string(R.string.demo_recurrence_transfer_currencies),
         )
     }
     val categoryId = draft.categoryId.clean()
-    if (categoryId != null && findCategory(categoryId) == null) errors.add("transactions.0.category_id", "Vybraná kategorie neexistuje.")
+    if (categoryId != null && findCategory(categoryId) == null) errors.add("transactions.0.category_id", AppTexts.string(R.string.demo_category_unknown))
     val budgetId = draft.budgetId.clean()
-    if (budgetId != null && findBudget(budgetId) == null) errors.add("transactions.0.budget_id", "Vybraný rozpočet neexistuje.")
+    if (budgetId != null && findBudget(budgetId) == null) errors.add("transactions.0.budget_id", AppTexts.string(R.string.demo_budget_unknown))
     errors.throwIfAny()
 
     val previousRepetition = existing?.repetitions?.singleOrNull()
@@ -421,7 +462,7 @@ internal fun DemoLedger.updateRecurrence(id: String, draft: RecurrenceDraft, tod
     if (existing.repetitions.size != 1 || existing.transactions.size != 1) {
         throw validation(
             "repetitions",
-            "Opakovanou transakci s více opakováními nebo položkami lze upravit jen ve webovém rozhraní Firefly III.",
+            AppTexts.string(R.string.demo_recurrence_complex),
         )
     }
     val updated = checkRecurrence(draft, existing.type, existing)

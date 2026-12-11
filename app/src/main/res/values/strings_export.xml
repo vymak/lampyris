@@ -2,58 +2,56 @@
 <!-- CSV export of transactions (prefix export_). Shared texts come from strings_common.xml. -->
 <resources>
     <!-- Entry point in the top bar of the transaction list -->
-    <string name="export_menu_action">Exportovat CSV</string>
+    <string name="export_menu_action">Export CSV</string>
 
     <!-- Dialog: period choice -->
-    <string name="export_title">Export transakcí do CSV</string>
-    <string name="export_period">Období</string>
-    <string name="export_period_this_year">Letos</string>
-    <string name="export_period_custom_none">Zvolte začátek a konec</string>
-    <string name="export_hint">Soubor připraví server Firefly III. Za delší období to může trvat i několik minut. Rozdělená transakce má v souboru řádek pro každou svou část.</string>
-    <string name="export_start">Exportovat</string>
-    <string name="export_failed_title">Export se nepodařil</string>
+    <string name="export_title">Export transactions to CSV</string>
+    <string name="export_period">Period</string>
+    <string name="export_period_this_year">This year</string>
+    <string name="export_period_custom_none">Choose a start and end</string>
+    <string name="export_hint">The file is prepared by the Firefly III server. A longer period can take several minutes. A split transaction has one row in the file for each of its splits.</string>
+    <string name="export_start">Export</string>
+    <string name="export_failed_title">Export failed</string>
 
     <!-- Dialog: export running -->
-    <string name="export_running_title">Probíhá export…</string>
-    <string name="export_running_period">Období: %1$s</string>
-    <string name="export_running_hint">Dialog můžete skrýt, export poběží dál. Až bude soubor hotový, dáme vědět.</string>
-    <string name="export_running_progress">Probíhá export transakcí</string>
-    <string name="export_hide">Skrýt</string>
-    <string name="export_cancel">Zrušit export</string>
+    <string name="export_running_title">Exporting…</string>
+    <string name="export_running_period">Period: %1$s</string>
+    <string name="export_running_hint">You can hide this dialog and the export will keep running. We\'ll let you know when the file is ready.</string>
+    <string name="export_running_progress">Exporting transactions</string>
+    <string name="export_hide">Hide</string>
+    <string name="export_cancel">Cancel export</string>
 
     <!-- Dialog: export finished -->
-    <string name="export_ready_title">Export je hotový</string>
+    <string name="export_ready_title">Export is ready</string>
     <plurals name="export_rows">
-        <item quantity="one">%d řádek</item>
-        <item quantity="few">%d řádky</item>
-        <item quantity="many">%d řádku</item>
-        <item quantity="other">%d řádků</item>
+        <item quantity="one">%d row</item>
+        <item quantity="other">%d rows</item>
     </plurals>
-    <!-- Period, then the number of rows and the file size, e.g. "prosinec 2026 · 42 řádků · 18 kB". -->
+    <!-- Period, then the number of rows and the file size, e.g. "December 2026 · 42 rows · 18 kB". -->
     <string name="export_file_details">%1$s · %2$s · %3$s</string>
     <!-- Same without the number of rows (the file could not be counted). -->
     <string name="export_file_details_no_rows">%1$s · %2$s</string>
-    <string name="export_empty">V tomto období nejsou žádné transakce. Soubor obsahuje jen řádek se záhlavím.</string>
-    <string name="export_share">Sdílet</string>
-    <string name="export_save">Uložit do zařízení</string>
-    <string name="export_saving">Ukládání…</string>
-    <string name="export_saved">Soubor je uložený v zařízení.</string>
-    <string name="export_other_period">Jiné období</string>
-    <!-- Subject of the shared file (e-mail), e.g. "Transakce – prosinec 2026". -->
-    <string name="export_share_subject">Transakce – %1$s</string>
-    <string name="export_share_chooser">Sdílet export transakcí</string>
+    <string name="export_empty">There are no transactions in this period. The file contains only a header row.</string>
+    <string name="export_share">Share</string>
+    <string name="export_save">Save to device</string>
+    <string name="export_saving">Saving…</string>
+    <string name="export_saved">The file is saved on your device.</string>
+    <string name="export_other_period">Other period</string>
+    <!-- Subject of the shared file (e-mail), e.g. "Transactions – December 2026". -->
+    <string name="export_share_subject">Transactions – %1$s</string>
+    <string name="export_share_chooser">Share transaction export</string>
 
     <!-- Snackbars -->
-    <string name="export_ready_snackbar">Export transakcí je hotový.</string>
-    <string name="export_failed_snackbar">Export transakcí se nepodařil. %1$s</string>
-    <string name="export_saved_snackbar">Export transakcí je uložený v zařízení.</string>
-    <string name="export_save_failed_snackbar">Export se nepodařilo uložit. %1$s</string>
-    <string name="export_show">Zobrazit</string>
-    <string name="export_no_share_app">V zařízení není žádná aplikace, která by uměla soubor CSV sdílet.</string>
-    <string name="export_no_save_app">V zařízení chybí aplikace pro výběr umístění souboru.</string>
+    <string name="export_ready_snackbar">The transaction export is ready.</string>
+    <string name="export_failed_snackbar">The transaction export failed. %1$s</string>
+    <string name="export_saved_snackbar">The transaction export is saved on your device.</string>
+    <string name="export_save_failed_snackbar">Couldn\'t save the export. %1$s</string>
+    <string name="export_show">Show</string>
+    <string name="export_no_share_app">No app on this device can share a CSV file.</string>
+    <string name="export_no_save_app">This device has no app for choosing a file location.</string>
 
     <!-- Errors -->
-    <string name="export_error_file">Soubor se nepodařilo zapsat do úložiště telefonu. Zkontrolujte volné místo.</string>
-    <string name="export_error_file_missing">Soubor exportu už není k dispozici. Spusťte export znovu.</string>
-    <string name="export_error_save">Soubor se nepodařilo zapsat do vybraného umístění.</string>
+    <string name="export_error_file">Couldn\'t write the file to the phone\'s storage. Check the free space.</string>
+    <string name="export_error_file_missing">The export file is no longer available. Start the export again.</string>
+    <string name="export_error_save">Couldn\'t write the file to the selected location.</string>
 </resources>

@@ -7,6 +7,7 @@ import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.format.nameCollator
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -16,7 +17,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.text.Collator
 import java.text.Normalizer
 import java.util.Locale
 import kotlin.coroutines.cancellation.CancellationException
@@ -151,9 +151,9 @@ class TagsViewModel(
     }
 }
 
-/** Tags sorted by name with Czech collation. */
+/** Tags sorted by name in the UI language's collation. */
 internal fun sortTags(tags: List<Tag>): List<Tag> {
-    val collator = Collator.getInstance(Locale.forLanguageTag("cs-CZ"))
+    val collator = nameCollator()
     return tags.sortedWith { a, b -> collator.compare(a.name, b.name) }
 }
 

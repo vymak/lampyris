@@ -9,13 +9,12 @@ import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
-import java.text.Collator
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 /*
  * UI models of the budget screens and the pure calculations behind them (no Android, no repository), so they can be
@@ -216,8 +215,8 @@ internal fun perDay(remaining: BigDecimal, days: Long, currency: Currency): BigD
         null
     }
 
-private fun czechNameComparator(): Comparator<BudgetRow> {
-    val collator = Collator.getInstance(Locale.forLanguageTag("cs-CZ"))
+private fun nameComparator(): Comparator<BudgetRow> {
+    val collator = nameCollator()
     return compareBy<BudgetRow> { it.order ?: Int.MAX_VALUE }.thenComparator { a, b -> collator.compare(a.name, b.name) }
 }
 
@@ -229,7 +228,7 @@ internal fun buildBudgetsData(
     period: Period,
     today: LocalDate,
 ): BudgetsData {
-    val order = czechNameComparator()
+    val order = nameComparator()
     val rows = budgets.map { it.toRow(primary, period) }
     val active = rows.filter { it.active }
     val limited = active.filter { it.limit != null }.sortedWith(order)

@@ -2,13 +2,19 @@ package cz.vymak.lampyris.ui.format
 
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.i18n.UiLanguage
 import java.math.BigDecimal
 import java.math.RoundingMode
 
 /*
- * Czech number and money formatting, written by hand (not via java.text) so the output is identical on every device
- * and JVM: digit groups separated by a no-break space, decimal comma, currency symbol after the number separated by a
- * no-break space, ASCII hyphen-minus for negative numbers.
+ * Number and money formatting in the style of the UI language (AppTexts.language), written by hand (not via
+ * java.text) so the output is identical on every device and JVM. ASCII hyphen-minus for negative numbers.
+ *
+ * Czech: digit groups separated by a no-break space, decimal comma, currency symbol after the number separated by a
+ * no-break space ("1 234,56 Kč", "45 %").
+ * English: comma between groups, decimal point; a one-character currency symbol before the number ("$1,234.56",
+ * "-€12.50"), any other symbol or code after it ("1,234.56 Kč"); "45%".
  *
  * Pure Kotlin, no Android or Compose dependencies.
  */
@@ -18,11 +24,34 @@ const val NBSP: Char = ' '
 
 private const val MAX_DECIMALS = 8
 
+/** Separators of the UI language's number style. */
+private class NumberStyle(val group: Char, val decimal: Char, val percentSpace: String)
+
+private val CZECH_STYLE = NumberStyle(group = NBSP, decimal = ',', percentSpace = NBSP.toString())
+private val ENGLISH_STYLE = NumberStyle(group = ',', decimal = '.', percentSpace = "")
+
+private fun numberStyle(): NumberStyle = when (AppTexts.language) {
+    UiLanguage.CS -> CZECH_STYLE
+    UiLanguage.EN -> ENGLISH_STYLE
+}
+
+/** The decimal separator of the UI language: ',' in Czech, '.' in English. */
+fun decimalSeparator(): Char = numberStyle().decimal
+
+/** English puts a one-character symbol ($, €, £, ¥, ...) before the number; letters (Kč, zł, CHF) go after it. */
+private fun symbolFirst(symbol: String): Boolean =
+    AppTexts.language == UiLanguage.EN && symbol.length == 1 && !symbol[0].isLetter()
+
+/** [number] (without sign) with the currency [symbol] on the side the UI language puts it. */
+private fun withSymbol(number: String, symbol: String): String =
+    if (symbolFirst(symbol)) symbol + number else number + NBSP + symbol
+
 /** Symbol shown for [currency]: its own symbol (e.g. "Kč", "€", "$"), or the ISO code when the symbol is blank. */
 fun currencySymbol(currency: Currency): String = currency.symbol.trim().ifEmpty { currency.code }
 
 /**
- * Formats a money amount the Czech way, e.g. "1 234,56 Kč", "-1 234,56 Kč", "+1 234,56 Kč" (spaces are NBSP).
+ * Formats a money amount, e.g. "1 234,56 Kč", "-1 234,56 Kč", "+1 234,56 Kč" in Czech (spaces are NBSP), "$1,234.56",
+ * "-$1,234.56", "1,234.56 Kč" in English.
  * Rounds half-up to the currency's decimals. A plus sign is added only when [showPlusSign] is true and the rounded
  * amount is positive; an amount that rounds to zero never gets a sign.
  */
@@ -34,7 +63,7 @@ fun formatMoney(amount: BigDecimal, currency: Currency, showPlusSign: Boolean = 
         showPlusSign && rounded.signum() > 0 -> "+"
         else -> ""
     }
-    return sign + formatNumber(rounded.abs(), decimals) + NBSP + currencySymbol(currency)
+    return sign + withSymbol(formatNumber(rounded.abs(), decimals), currencySymbol(currency))
 }
 
 /** [formatMoney] for a [Money] value. */
@@ -47,13 +76,13 @@ fun formatMoney(money: Money, showPlusSign: Boolean = false): String =
 fun formatMoneyList(items: List<Money>, separator: String = " · ", showPlusSign: Boolean = false): String =
     items.joinToString(separator) { formatMoney(it, showPlusSign) }
 
-/** Masked amount for privacy mode, e.g. "••• Kč". */
+/** Masked amount for privacy mode, e.g. "••• Kč", "$•••". */
 fun formatMaskedMoney(currency: Currency?): String =
-    if (currency == null) "•••" else "•••$NBSP${currencySymbol(currency)}"
+    if (currency == null) "•••" else withSymbol("•••", currencySymbol(currency))
 
 /**
- * Formats a number with [decimals] decimal places (half-up), a decimal comma and, when [grouping] is true, NBSP
- * between groups of thousands: 1234.5 with 2 decimals -> "1 234,50".
+ * Formats a number with [decimals] decimal places (half-up), the UI language's decimal separator and, when
+ * [grouping] is true, its group separator between thousands: 1234.5 with 2 decimals -> "1 234,50" / "1,234.50".
  */
 fun formatNumber(value: BigDecimal, decimals: Int, grouping: Boolean = true): String {
     val scaled = value.setScale(decimals.coerceIn(0, MAX_DECIMALS), RoundingMode.HALF_UP)
@@ -61,18 +90,19 @@ fun formatNumber(value: BigDecimal, decimals: Int, grouping: Boolean = true): St
     val integerPart = plain.substringBefore('.')
     val fractionPart = plain.substringAfter('.', "")
     val sign = if (scaled.signum() < 0) "-" else ""
-    val integerText = if (grouping) groupThousands(integerPart) else integerPart
-    return if (fractionPart.isEmpty()) sign + integerText else "$sign$integerText,$fractionPart"
+    val style = numberStyle()
+    val integerText = if (grouping) groupThousands(integerPart, style.group) else integerPart
+    return if (fractionPart.isEmpty()) sign + integerText else "$sign$integerText${style.decimal}$fractionPart"
 }
 
-private fun groupThousands(digits: String): String {
+private fun groupThousands(digits: String, separator: Char): String {
     if (digits.length <= 3) return digits
     val builder = StringBuilder(digits.length + digits.length / 3)
     val head = digits.length % 3
     if (head > 0) builder.append(digits, 0, head)
     var index = head
     while (index < digits.length) {
-        if (builder.isNotEmpty()) builder.append(NBSP)
+        if (builder.isNotEmpty()) builder.append(separator)
         builder.append(digits, index, index + 3)
         index += 3
     }
@@ -80,31 +110,34 @@ private fun groupThousands(digits: String): String {
 }
 
 private val THOUSAND = BigDecimal(1_000)
-private val COMPACT_UNITS: List<Pair<BigDecimal, String>> = listOf(
-    BigDecimal.ONE to "",
-    BigDecimal(1_000) to "tis.",
-    BigDecimal(1_000_000) to "mil.",
-    BigDecimal(1_000_000_000) to "mld.",
-)
+private val COMPACT_DIVISORS = listOf(BigDecimal.ONE, BigDecimal(1_000), BigDecimal(1_000_000), BigDecimal(1_000_000_000))
+private val COMPACT_SUFFIXES_CS = listOf("", "tis.", "mil.", "mld.")
+private val COMPACT_SUFFIXES_EN = listOf("", "k", "M", "B")
 
 /**
- * Short form for chart axes and tight spaces: "850", "12,5 tis.", "125 tis.", "1,2 mil.", "3 mld.", with
- * " Kč" (NBSP) appended when [currency] is given. At most one decimal, none from 100 up.
+ * Short form for chart axes and tight spaces: "850", "12,5 tis.", "125 tis.", "1,2 mil.", "3 mld." in Czech, "12.5k",
+ * "1.2M", "3B" in English, with the currency symbol when [currency] is given. At most one decimal, none from 100 up.
  */
 fun formatMoneyCompact(value: BigDecimal, currency: Currency? = null): String {
     val abs = value.abs()
     var unit = 0
-    while (unit < COMPACT_UNITS.lastIndex && abs >= COMPACT_UNITS[unit + 1].first) unit++
-    var scaled = compactRound(value.divide(COMPACT_UNITS[unit].first))
+    while (unit < COMPACT_DIVISORS.lastIndex && abs >= COMPACT_DIVISORS[unit + 1]) unit++
+    var scaled = compactRound(value.divide(COMPACT_DIVISORS[unit]))
     // 999 950 rounds to "1000 tis." -> promote to "1 mil.".
-    if (scaled.abs() >= THOUSAND && unit < COMPACT_UNITS.lastIndex) {
+    if (scaled.abs() >= THOUSAND && unit < COMPACT_DIVISORS.lastIndex) {
         unit++
-        scaled = compactRound(value.divide(COMPACT_UNITS[unit].first))
+        scaled = compactRound(value.divide(COMPACT_DIVISORS[unit]))
     }
-    val number = formatNumber(scaled, scaled.scale().coerceAtLeast(0))
-    val suffix = COMPACT_UNITS[unit].second
-    val withUnit = if (suffix.isEmpty()) number else "$number$NBSP$suffix"
-    return if (currency == null) withUnit else "$withUnit$NBSP${currencySymbol(currency)}"
+    val czech = AppTexts.language == UiLanguage.CS
+    val number = formatNumber(scaled.abs(), scaled.scale().coerceAtLeast(0))
+    val suffix = (if (czech) COMPACT_SUFFIXES_CS else COMPACT_SUFFIXES_EN)[unit]
+    val withUnit = when {
+        suffix.isEmpty() -> number
+        czech -> "$number$NBSP$suffix"
+        else -> number + suffix
+    }
+    val sign = if (scaled.signum() < 0) "-" else ""
+    return sign + if (currency == null) withUnit else withSymbol(withUnit, currencySymbol(currency))
 }
 
 /** [formatMoneyCompact] for chart geometry values. Returns "–" for NaN or infinity. */
@@ -123,8 +156,8 @@ private fun compactRound(value: BigDecimal): BigDecimal {
 }
 
 /**
- * Amount for an editable text field: no grouping, decimal comma, rounded to [decimals]. Whole numbers have no
- * decimals ("450"), others keep all [decimals] digits ("12,50").
+ * Amount for an editable text field: no grouping, the UI language's decimal separator, rounded to [decimals]. Whole
+ * numbers have no decimals ("450"), others keep all [decimals] digits ("12,50" / "12.50").
  */
 fun formatAmountPlain(amount: BigDecimal, decimals: Int = 2): String {
     val scaled = amount.setScale(decimals.coerceIn(0, MAX_DECIMALS), RoundingMode.HALF_UP)
@@ -132,7 +165,7 @@ fun formatAmountPlain(amount: BigDecimal, decimals: Int = 2): String {
     return if (whole) {
         scaled.setScale(0, RoundingMode.UNNECESSARY).toPlainString()
     } else {
-        scaled.toPlainString().replace('.', ',')
+        scaled.toPlainString().replace('.', numberStyle().decimal)
     }
 }
 
@@ -188,8 +221,21 @@ fun parseAmount(text: String, maxFractionDigits: Int = 2): BigDecimal? {
     return if (negative) result.negate() else result
 }
 
-/** Percentage with Czech spacing: "45 %", "12,5 %" (NBSP before the sign). */
+/** Ordinal number: "2." in Czech, "2nd" in English ("1st", "3rd", "11th", "22nd"). */
+fun formatOrdinal(number: Int): String {
+    if (AppTexts.language == UiLanguage.CS) return "$number."
+    val suffix = when {
+        number % 100 in 11..13 -> "th"
+        number % 10 == 1 -> "st"
+        number % 10 == 2 -> "nd"
+        number % 10 == 3 -> "rd"
+        else -> "th"
+    }
+    return "$number$suffix"
+}
+
+/** Percentage: "45 %", "12,5 %" in Czech (NBSP before the sign), "45%", "12.5%" in English. */
 fun formatPercent(value: Double, decimals: Int = 0): String {
     if (value.isNaN() || value.isInfinite()) return "–"
-    return formatNumber(BigDecimal.valueOf(value), decimals) + NBSP + "%"
+    return formatNumber(BigDecimal.valueOf(value), decimals) + numberStyle().percentSpace + "%"
 }

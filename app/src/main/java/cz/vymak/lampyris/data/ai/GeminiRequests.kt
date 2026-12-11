@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.ai
 
+import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.add
@@ -55,7 +56,8 @@ internal class ReceiptCategories(categories: List<String>) {
 /** Request bodies for generateContent (docs/AI_ATTACHMENTS_NOTES.md, Gemini §4–§6). camelCase field names only. */
 internal object GeminiRequests {
 
-    const val SMOKE_TEST_PROMPT = "Odpověz pouze: OK"
+    /** Its answer does not matter; in the UI language like every prompt. */
+    val SMOKE_TEST_PROMPT: String get() = AppTexts.pick("Odpověz pouze: OK", "Reply only: OK")
 
     private const val THINKING_LOW = "LOW"
     private val GENERATION = Regex("^gemini-(\\d+)", RegexOption.IGNORE_CASE)
@@ -131,73 +133,141 @@ internal object GeminiRequests {
             put("store", false)
         }
 
+    /**
+     * The rules for the model in the UI language ([AppTexts.language]); the description the user sees comes back in
+     * that language, while the receipt itself may be in any language.
+     */
     fun systemPrompt(categories: ReceiptCategories): String {
         val rules = buildList {
             add(
-                "Uváděj jen to, co je na účtence skutečně vidět. Nic si nedomýšlej. Co nelze spolehlivě přečíst, " +
-                    "vrať jako null.",
+                AppTexts.pick(
+                    "Uváděj jen to, co je na účtence skutečně vidět. Nic si nedomýšlej. Co nelze spolehlivě přečíst, " +
+                        "vrať jako null.",
+                    "Give only what is really visible on the receipt. Do not make anything up. What cannot be read " +
+                        "reliably, return as null.",
+                ),
             )
             add(
-                "Částky piš jako čísla s desetinnou tečkou, bez měny, mezer a oddělovačů tisíců " +
-                    "(„1 234,50 Kč“ → 1234.50).",
+                AppTexts.pick(
+                    "Částky piš jako čísla s desetinnou tečkou, bez měny, mezer a oddělovačů tisíců " +
+                        "(„1 234,50 Kč“ → 1234.50).",
+                    "Write amounts as numbers with a decimal point, without currency, spaces or thousands separators " +
+                        "(\"1 234,50 Kč\" → 1234.50, \"$1,234.50\" → 1234.50).",
+                ),
             )
             add(
-                "total = konečná částka k úhradě po všech slevách, včetně řádku „Zaokrouhlení“ (řádek „Celkem“, " +
-                    "„K úhradě“, „Celkem Kč“, „Total“). Nepoužívej mezisoučet, DPH, přijatou hotovost ani " +
-                    "vrácené peníze.",
+                AppTexts.pick(
+                    "total = konečná částka k úhradě po všech slevách, včetně řádku „Zaokrouhlení“ (řádek „Celkem“, " +
+                        "„K úhradě“, „Celkem Kč“, „Total“). Nepoužívej mezisoučet, DPH, přijatou hotovost ani " +
+                        "vrácené peníze.",
+                    "total = the final amount to pay after all discounts, including the rounding line (\"Rounding\", " +
+                        "Czech \"Zaokrouhlení\"; the line \"Total\", \"Amount due\", Czech \"Celkem\", \"K úhradě\"). Do " +
+                        "not use the subtotal, VAT, cash tendered or change.",
+                ),
             )
             add(
-                "currency = kód ISO 4217 („Kč“ → CZK, „€“ → EUR). Když měna na účtence není, použij výchozí měnu ze " +
-                    "zadání; když není zadaná ani ta, vrať null.",
+                AppTexts.pick(
+                    "currency = kód ISO 4217 („Kč“ → CZK, „€“ → EUR). Když měna na účtence není, použij výchozí měnu ze " +
+                        "zadání; když není zadaná ani ta, vrať null.",
+                    "currency = ISO 4217 code (\"Kč\" → CZK, \"€\" → EUR, \"£\" → GBP). When the receipt shows no " +
+                        "currency, use the default currency of the request; when there is none either, return null.",
+                ),
             )
             add(
-                "date = datum nákupu ve formátu RRRR-MM-DD (na českých účtenkách obvykle DD.MM.RRRR). " +
-                    "Chybí-li, vrať null.",
+                AppTexts.pick(
+                    "date = datum nákupu ve formátu RRRR-MM-DD (na českých účtenkách obvykle DD.MM.RRRR). " +
+                        "Chybí-li, vrať null.",
+                    "date = the purchase date as YYYY-MM-DD (Czech and most European receipts write DD.MM.YYYY, US " +
+                        "receipts MM/DD/YYYY). When missing, return null.",
+                ),
             )
             add(
-                "items = položky v pořadí jako na účtence: name (název položky), quantity (množství, u vážených " +
-                    "položek v kg), amount (cena řádku). Slevy uveď jako samostatné položky se zápornou částkou, " +
-                    "„Zaokrouhlení“ jako samostatnou položku se svým znaménkem. Nezahrnuj řádky DPH, mezisoučty, " +
-                    "způsob platby ani vrácené peníze.",
+                AppTexts.pick(
+                    "items = položky v pořadí jako na účtence: name (název položky), quantity (množství, u vážených " +
+                        "položek v kg), amount (cena řádku). Slevy uveď jako samostatné položky se zápornou částkou, " +
+                        "„Zaokrouhlení“ jako samostatnou položku se svým znaménkem. Nezahrnuj řádky DPH, mezisoučty, " +
+                        "způsob platby ani vrácené peníze.",
+                    "items = the line items in the order of the receipt: name (as printed), quantity (for weighed " +
+                        "items in kg), amount (the line price). Give discounts as separate items with a negative " +
+                        "amount, the rounding line as a separate item with its sign. Leave out VAT lines, subtotals, " +
+                        "the payment method and change.",
+                ),
             )
             add(
-                "merchant = obchodní název prodejce nebo provozovny (ne právnická osoba s IČO, pokud je uveden i " +
-                    "obchodní název).",
+                AppTexts.pick(
+                    "merchant = obchodní název prodejce nebo provozovny (ne právnická osoba s IČO, pokud je uveden i " +
+                        "obchodní název).",
+                    "merchant = the trading name of the seller or the shop (not the legal entity with its company " +
+                        "number when a trading name is shown as well).",
+                ),
             )
             add(
-                "description = krátký český popis transakce do 60 znaků, např. „Nákup potravin – Albert“ nebo " +
-                    "„Tankování – Shell“.",
+                AppTexts.pick(
+                    "description = krátký český popis transakce do 60 znaků, např. „Nákup potravin – Albert“ nebo " +
+                        "„Tankování – Shell“.",
+                    "description = a short description of the transaction in English, at most 60 characters, even " +
+                        "when the receipt is in another language, e.g. \"Groceries – Albert\" or \"Fuel – Shell\".",
+                ),
             )
             when (categories.mode) {
                 ReceiptCategories.Mode.ENUM -> add(
-                    "category = nejvhodnější kategorie z povolených hodnot. Když žádná nesedí, vrať " +
-                        "„${ReceiptCategories.NO_CATEGORY}“.",
+                    AppTexts.pick(
+                        "category = nejvhodnější kategorie z povolených hodnot. Když žádná nesedí, vrať " +
+                            "„${ReceiptCategories.NO_CATEGORY}“.",
+                        "category = the best fitting category from the allowed values. When none fits, return " +
+                            "\"${ReceiptCategories.NO_CATEGORY}\".",
+                    ),
                 )
                 ReceiptCategories.Mode.PROMPT_LIST -> add(
-                    "category = přesný název nejvhodnější kategorie ze seznamu povolených kategorií v zadání. Když " +
-                        "žádná nesedí, vrať null.",
+                    AppTexts.pick(
+                        "category = přesný název nejvhodnější kategorie ze seznamu povolených kategorií v zadání. Když " +
+                            "žádná nesedí, vrať null.",
+                        "category = the exact name of the best fitting category from the list of allowed categories " +
+                            "in the request. When none fits, return null.",
+                    ),
                 )
                 ReceiptCategories.Mode.NONE -> Unit
             }
-            add("confidence = tvoje celková jistota od 0 do 1.")
             add(
-                "Pokud na obrázku není účtenka, nastav is_receipt na false, items na prázdný seznam, description na " +
-                    "prázdný text, confidence na 0 a ostatní pole na null.",
+                AppTexts.pick(
+                    "confidence = tvoje celková jistota od 0 do 1.",
+                    "confidence = your overall confidence from 0 to 1.",
+                ),
             )
-            add("Neopisuj čísla platebních karet, autorizační kódy ani jiné osobní údaje.")
+            add(
+                AppTexts.pick(
+                    "Pokud na obrázku není účtenka, nastav is_receipt na false, items na prázdný seznam, description na " +
+                        "prázdný text, confidence na 0 a ostatní pole na null.",
+                    "When the picture shows no receipt, set is_receipt to false, items to an empty list, description " +
+                        "to an empty text, confidence to 0 and the other fields to null.",
+                ),
+            )
+            add(
+                AppTexts.pick(
+                    "Neopisuj čísla platebních karet, autorizační kódy ani jiné osobní údaje.",
+                    "Do not copy payment card numbers, authorisation codes or other personal data.",
+                ),
+            )
         }
         return buildString {
-            append("Jsi asistent pro převod účtenek do osobního účetnictví (Firefly III). ")
-            append("Z fotografie vytěž údaje přesně podle zadaného JSON schématu.\nPravidla:")
+            append(
+                AppTexts.pick(
+                    "Jsi asistent pro převod účtenek do osobního účetnictví (Firefly III). " +
+                        "Z fotografie vytěž údaje přesně podle zadaného JSON schématu.\nPravidla:",
+                    "You are an assistant that turns receipts into entries of a personal finance manager (Firefly " +
+                        "III). Extract the data from the photo exactly according to the given JSON schema.\nRules:",
+                ),
+            )
             rules.forEachIndexed { index, rule -> append('\n').append(index + 1).append(". ").append(rule) }
         }
     }
 
     fun userPrompt(categories: ReceiptCategories, currency: String?, today: LocalDate): String = buildString {
-        append("Vytěž údaje z této účtenky. Dnešní datum: ").append(today).append('.')
-        if (currency != null) append(" Výchozí měna: ").append(currency).append('.')
+        append(AppTexts.pick("Vytěž údaje z této účtenky. Dnešní datum: ", "Extract the data from this receipt. Today: "))
+            .append(today).append('.')
+        if (currency != null) append(AppTexts.pick(" Výchozí měna: ", " Default currency: ")).append(currency).append('.')
         if (categories.mode == ReceiptCategories.Mode.PROMPT_LIST) {
-            append("\nPovolené kategorie:")
+            append(AppTexts.pick("\nPovolené kategorie:", "\nAllowed categories:"))
             categories.names.forEach { append("\n- ").append(it) }
         }
     }
@@ -205,31 +275,47 @@ internal object GeminiRequests {
     /**
      * JSON Schema (only documented keywords: type with "null" in a type array, properties, required,
      * additionalProperties, enum, format, items, description). Amounts are numbers, so constrained decoding yields a
-     * plain numeric literal that is read into BigDecimal from its text, never through Double.
+     * plain numeric literal that is read into BigDecimal from its text, never through Double. Descriptions in the UI
+     * language, like the prompts.
      */
     fun receiptSchema(categories: ReceiptCategories): JsonObject = buildJsonObject {
         put("type", "object")
         putJsonObject("properties") {
             putJsonObject("is_receipt") {
                 put("type", "boolean")
-                put("description", "true, pokud je na obrázku účtenka, paragon nebo faktura")
+                put(
+                    "description",
+                    AppTexts.pick(
+                        "true, pokud je na obrázku účtenka, paragon nebo faktura",
+                        "true when the picture shows a receipt, a till slip or an invoice",
+                    ),
+                )
             }
             putJsonObject("merchant") {
                 nullableType("string")
-                put("description", "Obchodní název prodejce nebo provozovny")
+                put(
+                    "description",
+                    AppTexts.pick("Obchodní název prodejce nebo provozovny", "Trading name of the seller or the shop"),
+                )
             }
             putJsonObject("date") {
                 nullableType("string")
                 put("format", "date")
-                put("description", "Datum nákupu RRRR-MM-DD")
+                put("description", AppTexts.pick("Datum nákupu RRRR-MM-DD", "Purchase date YYYY-MM-DD"))
             }
             putJsonObject("total") {
                 nullableType("number")
-                put("description", "Konečná zaplacená částka po slevách včetně zaokrouhlení, desetinná tečka, bez měny")
+                put(
+                    "description",
+                    AppTexts.pick(
+                        "Konečná zaplacená částka po slevách včetně zaokrouhlení, desetinná tečka, bez měny",
+                        "Final amount paid after discounts including rounding, decimal point, without currency",
+                    ),
+                )
             }
             putJsonObject("currency") {
                 nullableType("string")
-                put("description", "Kód měny ISO 4217, např. CZK, EUR")
+                put("description", AppTexts.pick("Kód měny ISO 4217, např. CZK, EUR", "ISO 4217 currency code, e.g. CZK, EUR"))
             }
             putJsonObject("items") {
                 put("type", "array")
@@ -239,11 +325,17 @@ internal object GeminiRequests {
                         putJsonObject("name") { put("type", "string") }
                         putJsonObject("quantity") {
                             nullableType("number")
-                            put("description", "Množství (u vážených položek kg)")
+                            put(
+                                "description",
+                                AppTexts.pick("Množství (u vážených položek kg)", "Quantity (kg for weighed items)"),
+                            )
                         }
                         putJsonObject("amount") {
                             nullableType("number")
-                            put("description", "Cena řádku; sleva záporně")
+                            put(
+                                "description",
+                                AppTexts.pick("Cena řádku; sleva záporně", "Line price; a discount is negative"),
+                            )
                         }
                     }
                     putJsonArray("required") { ITEM_FIELDS.forEach { add(it) } }
@@ -252,7 +344,13 @@ internal object GeminiRequests {
             }
             putJsonObject("description") {
                 put("type", "string")
-                put("description", "Krátký český popis transakce, max. 60 znaků")
+                put(
+                    "description",
+                    AppTexts.pick(
+                        "Krátký český popis transakce, max. 60 znaků",
+                        "Short English description of the transaction, at most 60 characters",
+                    ),
+                )
             }
             when (categories.mode) {
                 ReceiptCategories.Mode.ENUM -> putJsonObject("category") {
@@ -263,18 +361,27 @@ internal object GeminiRequests {
                     }
                     put(
                         "description",
-                        "Nejvhodnější kategorie, nebo „${ReceiptCategories.NO_CATEGORY}“, když žádná nesedí",
+                        AppTexts.pick(
+                            "Nejvhodnější kategorie, nebo „${ReceiptCategories.NO_CATEGORY}“, když žádná nesedí",
+                            "The best fitting category, or \"${ReceiptCategories.NO_CATEGORY}\" when none fits",
+                        ),
                     )
                 }
                 ReceiptCategories.Mode.PROMPT_LIST -> putJsonObject("category") {
                     nullableType("string")
-                    put("description", "Přesný název kategorie ze seznamu v zadání, nebo null")
+                    put(
+                        "description",
+                        AppTexts.pick(
+                            "Přesný název kategorie ze seznamu v zadání, nebo null",
+                            "Exact category name from the list in the request, or null",
+                        ),
+                    )
                 }
                 ReceiptCategories.Mode.NONE -> Unit
             }
             putJsonObject("confidence") {
                 put("type", "number")
-                put("description", "Celková jistota 0 až 1")
+                put("description", AppTexts.pick("Celková jistota 0 až 1", "Overall confidence 0 to 1"))
             }
         }
         putJsonArray("required") {

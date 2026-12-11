@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.mergePage
+import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
 import java.text.Collator
 import java.text.Normalizer
@@ -38,14 +39,10 @@ internal data class AccountsTabModel(
     val isEmpty: Boolean get() = activeCount == 0 && inactive.isEmpty()
 }
 
-private val CzechCollator: Collator = Collator.getInstance(Locale.forLanguageTag("cs-CZ")).apply {
-    strength = Collator.SECONDARY
-}
-
-/** Sort order inside a group: Firefly III's `order`, then name (Czech collation). */
-internal val AccountOrder: Comparator<Account> = Comparator { a, b ->
+/** Sort order inside a group: Firefly III's `order`, then name by [collator] (the UI language's collation). */
+private fun accountOrder(collator: Collator): Comparator<Account> = Comparator { a, b ->
     val byOrder = (a.order ?: Int.MAX_VALUE).compareTo(b.order ?: Int.MAX_VALUE)
-    if (byOrder != 0) byOrder else CzechCollator.compare(a.name, b.name)
+    if (byOrder != 0) byOrder else collator.compare(a.name, b.name)
 }
 
 /**
@@ -63,19 +60,21 @@ internal fun buildAccountsTabModel(
     val needle = normalizeForSearch(query)
     val matching = if (needle.isEmpty()) accounts else accounts.filter { it.matches(needle) }
     val (active, inactive) = matching.partition { it.active }
+    val collator = nameCollator(Collator.SECONDARY)
+    val order = accountOrder(collator)
 
     val titled = active.filter { !it.groupTitle.isNullOrBlank() }
     val sections = if (titled.isEmpty()) {
-        if (active.isEmpty()) emptyList() else listOf(AccountSection(null, false, active.sortedWith(AccountOrder)))
+        if (active.isEmpty()) emptyList() else listOf(AccountSection(null, false, active.sortedWith(order)))
     } else {
         // Sorted as a list: the collator ignores case, so a sorted map would merge "Auto" and "auto" (two groups on
         // PostgreSQL) and drop the accounts of one of them.
         val groups = titled.groupBy { it.groupTitle!!.trim() }
             .entries
-            .sortedWith { a, b -> CzechCollator.compare(a.key, b.key).takeIf { it != 0 } ?: a.key.compareTo(b.key) }
-            .map { (title, list) -> AccountSection(title, false, list.sortedWith(AccountOrder)) }
+            .sortedWith { a, b -> collator.compare(a.key, b.key).takeIf { it != 0 } ?: a.key.compareTo(b.key) }
+            .map { (title, list) -> AccountSection(title, false, list.sortedWith(order)) }
         val other = active.filter { it.groupTitle.isNullOrBlank() }
-        if (other.isEmpty()) groups else groups + AccountSection(null, true, other.sortedWith(AccountOrder))
+        if (other.isEmpty()) groups else groups + AccountSection(null, true, other.sortedWith(order))
     }
 
     val counted = when {
@@ -88,7 +87,7 @@ internal fun buildAccountsTabModel(
         totals = currencyTotals(counted, primaryCurrency),
         totalsCount = counted.size,
         sections = sections,
-        inactive = inactive.sortedWith(AccountOrder),
+        inactive = inactive.sortedWith(order),
     )
 }
 

@@ -42,7 +42,7 @@ import java.util.Locale
  *   listed, as the server deletes it together with the journal.
  * - Insight charts follow the server's rules (conversion off): withdrawals or deposits only, positive amounts per
  *   (object, currency); per counterparty also a row in the foreign currency of foreign amounts; a withdrawal with N
- *   tags counts under each tag; untagged withdrawals per currency as "Bez štítku".
+ *   tags counts under each tag; untagged withdrawals per currency as [ExtrasRules.NO_TAG_NAME].
  * - The CSV export is generated locally in the server's format ([ExportCsv]): the same 53 header columns, signed and
  *   formula-escaped amounts, journal meta columns empty (except `recurrence_id`). Unlike the server, every row has
  *   all 53 fields (the server leaves out the always-empty last one).

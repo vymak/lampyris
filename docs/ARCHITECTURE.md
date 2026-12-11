@@ -39,9 +39,11 @@ data/api/                  Retrofit FireflyApi, DTOs (data/api/dto), Json config
 data/repository/           RemoteFireflyRepository (FireflyRepository over the API), mappers DTO -> domain,
                            RoutingFireflyRepository (SERVER -> remote, DEMO -> demo, NONE -> NotConfigured)
 data/settings/             DataStoreSettingsRepository, TokenCipher (Android Keystore AES/GCM)
-data/demo/                 DemoFireflyRepository: realistic Czech sample data, in memory, writable
+data/demo/                 DemoFireflyRepository: realistic sample data in the UI language, in memory, writable
 ui/theme/                  LampyrisTheme, colors, typography, shapes, financeColors
-ui/format/                 money / date / period formatting (Czech)
+ui/format/                 money / date / period formatting in the style of the UI language
+i18n/                      UiLanguage, AppTexts (language + texts for code without a Context), AppLanguage (choice:
+                           LocaleManager on Android 13+, own prefs + attachBaseContext on 8–12)
 ui/common/                 LoadState, Period, small helpers
 ui/components/             shared composables (MoneyText, cards, states, list items, pickers, ...)
 ui/charts/                 LineChart, BarChart, DonutChart, Sparkline, progress indicators
@@ -55,12 +57,22 @@ ui/tags/  ui/groups/  ui/rules/  ui/recurrences/   (phase 2: management)
 
 ## Conventions
 
-- **Language**: UI texts are Czech, in string resources. `res/values` is Czech (the only locale). Each feature owns
-  its own file `res/values/strings_<feature>.xml` and prefixes its names (`dashboard_`, `accounts_`, `tx_`,
-  `editor_`, `budgets_`, `categories_`, `piggy_`, `subs_`, `more_`, `settings_`, `onboarding_`, `lock_`, `about_`,
-  `shell_`). Shared texts live in `strings_common.xml` with prefix `common_`. Counts use `<plurals>` with Czech forms
-  `one`, `few`, `many`, `other` and `pluralStringResource`. Apostrophes must be escaped (`\'`). Code, identifiers and
-  comments are English.
+- **Language**: the UI is English and Czech, in string resources. `res/values` is English (the default, used for every
+  phone language other than Czech), `res/values-cs` is Czech; `resources.properties` and `generateLocaleConfig` declare
+  them to Android. Each feature owns its own file `strings_<feature>.xml` in both directories and prefixes its names
+  (`dashboard_`, `accounts_`, `tx_`, `editor_`, `budgets_`, `categories_`, `piggy_`, `subs_`, `more_`, `settings_`,
+  `onboarding_`, `lock_`, `about_`, `shell_`). Shared texts live in `strings_common.xml` with prefix `common_`; messages
+  of the data layer in `strings_data.xml` (`data_`), of the demo repositories in `strings_demo.xml` (`demo_`) and of
+  the AI code in `strings_ai_messages.xml` (`aimsg_`). Every text exists in both languages with the same placeholders
+  (`TranslationsTest`); `translatable="false"` texts live in `values` only. Counts use `<plurals>` (English `one`,
+  `other`; Czech `one`, `few`, `many`, `other`) and `pluralStringResource`. Apostrophes must be escaped (`\'`). Code,
+  identifiers and comments are English.
+- **UI language**: the phone's language unless the user picks one (Settings, onboarding chip, Android 13+ system
+  settings of the app); see `i18n/AppLanguage`. Code without a Context (repositories, formatters, demo data, AI
+  prompts) reads the language and texts from `AppTexts` (`AppTexts.string(R.string.x)`). JVM tests get the Czech texts
+  of `values-cs` automatically (`CzechTextsExtension`) and switch with `XmlTexts.withLanguage(UiLanguage.EN) { ... }`.
+  A language switch recreates the Activity; `AppContainer.onLanguageChanged()` reseeds the demo data and makes every
+  screen reload, so no ViewModel keeps texts built in the old language.
 - **Screens**: each screen is `@Composable fun XScreen(...)` with the exact signature listed below, a
   `XViewModel` in the same package and a `XUiState`. ViewModels get dependencies through the constructor and are
   created in the screen with `val container = LocalAppContainer.current` and
@@ -71,7 +83,7 @@ ui/tags/  ui/groups/  ui/rules/  ui/recurrences/   (phase 2: management)
   `ReloadOnChangesWhileVisible(viewModel.changeGate)` in the screen. A change while the screen is hidden (other tab,
   below an editor or detail, app in background or locked) marks it stale; it reloads once when shown again.
 - Errors: catch `FireflyException` (and `CancellationException` must be rethrown), show them with
-  `ErrorState`/snackbar and the Czech text from `errorMessage(throwable)` (ui/components).
+  `ErrorState`/snackbar and the localized text from `errorMessage(throwable)` (ui/components).
 - Money: `BigDecimal` everywhere; format only through `ui/format` (`formatMoney`). Never use Double for amounts
   except to feed chart geometry.
 - Dates: `java.time`. Transaction dates from the API are `OffsetDateTime`; periods are `LocalDate` (inclusive).

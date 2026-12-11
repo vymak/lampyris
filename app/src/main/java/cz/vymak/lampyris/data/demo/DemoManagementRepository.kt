@@ -38,8 +38,8 @@ import java.time.ZoneId
  * up at once in every demo list, and deleting an account removes its transactions from the demo transaction lists.
  *
  * Validation follows Firefly III v6.7.15 (docs/API_MANAGEMENT_NOTES.md): [cz.vymak.lampyris.domain.FireflyException.Validation]
- * with the API's field keys (e.g. "name", "account_role", "triggers.0.active") and Czech messages; unknown ids give
- * [cz.vymak.lampyris.domain.FireflyException.NotFound].
+ * with the API's field keys (e.g. "name", "account_role", "triggers.0.active") and messages in the UI language (strings_demo.xml);
+ * unknown ids give [cz.vymak.lampyris.domain.FireflyException.NotFound].
  *
  * Every successful write emits on [changes] AND on [DemoFireflyRepository.changes] (AppContainer merges both into the
  * routed repository's changes, so screens may reload twice after a demo write). Failed writes change nothing.
@@ -231,20 +231,15 @@ class DemoManagementRepository(private val demo: DemoFireflyRepository) : Manage
         read { this.recurrenceTransactions(id, page) }
 
     /**
-     * Occurrence date of every group created by [triggerRecurrence] (the server keeps it in journal meta). Only used
-     * inside [read]/[write] blocks, i.e. under the demo ledger's lock.
-     */
-    private val triggeredOccurrences = HashMap<String, LocalDate>()
-
-    /**
      * Creates the occurrence's transaction dated now, with the server's rules (see DemoRecurrenceTrigger.kt). Checked
-     * first without writing, so a trigger that creates nothing does not make every screen reload.
+     * first without writing, so a trigger that creates nothing does not make every screen reload. The occurrence each
+     * created group belongs to is kept in the ledger ([DemoLedger.triggeredOccurrences]), so a reset drops it too.
      */
     override suspend fun triggerRecurrence(id: String, date: LocalDate): List<TransactionGroup> {
-        if (!read { this.canTriggerRecurrence(id, date, triggeredOccurrences) }) return emptyList()
+        if (!read { this.canTriggerRecurrence(id, date, this.triggeredOccurrences) }) return emptyList()
         return write { today ->
             val now = today.atTime(LocalTime.now().withNano(0)).atZone(ZoneId.systemDefault()).toOffsetDateTime()
-            this.triggerRecurrence(id, date, now, triggeredOccurrences)
+            this.triggerRecurrence(id, date, now, this.triggeredOccurrences)
         }
     }
 }

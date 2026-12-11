@@ -12,22 +12,33 @@ import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.i18n.UiLanguage
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.util.Locale
 
 /*
  * Pure logic of "Zadat větou" in the transaction editor (no Compose; Android only for compile-time constants): the
  * names sent with the sentence, filling the form from a ParsedTransaction, the result card, the speech recognizer's
- * answer and the Czech error messages. Undo restores the form the ViewModel kept from before the fill
+ * answer and the error messages. Undo restores the form the ViewModel kept from before the fill
  * ([withParsedSentence] never changes the form it is called on), exactly as for receipts.
  */
 
 /** Longest sentence sent to the AI (a transaction fits in one short sentence; longer text is usually a mistake). */
 internal const val MAX_SENTENCE_LENGTH = 300
 
-/** Language of the speech recognizer (IETF BCP 47). */
-internal const val SPEECH_LANGUAGE_TAG = "cs-CZ"
+/**
+ * Language of the speech recognizer (IETF BCP 47): the UI language, for English the phone's own English variant
+ * (en-GB, en-US, ...) when it has one. The AI reads Czech and English sentences either way.
+ */
+internal val SPEECH_LANGUAGE_TAG: String
+    get() = when (AppTexts.language) {
+        UiLanguage.CS -> "cs-CZ"
+        UiLanguage.EN -> Locale.getDefault().takeIf { it.language == "en" && it.country.isNotEmpty() }
+            ?.toLanguageTag() ?: "en-US"
+    }
 
 // ---- Context sent with the sentence ----
 
@@ -276,13 +287,13 @@ internal fun voiceInputOf(resultCode: Int, results: List<String>?): VoiceInput =
 // ---- Messages ----
 
 /**
- * The Czech message for a failed sentence fill. Key, quota, model, network, server and storage problems read the
+ * The message for a failed sentence fill. Key, quota, model, network, server and storage problems read the
  * same as for receipts; the rest speaks of the sentence.
  */
 internal fun sentenceErrorMessage(error: Throwable): EditorEvent.Message = when (error) {
     is AiException.NotConfigured -> EditorEvent.Message(R.string.editor_sentence_error_not_configured, long = true)
     is AiException.Blocked -> EditorEvent.Message(R.string.editor_sentence_error_blocked, long = true)
-    // The repository's Czech reason (truncated or malformed answer) says more than a generic text.
+    // The repository's reason (UI language; truncated or malformed answer) says more than a generic text.
     is AiException.Unreadable -> error.message?.trim()?.takeIf { it.isNotEmpty() }
         ?.let { EditorEvent.Message(R.string.editor_receipt_error_unreadable_detail, long = true, args = listOf(it)) }
         ?: EditorEvent.Message(R.string.editor_sentence_error_unreadable, long = true)

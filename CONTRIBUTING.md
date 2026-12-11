@@ -111,9 +111,10 @@ FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '*LiveServerWriteT
 
 - **Stack:** Kotlin, Jetpack Compose, Material 3, manual DI through `AppContainer`. Do not change library versions or
   add new dependencies without discussing it in an issue first.
-- **Language:** code, identifiers and comments are in English. UI texts are in Czech, in
-  `app/src/main/res/values/strings_<feature>.xml`, with the feature's prefix (`dashboard_`, `tx_`, `editor_`, …).
-  No hard-coded strings in Kotlin.
+- **Language:** code, identifiers and comments are in English. UI texts are in string resources: English in
+  `app/src/main/res/values/strings_<feature>.xml`, Czech in `app/src/main/res/values-cs/strings_<feature>.xml`, with the
+  feature's prefix (`dashboard_`, `tx_`, `editor_`, …). Every new text goes into both languages
+  (`TranslationsTest` checks it). No hard-coded strings in Kotlin.
 - **Screens:** `XScreen` + `XViewModel` + `XUiState` in the feature package, with the signatures listed in
   ARCHITECTURE.md.
 - **Money:** always `BigDecimal`, formatted only through `ui/format`. Never `Double` for amounts.

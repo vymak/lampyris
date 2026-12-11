@@ -10,6 +10,8 @@ import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.ui.format.NBSP
 import cz.vymak.lampyris.ui.format.formatDate
+import cz.vymak.lampyris.ui.format.formatDateShort
+import cz.vymak.lampyris.ui.format.formatOrdinal
 import cz.vymak.lampyris.ui.format.weekdayNameShort
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -44,8 +46,11 @@ private fun nthWeekdayRes(day: DayOfWeek): Int = when (day) {
     DayOfWeek.SUNDAY -> R.string.recur_sched_ndom_7
 }
 
-/** "3. 5." (day and month with a no-break space). */
-internal fun formatMonthDay(monthDay: MonthDay): String = "${monthDay.dayOfMonth}.$NBSP${monthDay.monthValue}."
+/** "3. 5." / "May 3" (day and month with a no-break space, [formatDateShort] of any year that has the day). */
+internal fun formatMonthDay(monthDay: MonthDay): String = formatDateShort(monthDay.atYear(LEAP_YEAR))
+
+/** A leap year, so 29 February is a valid [MonthDay] too. */
+private const val LEAP_YEAR = 2024
 
 /** Short capitalised weekday for chips: "Po", "Út", ... */
 internal fun weekdayChipLabel(day: DayOfWeek): String = weekdayNameShort(day).replaceFirstChar { it.uppercaseChar() }
@@ -78,7 +83,7 @@ internal fun repetitionText(rule: RepetitionRule?, skip: Int, fallback: String? 
             pluralStringResource(R.plurals.recur_sched_every_months, n, n, rule.dayOfMonth)
         }
         is RepetitionRule.NthWeekday -> {
-            val base = stringResource(nthWeekdayRes(rule.dayOfWeek), rule.week)
+            val base = stringResource(nthWeekdayRes(rule.dayOfWeek), formatOrdinal(rule.week))
             if (n == 1) base else pluralStringResource(R.plurals.recur_sched_ndom_every_months, n, base, n)
         }
         is RepetitionRule.Yearly -> {

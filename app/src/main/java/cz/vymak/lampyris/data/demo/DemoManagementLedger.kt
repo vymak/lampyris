@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountDraft
@@ -26,18 +27,19 @@ import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.domain.model.TagDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 import java.math.BigInteger
 import java.time.LocalDate
 
 /*
  * Create/edit/delete of everything except transactions and rules/recurrences, on the demo ledger. Validation mirrors
- * Firefly III v6.7.15 (docs/API_MANAGEMENT_NOTES.md): the same field keys in FireflyException.Validation, Czech
- * messages, and the same side effects (renames update rules, deleting an account deletes its transactions, ...).
+ * Firefly III v6.7.15 (docs/API_MANAGEMENT_NOTES.md): the same field keys in FireflyException.Validation, messages
+ * in the UI language, and the same side effects (renames update rules, deleting an account deletes its transactions, ...).
  * Every function validates first and changes the ledger only when everything is valid.
  */
 
-internal const val MSG_NAME_TAKEN = "Tento název už se používá."
+internal val MSG_NAME_TAKEN: String get() = AppTexts.string(R.string.demo_name_taken)
 
 private val BIC_PATTERN = Regex("^[A-Za-z]{6}[0-9A-Za-z]{2}([0-9A-Za-z]{3})?$")
 
@@ -55,11 +57,11 @@ internal fun DemoLedger.resolveObjectGroup(title: String?, current: String?): St
 }
 
 private fun DemoLedger.Errors.checkNotes(notes: String?, max: Int, field: String = "notes") {
-    if (notes != null && notes.length > max) add(field, "Poznámka může mít nejvýše $max znaků.")
+    if (notes != null && notes.length > max) add(field, AppTexts.string(R.string.demo_notes_too_long, max))
 }
 
 private fun DemoLedger.Errors.checkName(name: String, max: Int, field: String, missing: String) {
-    if (name.isEmpty()) add(field, missing) else if (name.length > max) add(field, "Název může mít nejvýše $max znaků.")
+    if (name.isEmpty()) add(field, missing) else if (name.length > max) add(field, AppTexts.string(R.string.demo_name_too_long, max))
 }
 
 // =================================================================================================================
@@ -90,10 +92,10 @@ private class CleanAccount(
 private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, existing: DemoAccount?): CleanAccount {
     val errors = DemoLedger.Errors()
     val name = draft.name.trim()
-    errors.checkName(name, 1024, "name", "Vyplňte název účtu.")
+    errors.checkName(name, 1024, "name", AppTexts.string(R.string.demo_account_name_missing))
     val taken = accounts.any { it.id != existing?.id && sameFamily(it.type, type) && it.name.equals(name, ignoreCase = true) }
     if (name.isNotEmpty() && taken) {
-        errors.add("name", "Účet s tímto názvem už existuje.")
+        errors.add("name", AppTexts.string(R.string.demo_account_name_taken))
     }
     val ownCurrency = type == AccountType.ASSET || type == AccountType.LIABILITY
 
@@ -102,14 +104,14 @@ private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, exis
     var virtualBalance: BigDecimal? = null
     if (type == AccountType.ASSET) {
         role = draft.role?.apiValue ?: existing?.role
-        if (role == null) errors.add("account_role", "Vyberte roli účtu.")
+        if (role == null) errors.add("account_role", AppTexts.string(R.string.demo_account_role_missing))
         if (role == AccountRole.CREDIT_CARD.apiValue) {
             monthlyPaymentDate = draft.monthlyPaymentDate
-            if (monthlyPaymentDate == null) errors.add("monthly_payment_date", "Zadejte datum splátky kreditní karty.")
+            if (monthlyPaymentDate == null) errors.add("monthly_payment_date", AppTexts.string(R.string.demo_credit_card_payment_date_missing))
         }
         virtualBalance = draft.virtualBalance?.money()
         if (virtualBalance != null && virtualBalance.signum() <= 0) {
-            errors.add("virtual_balance", "Virtuální zůstatek musí být větší než nula.")
+            errors.add("virtual_balance", AppTexts.string(R.string.demo_virtual_balance_not_positive))
         }
     }
 
@@ -119,12 +121,12 @@ private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, exis
     var interestPeriod: String? = null
     if (type == AccountType.LIABILITY) {
         liabilityType = draft.liabilityType?.apiValue ?: existing?.liabilityType
-        if (liabilityType == null) errors.add("liability_type", "Vyberte druh závazku.")
+        if (liabilityType == null) errors.add("liability_type", AppTexts.string(R.string.demo_liability_type_missing))
         liabilityDirection = draft.liabilityDirection?.apiValue ?: existing?.liabilityDirection
-        if (liabilityDirection == null) errors.add("liability_direction", "Vyberte, kdo komu dluží.")
+        if (liabilityDirection == null) errors.add("liability_direction", AppTexts.string(R.string.demo_liability_direction_missing))
         interest = draft.interest
         if (interest != null && (interest.signum() < 0 || interest > BigDecimal(100))) {
-            errors.add("interest", "Úrok musí být mezi 0 a 100 %.")
+            errors.add("interest", AppTexts.string(R.string.demo_interest_range))
         }
         interestPeriod = draft.interestPeriod?.apiValue
     }
@@ -135,13 +137,13 @@ private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, exis
         val code = draft.currencyCode.clean()
         val chosen = if (code == null) existing?.currency ?: primary else DemoCurrencies.byCode(code)
         if (chosen == null) {
-            errors.add("currency_code", "Neznámá měna.")
+            errors.add("currency_code", AppTexts.string(R.string.demo_currency_unknown))
             primary
         } else {
             if (existing != null && chosen.code != existing.currency.code &&
                 piggyBanks.any { existing.id in it.savedByAccount }
             ) {
-                errors.add("currency_code", "Měnu účtu propojeného s pokladničkou nelze změnit.")
+                errors.add("currency_code", AppTexts.string(R.string.demo_currency_linked_piggy))
             }
             chosen
         }
@@ -150,26 +152,26 @@ private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, exis
     val iban = draft.iban?.filterNot { it.isWhitespace() }?.uppercase()?.takeIf { it.isNotEmpty() }
     if (iban != null) {
         if (!isValidIban(iban)) {
-            errors.add("iban", "Neplatný IBAN.")
+            errors.add("iban", AppTexts.string(R.string.demo_iban_invalid))
         } else if (accounts.any { other ->
                 other.id != existing?.id && other.iban == iban && !isAllowedDuplicate(type, other.type)
             }
         ) {
-            errors.add("iban", "Tento IBAN už používá jiný účet.")
+            errors.add("iban", AppTexts.string(R.string.demo_iban_taken))
         }
     }
     val bic = draft.bic.clean()
-    if (bic != null && !BIC_PATTERN.matches(bic)) errors.add("bic", "Neplatný kód BIC.")
+    if (bic != null && !BIC_PATTERN.matches(bic)) errors.add("bic", AppTexts.string(R.string.demo_bic_invalid))
     val accountNumber = draft.accountNumber?.filterNot { it.isWhitespace() }?.takeIf { it.isNotEmpty() }
     if (accountNumber != null) {
         if (accountNumber.length > 255) {
-            errors.add("account_number", "Číslo účtu může mít nejvýše 255 znaků.")
+            errors.add("account_number", AppTexts.string(R.string.demo_account_number_too_long))
         } else if (type != AccountType.LIABILITY && accounts.any { other ->
                 other.id != existing?.id && other.type != AccountType.LIABILITY && other.accountNumber == accountNumber &&
                     !isAllowedDuplicate(type, other.type)
             }
         ) {
-            errors.add("account_number", "Toto číslo účtu už používá jiný účet.")
+            errors.add("account_number", AppTexts.string(R.string.demo_account_number_taken))
         }
     }
 
@@ -178,8 +180,8 @@ private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, exis
     if (ownCurrency) {
         val amount = draft.openingBalance?.money()?.takeIf { it.signum() != 0 }
         val date = draft.openingBalanceDate
-        if (amount != null && date == null) errors.add("opening_balance_date", "Zadejte datum počátečního zůstatku.")
-        if (date != null && draft.openingBalance == null) errors.add("opening_balance", "Zadejte počáteční zůstatek.")
+        if (amount != null && date == null) errors.add("opening_balance_date", AppTexts.string(R.string.demo_opening_balance_date_missing))
+        if (date != null && draft.openingBalance == null) errors.add("opening_balance", AppTexts.string(R.string.demo_opening_balance_missing))
         if (amount != null && date != null) {
             openingBalance = if (type == AccountType.LIABILITY) {
                 if (liabilityDirection == LiabilityDirection.CREDIT.apiValue) amount.abs() else amount.abs().negate()
@@ -267,7 +269,7 @@ internal fun DemoLedger.accountDraft(id: String): AccountDraft {
 internal fun DemoLedger.createAccount(draft: AccountDraft, today: LocalDate): Account {
     val type = draft.type
     if (type != AccountType.ASSET && type != AccountType.EXPENSE && type != AccountType.REVENUE && type != AccountType.LIABILITY) {
-        throw validation("type", "Tento typ účtu nelze vytvořit. Vyberte účet, výdajový nebo příjmový účet, nebo závazek.")
+        throw validation("type", AppTexts.string(R.string.demo_account_type_unsupported))
     }
     val clean = checkAccount(draft, type, existing = null)
     val ordered = type == AccountType.ASSET || type == AccountType.LIABILITY
@@ -413,7 +415,7 @@ internal fun DemoLedger.clearRecurrenceLinks(transform: (DemoRecurrenceTransacti
 private fun DemoLedger.checkCategory(draft: CategoryDraft, existingId: String?): Pair<String, String?> {
     val errors = DemoLedger.Errors()
     val name = draft.name.trim()
-    errors.checkName(name, 100, "name", "Vyplňte název kategorie.")
+    errors.checkName(name, 100, "name", AppTexts.string(R.string.demo_category_name_missing))
     if (name.isNotEmpty() && categories.any { it.id != existingId && it.name.equals(name, ignoreCase = true) }) {
         errors.add("name", MSG_NAME_TAKEN)
     }
@@ -424,7 +426,7 @@ private fun DemoLedger.checkCategory(draft: CategoryDraft, existingId: String?):
 }
 
 internal fun DemoLedger.requireCategory(id: String): DemoCategory =
-    findCategory(id) ?: throw FireflyException.NotFound("Kategorie $id neexistuje.")
+    findCategory(id) ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_category_not_found, id))
 
 internal fun DemoLedger.createCategory(draft: CategoryDraft): Category {
     val (name, notes) = checkCategory(draft, existingId = null)
@@ -459,12 +461,12 @@ internal fun DemoLedger.deleteCategory(id: String) {
 // Tags
 
 internal fun DemoLedger.requireTag(id: String): Tag =
-    tags.firstOrNull { it.id == id } ?: throw FireflyException.NotFound("Štítek $id neexistuje.")
+    tags.firstOrNull { it.id == id } ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_tag_not_found, id))
 
 private fun DemoLedger.checkTag(draft: TagDraft, existingId: String?): Tag {
     val errors = DemoLedger.Errors()
     val name = draft.name.trim()
-    errors.checkName(name, 1024, "tag", "Vyplňte název štítku.")
+    errors.checkName(name, 1024, "tag", AppTexts.string(R.string.demo_tag_name_missing))
     if (name.isNotEmpty() && tags.any { it.id != existingId && it.name.equals(name, ignoreCase = true) }) {
         errors.add("tag", MSG_NAME_TAKEN)
     }
@@ -520,7 +522,7 @@ internal fun DemoLedger.tagTransactions(tagId: String, page: Int): Page<Transact
 // Object groups
 
 internal fun DemoLedger.requireObjectGroup(id: String): DemoObjectGroup =
-    findObjectGroup(id) ?: throw FireflyException.NotFound("Skupina $id neexistuje.")
+    findObjectGroup(id) ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_object_group_not_found, id))
 
 internal fun DemoLedger.objectGroupList(): List<ObjectGroup> =
     objectGroups.sortedWith(compareBy<DemoObjectGroup> { it.order }.thenComparator { a, b -> collator.compare(a.title, b.title) })
@@ -547,9 +549,9 @@ internal fun DemoLedger.updateObjectGroup(id: String, title: String, order: Int?
     val existing = requireObjectGroup(id)
     val errors = DemoLedger.Errors()
     val clean = title.trim()
-    errors.checkName(clean, 1024, "title", "Vyplňte název skupiny.")
+    errors.checkName(clean, 1024, "title", AppTexts.string(R.string.demo_group_title_missing))
     if (clean.isNotEmpty() && objectGroups.any { it.id != id && it.title.equals(clean, ignoreCase = true) }) {
-        errors.add("title", "Skupina s tímto názvem už existuje.")
+        errors.add("title", AppTexts.string(R.string.demo_group_title_taken))
     }
     errors.throwIfAny()
     val sorted = objectGroups.sortedBy { it.order }.toMutableList()
@@ -582,7 +584,7 @@ internal fun DemoLedger.deleteObjectGroup(id: String) {
 // Budgets
 
 internal fun DemoLedger.requireBudget(id: String): DemoBudget =
-    findBudget(id) ?: throw FireflyException.NotFound("Rozpočet $id neexistuje.")
+    findBudget(id) ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_budget_not_found, id))
 
 /** The budget with spending and limits of today's month. */
 internal fun DemoLedger.budget(id: String, today: LocalDate): Budget =
@@ -607,7 +609,7 @@ private class CleanBudget(val name: String, val notes: String?, val amount: BigD
 private fun DemoLedger.checkBudget(draft: BudgetDraft, existing: DemoBudget?): CleanBudget {
     val errors = DemoLedger.Errors()
     val name = draft.name.trim()
-    errors.checkName(name, 100, "name", "Vyplňte název rozpočtu.")
+    errors.checkName(name, 100, "name", AppTexts.string(R.string.demo_budget_name_missing))
     if (name.isNotEmpty() && budgets.any { it.id != existing?.id && it.name.equals(name, ignoreCase = true) }) {
         errors.add("name", MSG_NAME_TAKEN)
     }
@@ -617,7 +619,7 @@ private fun DemoLedger.checkBudget(draft: BudgetDraft, existing: DemoBudget?): C
     val auto = draft.autoBudgetType != AutoBudgetType.NONE
     val amount = draft.autoBudgetAmount?.money()
     if (auto && (amount == null || amount.signum() <= 0)) {
-        errors.add("auto_budget_amount", "Zadejte kladnou částku automatického rozpočtu.")
+        errors.add("auto_budget_amount", AppTexts.string(R.string.demo_auto_budget_amount_missing))
     }
     val code = draft.autoBudgetCurrencyCode.clean()
     val currency = when {
@@ -625,7 +627,7 @@ private fun DemoLedger.checkBudget(draft: BudgetDraft, existing: DemoBudget?): C
         // POST silently falls back to the primary currency; PUT validates the code.
         existing == null -> DemoCurrencies.byCode(code) ?: primary
         else -> DemoCurrencies.byCode(code) ?: run {
-            errors.add("auto_budget_currency_code", "Neznámá měna.")
+            errors.add("auto_budget_currency_code", AppTexts.string(R.string.demo_currency_unknown))
             primary
         }
     }
@@ -731,12 +733,12 @@ internal fun DemoLedger.setBudgetLimit(
 ): BudgetLimit? {
     val budget = requireBudget(budgetId)
     val errors = DemoLedger.Errors()
-    if (!start.isBefore(end)) errors.add("start", "Začátek období musí být před jeho koncem.")
+    if (!start.isBefore(end)) errors.add("start", AppTexts.string(R.string.demo_period_start_after_end))
     val code = currencyCode.clean()
     val currency = if (code == null) budget.autoCurrency else DemoCurrencies.byCode(code)
-    if (currency == null) errors.add("currency_code", "Neznámá měna.")
+    if (currency == null) errors.add("currency_code", AppTexts.string(R.string.demo_currency_unknown))
     val value = amount?.money()
-    if (value != null && value.signum() < 0) errors.add("amount", "Částka musí být větší než nula.")
+    if (value != null && value.signum() < 0) errors.add("amount", AppTexts.string(R.string.demo_amount_not_positive))
     errors.throwIfAny()
     checkNotNull(currency)
     val key = autoLimitKey(budgetId, start, end)
@@ -770,7 +772,7 @@ internal fun DemoLedger.setBudgetLimit(
 // Subscriptions
 
 internal fun DemoLedger.requireSubscription(id: String): DemoSubscription =
-    findSubscription(id) ?: throw FireflyException.NotFound("Předplatné $id neexistuje.")
+    findSubscription(id) ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_subscription_not_found, id))
 
 internal fun DemoLedger.subscriptionDraft(id: String): SubscriptionDraft {
     val subscription = requireSubscription(id)
@@ -793,27 +795,27 @@ internal fun DemoLedger.subscriptionDraft(id: String): SubscriptionDraft {
 private fun DemoLedger.checkSubscription(draft: SubscriptionDraft, existing: DemoSubscription?): DemoSubscription {
     val errors = DemoLedger.Errors()
     val name = draft.name.trim()
-    errors.checkName(name, 255, "name", "Vyplňte název předplatného.")
+    errors.checkName(name, 255, "name", AppTexts.string(R.string.demo_subscription_name_missing))
     if (name.isNotEmpty() && subscriptions.any { it.id != existing?.id && it.name.equals(name, ignoreCase = true) }) {
         errors.add("name", MSG_NAME_TAKEN)
     }
     val min = draft.amountMin.money()
     val max = draft.amountMax.money()
-    if (min.signum() <= 0) errors.add("amount_min", "Částka musí být větší než nula.")
-    if (max.signum() <= 0) errors.add("amount_max", "Částka musí být větší než nula.")
+    if (min.signum() <= 0) errors.add("amount_min", AppTexts.string(R.string.demo_amount_not_positive))
+    if (max.signum() <= 0) errors.add("amount_max", AppTexts.string(R.string.demo_amount_not_positive))
     if (min.signum() > 0 && max.signum() > 0 && min > max) {
-        errors.add("amount_min", "Minimální částka nesmí být větší než maximální.")
+        errors.add("amount_min", AppTexts.string(R.string.demo_subscription_min_over_max))
     }
     val endDate = draft.endDate
-    if (endDate != null && !endDate.isAfter(draft.date)) errors.add("end_date", "Konec musí být po datu první platby.")
+    if (endDate != null && !endDate.isAfter(draft.date)) errors.add("end_date", AppTexts.string(R.string.demo_subscription_end_before_first))
     val extensionDate = draft.extensionDate
     if (extensionDate != null && !extensionDate.isAfter(draft.date)) {
-        errors.add("extension_date", "Datum prodloužení musí být po datu první platby.")
+        errors.add("extension_date", AppTexts.string(R.string.demo_subscription_extension_before_first))
     }
-    if (draft.skip !in 0..31) errors.add("skip", "Vynechání musí být 0 až 31.")
+    if (draft.skip !in 0..31) errors.add("skip", AppTexts.string(R.string.demo_skip_range))
     val code = draft.currencyCode.clean()
     val currency = if (code == null) existing?.currency ?: primary else DemoCurrencies.byCode(code)
-    if (currency == null) errors.add("currency_code", "Neznámá měna.")
+    if (currency == null) errors.add("currency_code", AppTexts.string(R.string.demo_currency_unknown))
     val notes = draft.notes.clean()
     errors.checkNotes(notes, 32768)
     errors.throwIfAny()
@@ -873,7 +875,7 @@ internal fun DemoLedger.deleteSubscription(id: String) {
 // Piggy banks
 
 internal fun DemoLedger.requirePiggyBank(id: String): DemoPiggyBank =
-    findPiggyBank(id) ?: throw FireflyException.NotFound("Pokladnička $id neexistuje.")
+    findPiggyBank(id) ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_piggy_bank_not_found, id))
 
 internal fun DemoLedger.piggyBankDraft(id: String): PiggyBankDraft {
     val piggyBank = requirePiggyBank(id)
@@ -892,16 +894,16 @@ internal fun DemoLedger.piggyBankDraft(id: String): PiggyBankDraft {
 private fun DemoLedger.checkPiggyBank(draft: PiggyBankDraft, existing: DemoPiggyBank?, today: LocalDate): DemoPiggyBank {
     val errors = DemoLedger.Errors()
     val name = draft.name.trim()
-    errors.checkName(name, 255, "name", "Vyplňte název pokladničky.")
+    errors.checkName(name, 255, "name", AppTexts.string(R.string.demo_piggy_name_missing))
     if (name.isNotEmpty() && piggyBanks.any { it.id != existing?.id && it.name.equals(name, ignoreCase = true) }) {
         errors.add("name", MSG_NAME_TAKEN)
     }
     val accountIds = draft.accountIds.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-    if (accountIds.isEmpty()) errors.add("accounts", "Vyberte alespoň jeden účet.")
+    if (accountIds.isEmpty()) errors.add("accounts", AppTexts.string(R.string.demo_piggy_accounts_missing))
     val linked = accountIds.mapIndexedNotNull { i, accountId ->
         val account = findAccount(accountId)
         if (account == null || (account.type != AccountType.ASSET && account.type != AccountType.LIABILITY)) {
-            errors.add("accounts.$i.account_id", "Pokladničku lze propojit jen s účtem nebo závazkem.")
+            errors.add("accounts.$i.account_id", AppTexts.string(R.string.demo_piggy_account_type))
             null
         } else {
             account
@@ -913,16 +915,16 @@ private fun DemoLedger.checkPiggyBank(draft: PiggyBankDraft, existing: DemoPiggy
         else -> linked.firstOrNull()?.currency ?: existing?.currency ?: primary
     }
     if (currency == null) {
-        errors.add("transaction_currency_id", "Neznámá měna.")
+        errors.add("transaction_currency_id", AppTexts.string(R.string.demo_currency_unknown))
     } else if (linked.any { it.currency.code != currency.code }) {
-        errors.add("accounts", "Všechny účty pokladničky musí být ve stejné měně jako pokladnička (${currency.code}).")
+        errors.add("accounts", AppTexts.string(R.string.demo_piggy_accounts_currency, currency.code))
     }
     val target = draft.targetAmount?.money()?.takeIf { it.signum() != 0 }
-    if (target != null && target.signum() < 0) errors.add("target_amount", "Cílová částka nesmí být záporná.")
+    if (target != null && target.signum() < 0) errors.add("target_amount", AppTexts.string(R.string.demo_piggy_target_negative))
     val startDate = draft.startDate ?: existing?.startDate ?: today
     val targetDate = draft.targetDate
     if (targetDate != null && !targetDate.isAfter(startDate)) {
-        errors.add("target_date", "Cílové datum musí být po datu začátku.")
+        errors.add("target_date", AppTexts.string(R.string.demo_piggy_target_date_before_start))
     }
     val notes = draft.notes.clean()
     errors.checkNotes(notes, 65000)

@@ -5,12 +5,12 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.PaidDate
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.Collator
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 import kotlin.math.abs
 
 /*
@@ -235,7 +235,7 @@ internal fun buildSubscriptionsData(
     today: LocalDate,
     primaryCurrency: Currency?,
 ): SubscriptionsData {
-    val collator = Collator.getInstance(Locale.forLanguageTag("cs")).apply { strength = Collator.SECONDARY }
+    val collator = nameCollator(Collator.SECONDARY)
     val items = subscriptions.map { buildSubscriptionItem(it, period, today) }
     val active = items
         .filter { it.status != SubscriptionStatus.INACTIVE }

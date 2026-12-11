@@ -1,177 +1,165 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Subscriptions screen (Firefly III subscriptions, formerly bills; prefix subs_). -->
 <resources>
-    <string name="subs_title">Pravidelné platby</string>
+    <string name="subs_title">Subscriptions</string>
 
     <!-- Summary card -->
-    <string name="subs_summary_expected">Očekáváno v období</string>
-    <string name="subs_summary_paid">Zaplaceno</string>
-    <string name="subs_summary_remaining">Zbývá zaplatit</string>
-    <!-- Accessibility text of the progress bar, e.g. "Zaplaceno 60 % očekávaných plateb". -->
-    <string name="subs_summary_progress_description">Zaplaceno %1$s očekávaných plateb</string>
-    <string name="subs_summary_monthly">Měsíčně celkem</string>
-    <string name="subs_summary_yearly">Ročně přibližně %1$s</string>
-    <!-- Another currency: "EUR: v období 12,00 €, zbývá 0,00 €, měsíčně 12,00 €". -->
-    <string name="subs_summary_other_currency">%1$s: v období %2$s, zbývá %3$s, měsíčně %4$s</string>
+    <string name="subs_summary_expected">Expected in period</string>
+    <string name="subs_summary_paid">Paid</string>
+    <string name="subs_summary_remaining">Left to pay</string>
+    <!-- Accessibility text of the progress bar, e.g. "Paid 60% of expected payments". -->
+    <string name="subs_summary_progress_description">Paid %1$s of expected payments</string>
+    <string name="subs_summary_monthly">Total per month</string>
+    <string name="subs_summary_yearly">About %1$s per year</string>
+    <!-- Another currency: "EUR: in period €12.00, remaining €0.00, monthly €12.00". -->
+    <string name="subs_summary_other_currency">%1$s: in period %2$s, remaining %3$s, monthly %4$s</string>
     <plurals name="subs_overdue_count">
-        <item quantity="one">%d platba je po splatnosti</item>
-        <item quantity="few">%d platby jsou po splatnosti</item>
-        <item quantity="many">%d platby je po splatnosti</item>
-        <item quantity="other">%d plateb je po splatnosti</item>
+        <item quantity="one">%d payment is overdue</item>
+        <item quantity="other">%d payments are overdue</item>
     </plurals>
 
     <!-- Status chips -->
-    <string name="subs_status_paid">Zaplaceno</string>
-    <string name="subs_status_expected">Očekává se</string>
-    <string name="subs_status_overdue">Po splatnosti</string>
-    <string name="subs_status_not_due">Mimo období</string>
+    <string name="subs_status_paid">Paid</string>
+    <string name="subs_status_expected">Expected</string>
+    <string name="subs_status_overdue">Overdue</string>
+    <string name="subs_status_not_due">Not in period</string>
 
-    <!-- Row subtitle: "Měsíčně · platba za 5 dní" -->
+    <!-- Row subtitle: "Monthly · payment in 5 days" -->
     <string name="subs_line">%1$s · %2$s</string>
-    <string name="subs_due_overdue">splatné %1$s</string>
-    <string name="subs_due_expected">platba %1$s</string>
-    <string name="subs_due_next">další %1$s</string>
+    <string name="subs_due_overdue">due %1$s</string>
+    <string name="subs_due_expected">payment %1$s</string>
+    <string name="subs_due_next">next %1$s</string>
 
     <!-- Repeat frequency with skip (the plain frequencies reuse common_freq_*) -->
     <plurals name="subs_freq_every_days">
-        <item quantity="one">každý %d den</item>
-        <item quantity="few">každé %d dny</item>
-        <item quantity="many">každého %d dne</item>
-        <item quantity="other">každých %d dní</item>
+        <item quantity="one">every %d day</item>
+        <item quantity="other">every %d days</item>
     </plurals>
     <plurals name="subs_freq_every_weeks">
-        <item quantity="one">každý %d týden</item>
-        <item quantity="few">každé %d týdny</item>
-        <item quantity="many">každého %d týdne</item>
-        <item quantity="other">každých %d týdnů</item>
+        <item quantity="one">every %d week</item>
+        <item quantity="other">every %d weeks</item>
     </plurals>
     <plurals name="subs_freq_every_months">
-        <item quantity="one">každý %d měsíc</item>
-        <item quantity="few">každé %d měsíce</item>
-        <item quantity="many">každého %d měsíce</item>
-        <item quantity="other">každých %d měsíců</item>
+        <item quantity="one">every %d month</item>
+        <item quantity="other">every %d months</item>
     </plurals>
     <plurals name="subs_freq_every_years">
-        <item quantity="one">každý %d rok</item>
-        <item quantity="few">každé %d roky</item>
-        <item quantity="many">každého %d roku</item>
-        <item quantity="other">každých %d let</item>
+        <item quantity="one">every %d year</item>
+        <item quantity="other">every %d years</item>
     </plurals>
 
     <!-- Expanded row -->
-    <string name="subs_paid_header">Zaplaceno v tomto období</string>
-    <string name="subs_expected_header">Očekávané platby</string>
-    <string name="subs_nothing_in_period">V tomto období se neplatí.</string>
-    <string name="subs_open_transaction">Otevřít transakci</string>
-    <string name="subs_detail_frequency">Opakování</string>
-    <string name="subs_detail_next">Další platba</string>
-    <string name="subs_detail_average">Průměrná částka</string>
-    <string name="subs_detail_monthly">Přepočteno na měsíc</string>
-    <string name="subs_detail_end">Končí</string>
+    <string name="subs_paid_header">Paid in this period</string>
+    <string name="subs_expected_header">Expected payments</string>
+    <string name="subs_nothing_in_period">Nothing is due in this period.</string>
+    <string name="subs_open_transaction">Open transaction</string>
+    <string name="subs_detail_frequency">Repeats</string>
+    <string name="subs_detail_next">Next payment</string>
+    <string name="subs_detail_average">Average amount</string>
+    <string name="subs_detail_monthly">Per month</string>
+    <string name="subs_detail_end">Ends</string>
 
     <!-- Sections and empty states -->
-    <string name="subs_inactive_header">Neaktivní · %1$d</string>
-    <string name="subs_no_active">Žádné aktivní pravidelné platby</string>
-    <string name="subs_empty_title">Žádné pravidelné platby</string>
-    <string name="subs_empty_message">Pravidelné platby, třeba předplatné, nájem nebo pojištění, vám ukážou, co je zaplacené a co vás čeká. Založte první tlačítkem Nová platba.</string>
+    <string name="subs_inactive_header">Inactive · %1$d</string>
+    <string name="subs_no_active">No active subscriptions</string>
+    <string name="subs_empty_title">No subscriptions</string>
+    <string name="subs_empty_message">Subscriptions, such as memberships, rent or insurance, show you what is paid and what is coming. Create the first one with the New subscription button.</string>
 
     <!-- List management -->
-    <string name="subs_add">Nová platba</string>
-    <!-- Accessibility label of the "Upravit" button of one row. -->
-    <string name="subs_edit_description">Upravit pravidelnou platbu %1$s</string>
+    <string name="subs_add">New subscription</string>
+    <!-- Accessibility label of the "Edit" button of one row. -->
+    <string name="subs_edit_description">Edit subscription %1$s</string>
 
     <!-- Editor -->
-    <string name="subs_editor_title_new">Nová pravidelná platba</string>
-    <string name="subs_editor_title_edit">Upravit pravidelnou platbu</string>
-    <string name="subs_editor_name_placeholder">Např. nájem, internet, pojištění</string>
-    <string name="subs_editor_fixed_amount">Pevná částka</string>
-    <string name="subs_editor_fixed_amount_on">Platí se pokaždé stejně</string>
-    <string name="subs_editor_fixed_amount_off">Částka se mění v zadaném rozmezí</string>
-    <string name="subs_editor_amount_min">Nejméně</string>
-    <string name="subs_editor_amount_max">Nejvíce</string>
-    <string name="subs_editor_section_repeat">Opakování</string>
-    <string name="subs_editor_first_date">První platba</string>
-    <string name="subs_editor_first_date_hint">Datum první očekávané platby, od něj se počítají další</string>
-    <string name="subs_editor_frequency">Frekvence</string>
+    <string name="subs_editor_title_new">New subscription</string>
+    <string name="subs_editor_title_edit">Edit subscription</string>
+    <string name="subs_editor_name_placeholder">E.g. rent, internet, insurance</string>
+    <string name="subs_editor_fixed_amount">Fixed amount</string>
+    <string name="subs_editor_fixed_amount_on">Same amount every time</string>
+    <string name="subs_editor_fixed_amount_off">The amount varies within the given range</string>
+    <string name="subs_editor_amount_min">Minimum</string>
+    <string name="subs_editor_amount_max">Maximum</string>
+    <string name="subs_editor_section_repeat">Repeats</string>
+    <string name="subs_editor_first_date">First payment</string>
+    <string name="subs_editor_first_date_hint">Date of the first expected payment; later ones are counted from it</string>
+    <string name="subs_editor_frequency">Frequency</string>
     <string name="subs_editor_interval">Interval</string>
-    <string name="subs_editor_interval_less">Zkrátit interval</string>
-    <string name="subs_editor_interval_more">Prodloužit interval</string>
-    <!-- "Nejbližší platby: 7. 1. 2027 · 7. 2. 2027 · 7. 3. 2027" -->
-    <string name="subs_editor_next_payments">Nejbližší platby: %1$s</string>
-    <string name="subs_editor_next_none">Podle zadání už žádná další platba nenastane.</string>
-    <string name="subs_editor_section_end">Konec a prodloužení</string>
-    <string name="subs_editor_end_date">Konec</string>
-    <string name="subs_editor_end_date_none">Bez konce</string>
-    <string name="subs_editor_extension_date">Prodloužení smlouvy</string>
-    <string name="subs_editor_extension_date_none">Nezadáno</string>
-    <string name="subs_editor_extension_date_hint">Kdy smlouvu prodloužit nebo vypovědět</string>
-    <!-- Accessibility label of the clear button next to a date, e.g. "Odebrat: Konec". -->
-    <string name="subs_editor_clear_date">Odebrat: %1$s</string>
-    <string name="subs_editor_date_locked">Uložené datum nelze přes API odebrat, jen změnit.</string>
-    <string name="subs_editor_dates_permanent">Datum konce ani prodloužení už po uložení nepůjde v aplikaci odebrat, jen změnit. Je to omezení Firefly III API.</string>
-    <string name="subs_editor_section_other">Další nastavení</string>
-    <string name="subs_editor_active_hint">Neaktivní platby se nepočítají mezi očekávané</string>
-    <!-- %1$s = frequency name, e.g. "Denně". -->
-    <string name="subs_editor_unsupported_frequency">Platba má frekvenci „%1$s“, kterou Firefly III API neumí uložit. Pro uložení vyberte jinou frekvenci, nebo platbu upravujte ve webovém rozhraní Firefly III.</string>
+    <string name="subs_editor_interval_less">Shorten interval</string>
+    <string name="subs_editor_interval_more">Lengthen interval</string>
+    <!-- "Next payments: 1/7/2027 · 2/7/2027 · 3/7/2027" -->
+    <string name="subs_editor_next_payments">Next payments: %1$s</string>
+    <string name="subs_editor_next_none">Based on these settings, no further payment will occur.</string>
+    <string name="subs_editor_section_end">End and renewal</string>
+    <string name="subs_editor_end_date">End</string>
+    <string name="subs_editor_end_date_none">No end</string>
+    <string name="subs_editor_extension_date">Contract renewal</string>
+    <string name="subs_editor_extension_date_none">Not set</string>
+    <string name="subs_editor_extension_date_hint">When to renew or cancel the contract</string>
+    <!-- Accessibility label of the clear button next to a date, e.g. "Remove: End". -->
+    <string name="subs_editor_clear_date">Remove: %1$s</string>
+    <string name="subs_editor_date_locked">A saved date can\'t be removed through the API, only changed.</string>
+    <string name="subs_editor_dates_permanent">Once saved, the end or renewal date can\'t be removed in the app, only changed. This is a limitation of the Firefly III API.</string>
+    <string name="subs_editor_section_other">More settings</string>
+    <string name="subs_editor_active_hint">Inactive subscriptions aren\'t counted as expected</string>
+    <!-- %1$s = frequency name, e.g. "Daily". -->
+    <string name="subs_editor_unsupported_frequency">This subscription has the frequency “%1$s”, which the Firefly III API can\'t save. To save, choose a different frequency, or edit the subscription in the Firefly III web interface.</string>
 
     <!-- Editor: matching rule (new subscriptions) -->
-    <string name="subs_editor_section_rule">Automatické párování</string>
-    <string name="subs_editor_create_rule">Vytvořit pravidlo pro automatické párování</string>
-    <string name="subs_editor_rule_text">Text v popisu transakce</string>
-    <string name="subs_editor_rule_text_hint">Text, který bývá v popisu platby, třeba název obchodníka</string>
-    <string name="subs_editor_rule_preview_title">Pravidlo pro nově uložené transakce</string>
-    <string name="subs_editor_rule_preview_text">Popis obsahuje „%1$s“</string>
-    <!-- "Částka je od 256,41 Kč do 261,59 Kč" -->
-    <string name="subs_editor_rule_preview_amount">Částka je od %1$s do %2$s</string>
-    <string name="subs_editor_rule_preview_amount_missing">Částka se od platby liší nejvýše o 1 procento</string>
-    <string name="subs_editor_rule_preview_link">Propojí transakci s platbou „%1$s“</string>
-    <string name="subs_editor_rule_footnote">Firefly III samo transakce s pravidelnými platbami nepáruje. Pravidlo propojí nově uložené transakce, jejichž popis obsahuje zadaný text a částka se od platby liší nejvýše o 1 procento. Starší transakce nezmění. Najdete ho pak v sekci Pravidla.</string>
+    <string name="subs_editor_section_rule">Automatic matching</string>
+    <string name="subs_editor_create_rule">Create a rule for automatic matching</string>
+    <string name="subs_editor_rule_text">Text in the transaction description</string>
+    <string name="subs_editor_rule_text_hint">Text that usually appears in the payment description, such as the merchant name</string>
+    <string name="subs_editor_rule_preview_title">Rule for newly saved transactions</string>
+    <string name="subs_editor_rule_preview_text">Description contains “%1$s”</string>
+    <!-- "Amount is between $256.41 and $261.59" -->
+    <string name="subs_editor_rule_preview_amount">Amount is between %1$s and %2$s</string>
+    <string name="subs_editor_rule_preview_amount_missing">Amount differs from the payment by at most 1 percent</string>
+    <string name="subs_editor_rule_preview_link">Links the transaction to the subscription “%1$s”</string>
+    <string name="subs_editor_rule_footnote">Firefly III doesn\'t match transactions to subscriptions on its own. The rule links newly saved transactions whose description contains the given text and whose amount differs from the payment by at most 1 percent. It doesn\'t change older transactions. You\'ll find it afterward in the Rules section.</string>
     <!-- Title of the rule stored on the server; %1$s = subscription name. -->
-    <string name="subs_editor_rule_title_format">Pravidelná platba: %1$s</string>
+    <string name="subs_editor_rule_title_format">Subscription: %1$s</string>
     <!-- Description of the rule stored on the server (no quotes, ampersands or angle brackets). -->
-    <string name="subs_editor_rule_description">Vytvořeno aplikací Lampyris. Propojuje nové transakce s pravidelnou platbou podle popisu a částky.</string>
+    <string name="subs_editor_rule_description">Created by the Lampyris app. Links new transactions to a subscription by description and amount.</string>
     <!-- Rule group created when the user has no active rule group. -->
-    <string name="subs_editor_rule_group_title">Pravidelné platby</string>
-    <string name="subs_editor_rule_group_description">Pravidla pro automatické párování pravidelných plateb, vytvořená aplikací Lampyris.</string>
-    <string name="subs_editor_rule_failed_title">Pravidlo se nepodařilo vytvořit</string>
+    <string name="subs_editor_rule_group_title">Subscriptions</string>
+    <string name="subs_editor_rule_group_description">Rules for automatically matching subscriptions, created by the Lampyris app.</string>
+    <string name="subs_editor_rule_failed_title">Couldn\'t create the rule</string>
     <!-- %1$s = subscription name, %2$s = error message. -->
-    <string name="subs_editor_rule_failed_text">Pravidelná platba „%1$s“ je uložená, ale pravidlo pro automatické párování se nepodařilo vytvořit: %2$s\n\nMůžete to zkusit znovu, nebo pokračovat bez pravidla a vytvořit ho později v sekci Pravidla.</string>
-    <string name="subs_editor_rule_failed_skip">Pokračovat bez pravidla</string>
+    <string name="subs_editor_rule_failed_text">The subscription “%1$s” is saved, but the rule for automatic matching couldn\'t be created: %2$s\n\nYou can try again, or continue without the rule and create it later in the Rules section.</string>
+    <string name="subs_editor_rule_failed_skip">Continue without rule</string>
 
     <!-- Editor: delete and discard -->
-    <string name="subs_editor_delete">Smazat pravidelnou platbu</string>
-    <string name="subs_editor_delete_title">Smazat pravidelnou platbu?</string>
+    <string name="subs_editor_delete">Delete subscription</string>
+    <string name="subs_editor_delete_title">Delete subscription?</string>
     <!-- %1$s = subscription name. -->
-    <string name="subs_editor_delete_text">Pravidelná platba „%1$s“ se smaže. Transakce zůstanou zachované. U dříve spárovaných transakcí může Firefly III dál uvádět název smazané platby. Pravidla, která k ní transakce přiřazují, zůstanou, ale přestanou fungovat, smažte je případně v sekci Pravidla. Tuto akci nelze vrátit.</string>
-    <string name="subs_editor_discard_title">Zahodit změny?</string>
-    <string name="subs_editor_discard_text">Provedené úpravy nebudou uloženy.</string>
-    <string name="subs_editor_discard_confirm">Zahodit</string>
-    <string name="subs_editor_keep_editing">Pokračovat v úpravách</string>
-    <string name="subs_editor_fix_errors">Opravte prosím označená pole.</string>
+    <string name="subs_editor_delete_text">The subscription “%1$s” will be deleted. Transactions are kept. For previously matched transactions, Firefly III may still show the name of the deleted subscription. Rules that assign transactions to it remain but stop working; delete them in the Rules section if needed. This can\'t be undone.</string>
+    <string name="subs_editor_discard_title">Discard changes?</string>
+    <string name="subs_editor_discard_text">Your edits won\'t be saved.</string>
+    <string name="subs_editor_discard_confirm">Discard</string>
+    <string name="subs_editor_keep_editing">Keep editing</string>
+    <string name="subs_editor_fix_errors">Check the highlighted fields.</string>
 
     <!-- Editor: validation -->
-    <string name="subs_editor_error_name_required">Zadejte název</string>
-    <string name="subs_editor_error_name_too_long">Název může mít nejvýše %1$d znaků</string>
-    <string name="subs_editor_error_amount_required">Zadejte částku</string>
-    <string name="subs_editor_error_amount_invalid">Zadejte platnou částku</string>
-    <string name="subs_editor_error_amount_positive">Částka musí být větší než nula</string>
-    <string name="subs_editor_error_amount_whole">Zadejte částku bez desetinných míst</string>
+    <string name="subs_editor_error_name_required">Enter a name</string>
+    <string name="subs_editor_error_name_too_long">The name can have at most %1$d characters</string>
+    <string name="subs_editor_error_amount_required">Enter an amount</string>
+    <string name="subs_editor_error_amount_invalid">Enter a valid amount</string>
+    <string name="subs_editor_error_amount_positive">The amount must be greater than zero</string>
+    <string name="subs_editor_error_amount_whole">Enter an amount without decimal places</string>
     <plurals name="subs_editor_error_amount_decimals">
-        <item quantity="one">Nejvýše %d desetinné místo</item>
-        <item quantity="few">Nejvýše %d desetinná místa</item>
-        <item quantity="many">Nejvýše %d desetinného místa</item>
-        <item quantity="other">Nejvýše %d desetinných míst</item>
+        <item quantity="one">At most %d decimal place</item>
+        <item quantity="other">At most %d decimal places</item>
     </plurals>
-    <string name="subs_editor_error_amount_too_large">Částka je příliš velká</string>
-    <string name="subs_editor_error_amount_range">Nejvyšší částka nesmí být menší než nejnižší</string>
-    <string name="subs_editor_error_currency">Vyberte měnu</string>
-    <string name="subs_editor_error_date_range">Zvolte datum mezi 3. 1. 1970 a 16. 1. 2038</string>
-    <string name="subs_editor_error_frequency">Vyberte frekvenci</string>
-    <string name="subs_editor_error_every">Interval může být 1 až %1$d</string>
-    <string name="subs_editor_error_end_after_start">Konec musí být později než první platba</string>
-    <string name="subs_editor_error_extension_after_start">Prodloužení musí být později než první platba</string>
-    <string name="subs_editor_error_notes_too_long">Poznámka je příliš dlouhá</string>
-    <string name="subs_editor_error_rule_text_required">Zadejte text, podle kterého se transakce poznají</string>
-    <string name="subs_editor_error_rule_text_quotes">Text nesmí obsahovat dvojité uvozovky</string>
-    <string name="subs_editor_error_rule_text_too_long">Text může mít nejvýše %1$d znaků</string>
+    <string name="subs_editor_error_amount_too_large">The amount is too large</string>
+    <string name="subs_editor_error_amount_range">The maximum amount can\'t be less than the minimum</string>
+    <string name="subs_editor_error_currency">Select a currency</string>
+    <string name="subs_editor_error_date_range">Choose a date between Jan 3, 1970 and Jan 16, 2038</string>
+    <string name="subs_editor_error_frequency">Select a frequency</string>
+    <string name="subs_editor_error_every">The interval can be 1 to %1$d</string>
+    <string name="subs_editor_error_end_after_start">The end must be after the first payment</string>
+    <string name="subs_editor_error_extension_after_start">The renewal date must be after the first payment</string>
+    <string name="subs_editor_error_notes_too_long">The note is too long</string>
+    <string name="subs_editor_error_rule_text_required">Enter the text used to recognize transactions</string>
+    <string name="subs_editor_error_rule_text_quotes">The text can\'t contain double quotes</string>
+    <string name="subs_editor_error_rule_text_too_long">The text can have at most %1$d characters</string>
 </resources>

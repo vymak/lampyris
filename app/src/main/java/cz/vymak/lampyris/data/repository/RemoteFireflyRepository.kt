@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.repository
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.api.ApiClientFactory
 import cz.vymak.lampyris.data.api.ApiErrors
 import cz.vymak.lampyris.data.api.FireflyApi
@@ -36,6 +37,7 @@ import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
+import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -300,8 +302,7 @@ class RemoteFireflyRepository internal constructor(
             val group = response.data.toTransactionGroup()
                 ?: throw FireflyException.Server(0, "Updated transaction has no split")
             if (group.splits.size < draft.splits.size) {
-                val message = "Server uložil jen ${group.splits.size} z ${draft.splits.size} položek. " +
-                    "Zkontrolujte účty u nových položek a uložte znovu."
+                val message = AppTexts.string(R.string.data_tx_splits_not_saved, group.splits.size, draft.splits.size)
                 throw FireflyException.Validation(message, mapOf("transactions" to listOf(message)))
             }
             group
@@ -627,8 +628,12 @@ class RemoteFireflyRepository internal constructor(
         private val MIN_API_DATE: LocalDate = LocalDate.of(1970, 1, 3)
         private val MAX_API_DATE: LocalDate = LocalDate.of(2038, 1, 16)
 
-        const val NO_CATEGORY_NAME = "Bez kategorie"
-        const val NO_BUDGET_NAME = "Bez rozpočtu"
-        const val SEARCH_QUERY_ERROR = "Vyhledávací dotaz se nepodařilo zpracovat. Zkontrolujte jeho zápis."
+        /** Display name of the "no category" row (its id is null, the name is only a label in the UI language). */
+        val NO_CATEGORY_NAME: String get() = AppTexts.string(R.string.data_no_category)
+
+        /** Display name of the "no budget" row (its id is null, the name is only a label in the UI language). */
+        val NO_BUDGET_NAME: String get() = AppTexts.string(R.string.data_no_budget)
+
+        val SEARCH_QUERY_ERROR: String get() = AppTexts.string(R.string.data_search_query_error)
     }
 }

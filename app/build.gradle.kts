@@ -56,8 +56,15 @@ android {
     }
 
     androidResources {
-        // The UI is Czech only (res/values is Czech). Keep only Czech translations of library strings.
-        localeFilters += listOf("cs")
+        // UI languages: English in res/values is the default (fallback), Czech in res/values-cs. The filter drops the
+        // other languages of the libraries, so the system list of app languages (Android 13+) offers only these.
+        localeFilters += listOf("en", "cs")
+        generateLocaleConfig = true
+    }
+
+    bundle {
+        // The user picks the UI language in the app: every device needs all of them, not only its system languages.
+        language { enableSplit = false }
     }
 
     buildFeatures {

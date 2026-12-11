@@ -11,6 +11,7 @@ import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -20,27 +21,35 @@ import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 import java.util.Random
 
+/** [cs] or [en] by the UI language ([AppTexts.pick]): every text of the sample data exists in both. */
+private fun t(cs: String, en: String): String = AppTexts.pick(cs, en)
+
 /**
- * Realistic Czech sample data: a household with a salary, a mortgage, a car loan, everyday spending and a summer
- * holiday paid in euros. About four months of history (from the first day of the month four months ago up to
- * today), generated deterministically from [SEED] for a given "today". Also object groups ("Domácnost", "Spoření"),
- * two rule groups with seven rules and four recurring transactions linked to the matching sample transactions.
+ * Realistic sample data: a household with a salary, a mortgage, a car loan, everyday spending and a summer holiday
+ * paid in euros. About four months of history (from the first day of the month four months ago up to today),
+ * generated deterministically from [SEED] for a given "today". Also object groups ("Domácnost" / "Household",
+ * "Spoření" / "Savings"), two rule groups with seven rules and four recurring transactions linked to the matching
+ * sample transactions.
+ *
+ * Texts (names, descriptions, notes) are Czech or English by the UI language ([AppTexts.language]) at the time the
+ * data is generated; ids, amounts, dates, currencies and the structure are the same in both languages, so all totals
+ * are too. The names below are read in the CURRENT language, so compare them with data generated in the same one.
  */
 internal object DemoSeed {
 
     const val SEED = 42L
     const val HISTORY_MONTHS = 4L
 
-    const val CHECKING = "Běžný účet"
-    const val SAVINGS = "Spořicí účet"
-    const val CASH = "Hotovost"
-    const val CREDIT_CARD = "Kreditní karta"
-    const val EUR_ACCOUNT = "Eurový účet"
-    const val MORTGAGE = "Hypotéka"
-    const val CAR_LOAN = "Půjčka na auto"
+    val CHECKING: String get() = t("Běžný účet", "Checking account")
+    val SAVINGS: String get() = t("Spořicí účet", "Savings account")
+    val CASH: String get() = t("Hotovost", "Wallet")
+    val CREDIT_CARD: String get() = t("Kreditní karta", "Credit card")
+    val EUR_ACCOUNT: String get() = t("Eurový účet", "Euro account")
+    val MORTGAGE: String get() = t("Hypotéka", "Mortgage")
+    val CAR_LOAN: String get() = t("Půjčka na auto", "Car loan")
 
     /** Balance of each asset and liability account before the first generated transaction. */
-    val OPENING_BALANCES: Map<String, BigDecimal> = linkedMapOf(
+    val OPENING_BALANCES: Map<String, BigDecimal> get() = linkedMapOf(
         CHECKING to BigDecimal("38450.00"),
         SAVINGS to BigDecimal("185000.00"),
         CASH to BigDecimal("2500.00"),
@@ -50,45 +59,50 @@ internal object DemoSeed {
         CAR_LOAN to BigDecimal("-186000.00"),
     )
 
-    const val CAT_GROCERIES = "Potraviny"
-    const val CAT_HOUSING = "Bydlení"
-    const val CAT_ENERGY = "Energie"
-    const val CAT_TRANSPORT = "Doprava"
-    const val CAT_RESTAURANTS = "Restaurace a kavárny"
-    const val CAT_HEALTH = "Zdraví"
-    const val CAT_ENTERTAINMENT = "Zábava"
-    const val CAT_SUBSCRIPTIONS = "Předplatné"
-    const val CAT_CLOTHES = "Oblečení"
-    const val CAT_TOILETRIES = "Drogerie"
-    const val CAT_SALARY = "Mzda"
-    const val CAT_OTHER = "Ostatní"
+    val CAT_GROCERIES: String get() = t("Potraviny", "Groceries")
+    val CAT_HOUSING: String get() = t("Bydlení", "Housing")
+    val CAT_ENERGY: String get() = t("Energie", "Utilities")
+    val CAT_TRANSPORT: String get() = t("Doprava", "Transportation")
+    val CAT_RESTAURANTS: String get() = t("Restaurace a kavárny", "Restaurants and cafes")
+    val CAT_HEALTH: String get() = t("Zdraví", "Health")
+    val CAT_ENTERTAINMENT: String get() = t("Zábava", "Entertainment")
+    val CAT_SUBSCRIPTIONS: String get() = t("Předplatné", "Subscriptions")
+    val CAT_CLOTHES: String get() = t("Oblečení", "Clothing")
+    val CAT_TOILETRIES: String get() = t("Drogerie", "Toiletries")
+    val CAT_SALARY: String get() = t("Mzda", "Salary")
+    val CAT_OTHER: String get() = t("Ostatní", "Other")
 
-    val CATEGORIES: List<String> = listOf(
-        CAT_GROCERIES, CAT_HOUSING, CAT_ENERGY, CAT_TRANSPORT, CAT_RESTAURANTS, CAT_HEALTH, CAT_ENTERTAINMENT,
-        CAT_SUBSCRIPTIONS, CAT_CLOTHES, CAT_TOILETRIES, CAT_SALARY, CAT_OTHER,
-    )
+    val CATEGORIES: List<String>
+        get() = listOf(
+            CAT_GROCERIES, CAT_HOUSING, CAT_ENERGY, CAT_TRANSPORT, CAT_RESTAURANTS, CAT_HEALTH, CAT_ENTERTAINMENT,
+            CAT_SUBSCRIPTIONS, CAT_CLOTHES, CAT_TOILETRIES, CAT_SALARY, CAT_OTHER,
+        )
 
-    const val BUDGET_FOOD = "Jídlo"
-    const val BUDGET_TRANSPORT = "Doprava"
-    const val BUDGET_FUN = "Zábava"
-    const val BUDGET_HOME = "Domácnost"
+    val BUDGET_FOOD: String get() = t("Jídlo", "Food")
+    val BUDGET_TRANSPORT: String get() = t("Doprava", "Transportation")
+    val BUDGET_FUN: String get() = t("Zábava", "Entertainment")
+    val BUDGET_HOME: String get() = t("Domácnost", "Household")
 
-    const val TAG_HOLIDAY = "dovolená"
-    const val TAG_WORK = "práce"
+    val TAG_HOLIDAY: String get() = t("dovolená", "vacation")
+    val TAG_WORK: String get() = t("práce", "work")
 
-    const val GROUP_HOME = "Domácnost"
-    const val GROUP_SAVINGS = "Spoření"
+    val GROUP_HOME: String get() = t("Domácnost", "Household")
+    val GROUP_SAVINGS: String get() = t("Spoření", "Savings")
 
-    const val RULE_GROUP_DEFAULT = "Výchozí pravidla"
-    const val RULE_GROUP_SHOPPING = "Nákupy"
+    val RULE_GROUP_DEFAULT: String get() = t("Výchozí pravidla", "Default rules")
+    val RULE_GROUP_SHOPPING: String get() = t("Nákupy", "Shopping")
 
-    /** Manual rule that files small uncategorised purchases under "Ostatní" (handy to try test and apply). */
-    const val RULE_SMALL_PURCHASES = "Drobné nákupy bez kategorie"
+    /** Manual rule that files small uncategorised purchases under [CAT_OTHER] (handy to try test and apply). */
+    val RULE_SMALL_PURCHASES: String get() = t("Drobné nákupy bez kategorie", "Small purchases without a category")
 
-    const val RECURRENCE_MORTGAGE = "Splátka hypotéky"
-    const val RECURRENCE_PHONE = "Mobilní tarif"
-    const val RECURRENCE_INSURANCE = "Pojištění auta"
-    const val RECURRENCE_POCKET_MONEY = "Kapesné"
+    val RECURRENCE_MORTGAGE: String get() = t("Splátka hypotéky", "Mortgage payment")
+    val RECURRENCE_PHONE: String get() = t("Mobilní tarif", "Mobile plan")
+    val RECURRENCE_INSURANCE: String get() = t("Pojištění auta", "Car insurance")
+    val RECURRENCE_POCKET_MONEY: String get() = t("Kapesné", "Allowance")
+
+    /** Subscriptions that rules link payments to (link_to_bill). */
+    val SUBSCRIPTION_PHONE: String get() = t("Mobilní tarif", "Mobile plan")
+    val SUBSCRIPTION_GYM: String get() = t("Posilovna", "Gym")
 
     fun create(today: LocalDate, zone: ZoneId): DemoLedger = SeedBuilder(today, zone).build()
 }
@@ -107,6 +121,13 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
     private val random = Random(DemoSeed.SEED)
     private val start: LocalDate = today.minusMonths(DemoSeed.HISTORY_MONTHS).withDayOfMonth(1)
     private val drafts = ArrayList<TransactionDraft>()
+
+    // Descriptions that the seeded rules and recurrences refer to.
+    private val salaryDescription = t("Výplata mzdy", "Salary payment")
+    private val salaryKeyword = t("Výplata", "Salary")
+    private val fuelDescription = t("Tankování", "Fuel")
+    private val mortgageDescription = t("Splátka hypotéky", "Mortgage payment")
+    private val mortgageNotes = t("Fixace úrokové sazby na 5 let", "Interest rate fixed for 5 years")
 
     init {
         // Monthly auto-budget limits (and the opening balance date offered in the account editor) start here.
@@ -134,7 +155,10 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         liabilityDirection = "debit",
         // The flat itself is not tracked, so (like many Firefly III users) the mortgage is left out of net worth.
         includeInNetWorth = false,
-        notes = "Úroková sazba 4,59 % p. a., fixace na 5 let. Nezapočítává se do čistého jmění (byt není evidovaný).",
+        notes = t(
+            "Úroková sazba 4,59 % p. a., fixace na 5 let. Nezapočítává se do čistého jmění (byt není evidovaný).",
+            "Interest rate 4.59% p.a., fixed for 5 years. Not included in net worth (the flat itself is not tracked).",
+        ),
         order = 1,
     )
     private val carLoan = ledger.addAccount(
@@ -143,7 +167,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         openingBalance = opening(DemoSeed.CAR_LOAN),
         liabilityType = "loan",
         liabilityDirection = "debit",
-        notes = "Spotřebitelský úvěr na ojeté auto.",
+        notes = t("Spotřebitelský úvěr na ojeté auto.", "Consumer loan for a used car."),
         order = 2,
     )
 
@@ -161,37 +185,37 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
     }
 
     // ---- Revenue accounts ----
-    private val employer = ledger.addAccount("Zaměstnavatel s.r.o.", AccountType.REVENUE)
-    private val bankInterest = ledger.addAccount("Úroky banky", AccountType.REVENUE)
-    private val bazaar = ledger.addAccount("Prodej na bazaru", AccountType.REVENUE)
+    private val employer = ledger.addAccount(t("Zaměstnavatel s.r.o.", "Employer Ltd."), AccountType.REVENUE)
+    private val bankInterest = ledger.addAccount(t("Úroky banky", "Bank interest"), AccountType.REVENUE)
+    private val bazaar = ledger.addAccount(t("Prodej na bazaru", "Second-hand sales"), AccountType.REVENUE)
 
-    // ---- Expense accounts (fictional merchants) ----
-    private val supermarket = expense("Supermarket Lípa")
-    private val bakery = expense("Pekárna U Mlýna")
-    private val fuelStation = expense("Čerpací stanice Sever")
-    private val energy = expense("Elektrárna Jih")
-    private val cafe = expense("Kavárna Kotva")
-    private val pharmacy = expense("Lékárna Na Rohu")
-    private val eshop = expense("E-shop Domov")
-    private val cinema = expense("Kino Svět")
-    private val bistro = expense("Bistro Na Nábřeží")
-    private val restaurant = expense("Restaurace Na Kopečku")
-    private val parking = expense("Městská parkoviště")
-    private val drugstore = expense("Drogerie Květ")
-    private val clothes = expense("Módní dům Lada")
-    private val kiosk = expense("Trafika U Nádraží")
-    private val homeOwners = expense("SVJ Lipová")
-    private val concertHall = expense("Koncertní síň Harmonie")
-    private val streamingService = expense("Filmotéka Online")
-    private val phoneOperator = expense("Mobilní operátor Vlna")
-    private val gym = expense("Fitness Hvězda")
-    private val insurer = expense("Pojišťovna Jistota")
-    private val cloudStorage = expense("Datové úložiště Mrak", DemoCurrencies.EUR)
+    // ---- Expense accounts (fictional merchants; rules below match "Supermarket", "Pekárna"/"Bakery", "Fitness") ----
+    private val supermarket = expense(t("Supermarket Lípa", "Linden Supermarket"))
+    private val bakery = expense(t("Pekárna U Mlýna", "Bakery by the Mill"))
+    private val fuelStation = expense(t("Čerpací stanice Sever", "Northgate Fuel Station"))
+    private val energy = expense(t("Elektrárna Jih", "Southern Energy"))
+    private val cafe = expense(t("Kavárna Kotva", "Anchor Cafe"))
+    private val pharmacy = expense(t("Lékárna Na Rohu", "Corner Pharmacy"))
+    private val eshop = expense(t("E-shop Domov", "HomeStore Online"))
+    private val cinema = expense(t("Kino Svět", "Globe Cinema"))
+    private val bistro = expense(t("Bistro Na Nábřeží", "Riverside Bistro"))
+    private val restaurant = expense(t("Restaurace Na Kopečku", "Hilltop Restaurant"))
+    private val parking = expense(t("Městská parkoviště", "City Parking"))
+    private val drugstore = expense(t("Drogerie Květ", "Blossom Drugstore"))
+    private val clothes = expense(t("Módní dům Lada", "Maple Fashion House"))
+    private val kiosk = expense(t("Trafika U Nádraží", "Station Newsstand"))
+    private val homeOwners = expense(t("SVJ Lipová", "Linden Court Owners Association"))
+    private val concertHall = expense(t("Koncertní síň Harmonie", "Harmony Concert Hall"))
+    private val streamingService = expense(t("Filmotéka Online", "CineStream Online"))
+    private val phoneOperator = expense(t("Mobilní operátor Vlna", "Wave Mobile"))
+    private val gym = expense(t("Fitness Hvězda", "Star Fitness"))
+    private val insurer = expense(t("Pojišťovna Jistota", "Steady Insurance"))
+    private val cloudStorage = expense(t("Datové úložiště Mrak", "Nimbus Cloud Storage"), DemoCurrencies.EUR)
     private val hotel = expense("Hotel Laguna", DemoCurrencies.EUR)
     private val trattoria = expense("Trattoria Mare", DemoCurrencies.EUR)
     private val seaSupermarket = expense("Supermercato Sole", DemoCurrencies.EUR)
     private val gelateria = expense("Gelateria Onda", DemoCurrencies.EUR)
-    private val seaFuelStation = expense("Čerpací stanice Riviera", DemoCurrencies.EUR)
+    private val seaFuelStation = expense(t("Čerpací stanice Riviera", "Riviera Fuel Station"), DemoCurrencies.EUR)
 
     // ---- Categories, budgets, tags ----
     init {
@@ -199,69 +223,77 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         DemoSeed.CATEGORIES.forEach { name -> ledger.addCategory(name, groupId = if (name in household) groupHome.id else null) }
     }
 
-    private val budgetFood = ledger.addBudget(DemoSeed.BUDGET_FOOD, BigDecimal("9000"), "Nákupy potravin, pečivo a kavárny.")
-    private val budgetTransport = ledger.addBudget(DemoSeed.BUDGET_TRANSPORT, BigDecimal("3500"), "Pohonné hmoty a parkování.")
-    private val budgetFun = ledger.addBudget(DemoSeed.BUDGET_FUN, BigDecimal("2000"), "Kino, koncerty a večeře venku.")
-    private val budgetHome = ledger.addBudget(DemoSeed.BUDGET_HOME, BigDecimal("4000"), "Drogerie a vybavení domácnosti.")
+    private val budgetFood = ledger.addBudget(
+        DemoSeed.BUDGET_FOOD, BigDecimal("9000"), t("Nákupy potravin, pečivo a kavárny.", "Groceries, bread and cafes."),
+    )
+    private val budgetTransport = ledger.addBudget(
+        DemoSeed.BUDGET_TRANSPORT, BigDecimal("3500"), t("Pohonné hmoty a parkování.", "Fuel and parking."),
+    )
+    private val budgetFun = ledger.addBudget(
+        DemoSeed.BUDGET_FUN, BigDecimal("2000"), t("Kino, koncerty a večeře venku.", "Cinema, concerts and dinners out."),
+    )
+    private val budgetHome = ledger.addBudget(
+        DemoSeed.BUDGET_HOME, BigDecimal("4000"), t("Drogerie a vybavení domácnosti.", "Toiletries and household goods."),
+    )
 
     init {
-        ledger.addTag(DemoSeed.TAG_HOLIDAY, "Letní dovolená u moře")
-        ledger.addTag(DemoSeed.TAG_WORK, "Pracovní obědy a odměny")
+        ledger.addTag(DemoSeed.TAG_HOLIDAY, t("Letní dovolená u moře", "Summer vacation by the sea"))
+        ledger.addTag(DemoSeed.TAG_WORK, t("Pracovní obědy a odměny", "Business lunches and bonuses"))
     }
 
     // ---- Subscriptions ----
     private val plannedSubscriptions = listOf(
         PlannedSubscription(
             subscription = ledger.addSubscription(
-                name = "Streamovací služba",
+                name = t("Streamovací služba", "Streaming service"),
                 amount = BigDecimal("259"),
                 date = start.minusMonths(14).withDayOfMonth(7),
                 repeatFrequency = "monthly",
-                notes = "Rodinný tarif",
+                notes = t("Rodinný tarif", "Family plan"),
                 groupId = groupHome.id,
             ),
             merchant = streamingService,
             payFrom = card,
-            description = "Předplatné streamovací služby",
+            description = t("Předplatné streamovací služby", "Streaming subscription"),
             category = DemoSeed.CAT_SUBSCRIPTIONS,
         ),
         PlannedSubscription(
             subscription = ledger.addSubscription(
-                name = "Mobilní tarif",
+                name = DemoSeed.SUBSCRIPTION_PHONE,
                 amount = BigDecimal("449"),
                 date = start.minusMonths(30).withDayOfMonth(12),
                 repeatFrequency = "monthly",
-                notes = "Neomezené volání a 20 GB dat",
+                notes = t("Neomezené volání a 20 GB dat", "Unlimited calls and 20 GB of data"),
                 groupId = groupHome.id,
             ),
             merchant = phoneOperator,
             payFrom = checking,
-            description = "Mobilní tarif",
+            description = t("Mobilní tarif", "Mobile plan"),
             category = DemoSeed.CAT_SUBSCRIPTIONS,
         ),
         PlannedSubscription(
             subscription = ledger.addSubscription(
-                name = "Posilovna",
+                name = DemoSeed.SUBSCRIPTION_GYM,
                 amount = BigDecimal("890"),
                 date = start.minusMonths(5).withDayOfMonth(1),
                 repeatFrequency = "monthly",
             ),
             merchant = gym,
             payFrom = checking,
-            description = "Členství v posilovně",
+            description = t("Členství v posilovně", "Gym membership"),
             category = DemoSeed.CAT_SUBSCRIPTIONS,
         ),
         PlannedSubscription(
             subscription = ledger.addSubscription(
-                name = "Pojištění auta",
+                name = t("Pojištění auta", "Car insurance"),
                 amount = BigDecimal("8400"),
                 date = start.plusDays(52).minusYears(2),
                 repeatFrequency = "yearly",
-                notes = "Povinné ručení a havarijní pojištění",
+                notes = t("Povinné ručení a havarijní pojištění", "Liability and collision coverage"),
             ),
             merchant = insurer,
             payFrom = checking,
-            description = "Pojištění auta",
+            description = t("Pojištění auta", "Car insurance"),
             category = DemoSeed.CAT_TRANSPORT,
         ),
     )
@@ -273,16 +305,16 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
     // ---- Piggy banks ----
     init {
         ledger.addPiggyBank(
-            name = "Dovolená u moře",
+            name = t("Dovolená u moře", "Seaside vacation"),
             targetAmount = BigDecimal("40000"),
             startDate = start,
             targetDate = today.plusMonths(6),
             savedByAccount = linkedMapOf(savings.id to BigDecimal("18500")),
-            notes = "Léto u moře pro celou rodinu.",
+            notes = t("Léto u moře pro celou rodinu.", "A summer by the sea for the whole family."),
             groupId = groupSavings.id,
         )
         ledger.addPiggyBank(
-            name = "Nový notebook",
+            name = t("Nový notebook", "New laptop"),
             targetAmount = BigDecimal("30000"),
             startDate = start.plusMonths(1),
             targetDate = today.plusMonths(3),
@@ -290,12 +322,12 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
             groupId = groupHome.id,
         )
         ledger.addPiggyBank(
-            name = "Rezerva",
+            name = t("Rezerva", "Emergency fund"),
             targetAmount = null,
             startDate = start,
             targetDate = null,
             savedByAccount = linkedMapOf(savings.id to BigDecimal("25000")),
-            notes = "Finanční polštář na nečekané výdaje.",
+            notes = t("Finanční polštář na nečekané výdaje.", "A cushion for unexpected expenses."),
             groupId = groupSavings.id,
         )
     }
@@ -316,27 +348,43 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
     // ---------------------------------------------------------------------------------------------------------------
     // Rules
 
+    // Trigger values match the generated descriptions and merchants in both languages.
     private fun seedRules() {
-        val defaults = ruleGroup(DemoSeed.RULE_GROUP_DEFAULT, "Pravidla pro každou novou transakci.")
-        val shopping = ruleGroup(DemoSeed.RULE_GROUP_SHOPPING, "Kategorie a rozpočty běžných nákupů.")
+        val defaults = ruleGroup(
+            DemoSeed.RULE_GROUP_DEFAULT,
+            t("Pravidla pro každou novou transakci.", "Rules for every new transaction."),
+        )
+        val shopping = ruleGroup(
+            DemoSeed.RULE_GROUP_SHOPPING,
+            t("Kategorie a rozpočty běžných nákupů.", "Categories and budgets for everyday shopping."),
+        )
         rule(
-            defaults, "Výplata mzdy", "Mzda od zaměstnavatele patří do kategorie Mzda.",
-            triggers = listOf(trigger("description_contains", "Výplata"), trigger("transaction_type", "deposit")),
+            defaults, salaryDescription,
+            t("Mzda od zaměstnavatele patří do kategorie Mzda.", "Pay from the employer goes to the Salary category."),
+            triggers = listOf(trigger("description_contains", salaryKeyword), trigger("transaction_type", "deposit")),
             actions = listOf(action("set_category", DemoSeed.CAT_SALARY)),
         )
         rule(
-            defaults, "Mobilní tarif", "Spáruje platbu s předplatným Mobilní tarif.",
-            triggers = listOf(trigger("destination_account_is", "Mobilní operátor Vlna")),
-            actions = listOf(action("set_category", DemoSeed.CAT_SUBSCRIPTIONS), action("link_to_bill", "Mobilní tarif")),
+            defaults, DemoSeed.SUBSCRIPTION_PHONE,
+            t("Spáruje platbu s předplatným Mobilní tarif.", "Links the payment to the Mobile plan subscription."),
+            triggers = listOf(trigger("destination_account_is", phoneOperator.name)),
+            actions = listOf(
+                action("set_category", DemoSeed.CAT_SUBSCRIPTIONS),
+                action("link_to_bill", DemoSeed.SUBSCRIPTION_PHONE),
+            ),
             stopProcessing = true,
         )
         rule(
-            defaults, "Posilovna", null,
+            defaults, DemoSeed.SUBSCRIPTION_GYM, null,
             triggers = listOf(trigger("destination_account_contains", "Fitness")),
-            actions = listOf(action("set_category", DemoSeed.CAT_SUBSCRIPTIONS), action("link_to_bill", "Posilovna")),
+            actions = listOf(action("set_category", DemoSeed.CAT_SUBSCRIPTIONS), action("link_to_bill", DemoSeed.SUBSCRIPTION_GYM)),
         )
         rule(
-            defaults, DemoSeed.RULE_SMALL_PURCHASES, "Výdaje do 200 Kč bez kategorie zařadí do kategorie Ostatní.",
+            defaults, DemoSeed.RULE_SMALL_PURCHASES,
+            t(
+                "Výdaje do 200 Kč bez kategorie zařadí do kategorie Ostatní.",
+                "Files uncategorised expenses under CZK 200 in the Other category.",
+            ),
             triggers = listOf(
                 trigger("has_no_category", "true"),
                 trigger("transaction_type", "withdrawal"),
@@ -346,7 +394,8 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
             moment = RuleTriggerMoment.MANUAL,
         )
         rule(
-            shopping, "Supermarket", "Nákupy v supermarketu: Potraviny a rozpočet Jídlo.",
+            shopping, "Supermarket",
+            t("Nákupy v supermarketu: Potraviny a rozpočet Jídlo.", "Supermarket shopping: Groceries and the Food budget."),
             triggers = listOf(
                 trigger("description_contains", "Supermarket"),
                 trigger("destination_account_contains", "Supermarket"),
@@ -354,15 +403,20 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
             actions = listOf(action("set_category", DemoSeed.CAT_GROCERIES), action("set_budget", DemoSeed.BUDGET_FOOD)),
             strict = false,
         )
+        val bakeryPrefix = t("Pekárna", "Bakery")
         rule(
-            shopping, "Pekárna", null,
-            triggers = listOf(trigger("destination_account_starts", "Pekárna")),
+            shopping, bakeryPrefix, null,
+            triggers = listOf(trigger("destination_account_starts", bakeryPrefix)),
             actions = listOf(action("set_category", DemoSeed.CAT_GROCERIES), action("set_budget", DemoSeed.BUDGET_FOOD)),
         )
         rule(
-            shopping, "Tankování mimo dovolenou", "Tankování kromě cest na dovolenou jde do rozpočtu Doprava.",
+            shopping, t("Tankování mimo dovolenou", "Everyday fuel"),
+            t(
+                "Tankování kromě cest na dovolenou jde do rozpočtu Doprava.",
+                "Fuel, except on vacation trips, goes to the Transportation budget.",
+            ),
             triggers = listOf(
-                trigger("description_contains", "Tankování"),
+                trigger("description_contains", fuelDescription),
                 trigger("tag_is", DemoSeed.TAG_HOLIDAY, prohibited = true),
             ),
             actions = listOf(action("set_category", DemoSeed.CAT_TRANSPORT), action("set_budget", DemoSeed.BUDGET_TRANSPORT)),
@@ -420,24 +474,27 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         val mortgageFirst = start.minusMonths(26).withDayOfMonth(15)
         recurrence(
             title = DemoSeed.RECURRENCE_MORTGAGE,
-            description = "Měsíční splátka hypotéky z běžného účtu.",
+            description = t("Měsíční splátka hypotéky z běžného účtu.", "Monthly mortgage payment from the checking account."),
             firstDate = mortgageFirst,
             repeatUntil = mortgageFirst.plusYears(25),
             repetition = repetition(RepetitionType.MONTHLY, "15", WeekendHandling.KEEP),
             amount = BigDecimal("14850"),
-            transactionDescription = "Splátka hypotéky",
+            transactionDescription = mortgageDescription,
             source = checking,
             destination = mortgage,
             category = DemoSeed.CAT_HOUSING,
-            notes = "Fixace úrokové sazby na 5 let.",
-        ) { group -> group.first.description == "Splátka hypotéky" && group.first.destinationId == mortgage.id }
+            notes = t("Fixace úrokové sazby na 5 let.", "Interest rate fixed for 5 years."),
+        ) { group -> group.first.description == mortgageDescription && group.first.destinationId == mortgage.id }
         recurrence(
             title = DemoSeed.RECURRENCE_PHONE,
-            description = "Platba za mobilní tarif; o víkendu se platí už v pátek.",
+            description = t(
+                "Platba za mobilní tarif; o víkendu se platí už v pátek.",
+                "Mobile plan payment; on a weekend it is paid on the Friday before.",
+            ),
             firstDate = phone.date,
             repetition = repetition(RepetitionType.MONTHLY, phone.date.dayOfMonth.toString(), WeekendHandling.PREVIOUS_FRIDAY),
             amount = phone.amountMax,
-            transactionDescription = "Mobilní tarif",
+            transactionDescription = t("Mobilní tarif", "Mobile plan"),
             source = checking,
             destination = phoneOperator,
             category = DemoSeed.CAT_SUBSCRIPTIONS,
@@ -445,29 +502,35 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         ) { group -> group.first.subscriptionId == phone.id }
         recurrence(
             title = DemoSeed.RECURRENCE_INSURANCE,
-            description = "Roční pojistné za auto; připadne-li na víkend, platí se v pondělí.",
+            description = t(
+                "Roční pojistné za auto; připadne-li na víkend, platí se v pondělí.",
+                "Yearly car insurance premium; paid on the Monday after when it falls on a weekend.",
+            ),
             firstDate = insurance.date,
             repetition = repetition(RepetitionType.YEARLY, insurance.date.toString(), WeekendHandling.NEXT_MONDAY),
             amount = insurance.amountMax,
-            transactionDescription = "Pojištění auta",
+            transactionDescription = t("Pojištění auta", "Car insurance"),
             source = checking,
             destination = insurer,
             category = DemoSeed.CAT_TRANSPORT,
             subscription = insurance,
         ) { group -> group.first.subscriptionId == insurance.id }
-        val pocketMoney = ledger.addAccount("Kapesné", AccountType.EXPENSE)
+        val pocketMoney = ledger.addAccount(t("Kapesné", "Allowance"), AccountType.EXPENSE)
         recurrence(
             title = DemoSeed.RECURRENCE_POCKET_MONEY,
-            description = "Týdenní kapesné pro děti do konce pololetí.",
+            description = t(
+                "Týdenní kapesné pro děti do konce pololetí.",
+                "Weekly allowance for the children until the end of the school term.",
+            ),
             firstDate = today.plusDays(1),
             nrOfRepetitions = 26,
             repetition = repetition(RepetitionType.WEEKLY, DayOfWeek.FRIDAY.value.toString(), WeekendHandling.KEEP),
             amount = BigDecimal("200"),
-            transactionDescription = "Kapesné",
+            transactionDescription = t("Kapesné", "Allowance"),
             source = cash,
             destination = pocketMoney,
             category = DemoSeed.CAT_OTHER,
-            tags = listOf("kapesné"),
+            tags = listOf(t("kapesné", "allowance")),
             applyRules = false,
         ) { false }
     }
@@ -546,53 +609,71 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
 
         // Income and fixed payments.
         if (day == salaryDate(month)) {
-            deposit(at(day, 7, 30), BigDecimal(51_820 + random.nextInt(821)), "Výplata mzdy", employer, checking, DemoSeed.CAT_SALARY)
+            val salary = BigDecimal(51_820 + random.nextInt(821))
+            deposit(at(day, 7, 30), salary, salaryDescription, employer, checking, DemoSeed.CAT_SALARY)
         }
         if (monthIndex == 1 && dayOfMonth == 15) {
             deposit(
-                at(day, 8, 15), BigDecimal("8500"), "Mimořádná odměna", employer, checking, DemoSeed.CAT_SALARY,
-                tags = listOf(DemoSeed.TAG_WORK), notes = "Odměna za dokončený projekt",
+                at(day, 8, 15), BigDecimal("8500"), t("Mimořádná odměna", "Bonus"), employer, checking, DemoSeed.CAT_SALARY,
+                tags = listOf(DemoSeed.TAG_WORK), notes = t("Odměna za dokončený projekt", "Bonus for a finished project"),
             )
         }
         if (dayOfMonth == 3) {
-            withdrawal(at(day, 6, 20), BigDecimal("2.99"), "Cloudové úložiště", eurAccount, cloudStorage, DemoSeed.CAT_SUBSCRIPTIONS)
+            withdrawal(
+                at(day, 6, 20), BigDecimal("2.99"), t("Cloudové úložiště", "Cloud storage"), eurAccount, cloudStorage,
+                DemoSeed.CAT_SUBSCRIPTIONS,
+            )
         }
-        if (dayOfMonth == 6) transfer(at(day, 9, 0), BigDecimal("5000"), "Pravidelné spoření", checking, savings)
-        if (dayOfMonth == 8) transfer(at(day, 17, 40), BigDecimal("1500"), "Výběr z bankomatu", checking, cash)
+        if (dayOfMonth == 6) {
+            transfer(at(day, 9, 0), BigDecimal("5000"), t("Pravidelné spoření", "Regular savings"), checking, savings)
+        }
+        if (dayOfMonth == 8) {
+            transfer(at(day, 17, 40), BigDecimal("1500"), t("Výběr z bankomatu", "Cash withdrawal"), checking, cash)
+        }
         if (dayOfMonth == 15) {
             withdrawal(
-                at(day, 6, 0), BigDecimal("14850"), "Splátka hypotéky", checking, mortgage, DemoSeed.CAT_HOUSING,
-                notes = "Fixace úrokové sazby na 5 let",
+                at(day, 6, 0), BigDecimal("14850"), mortgageDescription, checking, mortgage, DemoSeed.CAT_HOUSING,
+                notes = mortgageNotes,
             )
         }
         if (dayOfMonth == 18) {
-            withdrawal(at(day, 6, 5), BigDecimal("3450"), "Záloha na elektřinu a plyn", checking, energy, DemoSeed.CAT_ENERGY)
+            withdrawal(
+                at(day, 6, 5), BigDecimal("3450"), t("Záloha na elektřinu a plyn", "Monthly energy payment"), checking,
+                energy, DemoSeed.CAT_ENERGY,
+            )
         }
         if (dayOfMonth == 20) {
-            withdrawal(at(day, 6, 10), BigDecimal("4990"), "Splátka půjčky na auto", checking, carLoan, DemoSeed.CAT_TRANSPORT)
+            withdrawal(
+                at(day, 6, 10), BigDecimal("4990"), t("Splátka půjčky na auto", "Car loan payment"), checking, carLoan,
+                DemoSeed.CAT_TRANSPORT,
+            )
         }
         if (dayOfMonth == 22) {
             val owed = cardSpent[month.minusMonths(1)]
             if (owed != null && owed.signum() > 0) {
-                transfer(at(day, 10, 0), owed, "Splátka kreditní karty", checking, card)
+                transfer(at(day, 10, 0), owed, t("Splátka kreditní karty", "Credit card repayment"), checking, card)
             }
         }
         if (dayOfMonth == 25) {
-            withdrawal(at(day, 6, 15), BigDecimal("2150"), "Příspěvek do fondu oprav", checking, homeOwners, DemoSeed.CAT_HOUSING)
+            withdrawal(
+                at(day, 6, 15), BigDecimal("2150"), t("Příspěvek do fondu oprav", "Building repair fund contribution"),
+                checking, homeOwners, DemoSeed.CAT_HOUSING,
+            )
         }
         if (monthIndex == 2 && dayOfMonth == 26) {
-            transfer(at(day, 9, 30), BigDecimal("3000"), "Mimořádné spoření", checking, savings)
+            transfer(at(day, 9, 30), BigDecimal("3000"), t("Mimořádné spoření", "Extra savings"), checking, savings)
         }
         if (dayOfMonth == day.lengthOfMonth()) {
-            deposit(at(day, 23, 0), BigDecimal(180 + random.nextInt(141)), "Připsané úroky", bankInterest, savings, DemoSeed.CAT_OTHER)
+            val interest = BigDecimal(180 + random.nextInt(141))
+            deposit(at(day, 23, 0), interest, t("Připsané úroky", "Interest credited"), bankInterest, savings, DemoSeed.CAT_OTHER)
         }
         if (monthIndex == 0 && dayOfMonth == 17) {
-            deposit(at(day, 16, 20), BigDecimal("420"), "Prodej knih", bazaar, cash, DemoSeed.CAT_OTHER)
+            deposit(at(day, 16, 20), BigDecimal("420"), t("Prodej knih", "Book sale"), bazaar, cash, DemoSeed.CAT_OTHER)
         }
         if (monthIndex == 2 && dayOfMonth == 9) {
             deposit(
-                at(day, 18, 45), BigDecimal("3500"), "Prodej kola", bazaar, checking, DemoSeed.CAT_OTHER,
-                notes = "Starší horské kolo",
+                at(day, 18, 45), BigDecimal("3500"), t("Prodej kola", "Bike sale"), bazaar, checking, DemoSeed.CAT_OTHER,
+                notes = t("Starší horské kolo", "An older mountain bike"),
             )
         }
         for ((planned, dates) in subscriptionDates) {
@@ -618,8 +699,12 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
             else -> Unit
         }
         val bakeryDay = dayOfWeek == DayOfWeek.TUESDAY || dayOfWeek == DayOfWeek.THURSDAY || dayOfWeek == DayOfWeek.SATURDAY
+        // Keep the order of time() and price() within each call: both draw from the seeded random generator.
         if (bakeryDay && chance(0.5)) {
-            withdrawal(time(day, 7, 9), price(39, 165), "Pečivo", cash, bakery, DemoSeed.CAT_GROCERIES, budgetFood)
+            withdrawal(
+                time(day, 7, 9), price(39, 165), t("Pečivo", "Bread and pastries"), cash, bakery, DemoSeed.CAT_GROCERIES,
+                budgetFood,
+            )
         }
         val cafeChance = when (dayOfWeek) {
             DayOfWeek.TUESDAY, DayOfWeek.FRIDAY -> 0.4
@@ -628,41 +713,69 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         }
         if (chance(cafeChance)) {
             val from = if (chance(0.3)) cash else checking
-            withdrawal(time(day, 9, 17), price(65, 210), "Káva a zákusek", from, cafe, DemoSeed.CAT_RESTAURANTS, budgetFood)
+            withdrawal(
+                time(day, 9, 17), price(65, 210), t("Káva a zákusek", "Coffee and cake"), from, cafe, DemoSeed.CAT_RESTAURANTS,
+                budgetFood,
+            )
         }
         if (dayOfWeek == DayOfWeek.THURSDAY && chance(0.45)) {
             withdrawal(
-                time(day, 11, 14), price(189, 340), "Pracovní oběd", checking, bistro, DemoSeed.CAT_RESTAURANTS, budgetFood,
-                tags = listOf(DemoSeed.TAG_WORK),
+                time(day, 11, 14), price(189, 340), t("Pracovní oběd", "Business lunch"), checking, bistro,
+                DemoSeed.CAT_RESTAURANTS, budgetFood, tags = listOf(DemoSeed.TAG_WORK),
             )
         }
         if (dayOfWeek == DayOfWeek.SATURDAY && chance(0.25)) {
-            withdrawal(time(day, 18, 22), price(480, 1150), "Večeře", checking, restaurant, DemoSeed.CAT_RESTAURANTS, budgetFun)
+            withdrawal(
+                time(day, 18, 22), price(480, 1150), t("Večeře", "Dinner"), checking, restaurant, DemoSeed.CAT_RESTAURANTS,
+                budgetFun,
+            )
         }
         if (dayOfMonth == 6 || dayOfMonth == 21 || (dayOfMonth == 13 && chance(0.5))) {
-            withdrawal(time(day, 7, 20), price(950, 1450), "Tankování", card, fuelStation, DemoSeed.CAT_TRANSPORT, budgetTransport)
+            withdrawal(
+                time(day, 7, 20), price(950, 1450), fuelDescription, card, fuelStation, DemoSeed.CAT_TRANSPORT, budgetTransport,
+            )
         }
         if (dayOfWeek == DayOfWeek.FRIDAY && chance(0.3)) {
-            withdrawal(time(day, 8, 19), price(40, 120), "Parkovné", checking, parking, DemoSeed.CAT_TRANSPORT, budgetTransport)
+            withdrawal(
+                time(day, 8, 19), price(40, 120), t("Parkovné", "Parking"), checking, parking, DemoSeed.CAT_TRANSPORT,
+                budgetTransport,
+            )
         }
         if ((dayOfWeek == DayOfWeek.FRIDAY || dayOfWeek == DayOfWeek.SATURDAY) && chance(0.2)) {
-            withdrawal(time(day, 17, 21), price(338, 458), "Vstupenky do kina", checking, cinema, DemoSeed.CAT_ENTERTAINMENT, budgetFun)
+            withdrawal(
+                time(day, 17, 21), price(338, 458), t("Vstupenky do kina", "Cinema tickets"), checking, cinema,
+                DemoSeed.CAT_ENTERTAINMENT, budgetFun,
+            )
         }
         val isSunday = dayOfWeek == DayOfWeek.SUNDAY
         if (!isSunday && chance(0.08)) {
-            withdrawal(time(day, 8, 19), price(89, 540), "Léky a vitamíny", checking, pharmacy, DemoSeed.CAT_HEALTH)
+            withdrawal(
+                time(day, 8, 19), price(89, 540), t("Léky a vitamíny", "Medicine and vitamins"), checking, pharmacy,
+                DemoSeed.CAT_HEALTH,
+            )
         }
         if (!isSunday && chance(0.06)) {
-            withdrawal(time(day, 10, 19), price(149, 520), "Drogerie", checking, drugstore, DemoSeed.CAT_TOILETRIES, budgetHome)
+            withdrawal(
+                time(day, 10, 19), price(149, 520), t("Drogerie", "Toiletries"), checking, drugstore, DemoSeed.CAT_TOILETRIES,
+                budgetHome,
+            )
         }
         if (chance(0.04)) {
-            withdrawal(time(day, 12, 23), price(390, 2490), "Objednávka z e-shopu", card, eshop, DemoSeed.CAT_OTHER, budgetHome)
+            withdrawal(
+                time(day, 12, 23), price(390, 2490), t("Objednávka z e-shopu", "Online order"), card, eshop, DemoSeed.CAT_OTHER,
+                budgetHome,
+            )
         }
         if (!isSunday && chance(0.03)) {
-            withdrawal(time(day, 10, 19), price(590, 2490), "Nové oblečení", card, clothes, DemoSeed.CAT_CLOTHES)
+            withdrawal(
+                time(day, 10, 19), price(590, 2490), t("Nové oblečení", "New clothes"), card, clothes, DemoSeed.CAT_CLOTHES,
+            )
         }
         if (chance(0.05)) {
-            withdrawal(time(day, 7, 19), price(35, 120), "Noviny a drobnosti", cash, kiosk, category = null)
+            withdrawal(
+                time(day, 7, 19), price(35, 120), t("Noviny a drobnosti", "Newspapers and snacks"), cash, kiosk,
+                category = null,
+            )
         }
     }
 
@@ -670,36 +783,48 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         val tags = listOf(DemoSeed.TAG_HOLIDAY)
         when (day.dayOfMonth) {
             9 -> transfer(
-                at(day, 20, 15), BigDecimal("12175"), "Dobití eurového účtu", checking, eurAccount,
+                at(day, 20, 15), BigDecimal("12175"), t("Dobití eurového účtu", "Euro account top-up"), checking, eurAccount,
                 foreignAmount = BigDecimal("500"), tags = tags,
             )
             10 -> withdrawal(
-                at(day, 6, 40), BigDecimal("1690"), "Tankování před cestou", card, fuelStation, DemoSeed.CAT_TRANSPORT,
-                budgetTransport, tags = tags,
+                at(day, 6, 40), BigDecimal("1690"), t("Tankování před cestou", "Fuel before the trip"), card, fuelStation,
+                DemoSeed.CAT_TRANSPORT, budgetTransport, tags = tags,
             )
             11 -> {
-                withdrawal(at(day, 15, 0), BigDecimal("286"), "Ubytování", eurAccount, hotel, DemoSeed.CAT_ENTERTAINMENT, tags = tags)
-                withdrawal(at(day, 20, 30), BigDecimal("48.50"), "Večeře", eurAccount, trattoria, DemoSeed.CAT_RESTAURANTS, tags = tags)
+                withdrawal(
+                    at(day, 15, 0), BigDecimal("286"), t("Ubytování", "Accommodation"), eurAccount, hotel,
+                    DemoSeed.CAT_ENTERTAINMENT, tags = tags,
+                )
+                withdrawal(
+                    at(day, 20, 30), BigDecimal("48.50"), t("Večeře", "Dinner"), eurAccount, trattoria, DemoSeed.CAT_RESTAURANTS,
+                    tags = tags,
+                )
             }
             12 -> withdrawal(
-                at(day, 10, 15), BigDecimal("36.80"), "Nákup potravin", eurAccount, seaSupermarket, DemoSeed.CAT_GROCERIES,
+                at(day, 10, 15), BigDecimal("36.80"), t("Nákup potravin", "Grocery shopping"), eurAccount, seaSupermarket,
+                DemoSeed.CAT_GROCERIES, tags = tags,
+            )
+            13 -> withdrawal(
+                at(day, 16, 5), BigDecimal("8.40"), t("Zmrzlina", "Ice cream"), eurAccount, gelateria, DemoSeed.CAT_RESTAURANTS,
                 tags = tags,
             )
-            13 -> withdrawal(at(day, 16, 5), BigDecimal("8.40"), "Zmrzlina", eurAccount, gelateria, DemoSeed.CAT_RESTAURANTS, tags = tags)
             14 -> withdrawal(
-                at(day, 9, 50), BigDecimal("71.20"), "Tankování", eurAccount, seaFuelStation, DemoSeed.CAT_TRANSPORT,
+                at(day, 9, 50), BigDecimal("71.20"), fuelDescription, eurAccount, seaFuelStation, DemoSeed.CAT_TRANSPORT,
                 tags = tags,
             )
             15 -> withdrawal(
-                at(day, 21, 0), BigDecimal("54.90"), "Večeře", eurAccount, trattoria, DemoSeed.CAT_RESTAURANTS,
-                tags = tags, notes = "Poslední večer u moře",
+                at(day, 21, 0), BigDecimal("54.90"), t("Večeře", "Dinner"), eurAccount, trattoria, DemoSeed.CAT_RESTAURANTS,
+                tags = tags, notes = t("Poslední večer u moře", "Last evening by the sea"),
             )
             else -> Unit
         }
     }
 
     private fun groceries(day: LocalDate, min: Int, max: Int) {
-        withdrawal(time(day, 8, 20), price(min, max), "Nákup potravin", checking, supermarket, DemoSeed.CAT_GROCERIES, budgetFood)
+        withdrawal(
+            time(day, 8, 20), price(min, max), t("Nákup potravin", "Grocery shopping"), checking, supermarket,
+            DemoSeed.CAT_GROCERIES, budgetFood,
+        )
     }
 
     /** The big shopping trip on the first Saturday of the month, split into food and household goods. */
@@ -708,12 +833,12 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         add(
             TransactionDraft(
                 type = TransactionType.WITHDRAWAL,
-                groupTitle = "Velký nákup",
+                groupTitle = t("Velký nákup", "Big grocery run"),
                 splits = listOf(
                     SplitDraft(
                         date = date,
                         amount = price(820, 1480),
-                        description = "Potraviny na týden",
+                        description = t("Potraviny na týden", "Food for the week"),
                         sourceId = checking.id,
                         destinationId = supermarket.id,
                         categoryName = DemoSeed.CAT_GROCERIES,
@@ -722,7 +847,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
                     SplitDraft(
                         date = date,
                         amount = price(180, 420),
-                        description = "Čisticí prostředky a drogerie",
+                        description = t("Čisticí prostředky a drogerie", "Cleaning supplies and toiletries"),
                         sourceId = checking.id,
                         destinationId = supermarket.id,
                         categoryName = DemoSeed.CAT_TOILETRIES,
@@ -733,7 +858,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         )
     }
 
-    /** Makes sure the "Zábava" budget is overspent in the current month (nice for screenshots). */
+    /** Makes sure the [DemoSeed.BUDGET_FUN] budget is overspent in the current month (nice for screenshots). */
     private fun ensureEntertainmentOverspent() {
         val monthStart = today.withDayOfMonth(1)
         val spent = drafts.asSequence()
@@ -745,7 +870,8 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         val yesterday = today.minusDays(1)
         val day = if (yesterday.isBefore(monthStart)) monthStart else yesterday
         withdrawal(
-            at(day, 19, 30), amount, "Vstupenky na koncert", checking, concertHall, DemoSeed.CAT_ENTERTAINMENT, budgetFun,
+            at(day, 19, 30), amount, t("Vstupenky na koncert", "Concert tickets"), checking, concertHall,
+            DemoSeed.CAT_ENTERTAINMENT, budgetFun,
         )
     }
 

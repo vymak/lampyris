@@ -308,6 +308,8 @@ class CompactNumberFormatter(
     private val thousands: String,
     private val millions: String,
     private val billions: String,
+    /** Between the number and the suffix: a no-break space in Czech ("1,5 tis."), nothing in English ("1.5k"). */
+    private val separator: String = " ",
 ) : (Double) -> String {
 
     private val format = DecimalFormat("#,##0.##", DecimalFormatSymbols.getInstance(locale))
@@ -324,9 +326,9 @@ class CompactNumberFormatter(
         val number = format.format(scaled)
         return when (tier) {
             0 -> number
-            1 -> "$number $thousands"
-            2 -> "$number $millions"
-            else -> "$number $billions"
+            1 -> "$number$separator$thousands"
+            2 -> "$number$separator$millions"
+            else -> "$number$separator$billions"
         }
     }
 }

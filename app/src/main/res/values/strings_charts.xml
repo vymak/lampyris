@@ -1,41 +1,37 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Empty state of a chart without data. -->
-    <string name="charts_empty">Zatím žádná data k zobrazení</string>
+    <string name="charts_empty">No data to show yet</string>
 
-    <!-- Compact number suffixes for axis labels, e.g. 1,5 tis. -->
-    <string name="charts_suffix_thousands">tis.</string>
-    <string name="charts_suffix_millions">mil.</string>
-    <string name="charts_suffix_billions">mld.</string>
+    <!-- Compact number suffixes for axis labels, e.g. 1.5k. -->
+    <string name="charts_suffix_thousands">k</string>
+    <string name="charts_suffix_millions">M</string>
+    <string name="charts_suffix_billions">B</string>
 
-    <!-- Percentage, e.g. 23 %. -->
-    <string name="charts_percent">%1$d %%</string>
-    <!-- The slice that sums up the smallest items, when a real item is already called "Ostatní" (e.g. a category). -->
-    <string name="charts_other_combined">Ostatní dohromady</string>
-    <!-- A positive share that rounds to zero, e.g. < 1 %. -->
-    <string name="charts_percent_below">&lt; %1$d %%</string>
+    <!-- Percentage, e.g. 23%. -->
+    <string name="charts_percent">%1$d%%</string>
+    <!-- The slice that sums up the smallest items, when a real item is already called "Other" (e.g. a category). -->
+    <string name="charts_other_combined">All others combined</string>
+    <!-- A positive share that rounds to zero, e.g. < 1%. -->
+    <string name="charts_percent_below">&lt; %1$d%%</string>
 
     <!-- Accessibility summaries. -->
     <plurals name="charts_points">
-        <item quantity="one">%d bod</item>
-        <item quantity="few">%d body</item>
-        <item quantity="many">%d bodu</item>
-        <item quantity="other">%d bodů</item>
+        <item quantity="one">%d point</item>
+        <item quantity="other">%d points</item>
     </plurals>
     <plurals name="charts_groups">
-        <item quantity="one">%d skupina</item>
-        <item quantity="few">%d skupiny</item>
-        <item quantity="many">%d skupiny</item>
-        <item quantity="other">%d skupin</item>
+        <item quantity="one">%d group</item>
+        <item quantity="other">%d groups</item>
     </plurals>
-    <string name="charts_line_content_description">Spojnicový graf, %1$s. %2$s</string>
-    <string name="charts_line_series_summary">%1$s: nejnižší %2$s, nejvyšší %3$s, poslední %4$s.</string>
-    <string name="charts_line_series_summary_unnamed">Nejnižší %1$s, nejvyšší %2$s, poslední %3$s.</string>
-    <string name="charts_bar_content_description">Sloupcový graf, %1$s. %2$s</string>
+    <string name="charts_line_content_description">Line chart, %1$s. %2$s</string>
+    <string name="charts_line_series_summary">%1$s: lowest %2$s, highest %3$s, latest %4$s.</string>
+    <string name="charts_line_series_summary_unnamed">Lowest %1$s, highest %2$s, latest %3$s.</string>
+    <string name="charts_bar_content_description">Bar chart, %1$s. %2$s</string>
     <string name="charts_bar_group_summary">%1$s: %2$s</string>
-    <string name="charts_donut_content_description">Prstencový graf: %1$s.</string>
-    <string name="charts_donut_selected">Vybráno: %1$s.</string>
-    <string name="charts_progress_spent">Vyčerpáno %1$d %%</string>
-    <string name="charts_progress_overspent">Překročeno, vyčerpáno %1$d %%</string>
-    <string name="charts_ring_progress">Splněno %1$d %%</string>
+    <string name="charts_donut_content_description">Donut chart: %1$s.</string>
+    <string name="charts_donut_selected">Selected: %1$s.</string>
+    <string name="charts_progress_spent">%1$d%% used</string>
+    <string name="charts_progress_overspent">Overspent, %1$d%% used</string>
+    <string name="charts_ring_progress">%1$d%% complete</string>
 </resources>

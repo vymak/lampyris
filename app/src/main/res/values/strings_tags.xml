@@ -2,48 +2,46 @@
 <!-- Tags (prefix tags_): list, detail and the tag editor sheet. Shared words come from strings_common.xml. -->
 <resources>
     <!-- List -->
-    <string name="tags_new">Nový štítek</string>
-    <string name="tags_search_placeholder">Hledat štítky</string>
-    <string name="tags_search_empty_message">Žádný štítek neodpovídá výrazu „%1$s“.</string>
-    <string name="tags_empty_title">Zatím žádné štítky</string>
-    <string name="tags_empty_message">Štítky označují transakce napříč kategoriemi, třeba „Dovolená“ nebo „Daňově uznatelné“.</string>
+    <string name="tags_new">New tag</string>
+    <string name="tags_search_placeholder">Search tags</string>
+    <string name="tags_search_empty_message">No tag matches “%1$s”.</string>
+    <string name="tags_empty_title">No tags yet</string>
+    <string name="tags_empty_message">Tags mark transactions across categories, such as “Vacation” or “Tax deductible”.</string>
     <plurals name="tags_count">
-        <item quantity="one">%d štítek</item>
-        <item quantity="few">%d štítky</item>
-        <item quantity="many">%d štítku</item>
-        <item quantity="other">%d štítků</item>
+        <item quantity="one">%d tag</item>
+        <item quantity="other">%d tags</item>
     </plurals>
-    <string name="tags_row_menu_description">Další možnosti štítku %1$s</string>
-    <string name="tags_open">Otevřít</string>
-    <string name="tags_created">Štítek „%1$s“ byl vytvořen</string>
-    <string name="tags_updated">Štítek „%1$s“ byl uložen</string>
-    <string name="tags_deleted">Štítek „%1$s“ byl smazán</string>
-    <string name="tags_delete_failed">Štítek „%1$s“ se nepodařilo smazat. %2$s</string>
-    <string name="tags_delete_failed_short">Štítek se nepodařilo smazat. %1$s</string>
+    <string name="tags_row_menu_description">More options for tag %1$s</string>
+    <string name="tags_open">Open</string>
+    <string name="tags_created">Tag “%1$s” created</string>
+    <string name="tags_updated">Tag “%1$s” saved</string>
+    <string name="tags_deleted">Tag “%1$s” deleted</string>
+    <string name="tags_delete_failed">Couldn\'t delete the tag “%1$s”. %2$s</string>
+    <string name="tags_delete_failed_short">Couldn\'t delete the tag. %1$s</string>
 
     <!-- Delete -->
-    <string name="tags_delete_title">Smazat štítek?</string>
-    <string name="tags_delete_text">Štítek „%1$s“ se smaže. Transakce zůstanou zachované, jen z nich tento štítek zmizí. Pravidla, která ho přidávají, ho při dalším spuštění vytvoří znovu. Akci nelze vrátit zpět.</string>
+    <string name="tags_delete_title">Delete tag?</string>
+    <string name="tags_delete_text">The tag “%1$s” will be deleted. Its transactions are kept, but they lose this tag. Rules that add it will create it again the next time they run. This can\'t be undone.</string>
 
     <!-- Detail -->
-    <string name="tags_detail_title">Štítek</string>
-    <string name="tags_detail_no_description">Bez popisu</string>
-    <string name="tags_detail_empty_message">Tento štítek zatím není u žádné transakce. Přidáte ho v editoru transakce.</string>
+    <string name="tags_detail_title">Tag</string>
+    <string name="tags_detail_no_description">No description</string>
+    <string name="tags_detail_empty_message">No transaction has this tag yet. You can add it in the transaction editor.</string>
 
     <!-- Editor sheet -->
-    <string name="tags_editor_new_title">Nový štítek</string>
-    <string name="tags_editor_edit_title">Upravit štítek</string>
-    <string name="tags_editor_new_subtitle">Štítky třídí transakce napříč kategoriemi.</string>
-    <string name="tags_field_description">Popis (volitelné)</string>
-    <string name="tags_field_date">Datum (volitelné)</string>
-    <string name="tags_field_date_clear">Odebrat datum</string>
-    <string name="tags_field_date_hint">Hodí se pro události, třeba dovolenou.</string>
-    <string name="tags_error_name_empty">Zadejte název štítku.</string>
-    <string name="tags_error_name_too_long">Název může mít nejvýše %1$d znaků.</string>
-    <string name="tags_error_description_too_long">Popis může mít nejvýše %1$d znaků.</string>
-    <string name="tags_error_date_range">Datum musí být mezi %1$s a %2$s.</string>
-    <string name="tags_discard_title">Zahodit změny?</string>
-    <string name="tags_discard_text">Úpravy štítku nejsou uložené a ztratí se.</string>
-    <string name="tags_discard_confirm">Zahodit</string>
-    <string name="tags_keep_editing">Pokračovat v úpravách</string>
+    <string name="tags_editor_new_title">New tag</string>
+    <string name="tags_editor_edit_title">Edit tag</string>
+    <string name="tags_editor_new_subtitle">Tags organize transactions across categories.</string>
+    <string name="tags_field_description">Description (optional)</string>
+    <string name="tags_field_date">Date (optional)</string>
+    <string name="tags_field_date_clear">Remove date</string>
+    <string name="tags_field_date_hint">Handy for events, such as a vacation.</string>
+    <string name="tags_error_name_empty">Enter a tag name.</string>
+    <string name="tags_error_name_too_long">The name can have at most %1$d characters.</string>
+    <string name="tags_error_description_too_long">The description can have at most %1$d characters.</string>
+    <string name="tags_error_date_range">The date must be between %1$s and %2$s.</string>
+    <string name="tags_discard_title">Discard changes?</string>
+    <string name="tags_discard_text">Your edits to the tag aren\'t saved and will be lost.</string>
+    <string name="tags_discard_confirm">Discard</string>
+    <string name="tags_keep_editing">Keep editing</string>
 </resources>

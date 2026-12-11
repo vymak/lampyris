@@ -57,7 +57,7 @@ class TextFeaturesLogicTest {
 
     @Test
     fun `calendar labels for Thursday 2026-12-10`() {
-        val calendar = CzechDates.calendar(today).toMap()
+        val calendar = RelativeDates.calendar(today).toMap()
         assertEquals(14, calendar.size)
         assertEquals(listOf("dnes", "ve čtvrtek"), calendar[today])
         assertEquals(listOf("včera", "ve středu"), calendar[LocalDate.of(2026, 12, 9)])
@@ -71,7 +71,7 @@ class TextFeaturesLogicTest {
 
     @Test
     fun `date phrases are resolved deterministically`() {
-        fun resolve(phrase: String?) = CzechDates.resolve(phrase, today)
+        fun resolve(phrase: String?) = RelativeDates.resolve(phrase, today)
         assertEquals(today, resolve("dnes"))
         assertEquals(today, resolve("dneska ráno"))
         assertEquals(LocalDate.of(2026, 12, 9), resolve("včera večer"))

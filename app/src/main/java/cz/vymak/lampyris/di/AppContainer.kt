@@ -25,6 +25,8 @@ import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.SettingsRepository
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 
 /** Manual dependency container, created once in [cz.vymak.lampyris.LampyrisApp]. */
 class AppContainer(context: Context) {
@@ -39,6 +41,9 @@ class AppContainer(context: Context) {
     )
 
     private val demoRepository = DemoFireflyRepository()
+
+    /** Fires after the user switched the UI language: every screen reloads its texts. */
+    private val languageChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** Create/edit/delete of accounts, classification, budgets, subscriptions, piggy banks, rules, recurrences. */
     val management: ManagementRepository = RoutingManagementRepository(
@@ -74,8 +79,17 @@ class AppContainer(context: Context) {
         settings = settingsRepository,
         remote = remoteRepository,
         demo = demoRepository,
-        additionalChanges = listOf(management.changes, attachments.changes, extras.changes),
+        additionalChanges = listOf(management.changes, attachments.changes, extras.changes, languageChanges.asSharedFlow()),
     )
+
+    /**
+     * The UI language has just changed (AppTexts already has the new one): the demo data is seeded again in it and
+     * then every screen reloads, so nothing keeps texts built in the old language. The reload waits for the new demo
+     * data, so no screen shows the old data next to texts in the new language.
+     */
+    fun onLanguageChanged() {
+        demoRepository.resetDemoData().invokeOnCompletion { languageChanges.tryEmit(Unit) }
+    }
 
     /** Checks a URL and token before onboarding saves them. */
     val connectionTester: ConnectionTester = RemoteConnectionTester(enableHttpLogging = BuildConfig.DEBUG)

@@ -5,10 +5,9 @@ import cz.vymak.lampyris.domain.model.Category
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.ui.charts.shareFractions
+import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
-import java.text.Collator
 import java.time.YearMonth
-import java.util.Locale
 
 /*
  * UI models of the category screens and the pure calculations behind them (no Android, no repository).
@@ -133,7 +132,7 @@ internal fun categoryBreakdown(
     primary: Currency,
     direction: CategoryDirection,
 ): CategoryBreakdown {
-    val collator = Collator.getInstance(Locale.forLanguageTag("cs-CZ"))
+    val collator = nameCollator()
     data class Raw(val category: Category, val amount: BigDecimal, val others: List<Money>)
 
     val raw = categories.map { category ->

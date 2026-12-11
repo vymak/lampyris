@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.extras
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.Resource
 import cz.vymak.lampyris.data.repository.CurrencyResolver
@@ -9,11 +10,12 @@ import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.LinkType
 import cz.vymak.lampyris.domain.TransactionLink
 import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 
 /**
  * Rules shared by [RemoteExtrasRepository] and [DemoExtrasRepository]: local checks of a new link before any request,
- * the Czech messages of link errors, mapping of the link DTOs and of insight rows, and list orders.
+ * the messages of link errors (in the UI language), mapping of the link DTOs and of insight rows, and list orders.
  */
 internal object ExtrasRules {
 
@@ -25,14 +27,18 @@ internal object ExtrasRules {
     /** Longest link note the server accepts (`max:32768`). */
     const val MAX_NOTES_LENGTH = 32_768
 
-    /** Name of the "withdrawals without a tag" entry of [cz.vymak.lampyris.domain.ExtrasRepository.expensesByTag]. */
-    const val NO_TAG_NAME = "Bez štítku"
+    /**
+     * Display name of the "withdrawals without a tag" entry of [cz.vymak.lampyris.domain.ExtrasRepository.expensesByTag]
+     * in the UI language. Only a label: the entry is recognised by its null id.
+     */
+    val NO_TAG_NAME: String get() = AppTexts.string(R.string.data_no_tag)
 
-    const val ALREADY_LINKED = "Tyto transakce už jsou propojené. Dvě transakce mohou mít jen jedno propojení."
-    const val SAME_JOURNAL = "Transakci nelze propojit se sebou samou."
-    const val UNKNOWN_JOURNAL = "Transakce k propojení neexistuje nebo byla smazána."
-    const val UNKNOWN_LINK_TYPE = "Tento typ propojení neexistuje. Načtěte prosím typy propojení znovu."
-    const val NOTES_TOO_LONG = "Poznámka k propojení může mít nejvýše 32 768 znaků."
+    // Messages in the UI language (read on every use, so a language change applies at once).
+    val ALREADY_LINKED: String get() = AppTexts.string(R.string.data_link_already_linked)
+    val SAME_JOURNAL: String get() = AppTexts.string(R.string.data_link_same_journal)
+    val UNKNOWN_JOURNAL: String get() = AppTexts.string(R.string.data_link_unknown_journal)
+    val UNKNOWN_LINK_TYPE: String get() = AppTexts.string(R.string.data_link_unknown_type)
+    val NOTES_TOO_LONG: String get() = AppTexts.string(R.string.data_link_notes_too_long)
 
     /** A database id: digits only, greater than zero; null otherwise. */
     fun idOf(raw: String?): Long? = raw?.trim()?.takeIf { text -> text.isNotEmpty() && text.all { it in '0'..'9' } }
@@ -41,8 +47,8 @@ internal object ExtrasRules {
     /**
      * The body of a new link after the local checks (every id a positive number, the two journals different, notes
      * not too long); whether the type and the journals exist is up to the server. Notes are trimmed; blank notes are
-     * left out. Throws [FireflyException.Validation] with Czech messages
-     * keyed by the API field names.
+     * left out. Throws [FireflyException.Validation] with messages in
+     * the UI language keyed by the API field names.
      */
     fun storeRequest(
         linkTypeId: String,

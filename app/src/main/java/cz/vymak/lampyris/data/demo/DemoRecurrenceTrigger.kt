@@ -1,8 +1,10 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.i18n.AppTexts
 import java.time.LocalDate
 import java.time.OffsetDateTime
 
@@ -26,7 +28,7 @@ internal val DEMO_TRIGGER_MAX_DATE: LocalDate = LocalDate.of(2038, 1, 16)
 /** Throws the server's 422 for a date outside the accepted range. */
 internal fun DemoLedger.checkTriggerDate(date: LocalDate) {
     if (date.isBefore(DEMO_TRIGGER_MIN_DATE) || date.isAfter(DEMO_TRIGGER_MAX_DATE)) {
-        throw validation("date", "Datum musí být mezi 3. 1. 1970 a 16. 1. 2038.")
+        throw validation("date", AppTexts.string(R.string.demo_trigger_date_range))
     }
 }
 
@@ -67,7 +69,7 @@ internal fun DemoLedger.triggerRecurrence(
 ): List<TransactionGroup> {
     if (!canTriggerRecurrence(id, date, occurrenceOfGroup)) return emptyList()
     val recurrence = requireRecurrence(id)
-    val notes = "Vytvořeno z opakované transakce „${recurrence.title}“ (#${recurrence.id})"
+    val notes = AppTexts.string(R.string.demo_recurrence_created_notes, recurrence.title, recurrence.id)
     val draft = TransactionDraft(
         type = recurrence.type,
         groupTitle = recurrence.title.takeIf { recurrence.transactions.size > 1 },

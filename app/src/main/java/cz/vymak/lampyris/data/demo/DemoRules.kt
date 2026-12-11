@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Rule
@@ -11,6 +12,7 @@ import cz.vymak.lampyris.domain.model.RuleTrigger
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
@@ -80,7 +82,7 @@ internal object DemoRuleCatalog {
         setOf("withdrawal", "deposit", "transfer", "opening balance", "reconciliation", "liability credit")
 }
 
-private const val MSG_INVALID_TRIGGER_VALUE = "Tato hodnota není pro zvolenou podmínku platná."
+private val MSG_INVALID_TRIGGER_VALUE: String get() = AppTexts.string(R.string.demo_rule_trigger_value_invalid)
 
 private fun parseAmount(value: String): BigDecimal? =
     value.trim().replace(',', '.').toBigDecimalOrNull()?.abs()
@@ -97,7 +99,7 @@ private fun parseRuleDate(value: String, today: LocalDate): LocalDate? = when (v
 // Rule groups
 
 internal fun DemoLedger.requireRuleGroup(id: String): DemoRuleGroup =
-    ruleGroups.firstOrNull { it.id == id } ?: throw FireflyException.NotFound("Skupina pravidel $id neexistuje.")
+    ruleGroups.firstOrNull { it.id == id } ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_rule_group_not_found, id))
 
 internal fun DemoRuleGroup.toDomain() = RuleGroup(id = id, title = title, description = description, order = order, active = active)
 
@@ -107,14 +109,14 @@ private fun DemoLedger.checkRuleGroup(draft: RuleGroupDraft, existingId: String?
     val errors = DemoLedger.Errors()
     val title = draft.title.replace(Regex("[\\r\\n\\t]"), " ").trim()
     if (title.isEmpty()) {
-        errors.add("title", "Vyplňte název skupiny.")
+        errors.add("title", AppTexts.string(R.string.demo_group_title_missing))
     } else if (title.length > 100) {
-        errors.add("title", "Název může mít nejvýše 100 znaků.")
+        errors.add("title", AppTexts.string(R.string.demo_name_too_long, 100))
     } else if (ruleGroups.any { it.id != existingId && it.title.equals(title, ignoreCase = true) }) {
         errors.add("title", MSG_NAME_TAKEN)
     }
     val description = draft.description.clean()
-    if (description != null && description.length > 32768) errors.add("description", "Popis může mít nejvýše 32768 znaků.")
+    if (description != null && description.length > 32768) errors.add("description", AppTexts.string(R.string.demo_description_too_long, 32768))
     errors.throwIfAny()
     return title to description
 }
@@ -157,7 +159,7 @@ internal fun DemoLedger.deleteRuleGroup(id: String) {
 // Rules
 
 internal fun DemoLedger.requireRule(id: String): DemoRule =
-    rules.firstOrNull { it.id == id } ?: throw FireflyException.NotFound("Pravidlo $id neexistuje.")
+    rules.firstOrNull { it.id == id } ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_rule_not_found, id))
 
 internal fun DemoLedger.toDomain(rule: DemoRule): Rule = Rule(
     id = rule.id,
@@ -189,24 +191,24 @@ private fun DemoLedger.checkRule(draft: RuleDraft, existingId: String?, today: L
     val errors = DemoLedger.Errors()
     val title = draft.title.trim()
     when {
-        title.isEmpty() -> errors.add("title", "Vyplňte název pravidla.")
-        title.length > 100 -> errors.add("title", "Název může mít nejvýše 100 znaků.")
+        title.isEmpty() -> errors.add("title", AppTexts.string(R.string.demo_rule_title_missing))
+        title.length > 100 -> errors.add("title", AppTexts.string(R.string.demo_name_too_long, 100))
         rules.any { it.id != existingId && it.title.equals(title, ignoreCase = true) } ->
-            errors.add("title", "Pravidlo s tímto názvem už existuje.")
+            errors.add("title", AppTexts.string(R.string.demo_rule_title_taken))
     }
-    if (ruleGroups.none { it.id == draft.groupId }) errors.add("rule_group_id", "Vybraná skupina pravidel neexistuje.")
+    if (ruleGroups.none { it.id == draft.groupId }) errors.add("rule_group_id", AppTexts.string(R.string.demo_rule_group_unknown))
     val description = draft.description.clean()
-    if (description != null && description.length > 32768) errors.add("description", "Popis může mít nejvýše 32768 znaků.")
+    if (description != null && description.length > 32768) errors.add("description", AppTexts.string(R.string.demo_description_too_long, 32768))
 
     if (draft.triggers.isEmpty()) {
-        errors.add("title", "Pravidlo musí mít alespoň jednu podmínku.")
+        errors.add("title", AppTexts.string(R.string.demo_rule_no_triggers))
     } else if (draft.triggers.none { it.active }) {
-        errors.add("triggers.0.active", "Alespoň jedna podmínka musí být aktivní.")
+        errors.add("triggers.0.active", AppTexts.string(R.string.demo_rule_no_active_trigger))
     }
     if (draft.actions.isEmpty()) {
-        errors.add("title", "Pravidlo musí mít alespoň jednu akci.")
+        errors.add("title", AppTexts.string(R.string.demo_rule_no_actions))
     } else if (draft.actions.none { it.active }) {
-        errors.add("actions.0.active", "Alespoň jedna akce musí být aktivní.")
+        errors.add("actions.0.active", AppTexts.string(R.string.demo_rule_no_active_action))
     }
 
     val triggers = draft.triggers.mapIndexed { i, trigger ->
@@ -215,12 +217,12 @@ private fun DemoLedger.checkRule(draft: RuleDraft, existingId: String?, today: L
         when {
             type.startsWith("-") || type == "user_action" ||
                 (type !in DemoRuleCatalog.valueTriggers && type !in DemoRuleCatalog.noValueTriggers) ->
-                errors.add("triggers.$i.type", "Neznámý typ podmínky.")
+                errors.add("triggers.$i.type", AppTexts.string(R.string.demo_rule_trigger_unknown))
             type in DemoRuleCatalog.noValueTriggers ->
                 // The server requires exactly "true" (has_foreign_amount is not checked).
                 if (value != "true" && type != "has_foreign_amount") errors.add("triggers.$i.value", MSG_INVALID_TRIGGER_VALUE)
-            value.isEmpty() -> errors.add("triggers.$i.value", "Vyplňte hodnotu podmínky.")
-            value.length > 255 -> errors.add("triggers.$i.value", "Hodnota může mít nejvýše 255 znaků.")
+            value.isEmpty() -> errors.add("triggers.$i.value", AppTexts.string(R.string.demo_rule_trigger_value_missing))
+            value.length > 255 -> errors.add("triggers.$i.value", AppTexts.string(R.string.demo_rule_value_too_long))
             !isValidTriggerValue(type, value, today) -> errors.add("triggers.$i.value", MSG_INVALID_TRIGGER_VALUE)
         }
         trigger.copy(type = type, value = if (type in DemoRuleCatalog.noValueTriggers) "true" else value)
@@ -229,9 +231,9 @@ private fun DemoLedger.checkRule(draft: RuleDraft, existingId: String?, today: L
         val type = action.type.trim().lowercase()
         val value = action.value.trim()
         when {
-            type !in DemoRuleCatalog.actions -> errors.add("actions.$i.type", "Neznámý typ akce.")
-            type in DemoRuleCatalog.valueActions && value.isEmpty() -> errors.add("actions.$i.value", "Vyplňte hodnotu akce.")
-            value.length > 255 -> errors.add("actions.$i.value", "Hodnota může mít nejvýše 255 znaků.")
+            type !in DemoRuleCatalog.actions -> errors.add("actions.$i.type", AppTexts.string(R.string.demo_rule_action_unknown))
+            type in DemoRuleCatalog.valueActions && value.isEmpty() -> errors.add("actions.$i.value", AppTexts.string(R.string.demo_rule_action_value_missing))
+            value.length > 255 -> errors.add("actions.$i.value", AppTexts.string(R.string.demo_rule_value_too_long))
             else -> actionValueError(type, value)?.let { errors.add("actions.$i.value", it) }
         }
         action.copy(type = type, value = if (type in DemoRuleCatalog.noValueActions) "" else value)
@@ -250,18 +252,29 @@ private fun isValidTriggerValue(type: String, value: String, today: LocalDate): 
 
 /** The server checks that the named budget, subscription, account or piggy bank exists. */
 private fun DemoLedger.actionValueError(type: String, value: String): String? = when (type) {
-    "set_budget" -> if (budgets.none { it.name.equals(value, ignoreCase = true) }) "Rozpočet „$value“ neexistuje." else null
-    "link_to_bill" ->
-        if (subscriptions.none { it.name.equals(value, ignoreCase = true) }) "Předplatné „$value“ neexistuje." else null
+    "set_budget" -> if (budgets.none { it.name.equals(value, ignoreCase = true) }) {
+        AppTexts.string(R.string.demo_rule_budget_not_found, value)
+    } else {
+        null
+    }
+    "link_to_bill" -> if (subscriptions.none { it.name.equals(value, ignoreCase = true) }) {
+        AppTexts.string(R.string.demo_rule_subscription_not_found, value)
+    } else {
+        null
+    }
     "convert_transfer" -> if (accounts.none {
             (it.type == AccountType.ASSET || it.type == AccountType.LIABILITY) && it.name.equals(value, ignoreCase = true)
         }
     ) {
-        "Účet „$value“ neexistuje."
+        AppTexts.string(R.string.demo_account_name_not_found, value)
     } else {
         null
     }
-    "update_piggy" -> if (piggyBanks.none { it.name.equals(value, ignoreCase = true) }) "Pokladnička „$value“ neexistuje." else null
+    "update_piggy" -> if (piggyBanks.none { it.name.equals(value, ignoreCase = true) }) {
+        AppTexts.string(R.string.demo_rule_piggy_bank_not_found, value)
+    } else {
+        null
+    }
     else -> null
 }
 

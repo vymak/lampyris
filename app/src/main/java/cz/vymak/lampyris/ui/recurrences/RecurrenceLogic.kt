@@ -8,6 +8,7 @@ import cz.vymak.lampyris.domain.model.RecurrenceRepetition
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.Collator
@@ -16,7 +17,6 @@ import java.time.LocalDate
 import java.time.MonthDay
 import java.time.YearMonth
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 
 /*
  * Pure logic of the recurring transaction screens (no Android, unit-testable).
@@ -312,7 +312,7 @@ internal fun buildRecurrencesData(
     today: LocalDate,
     primaryCurrency: Currency?,
 ): RecurrencesData {
-    val collator = Collator.getInstance(Locale.forLanguageTag("cs")).apply { strength = Collator.SECONDARY }
+    val collator = nameCollator(Collator.SECONDARY)
     val byTitle = Comparator<RecurrenceItem> { a, b -> collator.compare(a.recurrence.title, b.recurrence.title) }
     val items = recurrences.map { buildRecurrenceItem(it, today, primaryCurrency) }
     val active = items

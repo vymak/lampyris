@@ -127,9 +127,8 @@ import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.rememberShimmerProgress
 import cz.vymak.lampyris.ui.components.transactionTypeIcon
 import cz.vymak.lampyris.ui.components.transactionTypeLabel
-import cz.vymak.lampyris.ui.format.formatDateLong
+import cz.vymak.lampyris.ui.format.formatDateLongWithWeekday
 import cz.vymak.lampyris.ui.format.formatTime
-import cz.vymak.lampyris.ui.format.weekdayName
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountListItem
@@ -563,8 +562,7 @@ private fun TransactionDetailBody(
 private fun DetailHeader(group: TransactionGroup) {
     val totals = remember(group) { totalsByCurrency(group) }
     val localDate = group.date.toLocalDate()
-    val dateLong = weekdayName(localDate.dayOfWeek).replaceFirstChar { it.uppercaseChar() } + " " +
-        formatDateLong(localDate)
+    val dateLong = formatDateLongWithWeekday(localDate)
     val time = formatTime(group.date)
     val dateText = if (time != null) stringResource(R.string.tx_detail_date_time, dateLong, time) else dateLong
 

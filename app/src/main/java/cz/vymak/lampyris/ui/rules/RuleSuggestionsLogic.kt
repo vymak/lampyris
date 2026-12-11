@@ -3,6 +3,7 @@ package cz.vymak.lampyris.ui.rules
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.data.ai.PrivacyMask
 import cz.vymak.lampyris.domain.ai.RuleCandidate
 import cz.vymak.lampyris.domain.model.Rule
 import cz.vymak.lampyris.domain.model.RuleAction
@@ -204,7 +205,6 @@ object RuleSuggestionLogic {
     private const val EXPENSE_ACCOUNT_TYPE = "Expense account"
     private const val REVENUE_ACCOUNT_TYPE = "Revenue account"
 
-    private val MASK_TOKENS = listOf("[IBAN]", "[účet]", "[e-mail]", "[číslo]")
     private val IBAN = Regex("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]){10,30}\\b")
     private val CZ_ACCOUNT = Regex("(?<!\\d)(?:\\d{1,6}-)?\\d{2,10}/\\d{4}(?!\\d)")
     private val EMAIL = Regex("[\\w.+-]+@[\\w-]+\\.[\\w.]+")
@@ -241,18 +241,27 @@ object RuleSuggestionLogic {
 
     /**
      * Hides account numbers, IBANs, e-mails and long digit runs (cards, variable symbols, phone numbers, dates) before
-     * text leaves the phone; collapses whitespace. Short numbers ("ALBERT 0123") stay.
+     * text leaves the phone; collapses whitespace. Short numbers ("ALBERT 0123") stay. The placeholders are those of
+     * [PrivacyMask] in the UI language ("[účet]", "[číslo]" or "[account]", "[number]").
      */
-    fun mask(text: String): String = text
-        .replace(IBAN, "[IBAN]")
-        .replace(CZ_ACCOUNT, "[účet]")
-        .replace(EMAIL, "[e-mail]")
-        .replace(DIGIT_RUN) { match -> if (match.value.count(Char::isDigit) >= 6) "[číslo]" else match.value }
-        .replace(WHITESPACE, " ")
-        .trim()
+    fun mask(text: String): String {
+        val account = PrivacyMask.ACCOUNT_TOKEN
+        val email = PrivacyMask.EMAIL_TOKEN
+        val number = PrivacyMask.NUMBER_TOKEN
+        return text
+            .replace(IBAN) { PrivacyMask.IBAN_TOKEN }
+            .replace(CZ_ACCOUNT) { account }
+            .replace(EMAIL) { email }
+            .replace(DIGIT_RUN) { match -> if (match.value.count(Char::isDigit) >= 6) number else match.value }
+            .replace(WHITESPACE, " ")
+            .trim()
+    }
 
-    /** True when [value] contains one of the placeholders of [mask] (it would never match a real description). */
-    fun containsMaskToken(value: String): Boolean = MASK_TOKENS.any { value.contains(it, ignoreCase = true) }
+    /**
+     * True when [value] contains one of the placeholders of [mask] in any UI language (it would never match a real
+     * description).
+     */
+    fun containsMaskToken(value: String): Boolean = PrivacyMask.ALL_TOKENS.any { value.contains(it, ignoreCase = true) }
 
     /**
      * At most [limit] groups, newest first: withdrawals and deposits each already newest first; deposits keep at

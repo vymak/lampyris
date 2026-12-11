@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Messages of the AI features produced outside the UI (prefix aimsg_). -->
+<resources>
+    <!-- Model answers (receipts, sentences, rule suggestions) -->
+    <string name="aimsg_answer_truncated">The model\'s answer was cut short. Please try again, or choose another model in the settings.</string>
+    <string name="aimsg_answer_format">The model\'s answer is not in the expected format. Please try again.</string>
+    <string name="aimsg_answer_empty">The model returned no answer. Please try again.</string>
+
+    <!-- Receipt scan -->
+    <string name="aimsg_receipt_photo_empty">The photo is empty.</string>
+    <string name="aimsg_receipt_photo_too_large">The photo is too large to process.</string>
+    <string name="aimsg_receipt_not_receipt">No receipt could be found in the photo.</string>
+    <string name="aimsg_receipt_nothing">Nothing could be read from the receipt.</string>
+    <string name="aimsg_receipt_warning_total">The total amount could not be read. Please fill it in.</string>
+    <string name="aimsg_receipt_warning_date_unreadable">The date on the receipt could not be read.</string>
+    <string name="aimsg_receipt_warning_currency_unreadable">The currency on the receipt could not be recognized.</string>
+    <string name="aimsg_receipt_warning_low_confidence">The receipt is hard to read. Please check all the details.</string>
+    <string name="aimsg_receipt_warning_date_range">The date on the receipt (%1$s) is outside the expected range, so it was not used.</string>
+    <string name="aimsg_receipt_warning_sum">The sum of the items (%1$s) does not match the total amount (%2$s).</string>
+    <string name="aimsg_receipt_warning_currency_differs">The receipt is in %1$s, not in %2$s.</string>
+
+    <!-- Transaction from a sentence -->
+    <string name="aimsg_sentence_empty">Please type or dictate what you want to enter.</string>
+    <string name="aimsg_sentence_nothing">No transaction could be recognized in the text. Try writing it differently.</string>
+    <string name="aimsg_sentence_too_long">The text is too long. Please shorten it to at most %1$d characters.</string>
+    <string name="aimsg_sentence_warning_type">The transaction type could not be determined.</string>
+    <string name="aimsg_sentence_warning_amount">The amount could not be determined. Please fill it in.</string>
+    <string name="aimsg_sentence_warning_amount_check">Please check the amount. The sentence mentions a different number.</string>
+    <string name="aimsg_sentence_warning_date">The date could not be determined.</string>
+    <string name="aimsg_sentence_warning_account">The account could not be determined.</string>
+    <string name="aimsg_sentence_warning_transfer_target">The destination account of the transfer could not be determined.</string>
+    <string name="aimsg_sentence_warning_transfer_same">The source and destination accounts of a transfer cannot be the same.</string>
+    <string name="aimsg_sentence_warning_low_confidence">The text could not be recognized reliably. Please check all the details.</string>
+    <string name="aimsg_sentence_warning_date_range">The date %1$s is outside the expected range, so it was not used.</string>
+    <string name="aimsg_sentence_warning_default_account">The account was not clearly named in the text, so the default account “%1$s” was used.</string>
+    <string name="aimsg_sentence_warning_unknown_account">The account “%1$s” is not one of your accounts, so it was not used.</string>
+    <string name="aimsg_sentence_warning_unknown_category">The category “%1$s” is not one of your categories, so it was not used.</string>
+    <string name="aimsg_sentence_warning_unknown_budget">The budget “%1$s” is not one of your budgets, so it was not used.</string>
+    <string name="aimsg_sentence_warning_future_date">The date %1$s is in the future and the sentence does not explicitly mention the future, so today\'s date was used. Please check it.</string>
+</resources>

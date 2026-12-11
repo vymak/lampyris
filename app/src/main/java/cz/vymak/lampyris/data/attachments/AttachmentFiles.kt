@@ -1,9 +1,11 @@
 package cz.vymak.lampyris.data.attachments
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.api.dto.Resource
 import cz.vymak.lampyris.data.repository.parseOffsetDateTime
 import cz.vymak.lampyris.domain.Attachment
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
@@ -34,14 +36,13 @@ internal object AttachmentRules {
     /** Key of [FireflyException.Validation.fieldErrors] for every problem with the file itself. */
     const val FIELD_FILE = "file"
 
-    const val FILE_TOO_LARGE = "Soubor je větší než 20 MB. Vyberte prosím menší soubor."
-    const val FILE_EMPTY = "Soubor je prázdný."
-    const val FILE_UNREADABLE = "Soubor se nepodařilo přečíst."
-    const val MISSING_JOURNAL = "Chybí transakce, ke které se má soubor připojit."
-    const val UPLOAD_REJECTED =
-        "Server soubor nepřijal. Firefly III přijímá obrázky (JPEG, PNG, WebP, GIF), PDF, textové soubory a " +
-            "kancelářské dokumenty."
-    const val SERVER_TOO_LARGE = "Soubor je pro server příliš velký."
+    // Messages in the UI language (read on every use, so a language change applies at once).
+    val FILE_TOO_LARGE: String get() = AppTexts.string(R.string.data_attachment_too_large)
+    val FILE_EMPTY: String get() = AppTexts.string(R.string.data_attachment_empty)
+    val FILE_UNREADABLE: String get() = AppTexts.string(R.string.data_attachment_unreadable)
+    val MISSING_JOURNAL: String get() = AppTexts.string(R.string.data_attachment_missing_journal)
+    val UPLOAD_REJECTED: String get() = AppTexts.string(R.string.data_attachment_rejected)
+    val SERVER_TOO_LARGE: String get() = AppTexts.string(R.string.data_attachment_server_too_large)
 
     private const val FALLBACK_NAME = "priloha"
 

@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
@@ -30,6 +31,7 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 import java.text.Collator
 import java.time.LocalDate
@@ -64,13 +66,19 @@ internal class DemoLedger {
     val recurrences = mutableListOf<DemoRecurrence>()
     /** Transaction group id -> id of the recurrence that created it. */
     val recurrenceOfGroup = HashMap<String, String>()
+    /**
+     * Occurrence date of every group created by triggering a recurrence (the server keeps it in journal meta), see
+     * DemoRecurrenceTrigger.kt.
+     */
+    val triggeredOccurrences = HashMap<String, LocalDate>()
 
     /** First day of the generated history. */
     var historyStart: LocalDate = LocalDate.of(2000, 1, 1)
 
     private val sequences = HashMap<String, Int>()
 
-    val collator: Collator = Collator.getInstance(CZECH)
+    /** Sorts names by the rules of the UI language at the time the ledger was created (seeding). */
+    val collator: Collator = Collator.getInstance(demoLocale())
 
     val accountOrder: Comparator<DemoAccount> = compareBy<DemoAccount> { typeRank(it.type) }
         .thenBy { it.order ?: Int.MAX_VALUE }
@@ -92,6 +100,17 @@ internal class DemoLedger {
         val next = (sequences[kind] ?: 0) + 1
         sequences[kind] = next
         return next.toString()
+    }
+
+    /**
+     * Makes the ids of objects created from now on continue after those of [previous] (a ledger this one replaces),
+     * so an id is never given to two different objects: demo attachments and transaction links that are kept outside
+     * the ledger and point to objects of [previous] cannot attach to new ones. Seeded ids stay as they were.
+     */
+    fun continueIdsAfter(previous: DemoLedger) {
+        for ((kind, last) in previous.sequences) {
+            sequences[kind] = maxOf(sequences[kind] ?: 0, last)
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -258,7 +277,7 @@ internal class DemoLedger {
     fun findObjectGroup(id: String?): DemoObjectGroup? = id?.let { wanted -> objectGroups.firstOrNull { it.id == wanted } }
 
     fun requireAccount(id: String): DemoAccount =
-        findAccount(id) ?: throw FireflyException.NotFound("Účet $id neexistuje.")
+        findAccount(id) ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_account_not_found, id))
 
     // ---------------------------------------------------------------------------------------------------------------
     // Accounts
@@ -346,7 +365,7 @@ internal class DemoLedger {
     // Transaction lists
 
     fun transaction(id: String): TransactionGroup =
-        index.groupById[id] ?: throw FireflyException.NotFound("Transakce $id neexistuje.")
+        index.groupById[id] ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_transaction_not_found, id))
 
     fun transactions(page: Int, type: TransactionListType, start: LocalDate?, end: LocalDate?): Page<TransactionGroup> =
         paginate(
@@ -368,7 +387,7 @@ internal class DemoLedger {
     }
 
     fun budgetTransactions(budgetId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup> {
-        if (findBudget(budgetId) == null) throw FireflyException.NotFound("Rozpočet $budgetId neexistuje.")
+        if (findBudget(budgetId) == null) throw FireflyException.NotFound(AppTexts.string(R.string.demo_budget_not_found, budgetId))
         return paginate(
             index.newestFirst.filter { group ->
                 inRange(group.date.toLocalDate(), start, end) && group.splits.any { it.budgetId == budgetId }
@@ -378,7 +397,7 @@ internal class DemoLedger {
     }
 
     fun categoryTransactions(categoryId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup> {
-        if (findCategory(categoryId) == null) throw FireflyException.NotFound("Kategorie $categoryId neexistuje.")
+        if (findCategory(categoryId) == null) throw FireflyException.NotFound(AppTexts.string(R.string.demo_category_not_found, categoryId))
         return paginate(
             index.newestFirst.filter { group ->
                 inRange(group.date.toLocalDate(), start, end) && group.splits.any { it.categoryId == categoryId }
@@ -461,7 +480,7 @@ internal class DemoLedger {
 
     fun updateGroup(id: String, draft: TransactionDraft): TransactionGroup {
         val index = groups.indexOfFirst { it.id == id }
-        if (index < 0) throw FireflyException.NotFound("Transakce $id neexistuje.")
+        if (index < 0) throw FireflyException.NotFound(AppTexts.string(R.string.demo_transaction_not_found, id))
         val plans = plan(draft)
         val group = materialize(id, draft, plans, existing = groups[index])
         groups[index] = group
@@ -470,7 +489,7 @@ internal class DemoLedger {
     }
 
     fun deleteGroup(id: String) {
-        if (!groups.removeAll { it.id == id }) throw FireflyException.NotFound("Transakce $id neexistuje.")
+        if (!groups.removeAll { it.id == id }) throw FireflyException.NotFound(AppTexts.string(R.string.demo_transaction_not_found, id))
         recurrenceOfGroup.remove(id)
         invalidate()
     }
@@ -556,11 +575,11 @@ internal class DemoLedger {
         val errors = Errors()
         val type = draft.type
         if (type != TransactionType.WITHDRAWAL && type != TransactionType.DEPOSIT && type != TransactionType.TRANSFER) {
-            errors.add("transactions.0.type", "Tento typ transakce nelze v ukázkovém režimu vytvořit.")
+            errors.add("transactions.0.type", AppTexts.string(R.string.demo_transaction_type_unsupported))
         }
-        if (draft.splits.isEmpty()) errors.add("transactions", "Transakce musí mít alespoň jednu položku.")
+        if (draft.splits.isEmpty()) errors.add("transactions", AppTexts.string(R.string.demo_transaction_no_splits))
         if (draft.splits.size > 1 && draft.groupTitle.isNullOrBlank()) {
-            errors.add("group_title", "Rozdělená transakce musí mít název.")
+            errors.add("group_title", AppTexts.string(R.string.demo_transaction_split_title_missing))
         }
         errors.throwIfAny()
 
@@ -576,12 +595,12 @@ internal class DemoLedger {
                 val sameSourceNeeded = type == TransactionType.WITHDRAWAL || type == TransactionType.TRANSFER
                 val sameDestinationNeeded = type == TransactionType.DEPOSIT || type == TransactionType.TRANSFER
                 if (sameSourceNeeded && firstSource != null && source != null && source != firstSource) {
-                    errors.add("transactions.$index.source_id", "Všechny položky musí mít stejný zdrojový účet.")
+                    errors.add("transactions.$index.source_id", AppTexts.string(R.string.demo_transaction_splits_same_source))
                 }
                 if (sameDestinationNeeded && firstDestination != null && destination != null &&
                     destination != firstDestination
                 ) {
-                    errors.add("transactions.$index.destination_id", "Všechny položky musí mít stejný cílový účet.")
+                    errors.add("transactions.$index.destination_id", AppTexts.string(R.string.demo_transaction_splits_same_destination))
                 }
             }
         }
@@ -600,13 +619,13 @@ internal class DemoLedger {
 
         val description = split.description.trim()
         if (description.isEmpty()) {
-            errors.add("$prefix.description", "Vyplňte popis.")
+            errors.add("$prefix.description", AppTexts.string(R.string.demo_description_missing))
         } else if (description.length > 1000) {
-            errors.add("$prefix.description", "Popis může mít nejvýše 1000 znaků.")
+            errors.add("$prefix.description", AppTexts.string(R.string.demo_description_too_long, 1000))
         }
 
         val amount = split.amount.money()
-        if (amount.signum() <= 0) errors.add("$prefix.amount", "Částka musí být větší než nula.")
+        if (amount.signum() <= 0) errors.add("$prefix.amount", AppTexts.string(R.string.demo_amount_not_positive))
 
         val source = resolve(index, isSource = true, type = type, id = split.sourceId, name = split.sourceName)
         val destination =
@@ -616,7 +635,7 @@ internal class DemoLedger {
         val sourceAccount = (source as? Resolved.Found)?.account
         val destinationAccount = (destination as? Resolved.Found)?.account
         if (sourceAccount != null && sourceAccount.id == destinationAccount?.id) {
-            errors.add("$prefix.destination_id", "Zdrojový a cílový účet musí být různé.")
+            errors.add("$prefix.destination_id", AppTexts.string(R.string.demo_accounts_must_differ))
         }
 
         // The transaction currency is the currency of "our" account; the other side may use a foreign amount.
@@ -631,11 +650,11 @@ internal class DemoLedger {
             val requestedCurrency = DemoCurrencies.byCode(split.foreignCurrencyCode)
                 ?: destinationAccount?.currency?.takeIf { type == TransactionType.TRANSFER }
             if (requestedAmount.signum() <= 0) {
-                errors.add("$prefix.foreign_amount", "Částka v cizí měně musí být větší než nula.")
+                errors.add("$prefix.foreign_amount", AppTexts.string(R.string.demo_foreign_amount_not_positive))
             } else if (requestedCurrency == null) {
-                errors.add("$prefix.foreign_currency_code", "Vyberte cizí měnu.")
+                errors.add("$prefix.foreign_currency_code", AppTexts.string(R.string.demo_foreign_currency_missing))
             } else if (requestedCurrency.code == currency.code) {
-                errors.add("$prefix.foreign_currency_code", "Cizí měna se musí lišit od měny účtu.")
+                errors.add("$prefix.foreign_currency_code", AppTexts.string(R.string.demo_foreign_currency_same))
             } else {
                 foreignAmount = requestedAmount
                 foreignCurrency = requestedCurrency
@@ -648,14 +667,14 @@ internal class DemoLedger {
             if (requestedForeign == null) {
                 errors.add(
                     "$prefix.foreign_amount",
-                    "Převod mezi účty v různých měnách potřebuje i částku v měně cílového účtu.",
+                    AppTexts.string(R.string.demo_transfer_foreign_amount_missing),
                 )
             } else if (chosenForeignCurrency != null &&
                 chosenForeignCurrency.code != destinationAccount.currency.code
             ) {
                 errors.add(
                     "$prefix.foreign_currency_code",
-                    "Cizí měna musí být měnou cílového účtu (${destinationAccount.currency.code}).",
+                    AppTexts.string(R.string.demo_transfer_foreign_currency_wrong, destinationAccount.currency.code),
                 )
             }
         }
@@ -663,11 +682,11 @@ internal class DemoLedger {
         if (type == TransactionType.WITHDRAWAL) {
             val budgetId = split.budgetId?.trim()?.takeIf { it.isNotEmpty() }
             if (budgetId != null && findBudget(budgetId) == null) {
-                errors.add("$prefix.budget_id", "Vybraný rozpočet neexistuje.")
+                errors.add("$prefix.budget_id", AppTexts.string(R.string.demo_budget_unknown))
             }
             val subscriptionId = split.subscriptionId?.trim()?.takeIf { it.isNotEmpty() }
             if (subscriptionId != null && findSubscription(subscriptionId) == null) {
-                errors.add("$prefix.bill_id", "Vybrané předplatné neexistuje.")
+                errors.add("$prefix.bill_id", AppTexts.string(R.string.demo_subscription_unknown))
             }
         }
 
@@ -687,12 +706,13 @@ internal class DemoLedger {
         val cleanId = id?.trim()?.takeIf { it.isNotEmpty() }
         val cleanName = name?.trim()?.takeIf { it.isNotEmpty() }
         if (cleanId != null) {
-            val account = findAccount(cleanId) ?: return Resolved.Invalid("${field}_id", "Účet s ID $cleanId neexistuje.")
+            val account = findAccount(cleanId)
+                ?: return Resolved.Invalid("${field}_id", AppTexts.string(R.string.demo_account_id_not_found, cleanId))
             if (account.type in rule.allowed) return Resolved.Found(account)
             val message = if (isSource) {
-                "Účet „${account.name}“ nemůže být zdrojem této transakce."
+                AppTexts.string(R.string.demo_account_not_source, account.name)
             } else {
-                "Účet „${account.name}“ nemůže být cílem této transakce."
+                AppTexts.string(R.string.demo_account_not_destination, account.name)
             }
             return Resolved.Invalid("${field}_id", message)
         }
@@ -701,11 +721,13 @@ internal class DemoLedger {
                 val match = accounts.firstOrNull { it.type == allowedType && it.name.equals(cleanName, ignoreCase = true) }
                 if (match != null) return Resolved.Found(match)
             }
-            val createType = rule.autoCreate ?: return Resolved.Invalid("${field}_name", "Účet „$cleanName“ neexistuje.")
+            val createType = rule.autoCreate
+                ?: return Resolved.Invalid("${field}_name", AppTexts.string(R.string.demo_account_name_not_found, cleanName))
             return Resolved.Create(cleanName, createType)
         }
         if (rule.required) {
-            return Resolved.Invalid("${field}_id", if (isSource) "Vyberte zdrojový účet." else "Vyberte cílový účet.")
+            val message = AppTexts.string(if (isSource) R.string.demo_source_missing else R.string.demo_destination_missing)
+            return Resolved.Invalid("${field}_id", message)
         }
         return Resolved.Create(DEMO_CASH_ACCOUNT_NAME, AccountType.CASH)
     }
@@ -1177,13 +1199,13 @@ internal class DemoLedger {
 
     fun changePiggyBankAmount(piggyBankId: String, accountId: String, delta: BigDecimal, today: LocalDate): PiggyBank {
         val position = piggyBanks.indexOfFirst { it.id == piggyBankId }
-        if (position < 0) throw FireflyException.NotFound("Pokladnička $piggyBankId neexistuje.")
+        if (position < 0) throw FireflyException.NotFound(AppTexts.string(R.string.demo_piggy_bank_not_found, piggyBankId))
         val piggyBank = piggyBanks[position]
         val account = requireAccount(accountId)
         val currency = piggyBank.currency
         val saved = piggyBank.savedByAccount[account.id] ?: throw validation(
             "accounts",
-            "Pokladnička „${piggyBank.name}“ není propojená s účtem „${account.name}“.",
+            AppTexts.string(R.string.demo_piggy_not_linked, piggyBank.name, account.name),
         )
         val change = delta.money()
         val newSaved = saved + change
@@ -1191,7 +1213,7 @@ internal class DemoLedger {
         if (newSaved.signum() < 0) {
             throw validation(
                 "amount",
-                "Z pokladničky nelze vybrat víc, než v ní je na tomto účtu (${formatDemoMoney(saved, currency)}).",
+                AppTexts.string(R.string.demo_piggy_remove_too_much, formatDemoMoney(saved, currency)),
             )
         }
         val target = piggyBank.targetAmount
@@ -1199,7 +1221,7 @@ internal class DemoLedger {
             val left = (target - (newTotal - change)).max(BigDecimal.ZERO)
             throw validation(
                 "amount",
-                "Částka by překročila cíl pokladničky. Do cíle zbývá ${formatDemoMoney(left, currency)}.",
+                AppTexts.string(R.string.demo_piggy_over_target, formatDemoMoney(left, currency)),
             )
         }
         if (change.signum() > 0) {
@@ -1207,8 +1229,11 @@ internal class DemoLedger {
             if (change > free) {
                 throw validation(
                     "amount",
-                    "Na účtu „${account.name}“ není dost volných peněz " +
-                        "(volných ${formatDemoMoney(free.max(BigDecimal.ZERO), account.currency)}).",
+                    AppTexts.string(
+                        R.string.demo_piggy_not_enough_free,
+                        account.name,
+                        formatDemoMoney(free.max(BigDecimal.ZERO), account.currency),
+                    ),
                 )
             }
         }

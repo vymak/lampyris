@@ -102,6 +102,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.ui.settings.LanguageChip
 import cz.vymak.lampyris.data.settings.ServerUrl
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.FireflyException
@@ -367,6 +368,8 @@ private fun Hero() {
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(8.dp))
+        // The language can be changed before connecting (Settings are not reachable yet).
+        LanguageChip()
     }
 }
 

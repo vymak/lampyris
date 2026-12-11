@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AI (Google AI Studio / Gemini) setup in Settings, consent and AI error messages (prefix ai_). -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="cs">
+    <!-- Settings section -->
+    <string name="ai_section">Umělá inteligence</string>
+    <string name="ai_add_key">Přidat klíč Google AI Studio</string>
+    <string name="ai_add_key_supporting">Lampyris umí z fotky účtenky vyplnit transakci. Potřebujete vlastní API klíč z Google AI Studio.</string>
+    <string name="ai_get_key">Získat klíč v Google AI Studio</string>
+    <string name="ai_open_studio">Otevřít Google AI Studio v prohlížeči</string>
+    <string name="ai_key_saved">Klíč je uložený</string>
+    <string name="ai_key_saved_supporting">Je v telefonu uložený šifrovaně. Zobrazit ho nelze, jen změnit nebo odebrat.</string>
+    <string name="ai_change_model">Změnit model</string>
+    <string name="ai_model_missing">Model není vybraný, čtení účtenek nefunguje</string>
+    <string name="ai_change_key">Změnit klíč</string>
+    <string name="ai_change_key_supporting">Nový klíč se před uložením ověří.</string>
+    <string name="ai_remove_key">Odebrat klíč</string>
+    <string name="ai_removing_key">Odebírání…</string>
+    <string name="ai_remove_title">Odebrat klíč?</string>
+    <string name="ai_remove_text">Lampyris zapomene klíč Google AI Studio, vybraný model i souhlasy s odesíláním účtenek a zadaného textu. Čtení účtenek, zadávání větou ani návrhy pravidel pak nebudou fungovat, dokud klíč znovu nepřidáte. V Google AI Studio klíč zůstane platný, zrušit ho můžete tam.</string>
+    <string name="ai_remove_confirm">Odebrat</string>
+    <string name="ai_consent">Souhlas s odesíláním účtenek do Googlu</string>
+    <string name="ai_consent_on">Fotky účtenek se při skenování odesílají do Google Gemini API.</string>
+    <string name="ai_consent_off">Před prvním skenováním se aplikace zeptá.</string>
+    <string name="ai_text_consent">Souhlas s odesíláním zadaného textu do Googlu</string>
+    <string name="ai_text_consent_on">Věta napsaná nebo nadiktovaná v editoru transakce se při vyplňování odesílá do Google Gemini API.</string>
+    <string name="ai_text_consent_off">Před prvním zadáním větou nebo hlasem se aplikace zeptá.</string>
+    <string name="ai_privacy_note">Do Google Gemini API se pod vaším klíčem odesílá jen to, co právě použijete: při skenování fotka účtenky (případně i názvy vašich kategorií a měna účtu), při zadání větou text věty s názvy vašich účtů, kategorií a rozpočtů, při návrzích pravidel popisy, protistrany a částky vybraných transakcí bez kategorie s názvy kategorií a rozpočtů. Pro uživatele v EHP včetně Česka platí podle podmínek Google i u bezplatné kvóty pravidla placených služeb: obsah se nepoužívá ke zlepšování produktů Google, kvůli odhalování zneužití ho ale Google uchovává 55 dní. Podmínky Gemini API vyžadují věk alespoň 18 let.</string>
+    <string name="ai_terms_link">Podmínky Gemini API</string>
+    <string name="ai_open_terms">Otevřít podmínky Gemini API v prohlížeči</string>
+
+    <!-- Consent dialog (before receipts are sent to Google) -->
+    <string name="ai_consent_title">Odesílat účtenky do Googlu?</string>
+    <string name="ai_consent_text">Při skenování se fotka účtenky (případně i názvy vašich kategorií a měna účtu) odešle ke zpracování do služby Google Gemini API pod vaším API klíčem.\n\nPro uživatele v EHP (včetně Česka), ve Švýcarsku a ve Spojeném království platí podle podmínek Google i pro bezplatnou kvótu pravidla placených služeb: odeslaný obsah a odpovědi se nepoužívají ke zlepšování produktů Google. Google je však kvůli odhalování zneužití uchovává 55 dní. Mimo tyto země může Google u bezplatné úrovně obsah používat ke zlepšování svých produktů a mohou ho číst lidští hodnotitelé.\n\nPodmínky Gemini API vyžadují věk alespoň 18 let. Neodesílejte fotky s citlivými údaji, například s celým číslem platební karty.</string>
+    <string name="ai_consent_agree">Rozumím a souhlasím</string>
+
+    <!-- Consent dialog (before the first sentence or dictation in the editor; separate from receipts) -->
+    <string name="ai_text_consent_title">Odesílat zadaný text do Googlu?</string>
+    <string name="ai_text_consent_text">Text, který napíšete nebo nadiktujete, se spolu s názvy vašich účtů (včetně úvěrů a dluhů), kategorií a rozpočtů odešle ke zpracování do služby Google Gemini API pod vaším API klíčem. Názvy účtů mohou obsahovat i jména.\n\nHlasový vstup zpracovává aplikace pro rozpoznávání řeči v telefonu (obvykle Google), která zvuk může odeslat na své servery.\n\nPro uživatele v EHP (včetně Česka), ve Švýcarsku a ve Spojeném království platí podle podmínek Google i pro bezplatnou kvótu pravidla placených služeb: odeslaný obsah a odpovědi se nepoužívají ke zlepšování produktů Google. Google je však kvůli odhalování zneužití uchovává 55 dní. Mimo tyto země může Google u bezplatné úrovně obsah používat ke zlepšování svých produktů a mohou ho číst lidští hodnotitelé.\n\nPodmínky Gemini API vyžadují věk alespoň 18 let. Do věty nepište citlivé údaje, například číslo platební karty.</string>
+
+    <!-- Sheet: add / change key, pick model -->
+    <string name="ai_sheet_add_title">Klíč Google AI Studio</string>
+    <string name="ai_sheet_change_key_title">Změnit klíč</string>
+    <string name="ai_sheet_change_model_title">Změnit model</string>
+    <string name="ai_sheet_step_key">Krok 1 ze 2: vložte a ověřte klíč</string>
+    <string name="ai_sheet_step_model">Krok 2 ze 2: vyberte model</string>
+    <string name="ai_sheet_model_subtitle">Model pro čtení účtenek</string>
+    <string name="ai_key_intro">Klíč vytvoříte v Google AI Studio a vložíte sem. Uloží se šifrovaně a pak už ho nepůjde zobrazit, jen změnit.</string>
+    <string name="ai_open_studio_button">Otevřít Google AI Studio</string>
+    <string name="ai_key_label">API klíč</string>
+    <string name="ai_key_supporting">Klíč se odešle jen do Googlu k ověření.</string>
+    <string name="ai_paste">Vložit</string>
+    <string name="ai_paste_description">Vložit klíč ze schránky</string>
+    <string name="ai_key_show">Zobrazit klíč</string>
+    <string name="ai_key_hide">Skrýt klíč</string>
+    <string name="ai_verify">Ověřit klíč</string>
+    <string name="ai_verifying">Ověřuji…</string>
+    <string name="ai_models_intro">Na čtení účtenek stačí doporučený model. Před uložením ho aplikace vyzkouší jedním malým požadavkem.</string>
+    <string name="ai_models_loading">Načítám modely…</string>
+    <string name="ai_models_empty">Google pro tento klíč nenabízí žádný model, který umí číst fotky účtenek.</string>
+    <string name="ai_model_recommended">Doporučeno</string>
+    <string name="ai_model_current">Současný</string>
+    <string name="ai_model_paid_only">Jen placená úroveň</string>
+    <string name="ai_model_preview">Předběžná verze</string>
+    <string name="ai_model_desc_flash_lite">Nejrychlejší a nejlevnější, na účtenky stačí</string>
+    <string name="ai_model_desc_flash">Vyvážený poměr rychlosti a přesnosti</string>
+    <string name="ai_model_desc_large">Nejpřesnější, ale pomalejší a dražší</string>
+    <string name="ai_saving">Zkouším model…</string>
+
+    <!-- Snackbars -->
+    <string name="ai_snackbar_key_saved">Klíč uložen</string>
+    <string name="ai_snackbar_model_changed">Model změněn: %1$s</string>
+    <string name="ai_snackbar_key_removed">Klíč odebrán</string>
+
+    <!-- Key field -->
+    <string name="ai_key_error_empty">Vložte API klíč.</string>
+    <string name="ai_key_error_characters">Klíč obsahuje nepovolené znaky. Zkopírujte ho z Google AI Studio znovu.</string>
+    <string name="ai_key_error_too_long">Vložený text je na API klíč příliš dlouhý.</string>
+    <string name="ai_clipboard_empty">Ve schránce není žádný text.</string>
+
+    <!-- Errors (AiException) -->
+    <string name="ai_error_not_configured">Klíč Google AI Studio není nastavený. Přidejte ho v Nastavení v části Umělá inteligence.</string>
+    <string name="ai_error_invalid_key">Google klíč nepřijal. Zkontrolujte, že jste z Google AI Studio zkopírovali celý klíč.</string>
+    <string name="ai_error_permission">Google klíč odmítl. Klíč může být zablokovaný nebo nahlášený jako uniklý, projekt nemusí být ověřený nebo má potíže s fakturací. Zkuste v Google AI Studio vytvořit nový klíč.</string>
+    <string name="ai_error_with_detail">%1$s\nOdpověď Googlu: %2$s</string>
+    <string name="ai_error_quota">Limit nebo kredit Google AI je vyčerpaný. Limity platí pro celý projekt v Google AI Studio, denní limit se obnovuje o půlnoci tichomořského času (u nás kolem 9:00). Zkuste to později.</string>
+    <string name="ai_error_model_not_found">Model %1$s už není dostupný. Vyberte jiný.</string>
+    <string name="ai_error_blocked">Google požadavek nezpracoval (důvod: %1$s).</string>
+    <string name="ai_error_unreadable">Odpověď modelu se nepodařilo přečíst. Zkuste to znovu nebo zvolte jiný model.</string>
+    <string name="ai_error_network">Nepodařilo se spojit se službou Google AI. Zkontrolujte připojení k internetu.</string>
+    <string name="ai_error_network_timeout">Služba Google AI neodpověděla včas. Zkuste to znovu.</string>
+    <string name="ai_error_server_unavailable">Služba Google AI je dočasně nedostupná nebo přetížená (HTTP %1$d). Zkuste to později nebo zvolte jiný model.</string>
+    <string name="ai_error_server">Služba Google AI vrátila chybu (HTTP %1$d).</string>
+    <string name="ai_error_server_unknown">Služba Google AI vrátila neočekávanou odpověď.</string>
+    <string name="ai_error_storage">Nastavení AI se v telefonu nepodařilo uložit ani načíst. Zkuste to znovu, případně klíč odeberte a zadejte znovu.</string>
+</resources>

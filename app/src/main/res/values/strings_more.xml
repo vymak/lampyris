@@ -1,28 +1,28 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- "Více" screen (prefix more_). -->
+<!-- "More" screen (prefix more_). -->
 <resources>
-    <string name="more_section_classification">Analýza a třídění</string>
-    <string name="more_section_planning">Plánování</string>
-    <string name="more_section_app">Aplikace</string>
+    <string name="more_section_classification">Analysis and organization</string>
+    <string name="more_section_planning">Planning</string>
+    <string name="more_section_app">App</string>
 
-    <string name="more_insights">Statistiky</string>
-    <string name="more_insights_description">Obchodníci, štítky a zdroje příjmů</string>
-    <string name="more_categories_description">Výdaje a příjmy podle kategorií</string>
-    <string name="more_tags_description">Volné značky pro transakce</string>
-    <string name="more_object_groups">Skupiny</string>
-    <string name="more_object_groups_description">Seskupení účtů, pokladniček a plateb</string>
-    <string name="more_piggy_banks_description">Spoření na konkrétní cíle</string>
-    <string name="more_subscriptions">Pravidelné platby</string>
-    <string name="more_subscriptions_description">Předplatné a očekávané platby</string>
-    <string name="more_recurrences">Opakované transakce</string>
-    <string name="more_recurrences_description">Transakce, které se vytvoří samy</string>
-    <string name="more_rules">Pravidla</string>
-    <string name="more_rules_description">Automatické úpravy transakcí</string>
-    <string name="more_settings_description">Vzhled, soukromí a připojení</string>
-    <string name="more_about">O aplikaci</string>
-    <string name="more_about_description">Verze, knihovny a soukromí</string>
+    <string name="more_insights">Insights</string>
+    <string name="more_insights_description">Merchants, tags and income sources</string>
+    <string name="more_categories_description">Expenses and income by category</string>
+    <string name="more_tags_description">Free-form labels for transactions</string>
+    <string name="more_object_groups">Groups</string>
+    <string name="more_object_groups_description">Group accounts, piggy banks and subscriptions</string>
+    <string name="more_piggy_banks_description">Saving for specific goals</string>
+    <string name="more_subscriptions">Subscriptions</string>
+    <string name="more_subscriptions_description">Memberships, rent and other expected payments</string>
+    <string name="more_recurrences">Recurring transactions</string>
+    <string name="more_recurrences_description">Transactions that create themselves</string>
+    <string name="more_rules">Rules</string>
+    <string name="more_rules_description">Automatic changes to transactions</string>
+    <string name="more_settings_description">Appearance, privacy and connection</string>
+    <string name="more_about">About</string>
+    <string name="more_about_description">Version, libraries and privacy</string>
 
     <!-- Connection header -->
     <string name="more_header_server_version">Firefly III %1$s</string>
-    <string name="more_header_demo_text">Režim demo. Vlastní server připojíte v Nastavení.</string>
+    <string name="more_header_demo_text">Demo mode. Connect your own server in Settings.</string>
 </resources>

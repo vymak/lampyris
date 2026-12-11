@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Runtime permissions (prefix perm_): Android 17 local network access (ACCESS_LOCAL_NETWORK). -->
+<resources>
+    <string name="perm_local_network_title">Povolit přístup k místní síti</string>
+    <string name="perm_local_network_denied_title">Přístup k místní síti není povolený</string>
+    <!-- %1$s = server host, e.g. 192.168.0.107 -->
+    <string name="perm_local_network_text">Android 17 vyžaduje povolení pro přístup k zařízením v místní síti. Bez něj se aplikace k serveru na adrese %1$s nepřipojí.</string>
+    <string name="perm_local_network_text_no_host">Android 17 vyžaduje povolení pro přístup k zařízením v místní síti. Bez něj se aplikace k serveru v místní síti nepřipojí.</string>
+    <string name="perm_local_network_permanently_denied">Android se už znovu nezeptá. Povolení zapnete v nastavení aplikace v části Oprávnění.</string>
+    <string name="perm_local_network_vpn_hint">Připojujete se k serveru přes VPN? Pak povolení potřeba není.</string>
+    <string name="perm_local_network_allow">Povolit</string>
+    <!-- Error screen button that opens the permission dialog again. -->
+    <string name="perm_local_network_allow_access">Povolit přístup</string>
+    <string name="perm_local_network_settings">Nastavení</string>
+    <string name="perm_local_network_open_settings">Otevřít nastavení</string>
+    <string name="perm_local_network_later">Později</string>
+    <string name="perm_local_network_connect_anyway">Přesto připojit</string>
+    <string name="perm_local_network_settings_failed">Nastavení aplikace se nepodařilo otevřít.</string>
+    <!-- Replaces the generic network error while the permission is missing for a local server. -->
+    <string name="perm_local_network_error">Aplikace nemá povolený přístup k místní síti, který Android 17 vyžaduje, a proto se k serveru nepřipojí. Povolte ho v nastavení aplikace v části Oprávnění.</string>
+</resources>

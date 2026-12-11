@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Demo mode: messages of the in-memory repositories (prefix demo_). -->
+<resources>
+    <!-- Not found (%1$s = id) -->
+    <string name="demo_account_not_found">Account %1$s does not exist.</string>
+    <string name="demo_transaction_not_found">Transaction %1$s does not exist.</string>
+    <string name="demo_budget_not_found">Budget %1$s does not exist.</string>
+    <string name="demo_category_not_found">Category %1$s does not exist.</string>
+    <string name="demo_tag_not_found">Tag %1$s does not exist.</string>
+    <string name="demo_object_group_not_found">Group %1$s does not exist.</string>
+    <string name="demo_subscription_not_found">Subscription %1$s does not exist.</string>
+    <string name="demo_piggy_bank_not_found">Piggy bank %1$s does not exist.</string>
+    <string name="demo_recurrence_not_found">Recurring transaction %1$s does not exist.</string>
+    <string name="demo_rule_group_not_found">Rule group %1$s does not exist.</string>
+    <string name="demo_rule_not_found">Rule %1$s does not exist.</string>
+
+    <!-- Shared field checks (%1$d = maximum length) -->
+    <string name="demo_name_taken">This name is already in use.</string>
+    <string name="demo_name_too_long">The name can be at most %1$d characters long.</string>
+    <string name="demo_notes_too_long">The notes can be at most %1$d characters long.</string>
+    <string name="demo_description_missing">Enter a description.</string>
+    <string name="demo_description_too_long">The description can be at most %1$d characters long.</string>
+    <string name="demo_title_missing">Enter a name.</string>
+    <string name="demo_amount_not_positive">The amount must be greater than zero.</string>
+    <string name="demo_currency_unknown">Unknown currency.</string>
+    <string name="demo_skip_range">Skip must be between 0 and 31.</string>
+    <string name="demo_source_missing">Choose a source account.</string>
+    <string name="demo_destination_missing">Choose a destination account.</string>
+    <string name="demo_accounts_must_differ">The source and destination accounts must be different.</string>
+    <string name="demo_budget_unknown">The selected budget does not exist.</string>
+    <string name="demo_category_unknown">The selected category does not exist.</string>
+    <string name="demo_subscription_unknown">The selected subscription does not exist.</string>
+    <!-- %1$s = account name -->
+    <string name="demo_account_not_source">The account “%1$s” cannot be the source of this transaction.</string>
+    <string name="demo_account_not_destination">The account “%1$s” cannot be the destination of this transaction.</string>
+    <string name="demo_account_name_not_found">The account “%1$s” does not exist.</string>
+    <!-- %1$s = account id -->
+    <string name="demo_account_id_not_found">Account with ID %1$s does not exist.</string>
+
+    <!-- Transactions -->
+    <string name="demo_transaction_type_unsupported">This type of transaction cannot be created in demo mode.</string>
+    <string name="demo_transaction_no_splits">A transaction must have at least one split.</string>
+    <string name="demo_transaction_split_title_missing">A split transaction must have a description.</string>
+    <string name="demo_transaction_splits_same_source">All splits must have the same source account.</string>
+    <string name="demo_transaction_splits_same_destination">All splits must have the same destination account.</string>
+    <string name="demo_foreign_amount_not_positive">The foreign amount must be greater than zero.</string>
+    <string name="demo_foreign_currency_missing">Choose a foreign currency.</string>
+    <string name="demo_foreign_currency_same">The foreign currency must differ from the account\'s currency.</string>
+    <string name="demo_transfer_foreign_amount_missing">A transfer between accounts in different currencies also needs the amount in the destination account\'s currency.</string>
+    <!-- %1$s = currency code -->
+    <string name="demo_transfer_foreign_currency_wrong">The foreign currency must be the destination account\'s currency (%1$s).</string>
+
+    <!-- Piggy bank amounts (%1$s = piggy bank name or formatted amount, %2$s = account name or formatted amount) -->
+    <string name="demo_piggy_not_linked">The piggy bank “%1$s” is not linked to the account “%2$s”.</string>
+    <string name="demo_piggy_remove_too_much">You cannot remove more than the piggy bank holds on this account (%1$s).</string>
+    <string name="demo_piggy_over_target">The amount would exceed the piggy bank\'s target. %1$s left to reach the target.</string>
+    <string name="demo_piggy_not_enough_free">There is not enough free money on the account “%1$s” (%2$s free).</string>
+
+    <!-- Accounts -->
+    <string name="demo_account_type_unsupported">This type of account cannot be created. Choose an asset, expense or revenue account, or a liability.</string>
+    <string name="demo_account_name_missing">Enter the account name.</string>
+    <string name="demo_account_name_taken">An account with this name already exists.</string>
+    <string name="demo_account_role_missing">Choose the account role.</string>
+    <string name="demo_credit_card_payment_date_missing">Enter the credit card payment date.</string>
+    <string name="demo_virtual_balance_not_positive">The virtual balance must be greater than zero.</string>
+    <string name="demo_liability_type_missing">Choose the type of liability.</string>
+    <string name="demo_liability_direction_missing">Choose who owes whom.</string>
+    <string name="demo_interest_range" formatted="false">The interest must be between 0 and 100%.</string>
+    <string name="demo_currency_linked_piggy">The currency of an account linked to a piggy bank cannot be changed.</string>
+    <string name="demo_iban_invalid">Invalid IBAN.</string>
+    <string name="demo_iban_taken">This IBAN is already used by another account.</string>
+    <string name="demo_bic_invalid">Invalid BIC code.</string>
+    <string name="demo_account_number_too_long">The account number can be at most 255 characters long.</string>
+    <string name="demo_account_number_taken">This account number is already used by another account.</string>
+    <string name="demo_opening_balance_date_missing">Enter the opening balance date.</string>
+    <string name="demo_opening_balance_missing">Enter the opening balance.</string>
+
+    <!-- Categories, tags, object groups, budgets -->
+    <string name="demo_category_name_missing">Enter the category name.</string>
+    <string name="demo_tag_name_missing">Enter the tag name.</string>
+    <string name="demo_group_title_missing">Enter the group name.</string>
+    <string name="demo_group_title_taken">A group with this name already exists.</string>
+    <string name="demo_budget_name_missing">Enter the budget name.</string>
+    <string name="demo_auto_budget_amount_missing">Enter a positive auto-budget amount.</string>
+    <string name="demo_period_start_after_end">The start of the period must be before its end.</string>
+
+    <!-- Subscriptions -->
+    <string name="demo_subscription_name_missing">Enter the subscription name.</string>
+    <string name="demo_subscription_min_over_max">The minimum amount must not be greater than the maximum.</string>
+    <string name="demo_subscription_end_before_first">The end date must be after the first payment date.</string>
+    <string name="demo_subscription_extension_before_first">The renewal date must be after the first payment date.</string>
+
+    <!-- Piggy banks (%1$s = currency code) -->
+    <string name="demo_piggy_name_missing">Enter the piggy bank name.</string>
+    <string name="demo_piggy_accounts_missing">Choose at least one account.</string>
+    <string name="demo_piggy_account_type">A piggy bank can only be linked to an asset account or a liability.</string>
+    <string name="demo_piggy_accounts_currency">All accounts of the piggy bank must be in the piggy bank\'s currency (%1$s).</string>
+    <string name="demo_piggy_target_negative">The target amount must not be negative.</string>
+    <string name="demo_piggy_target_date_before_start">The target date must be after the start date.</string>
+
+    <!-- Recurring transactions -->
+    <string name="demo_recurrence_type_unsupported">A recurring transaction can only be an expense, income or a transfer.</string>
+    <string name="demo_recurrence_end_both">Enter either the number of repetitions or the end date, not both.</string>
+    <string name="demo_recurrence_count_range">The number of repetitions must be between 1 and 255.</string>
+    <string name="demo_recurrence_until_before_first">The end date must not be before the first date.</string>
+    <string name="demo_recurrence_moment_invalid">Invalid repetition day.</string>
+    <string name="demo_recurrence_transaction_description_missing">Enter the transaction description.</string>
+    <string name="demo_recurrence_transfer_currencies">A recurring transfer between accounts in different currencies also needs the amount in the destination currency; set it up in the Firefly III web interface.</string>
+    <string name="demo_recurrence_complex">A recurring transaction with several repetitions or splits can only be edited in the Firefly III web interface.</string>
+    <string name="demo_trigger_date_range">The date must be between Jan 3, 1970 and Jan 16, 2038.</string>
+    <!-- Notes of a transaction created from a recurrence (%1$s = recurrence title, %2$s = recurrence id) -->
+    <string name="demo_recurrence_created_notes">Created by the recurring transaction “%1$s” (#%2$s)</string>
+
+    <!-- Rules and rule groups -->
+    <string name="demo_rule_title_missing">Enter the rule name.</string>
+    <string name="demo_rule_title_taken">A rule with this name already exists.</string>
+    <string name="demo_rule_group_unknown">The selected rule group does not exist.</string>
+    <string name="demo_rule_no_triggers">A rule must have at least one trigger.</string>
+    <string name="demo_rule_no_active_trigger">At least one trigger must be active.</string>
+    <string name="demo_rule_no_actions">A rule must have at least one action.</string>
+    <string name="demo_rule_no_active_action">At least one action must be active.</string>
+    <string name="demo_rule_trigger_unknown">Unknown trigger type.</string>
+    <string name="demo_rule_trigger_value_missing">Enter the trigger value.</string>
+    <string name="demo_rule_trigger_value_invalid">This value is not valid for the selected trigger.</string>
+    <string name="demo_rule_action_unknown">Unknown action type.</string>
+    <string name="demo_rule_action_value_missing">Enter the action value.</string>
+    <string name="demo_rule_value_too_long">The value can be at most 255 characters long.</string>
+    <!-- %1$s = the name given in the action -->
+    <string name="demo_rule_budget_not_found">The budget “%1$s” does not exist.</string>
+    <string name="demo_rule_subscription_not_found">The subscription “%1$s” does not exist.</string>
+    <string name="demo_rule_piggy_bank_not_found">The piggy bank “%1$s” does not exist.</string>
+</resources>

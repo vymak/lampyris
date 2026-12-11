@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Messages of the data layer: validation and server errors (prefix data_). -->
+<resources>
+    <!-- Shared checks -->
+    <string name="data_name_required">Enter a name.</string>
+    <string name="data_description_required">Enter a description.</string>
+    <string name="data_text_too_long">The text can have at most %1$d characters.</string>
+    <string name="data_amount_positive">The amount must be greater than zero.</string>
+    <string name="data_amount_too_high">The amount is too high.</string>
+    <string name="data_skip_range">You can skip 0 to 31 periods.</string>
+    <string name="data_source_account_required">Select a source account.</string>
+    <string name="data_destination_account_required">Select a destination account.</string>
+
+    <!-- Transactions -->
+    <string name="data_tx_type_not_creatable">This transaction type can\'t be created in the app.</string>
+    <string name="data_tx_no_splits">A transaction needs at least one split.</string>
+    <string name="data_tx_split_title_required">A split transaction needs a description.</string>
+    <string name="data_tx_splits_not_saved">The server saved only %1$d of %2$d splits. Check the accounts of the new splits and save again.</string>
+    <string name="data_search_query_error">The search query couldn\'t be processed. Check its syntax.</string>
+
+    <!-- Rows without a category, budget or tag (insight charts) -->
+    <string name="data_no_category">No category</string>
+    <string name="data_no_budget">No budget</string>
+    <string name="data_no_tag">No tag</string>
+
+    <!-- Accounts -->
+    <string name="data_account_type_not_creatable">This account type can\'t be created in the app.</string>
+    <string name="data_account_role_required">Select an account role.</string>
+    <string name="data_liability_type_required">Select a liability type.</string>
+    <string name="data_liability_direction_required">Select who owes whom.</string>
+    <string name="data_credit_card_payment_date_required">Enter the credit card payment date.</string>
+    <string name="data_opening_balance_positive">Enter a positive amount; the direction sets who owes whom.</string>
+    <string name="data_opening_balance_date_required">Enter the opening balance date.</string>
+    <string name="data_virtual_balance_positive">The virtual balance must be positive.</string>
+    <string name="data_interest_range">Interest must be between %1$d and %2$d%%.</string>
+
+    <!-- Budgets -->
+    <string name="data_auto_budget_amount_required">Enter a positive auto-budget amount.</string>
+    <string name="data_period_start_before_end">The period must start before it ends.</string>
+
+    <!-- Subscriptions -->
+    <string name="data_subscription_end_date_not_removable">The end date can\'t be removed in the app (Firefly III doesn\'t allow it through the API). Change it in the web interface.</string>
+    <string name="data_subscription_extension_date_not_removable">The renewal date can\'t be removed in the app (Firefly III doesn\'t allow it through the API). Change it in the web interface.</string>
+    <string name="data_subscription_amount_min_above_max">The minimum amount can\'t be higher than the maximum.</string>
+    <string name="data_subscription_end_date_after_first">The end date must be after the first payment date.</string>
+    <string name="data_subscription_extension_date_after_first">The renewal date must be after the first payment date.</string>
+
+    <!-- Piggy banks -->
+    <string name="data_piggy_account_holds_money">%2$s is saved in the piggy bank on the account “%1$s”. Remove the money first, then remove the account.</string>
+    <string name="data_piggy_target_below_saved">The target amount is lower than the saved amount (%1$s). Remove the money first.</string>
+    <string name="data_piggy_account_required">Select at least one account.</string>
+    <string name="data_piggy_target_date_after_start">The target date must be after the start date.</string>
+    <string name="data_piggy_target_negative">The target amount can\'t be negative.</string>
+    <string name="data_piggy_currency_required">Select the piggy bank currency.</string>
+    <string name="data_piggy_amount_changed">The amount in the piggy bank has changed in the meantime. Check it and enter the change again.</string>
+    <string name="data_piggy_account_not_linked">The piggy bank isn\'t linked to this account.</string>
+    <string name="data_piggy_remove_too_much">You can\'t remove more from the piggy bank than is saved on this account.</string>
+    <string name="data_piggy_over_target">The amount would exceed the target amount of the piggy bank.</string>
+
+    <!-- Rules -->
+    <string name="data_rule_group_required">Select a rule group.</string>
+    <string name="data_rule_trigger_required">A rule needs at least one trigger.</string>
+    <string name="data_rule_trigger_active_required">At least one trigger must be active.</string>
+    <string name="data_rule_action_required">A rule needs at least one action.</string>
+    <string name="data_rule_action_active_required">At least one action must be active.</string>
+    <string name="data_rule_trigger_value_required">Enter a trigger value.</string>
+    <string name="data_rule_value_too_long">The value can have at most %1$d characters.</string>
+    <string name="data_rule_group_no_active_rules">The group has no active rule.</string>
+
+    <!-- Recurring transactions -->
+    <string name="data_recurrence_web_only">This recurring transaction (several repetitions or splits) can only be edited in the web interface.</string>
+    <string name="data_recurrence_type_not_changeable">The type of a recurring transaction can\'t be changed. Delete it and create a new one.</string>
+    <string name="data_recurrence_changed">The recurring transaction has changed in the meantime. Reload it.</string>
+    <string name="data_recurrence_type_invalid">A recurring transaction can only be an expense, income or a transfer.</string>
+    <string name="data_recurrence_end_both">Choose either an end date or a number of repetitions, not both.</string>
+    <string name="data_recurrence_repetitions_range">The number of repetitions must be 1 to 255.</string>
+    <string name="data_recurrence_end_after_first">The end date must be after the first date.</string>
+    <string name="data_recurrence_trigger_date_range">The date must be between Jan 3, 1970 and Jan 16, 2038.</string>
+
+    <!-- Object groups -->
+    <string name="data_group_title_required">Enter a group name.</string>
+    <string name="data_group_title_too_long">The name can have at most %1$d characters.</string>
+    <string name="data_group_order_min">The order must be at least 1.</string>
+
+    <!-- Tags -->
+    <string name="data_tag_not_addressable">The tag can\'t be found unambiguously on the server (another tag is named like its number). Edit it in the web interface.</string>
+
+    <!-- Transaction links -->
+    <string name="data_link_already_linked">These transactions are already linked. Two transactions can have only one link.</string>
+    <string name="data_link_same_journal">A transaction can\'t be linked to itself.</string>
+    <string name="data_link_unknown_journal">The transaction to link doesn\'t exist or was deleted.</string>
+    <string name="data_link_unknown_type">This link type doesn\'t exist. Reload the link types.</string>
+    <string name="data_link_notes_too_long">Link notes can have at most 32,768 characters.</string>
+
+    <!-- Attachments -->
+    <string name="data_attachment_too_large">The file is larger than 20 MB. Select a smaller file.</string>
+    <string name="data_attachment_empty">The file is empty.</string>
+    <string name="data_attachment_unreadable">The file couldn\'t be read.</string>
+    <string name="data_attachment_missing_journal">The transaction to attach the file to is missing.</string>
+    <string name="data_attachment_rejected">The server didn\'t accept the file. Firefly III accepts images (JPEG, PNG, WebP, GIF), PDF, text files and office documents.</string>
+    <string name="data_attachment_server_too_large">The file is too large for the server.</string>
+    <string name="data_attachment_demo_full">Demo mode can store at most 10 MB of attachments. Delete another attachment first.</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Messages of the AI features produced outside the UI (prefix aimsg_). -->
+<resources>
+    <!-- Model answers (receipts, sentences, rule suggestions) -->
+    <string name="aimsg_answer_truncated">Odpověď modelu byla zkrácená. Zkuste to znovu, případně zvolte v nastavení jiný model.</string>
+    <string name="aimsg_answer_format">Odpověď modelu nemá očekávaný formát. Zkuste to prosím znovu.</string>
+    <string name="aimsg_answer_empty">Model nevrátil žádnou odpověď. Zkuste to prosím znovu.</string>
+
+    <!-- Receipt scan -->
+    <string name="aimsg_receipt_photo_empty">Fotografie je prázdná.</string>
+    <string name="aimsg_receipt_photo_too_large">Fotografie je pro zpracování příliš velká.</string>
+    <string name="aimsg_receipt_not_receipt">Na fotografii se nepodařilo najít účtenku.</string>
+    <string name="aimsg_receipt_nothing">Z účtenky se nepodařilo nic přečíst.</string>
+    <string name="aimsg_receipt_warning_total">Celkovou částku se nepodařilo přečíst, doplňte ji prosím.</string>
+    <string name="aimsg_receipt_warning_date_unreadable">Datum na účtence se nepodařilo přečíst.</string>
+    <string name="aimsg_receipt_warning_currency_unreadable">Měnu na účtence se nepodařilo rozpoznat.</string>
+    <string name="aimsg_receipt_warning_low_confidence">Účtenka je špatně čitelná, zkontrolujte prosím všechny údaje.</string>
+    <string name="aimsg_receipt_warning_date_range">Datum na účtence (%1$s) je mimo očekávaný rozsah, proto nebylo použito.</string>
+    <string name="aimsg_receipt_warning_sum">Součet položek (%1$s) nesouhlasí s celkovou částkou (%2$s).</string>
+    <string name="aimsg_receipt_warning_currency_differs">Účtenka je v měně %1$s, ne v %2$s.</string>
+
+    <!-- Transaction from a sentence -->
+    <string name="aimsg_sentence_empty">Napište nebo nadiktujte prosím, co chcete zadat.</string>
+    <string name="aimsg_sentence_nothing">Z textu se nepodařilo rozpoznat žádnou transakci. Zkuste ho napsat jinak.</string>
+    <string name="aimsg_sentence_too_long">Text je příliš dlouhý. Zkraťte ho prosím nejvýše na %1$d znaků.</string>
+    <string name="aimsg_sentence_warning_type">Druh transakce se nepodařilo určit.</string>
+    <string name="aimsg_sentence_warning_amount">Částku se nepodařilo určit, doplňte ji prosím.</string>
+    <string name="aimsg_sentence_warning_amount_check">Zkontrolujte prosím částku, ve větě je uvedeno jiné číslo.</string>
+    <string name="aimsg_sentence_warning_date">Datum se nepodařilo určit.</string>
+    <string name="aimsg_sentence_warning_account">Nepodařilo se určit účet.</string>
+    <string name="aimsg_sentence_warning_transfer_target">Nepodařilo se určit cílový účet převodu.</string>
+    <string name="aimsg_sentence_warning_transfer_same">Zdrojový a cílový účet převodu nemohou být stejné.</string>
+    <string name="aimsg_sentence_warning_low_confidence">Text se nepodařilo spolehlivě rozpoznat, zkontrolujte prosím všechny údaje.</string>
+    <string name="aimsg_sentence_warning_date_range">Datum %1$s je mimo očekávaný rozsah, proto nebylo použito.</string>
+    <string name="aimsg_sentence_warning_default_account">Účet nebyl v textu jednoznačně uveden, použil se výchozí účet „%1$s“.</string>
+    <string name="aimsg_sentence_warning_unknown_account">Účet „%1$s“ mezi vašimi účty není, proto nebyl použit.</string>
+    <string name="aimsg_sentence_warning_unknown_category">Kategorie „%1$s“ mezi vašimi kategoriemi není, proto nebyla použita.</string>
+    <string name="aimsg_sentence_warning_unknown_budget">Rozpočet „%1$s“ mezi vašimi rozpočty není, proto nebyl použit.</string>
+    <string name="aimsg_sentence_warning_future_date">Datum %1$s je v budoucnosti a věta budoucnost výslovně nezmiňuje, proto se použilo dnešní datum. Zkontrolujte ho prosím.</string>
+</resources>

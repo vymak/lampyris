@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Piggy banks screen (prefix piggy_). The screen title reuses common_piggy_banks. -->
+<resources>
+    <!-- Summary card -->
+    <string name="piggy_summary_saved">Naspořeno celkem</string>
+    <string name="piggy_summary_goals">Postup k cílům</string>
+    <!-- Accessibility text of the summary progress bar, e.g. "Naspořeno 45 % z cílových částek". -->
+    <string name="piggy_summary_progress_description">Naspořeno %1$s z cílových částek</string>
+    <string name="piggy_summary_other_currencies">Pokladničky v jiných měnách nejsou v součtu zahrnuty.</string>
+    <plurals name="piggy_count">
+        <item quantity="one">%d pokladnička</item>
+        <item quantity="few">%d pokladničky</item>
+        <item quantity="many">%d pokladničky</item>
+        <item quantity="other">%d pokladniček</item>
+    </plurals>
+    <plurals name="piggy_reached_count">
+        <item quantity="one">%d splněná</item>
+        <item quantity="few">%d splněné</item>
+        <item quantity="many">%d splněné</item>
+        <item quantity="other">%d splněných</item>
+    </plurals>
+
+    <!-- Piggy bank card -->
+    <!-- Between the saved amount and the target: "18 500 Kč z 40 000 Kč". -->
+    <string name="piggy_amount_of">z</string>
+    <string name="piggy_no_target">Bez cílové částky</string>
+    <string name="piggy_goal_reached">Cíl splněn</string>
+    <!-- "Cíl do 10. 6. 2027 · za 182 dní" -->
+    <string name="piggy_target_date">Cíl do %1$s · %2$s</string>
+    <string name="piggy_save_monthly">Spořte %1$s měsíčně</string>
+    <string name="piggy_left_to_save">Do cíle zbývá %1$s</string>
+    <string name="piggy_withdraw">Vybrat</string>
+    <string name="piggy_add_description">Přidat do pokladničky %1$s</string>
+    <string name="piggy_withdraw_description">Vybrat z pokladničky %1$s</string>
+    <string name="piggy_ungrouped">Bez skupiny</string>
+
+    <!-- Empty state -->
+    <string name="piggy_empty_title">Zatím žádné pokladničky</string>
+    <string name="piggy_empty_message">Pokladničky pomáhají spořit na konkrétní cíl, třeba na dovolenou. Peníze zůstávají na vašem účtu, pokladnička je jen vyčlení. Založte první tlačítkem Nová pokladnička.</string>
+
+    <!-- List management -->
+    <string name="piggy_add_new">Nová pokladnička</string>
+    <!-- Accessibility label of the edit button of one card. -->
+    <string name="piggy_edit_description">Upravit pokladničku %1$s</string>
+
+    <!-- Editor -->
+    <string name="piggy_editor_title_new">Nová pokladnička</string>
+    <string name="piggy_editor_title_edit">Upravit pokladničku</string>
+    <string name="piggy_editor_name_placeholder">Např. dovolená, nové auto, rezerva</string>
+    <string name="piggy_editor_accounts_hint">Peníze zůstávají na vybraných účtech, pokladnička je jen vyčlení. Všechny účty musí být v jedné měně.</string>
+    <!-- %1$s = currency code, e.g. "CZK". -->
+    <string name="piggy_editor_accounts_currency">Kombinovat lze jen účty v měně %1$s.</string>
+    <string name="piggy_editor_no_accounts">Nemáte žádný aktivní účet aktiv. Pokladničku lze propojit jen s účtem, nejdřív si ho založte v sekci Účty.</string>
+    <!-- %1$s = account names, %2$s = amount saved on them. -->
+    <string name="piggy_editor_accounts_removed_warning">Odebrané účty (%1$s) mají v pokladničce naspořeno %2$s. Po uložení tato částka z pokladničky zmizí, peníze na účtech ale zůstanou.</string>
+    <string name="piggy_editor_section_goal">Cíl</string>
+    <string name="piggy_editor_has_target">Cílová částka</string>
+    <string name="piggy_editor_has_target_on">Kolik chcete naspořit</string>
+    <string name="piggy_editor_has_target_off">Bez cíle, pokladnička jen vyčleňuje peníze</string>
+    <string name="piggy_editor_target_amount">Cílová částka</string>
+    <string name="piggy_editor_start_date">Začátek spoření</string>
+    <string name="piggy_editor_target_date">Cílové datum</string>
+    <string name="piggy_editor_target_date_none">Bez termínu</string>
+    <!-- Accessibility label of the clear button next to a date, e.g. "Odebrat: Cílové datum". -->
+    <string name="piggy_editor_clear_date">Odebrat: %1$s</string>
+    <!-- %1$s = saved total, %2$s = excess over the new target. -->
+    <string name="piggy_editor_target_below_saved">V pokladničce je naspořeno %1$s. Po uložení Firefly III přebytek %2$s z pokladničky odebere, peníze na účtech zůstanou.</string>
+    <string name="piggy_editor_section_saved">Naspořeno</string>
+    <string name="piggy_editor_saved_removed">Po uložení se odebere</string>
+    <string name="piggy_editor_saved_hint">Peníze přidáte nebo vyberete na seznamu pokladniček.</string>
+    <string name="piggy_editor_section_other">Další nastavení</string>
+
+    <!-- Editor: confirmations -->
+    <string name="piggy_editor_confirm_title">Uložit změny pokladničky?</string>
+    <!-- %1$s = account names, %2$s = amount. -->
+    <string name="piggy_editor_confirm_removed">Účty %1$s se z pokladničky odeberou a naspořených %2$s na nich přestane být vyčleněno.</string>
+    <!-- %1$s = amount above the new target. -->
+    <string name="piggy_editor_confirm_excess">Cílová částka je nižší než naspořeno. Firefly III přebytek %1$s z pokladničky odebere.</string>
+    <string name="piggy_editor_confirm_money_stays">Peníze na účtech zůstanou, změní se jen to, co pokladnička vyčleňuje.</string>
+    <string name="piggy_editor_delete">Smazat pokladničku</string>
+    <string name="piggy_editor_delete_title">Smazat pokladničku?</string>
+    <!-- %1$s = piggy bank name. -->
+    <string name="piggy_editor_delete_text">Pokladnička „%1$s“ se smaže, peníze na účtech zůstanou.</string>
+    <!-- %1$s = saved amount. -->
+    <string name="piggy_editor_delete_text_saved">Naspořených %1$s přestane být vyčleněno.</string>
+    <string name="piggy_editor_delete_text_end">Smaže se i historie vkladů a výběrů pokladničky. Tuto akci nelze vrátit.</string>
+    <string name="piggy_editor_discard_title">Zahodit změny?</string>
+    <string name="piggy_editor_discard_text">Provedené úpravy nebudou uloženy.</string>
+    <string name="piggy_editor_discard_confirm">Zahodit</string>
+    <string name="piggy_editor_keep_editing">Pokračovat v úpravách</string>
+    <string name="piggy_editor_fix_errors">Opravte prosím označená pole.</string>
+
+    <!-- Editor: validation (amount format errors reuse piggy_error_*) -->
+    <string name="piggy_editor_error_name_required">Zadejte název</string>
+    <string name="piggy_editor_error_name_too_long">Název může mít nejvýše %1$d znaků</string>
+    <string name="piggy_editor_error_accounts_required">Vyberte alespoň jeden účet</string>
+    <string name="piggy_editor_error_accounts_currency">Všechny účty musí být v jedné měně</string>
+    <string name="piggy_editor_error_target_required">Zadejte cílovou částku, nebo cíl vypněte</string>
+    <string name="piggy_editor_error_target_too_large">Částka je příliš velká</string>
+    <string name="piggy_editor_error_date_range">Zvolte datum mezi 2. 1. 1970 a 16. 1. 2038</string>
+    <string name="piggy_editor_error_target_date_after_start">Cílové datum musí být po začátku spoření</string>
+    <string name="piggy_editor_error_notes_too_long">Poznámka je příliš dlouhá</string>
+
+    <!-- Add / withdraw sheet -->
+    <string name="piggy_sheet_add_title">Přidat do pokladničky</string>
+    <string name="piggy_sheet_withdraw_title">Vybrat z pokladničky</string>
+    <string name="piggy_sheet_saved_on_account">Naspořeno %1$s</string>
+    <string name="piggy_sheet_hint_saved">Na tomto účtu je naspořeno %1$s</string>
+    <string name="piggy_sheet_fill_left">Do cíle: %1$s</string>
+    <string name="piggy_sheet_fill_all">Vše: %1$s</string>
+    <string name="piggy_sheet_add_note">Peníze zůstávají na účtu, pokladnička je jen vyčlení.</string>
+    <string name="piggy_error_invalid">Zadejte platnou částku</string>
+    <string name="piggy_error_positive">Částka musí být větší než nula</string>
+    <string name="piggy_error_whole">Zadejte částku bez desetinných míst</string>
+    <plurals name="piggy_error_decimals">
+        <item quantity="one">Nejvýše %d desetinné místo</item>
+        <item quantity="few">Nejvýše %d desetinná místa</item>
+        <item quantity="many">Nejvýše %d desetinného místa</item>
+        <item quantity="other">Nejvýše %d desetinných míst</item>
+    </plurals>
+    <string name="piggy_error_over_target">Do cíle zbývá jen %1$s</string>
+    <string name="piggy_error_over_saved">Na tomto účtu je naspořeno jen %1$s</string>
+
+    <!-- Snackbars after a change -->
+    <string name="piggy_added">Do pokladničky „%1$s“ přibylo %2$s</string>
+    <string name="piggy_withdrawn">Z pokladničky „%1$s“ jste vybrali %2$s</string>
+</resources>

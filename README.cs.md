@@ -3,8 +3,8 @@
 **Čeština** | [English](README.md)
 
 Nativní aplikace pro Android, která se připojuje k vlastnímu serveru [Firefly III](https://firefly-iii.org) přes
-REST API v1. Je ověřená proti Firefly III v6.7.15. Napsaná je v Kotlinu (Jetpack Compose, Material 3) a celé rozhraní
-je v češtině.
+REST API v1. Je ověřená proti Firefly III v6.7.15. Napsaná je v Kotlinu (Jetpack Compose, Material 3) a rozhraní je
+v češtině a angličtině.
 
 Bez serveru lze aplikaci vyzkoušet v režimu **Demo**: ukázková data jsou jen v paměti a nic se nikam neodesílá.
 
@@ -48,6 +48,12 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   transakce má.
 - Klíč se po uložení už nikdy nezobrazí, jde jen změnit nebo smazat. Odeslání účtenek a odeslání textu
   vyžadují každé svůj vlastní souhlas.
+
+**Jazyky**
+- Čeština a angličtina. Aplikace se řídí jazykem telefonu (pro jiné jazyky použije angličtinu), jazyk lze zvolit
+  v Nastavení, na první obrazovce nebo na Androidu 13+ v systémovém nastavení aplikace.
+- Podle jazyka se řídí i formát částek a dat: „1 234,56 Kč“ a „9. 12. 2026“ v češtině, „$1,234.56“ a „Dec 9, 2026“
+  v angličtině. Ukázková data i odpovědi AI jsou ve zvoleném jazyce, větu pro AI lze napsat v obou jazycích.
 
 **Soukromí a zabezpečení**
 - Personal Access Token je zašifrovaný klíčem z Android Keystore. Nikdy se nevypisuje ani nezálohuje.

@@ -281,7 +281,7 @@ The 50 threshold is a heuristic, not a documented limit. Strip `\n` and `\t` fro
 
 Relative dates are resolved by the app twice:
 1. A labelled 14-day calendar is placed in the prompt, so the model only looks dates up.
-2. The model returns `date_phrase` (the date words it used), and `CzechDates.resolve(phrase, today)` re-resolves the common phrases deterministically. When the resolver succeeds it **wins**.
+2. The model returns `date_phrase` (the date words it used), and `RelativeDates.resolve(phrase, today)` re-resolves the common phrases deterministically. When the resolver succeeds it **wins**.
 
 Weeks run Monday to Sunday. `thisMonday = today.with(DayOfWeek.MONDAY)`, `lastWeek = thisMonday-7 .. thisMonday-1`.
 
@@ -415,7 +415,7 @@ Request body: as `GeminiRequests.receipt()` without the image part. The text-onl
    - Require `^\d{1,12}(\.\d{1,2})?$` and > 0 → `BigDecimal`. Otherwise null and add `amount` to missing.
    - **Cross-check:** extract the money-like literals from the sentence (`\d{1,3}(?:[   ]\d{3})+(?:,\d{1,2})?` or `\d+(?:[,.]\d{1,2})?`). If any exist and none equals the model amount, warn „Zkontrolujte částku“.
 4. `date`:
-   - `LocalDate.parse`. If `CzechDates.resolve(date_phrase)` succeeds and differs, use the resolver's value.
+   - `LocalDate.parse`. If `RelativeDates.resolve(date_phrase)` succeeds and differs, use the resolver's value.
    - Future dates (> today) need an explicit future phrase; otherwise use today and warn.
    - Older than 2 years: warn.
 5. `account`, `to_account`, `category`, `budget`: use `NameChoices.match()`; `"—"` or an unknown name gives null.
@@ -679,7 +679,7 @@ JVM unit tests (JUnit 5):
 - `NameChoices`: modes NONE, ENUM and PROMPT_LIST, the sentinel, and that no empty enum is ever emitted.
 - Schema builder: for NONE lists, check that the property is removed from both `properties` and `required`. Also check that the request JSON contains no temperature, topP, topK, candidateCount, maxOutputTokens or thinkingConfig, and does contain `store:false`.
 - Calendar for today = 2026-12-10 (Thursday): včera 12-09, předevčírem 12-08, v pondělí 12-07, v pátek = minulý pátek 12-04, minulý čtvrtek 12-03, minulé pondělí 11-30.
-- `CzechDates.resolve`: „5. 12.“ → 2026-12-05; „24. prosince“ → 2025-12-24 (future → previous year); „pátého“ is not a weekday.
+- `RelativeDates.resolve`: „5. 12.“ → 2026-12-05; „24. prosince“ → 2025-12-24 (future → previous year); „pátého“ is not a weekday.
 - Amount normaliser: „1 250“, „1 250,50“, „1250 Kč“, „12,5“, „1,250“ (rejected), „-50“ (rejected). Plus the digit cross-check.
 - `mask()`: cards `516844******1234`, `123-1234567890/0800`, IBAN, VS with 10 digits; „ALBERT 0123“ is kept.
 - Rule validator: stoplist, grounding, ASCII-lowercase account matching („ČEZ“ vs „čez“), direction, amount format, unknown category, conflicts.

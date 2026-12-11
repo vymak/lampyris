@@ -1,0 +1,268 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared texts (prefix common_). Owned by the UI kit; other features reuse them. -->
+<resources>
+    <!-- Actions -->
+    <string name="common_ok">OK</string>
+    <string name="common_cancel">Zrušit</string>
+    <string name="common_save">Uložit</string>
+    <string name="common_delete">Smazat</string>
+    <string name="common_edit">Upravit</string>
+    <string name="common_duplicate">Duplikovat</string>
+    <string name="common_add">Přidat</string>
+    <string name="common_create">Vytvořit</string>
+    <string name="common_close">Zavřít</string>
+    <string name="common_back">Zpět</string>
+    <string name="common_retry">Zkusit znovu</string>
+    <string name="common_refresh">Obnovit</string>
+    <string name="common_search">Hledat</string>
+    <string name="common_clear">Vymazat</string>
+    <string name="common_done">Hotovo</string>
+    <string name="common_confirm">Potvrdit</string>
+    <string name="common_apply">Použít</string>
+    <string name="common_continue">Pokračovat</string>
+    <string name="common_yes">Ano</string>
+    <string name="common_no">Ne</string>
+    <string name="common_more">Více</string>
+    <string name="common_more_options">Další možnosti</string>
+    <string name="common_show_all">Zobrazit vše</string>
+    <string name="common_show_more">Zobrazit další</string>
+    <string name="common_select">Vybrat</string>
+    <string name="common_filter">Filtrovat</string>
+    <string name="common_sort">Seřadit</string>
+    <string name="common_settings">Nastavení</string>
+    <string name="common_open_detail">Otevřít detail</string>
+    <string name="common_previous">Předchozí</string>
+    <string name="common_next">Další</string>
+    <string name="common_reset">Obnovit výchozí</string>
+    <string name="common_share">Sdílet</string>
+    <string name="common_copy">Kopírovat</string>
+    <string name="common_copied">Zkopírováno do schránky</string>
+    <string name="common_undo">Vrátit zpět</string>
+    <string name="common_expand">Rozbalit</string>
+    <string name="common_collapse">Sbalit</string>
+
+    <!-- States -->
+    <string name="common_loading">Načítání…</string>
+    <string name="common_saving">Ukládání…</string>
+    <string name="common_deleting">Mazání…</string>
+    <string name="common_saved">Uloženo</string>
+    <string name="common_deleted">Smazáno</string>
+    <string name="common_optional">Volitelné</string>
+    <string name="common_required">Povinné</string>
+    <string name="common_none">Žádné</string>
+    <string name="common_unknown">Neznámé</string>
+    <string name="common_all">Vše</string>
+    <string name="common_other">Ostatní</string>
+    <string name="common_total">Celkem</string>
+    <string name="common_active">Aktivní</string>
+    <string name="common_inactive">Neaktivní</string>
+    <string name="common_demo_mode">Ukázková data</string>
+    <string name="common_empty_title">Zatím tu nic není</string>
+    <string name="common_empty_transactions">Žádné transakce</string>
+    <string name="common_empty_transactions_message">V tomto období nejsou žádné transakce.</string>
+    <string name="common_empty_search">Nic nenalezeno</string>
+    <string name="common_empty_search_message">Zkuste upravit hledaný výraz nebo filtry.</string>
+
+    <!-- Dates -->
+    <string name="common_today">Dnes</string>
+    <string name="common_yesterday">Včera</string>
+    <string name="common_tomorrow">Zítra</string>
+
+    <!-- Fields and finance terms -->
+    <string name="common_date">Datum</string>
+    <string name="common_time">Čas</string>
+    <string name="common_amount">Částka</string>
+    <string name="common_foreign_amount">Částka v cizí měně</string>
+    <string name="common_description">Popis</string>
+    <string name="common_name">Název</string>
+    <string name="common_notes">Poznámky</string>
+    <string name="common_category">Kategorie</string>
+    <string name="common_categories">Kategorie</string>
+    <string name="common_budget">Rozpočet</string>
+    <string name="common_budgets">Rozpočty</string>
+    <string name="common_tags">Štítky</string>
+    <string name="common_account">Účet</string>
+    <string name="common_accounts">Účty</string>
+    <string name="common_source_account">Zdrojový účet</string>
+    <string name="common_destination_account">Cílový účet</string>
+    <string name="common_currency">Měna</string>
+    <string name="common_balance">Zůstatek</string>
+    <string name="common_net_worth">Čisté jmění</string>
+    <string name="common_income">Příjmy</string>
+    <string name="common_expenses">Výdaje</string>
+    <string name="common_spent">Utraceno</string>
+    <string name="common_earned">Vyděláno</string>
+    <string name="common_left">Zbývá</string>
+    <string name="common_left_to_spend">Zbývá utratit</string>
+    <string name="common_overspent">Překročeno</string>
+    <string name="common_cash_flow">Peněžní tok</string>
+    <string name="common_transactions">Transakce</string>
+    <string name="common_subscriptions">Předplatné</string>
+    <string name="common_piggy_banks">Pokladničky</string>
+    <string name="common_no_category">Bez kategorie</string>
+    <string name="common_no_budget">Bez rozpočtu</string>
+    <string name="common_multiple_categories">Více kategorií</string>
+    <string name="common_split_transaction">Rozdělená transakce</string>
+    <string name="common_reconciled">Odsouhlaseno</string>
+    <string name="common_attachments">Přílohy</string>
+
+    <!-- Privacy -->
+    <string name="common_hidden_amount">Částka skryta</string>
+    <string name="common_show_amounts">Zobrazit částky</string>
+    <string name="common_hide_amounts">Skrýt částky</string>
+
+    <!-- Transaction types -->
+    <string name="common_type_withdrawal">Výdaj</string>
+    <string name="common_type_deposit">Příjem</string>
+    <string name="common_type_transfer">Převod</string>
+    <string name="common_type_reconciliation">Odsouhlasení</string>
+    <string name="common_type_opening_balance">Počáteční zůstatek</string>
+    <string name="common_type_liability_credit">Připsání k závazku</string>
+    <string name="common_type_other">Jiný typ</string>
+    <string name="common_types_all">Vše</string>
+    <string name="common_types_withdrawals">Výdaje</string>
+    <string name="common_types_deposits">Příjmy</string>
+    <string name="common_types_transfers">Převody</string>
+
+    <!-- Account types and roles -->
+    <string name="common_account_type_asset">Účet aktiv</string>
+    <string name="common_account_type_expense">Výdajový účet</string>
+    <string name="common_account_type_revenue">Příjmový účet</string>
+    <string name="common_account_type_liability">Závazek</string>
+    <string name="common_account_type_cash">Hotovost</string>
+    <string name="common_account_type_initial_balance">Počáteční zůstatek</string>
+    <string name="common_account_type_reconciliation">Odsouhlasení</string>
+    <string name="common_account_type_other">Jiný účet</string>
+    <string name="common_account_group_asset">Účty</string>
+    <string name="common_account_group_expense">Výdajové účty</string>
+    <string name="common_account_group_revenue">Příjmové účty</string>
+    <string name="common_account_group_liabilities">Závazky</string>
+    <string name="common_account_role_default">Běžný účet</string>
+    <string name="common_account_role_saving">Spořicí účet</string>
+    <string name="common_account_role_shared">Sdílený účet</string>
+    <string name="common_account_role_credit_card">Kreditní karta</string>
+    <string name="common_account_role_cash_wallet">Hotovostní peněženka</string>
+    <string name="common_liability_loan">Půjčka</string>
+    <string name="common_liability_debt">Dluh</string>
+    <string name="common_liability_mortgage">Hypotéka</string>
+    <string name="common_account_inactive">Neaktivní účet</string>
+    <string name="common_account_excluded_from_net_worth">Nezapočítává se do čistého jmění</string>
+
+    <!-- Repeat frequency (subscriptions, budgets) -->
+    <string name="common_freq_daily">Denně</string>
+    <string name="common_freq_weekly">Týdně</string>
+    <string name="common_freq_monthly">Měsíčně</string>
+    <string name="common_freq_quarterly">Čtvrtletně</string>
+    <string name="common_freq_half_year">Pololetně</string>
+    <string name="common_freq_yearly">Ročně</string>
+
+    <!-- Periods -->
+    <string name="common_period">Období</string>
+    <string name="common_period_this_month">Tento měsíc</string>
+    <string name="common_period_last_month">Minulý měsíc</string>
+    <string name="common_period_last_30_days">Posledních 30 dní</string>
+    <string name="common_period_last_12_months">Posledních 12 měsíců</string>
+    <string name="common_period_this_year">Tento rok</string>
+    <string name="common_period_custom">Vlastní rozsah…</string>
+    <string name="common_period_previous">Předchozí období</string>
+    <string name="common_period_next">Následující období</string>
+    <string name="common_period_select">Vybrat období</string>
+    <string name="common_period_selected">Vybrané období: %1$s</string>
+    <string name="common_period_picker_title">Vyberte období</string>
+    <string name="common_date_picker_title">Vyberte datum</string>
+
+    <!-- Errors -->
+    <string name="common_error_title">Něco se nepovedlo</string>
+    <string name="common_error_title_network">Server je nedostupný</string>
+    <string name="common_error_title_unauthorized">Neplatný přístupový token</string>
+    <string name="common_error_title_forbidden">Přístup odepřen</string>
+    <string name="common_error_title_not_found">Nenalezeno</string>
+    <string name="common_error_title_validation">Neplatné údaje</string>
+    <string name="common_error_title_server">Chyba serveru</string>
+    <string name="common_error_title_not_configured">Aplikace není připojená</string>
+    <string name="common_error_title_not_firefly_api">Neočekávaná odpověď serveru</string>
+    <string name="common_error_network">Nepodařilo se spojit se serverem. Zkontrolujte připojení k síti a adresu serveru.</string>
+    <string name="common_error_network_unknown_host">Server se nepodařilo najít. Zkontrolujte adresu serveru a připojení k síti.</string>
+    <string name="common_error_network_timeout">Server neodpověděl včas. Zkuste to prosím znovu.</string>
+    <string name="common_error_network_refused">Server odmítl spojení. Běží Firefly III na zadané adrese a portu?</string>
+    <string name="common_error_network_ssl">Zabezpečené spojení se nepodařilo navázat. Zkontrolujte certifikát serveru.</string>
+    <string name="common_error_unauthorized">Přístupový token je neplatný nebo vypršel. Vytvořte ve Firefly III nový Personal Access Token a zadejte ho v aplikaci znovu.</string>
+    <string name="common_error_forbidden">Server přístup odmítl (403). Token nemá oprávnění k této akci.</string>
+    <string name="common_error_not_found">Požadovaná položka nebyla nalezena. Mohla být mezitím smazána.</string>
+    <string name="common_error_validation">Server odmítl zadané údaje.</string>
+    <string name="common_error_validation_with_message">Server odmítl zadané údaje: %1$s</string>
+    <string name="common_error_field">%1$s: %2$s</string>
+    <string name="common_error_server">Server vrátil chybu (HTTP %1$d). Zkuste to prosím později.</string>
+    <string name="common_error_server_unreadable">Odpovědi serveru se nepodařilo porozumět.</string>
+    <string name="common_error_not_firefly_api">Server neodpověděl jako Firefly III API (HTTP %1$d). Zkontrolujte adresu serveru (http/https, port, cesta) a zda před /api není přihlašovací brána, například Authelia.</string>
+    <string name="common_error_not_firefly_api_no_code">Server neodpověděl jako Firefly III API. Zkontrolujte adresu serveru (http/https, port, cesta) a zda před /api není přihlašovací brána, například Authelia.</string>
+    <string name="common_error_not_configured">Aplikace zatím není připojená k žádnému serveru Firefly III.</string>
+    <string name="common_error_generic">Došlo k neočekávané chybě. Zkuste to prosím znovu.</string>
+
+    <!-- Banners -->
+    <string name="common_warning_cleartext">Spojení není šifrované (http://). Přístupový token i data může po cestě zachytit kdokoli v síti.</string>
+    <string name="common_info">Informace</string>
+    <string name="common_warning">Upozornění</string>
+
+    <!-- Counts -->
+    <plurals name="common_transactions_count">
+        <item quantity="one">%d transakce</item>
+        <item quantity="few">%d transakce</item>
+        <item quantity="many">%d transakce</item>
+        <item quantity="other">%d transakcí</item>
+    </plurals>
+    <plurals name="common_splits_count">
+        <item quantity="one">%d část</item>
+        <item quantity="few">%d části</item>
+        <item quantity="many">%d části</item>
+        <item quantity="other">%d částí</item>
+    </plurals>
+    <plurals name="common_split_badge_description">
+        <item quantity="one">Rozdělená transakce, %d část</item>
+        <item quantity="few">Rozdělená transakce, %d části</item>
+        <item quantity="many">Rozdělená transakce, %d části</item>
+        <item quantity="other">Rozdělená transakce, %d částí</item>
+    </plurals>
+    <plurals name="common_accounts_count">
+        <item quantity="one">%d účet</item>
+        <item quantity="few">%d účty</item>
+        <item quantity="many">%d účtu</item>
+        <item quantity="other">%d účtů</item>
+    </plurals>
+    <plurals name="common_items_count">
+        <item quantity="one">%d položka</item>
+        <item quantity="few">%d položky</item>
+        <item quantity="many">%d položky</item>
+        <item quantity="other">%d položek</item>
+    </plurals>
+    <plurals name="common_days_count">
+        <item quantity="one">%d den</item>
+        <item quantity="few">%d dny</item>
+        <item quantity="many">%d dne</item>
+        <item quantity="other">%d dní</item>
+    </plurals>
+    <plurals name="common_months_count">
+        <item quantity="one">%d měsíc</item>
+        <item quantity="few">%d měsíce</item>
+        <item quantity="many">%d měsíce</item>
+        <item quantity="other">%d měsíců</item>
+    </plurals>
+    <plurals name="common_categories_count">
+        <item quantity="one">%d kategorie</item>
+        <item quantity="few">%d kategorie</item>
+        <item quantity="many">%d kategorie</item>
+        <item quantity="other">%d kategorií</item>
+    </plurals>
+    <plurals name="common_budgets_count">
+        <item quantity="one">%d rozpočet</item>
+        <item quantity="few">%d rozpočty</item>
+        <item quantity="many">%d rozpočtu</item>
+        <item quantity="other">%d rozpočtů</item>
+    </plurals>
+    <plurals name="common_payments_count">
+        <item quantity="one">%d platba</item>
+        <item quantity="few">%d platby</item>
+        <item quantity="many">%d platby</item>
+        <item quantity="other">%d plateb</item>
+    </plurals>
+</resources>

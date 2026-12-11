@@ -1,10 +1,12 @@
 package cz.vymak.lampyris.data.attachments
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.demo.DemoFireflyRepository
 import cz.vymak.lampyris.domain.Attachment
 import cz.vymak.lampyris.domain.AttachmentRepository
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -130,7 +132,6 @@ class DemoAttachmentRepository(
 
         private const val SNIFF_BYTES = 16
 
-        const val DEMO_FULL =
-            "V ukázkovém režimu lze uložit nejvýše 10 MB příloh. Smažte nejdřív některou jinou přílohu."
+        val DEMO_FULL: String get() = AppTexts.string(R.string.data_attachment_demo_full)
     }
 }

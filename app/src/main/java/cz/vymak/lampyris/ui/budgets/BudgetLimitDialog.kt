@@ -84,7 +84,7 @@ import cz.vymak.lampyris.ui.theme.tabular
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.util.Locale
+import androidx.compose.ui.platform.LocalConfiguration
 import java.util.UUID
 
 /**
@@ -370,10 +370,10 @@ internal fun BudgetLimitForm(
         if (info.hasAutoBudget) {
             Spacer(Modifier.height(16.dp))
             val autoAmount = info.autoAmount
-            val czech = Locale.forLanguageTag("cs-CZ")
-            val periodText = info.autoPeriod?.let { stringResource(budgetPeriodLabelRes(it)).lowercase(czech) }
+            val locale = LocalConfiguration.current.locales[0]
+            val periodText = info.autoPeriod?.let { stringResource(budgetPeriodLabelRes(it)).lowercase(locale) }
             // Inside the sentence: "(pevná částka, ...)", not "(Pevná částka, ...)".
-            val typeText = stringResource(autoBudgetTypeLabelRes(info.autoBudget)).replaceFirstChar { it.lowercase(czech) }
+            val typeText = stringResource(autoBudgetTypeLabelRes(info.autoBudget)).replaceFirstChar { it.lowercase(locale) }
             val base = if (autoAmount != null && currency != null && periodText != null) {
                 stringResource(R.string.budgets_limit_auto_note, typeText, moneyString(autoAmount, currency), periodText)
             } else {

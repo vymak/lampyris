@@ -10,6 +10,7 @@ import cz.vymak.lampyris.domain.model.Rule
 import cz.vymak.lampyris.domain.model.RuleAction
 import cz.vymak.lampyris.domain.model.RuleTrigger
 import cz.vymak.lampyris.domain.model.RuleTriggerMoment
+import cz.vymak.lampyris.ui.format.decimalSeparator
 import cz.vymak.lampyris.ui.format.formatDate
 import java.text.Normalizer
 import java.time.LocalDate
@@ -159,10 +160,10 @@ fun transactionTypeValueLabelRes(value: String): Int? = when (value.trim().lower
     else -> null
 }
 
-/** How a stored value reads in Czech: dates and amounts formatted, transaction types translated. */
+/** How a stored value reads in the UI language: dates and amounts formatted, transaction types translated. */
 fun displayValue(resources: Resources, kind: RuleValueKind?, value: String): String = when (kind) {
     RuleValueKind.DATE -> RuleValues.parseIsoDate(value)?.let(::formatDate) ?: value
-    RuleValueKind.AMOUNT -> if (RuleValues.isExpression(value)) value else value.replace('.', ',')
+    RuleValueKind.AMOUNT -> if (RuleValues.isExpression(value)) value else value.replace('.', decimalSeparator())
     RuleValueKind.TRANSACTION_TYPE -> transactionTypeValueLabelRes(value)?.let { resources.getString(it) } ?: value
     else -> value
 }

@@ -5,6 +5,7 @@ import cz.vymak.lampyris.domain.model.AutoBudgetType
 import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.DecimalFormat
@@ -22,11 +23,11 @@ import java.util.Locale
 internal const val DEMO_PAGE_SIZE = 50
 internal const val DEMO_AUTOCOMPLETE_LIMIT = 20
 
-/** Name of the cash account used when a withdrawal has no destination or a deposit has no source. */
-internal const val DEMO_CASH_ACCOUNT_NAME = "(hotovost)"
+/** Name of the cash account used when a withdrawal has no destination or a deposit has no source (UI language). */
+internal val DEMO_CASH_ACCOUNT_NAME: String get() = AppTexts.pick("(hotovost)", "(cash)")
 
-/** Name of the uncategorised entry of [cz.vymak.lampyris.domain.FireflyRepository.expensesByCategory]. */
-internal const val DEMO_NO_CATEGORY = "Bez kategorie"
+/** Name of the uncategorised entry of [cz.vymak.lampyris.domain.FireflyRepository.expensesByCategory] (UI language). */
+internal val DEMO_NO_CATEGORY: String get() = AppTexts.pick("Bez kategorie", "No category")
 
 private const val MAX_OCCURRENCES = 20_000
 
@@ -36,21 +37,39 @@ internal val ZERO_MONEY: BigDecimal = BigDecimal.ZERO.setScale(2)
 
 internal val CZECH: Locale = Locale.forLanguageTag("cs-CZ")
 
-/** "1 234,50 Kč" (Czech grouping and decimal comma). */
-internal fun formatDemoMoney(amount: BigDecimal, currency: Currency): String =
-    "${moneyFormat.get()!!.format(amount.money())} ${currency.symbol}"
+/** Locale of the demo data in the UI language: sorting (the ledger's collator) and amounts in messages. */
+internal fun demoLocale(): Locale = if (AppTexts.isCzech) CZECH else Locale.UK
 
-private val moneyFormat: ThreadLocal<DecimalFormat> =
+/** "1 234,50 Kč" in Czech (grouping and decimal comma), "1,234.50 Kč" in English. */
+internal fun formatDemoMoney(amount: BigDecimal, currency: Currency): String {
+    val format = if (AppTexts.isCzech) czechMoneyFormat else englishMoneyFormat
+    return "${format.get()!!.format(amount.money())} ${currency.symbol}"
+}
+
+private val czechMoneyFormat: ThreadLocal<DecimalFormat> =
     ThreadLocal.withInitial { DecimalFormat("#,##0.00", DecimalFormatSymbols(CZECH)) }
 
-internal object DemoCurrencies {
-    val CZK = Currency(id = "1", code = "CZK", symbol = "Kč", decimals = 2, name = "Česká koruna")
-    val EUR = Currency(id = "2", code = "EUR", symbol = "€", decimals = 2, name = "Euro")
-    val USD = Currency(id = "3", code = "USD", symbol = "$", decimals = 2, name = "Americký dolar")
-    val GBP = Currency(id = "4", code = "GBP", symbol = "£", decimals = 2, name = "Britská libra")
+private val englishMoneyFormat: ThreadLocal<DecimalFormat> =
+    ThreadLocal.withInitial { DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.UK)) }
 
-    /** Enabled currencies first (the ones the sample data uses). */
-    val all: List<Currency> = listOf(CZK, EUR, USD, GBP)
+internal object DemoCurrencies {
+    private fun currencies(czk: String, usd: String, gbp: String): List<Currency> = listOf(
+        Currency(id = "1", code = "CZK", symbol = "Kč", decimals = 2, name = czk),
+        Currency(id = "2", code = "EUR", symbol = "€", decimals = 2, name = "Euro"),
+        Currency(id = "3", code = "USD", symbol = "$", decimals = 2, name = usd),
+        Currency(id = "4", code = "GBP", symbol = "£", decimals = 2, name = gbp),
+    )
+
+    private val czech = currencies(czk = "Česká koruna", usd = "Americký dolar", gbp = "Britská libra")
+    private val english = currencies(czk = "Czech koruna", usd = "US dollar", gbp = "British pound")
+
+    /** Enabled currencies first (the ones the sample data uses), named in the UI language. */
+    val all: List<Currency> get() = if (AppTexts.isCzech) czech else english
+
+    val CZK: Currency get() = all[0]
+    val EUR: Currency get() = all[1]
+    val USD: Currency get() = all[2]
+    val GBP: Currency get() = all[3]
 
     /** Fixed demo exchange rates: how many CZK one unit of the currency is worth. */
     private val ratesToCzk: Map<String, BigDecimal> = mapOf(

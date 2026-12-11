@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **English UI:** the app is now in English and Czech. It follows the phone's language (English for any other
+  language), and the language can be picked in Settings, on the first screen or in the system settings of the app
+  (Android 13+). Amounts, dates, demo data and AI answers follow the chosen language.
+
 ## 0.1.0 – 2026-12-11
 
 The first public release of Lampyris, an unofficial Android client for your own

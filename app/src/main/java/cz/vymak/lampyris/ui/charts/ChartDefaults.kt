@@ -24,15 +24,22 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.i18n.UiLanguage
+import cz.vymak.lampyris.ui.format.formatDate
+import cz.vymak.lampyris.ui.format.formatDateShort
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 import java.util.Locale
 
 /** Defaults shared by the charts. Everything is derived from [MaterialTheme] only. */
 object ChartDefaults {
 
-    /** Locale of the default number and date formatting (the app UI is Czech only). */
-    val NumberLocale: Locale = Locale.forLanguageTag("cs-CZ")
+    /** Locale of the default number formatting: the UI language (cs-CZ or en-US). */
+    val NumberLocale: Locale
+        get() = when (AppTexts.language) {
+            UiLanguage.CS -> Locale.forLanguageTag("cs-CZ")
+            UiLanguage.EN -> Locale.US
+        }
 
     /** Stroke width of [LineChart] lines. */
     val LineStrokeWidth: Dp = 2.5.dp
@@ -44,8 +51,8 @@ object ChartDefaults {
     const val TabularFigures: String = "tnum"
 
     /**
-     * Compact Czech number formatter for axis labels: `950`, `1,5 tis.`, `12 mil.`. Remembered, so it is safe to
-     * use as a default parameter value.
+     * Compact number formatter for axis labels: `950`, `1,5 tis.`, `12 mil.` in Czech, `1.5k`, `12M` in English.
+     * Remembered, so it is safe to use as a default parameter value.
      */
     @Composable
     fun compactFormatter(): (Double) -> String {
@@ -53,23 +60,27 @@ object ChartDefaults {
         val millions = stringResource(R.string.charts_suffix_millions)
         val billions = stringResource(R.string.charts_suffix_billions)
         return remember(thousands, millions, billions) {
-            CompactNumberFormatter(NumberLocale, thousands, millions, billions)
+            CompactNumberFormatter(
+                NumberLocale,
+                thousands,
+                millions,
+                billions,
+                separator = if (AppTexts.language == UiLanguage.CS) " " else "",
+            )
         }
     }
 
-    /** Short date for x axis labels, e.g. `7. 3.`. Remembered. */
+    /** Short date for x axis labels, e.g. `7. 3.` / `Mar 7` ([formatDateShort]). */
     @Composable
     fun axisDateFormatter(): (LocalDate) -> String = remember {
-        val formatter = DateTimeFormatter.ofPattern("d. M.", NumberLocale)
-        val format: (LocalDate) -> String = { date -> formatter.format(date) }
+        val format: (LocalDate) -> String = { date -> formatDateShort(date) }
         format
     }
 
-    /** Full date for tooltips, e.g. `7. 3. 2026`. Remembered. */
+    /** Full date for tooltips, e.g. `7. 3. 2026` / `Mar 7, 2026` ([formatDate]). */
     @Composable
     fun tooltipDateFormatter(): (LocalDate) -> String = remember {
-        val formatter = DateTimeFormatter.ofPattern("d. M. yyyy", NumberLocale)
-        val format: (LocalDate) -> String = { date -> formatter.format(date) }
+        val format: (LocalDate) -> String = { date -> formatDate(date) }
         format
     }
 

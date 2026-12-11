@@ -104,6 +104,7 @@ import cz.vymak.lampyris.ui.components.rememberShimmerProgress
 import cz.vymak.lampyris.ui.components.transactionTypeIcon
 import cz.vymak.lampyris.ui.components.transactionTypeLabel
 import cz.vymak.lampyris.ui.format.formatDate
+import cz.vymak.lampyris.ui.format.formatOrdinal
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.financeColors
 import kotlinx.coroutines.launch
@@ -621,7 +622,7 @@ private fun ScheduleEditorCard(
                 NumberChips(
                     values = 1..5,
                     selected = form.nthWeek,
-                    label = { stringResource(R.string.recur_day_value, it) },
+                    label = { formatOrdinal(it) },
                     onSelect = actions::onNthWeekChange,
                     enabled = enabled,
                 )

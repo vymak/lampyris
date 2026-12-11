@@ -35,14 +35,14 @@ class ReceiptParserTest {
     @Test
     fun `Czech number and money format`() {
         val nbsp = ' '
-        assertEquals("1${nbsp}234,50${nbsp}Kč", CzechFormat.money(BigDecimal("1234.5"), "CZK"))
-        assertEquals("1${nbsp}234${nbsp}567,00${nbsp}EUR", CzechFormat.money(BigDecimal("1234567"), "EUR"))
-        assertEquals("-0,33${nbsp}Kč", CzechFormat.money(BigDecimal("-0.33"), "CZK"))
-        assertEquals("12,50", CzechFormat.money(BigDecimal("12.5"), null))
-        assertEquals("0,456", CzechFormat.number(BigDecimal("0.456"), minDecimals = 0))
-        assertEquals("2", CzechFormat.number(BigDecimal("2.000"), minDecimals = 0))
-        assertEquals("1000", CzechFormat.number(BigDecimal("1E+3"), minDecimals = 0).replace(nbsp.toString(), ""))
-        assertEquals("8.${nbsp}12.${nbsp}2026", CzechFormat.date(LocalDate.of(2026, 12, 8)))
+        assertEquals("1${nbsp}234,50${nbsp}Kč", AiFormat.money(BigDecimal("1234.5"), "CZK"))
+        assertEquals("1${nbsp}234${nbsp}567,00${nbsp}EUR", AiFormat.money(BigDecimal("1234567"), "EUR"))
+        assertEquals("-0,33${nbsp}Kč", AiFormat.money(BigDecimal("-0.33"), "CZK"))
+        assertEquals("12,50", AiFormat.money(BigDecimal("12.5"), null))
+        assertEquals("0,456", AiFormat.number(BigDecimal("0.456"), minDecimals = 0))
+        assertEquals("2", AiFormat.number(BigDecimal("2.000"), minDecimals = 0))
+        assertEquals("1000", AiFormat.number(BigDecimal("1E+3"), minDecimals = 0).replace(nbsp.toString(), ""))
+        assertEquals("8.${nbsp}12.${nbsp}2026", AiFormat.date(LocalDate.of(2026, 12, 8)))
     }
 
     @Test

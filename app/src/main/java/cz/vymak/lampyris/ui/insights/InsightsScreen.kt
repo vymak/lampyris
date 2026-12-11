@@ -266,9 +266,10 @@ private fun ModeSelector(
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                 icon = {},
                 label = {
+                    // One line: a wrapped label makes its segment taller than the others and breaks the row.
                     Text(
                         text = stringResource(label),
-                        maxLines = 2,
+                        maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         textAlign = TextAlign.Center,
                     )

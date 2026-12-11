@@ -1,240 +1,226 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Recurring transactions: list, detail and editor (prefix recur_). -->
 <resources>
-    <string name="recur_title">Opakované transakce</string>
-    <string name="recur_add">Nová opakovaná</string>
+    <string name="recur_title">Recurring transactions</string>
+    <string name="recur_add">New recurring transaction</string>
 
     <!-- List -->
-    <string name="recur_empty_title">Žádné opakované transakce</string>
-    <string name="recur_empty_message">Opakovaná transakce sama vytváří transakce podle plánu, třeba nájem každý měsíc nebo výplatu.</string>
-    <string name="recur_no_active">Žádná opakovaná transakce není aktivní.</string>
-    <string name="recur_section_inactive">Neaktivní (%1$d)</string>
-    <string name="recur_summary_title">Měsíční odhad</string>
+    <string name="recur_empty_title">No recurring transactions</string>
+    <string name="recur_empty_message">A recurring transaction creates transactions on a schedule, such as rent every month or your salary.</string>
+    <string name="recur_no_active">No recurring transaction is active.</string>
+    <string name="recur_section_inactive">Inactive (%1$d)</string>
+    <string name="recur_summary_title">Monthly estimate</string>
     <plurals name="recur_active_count">
-        <item quantity="one">%d aktivní opakovaná transakce</item>
-        <item quantity="few">%d aktivní opakované transakce</item>
-        <item quantity="many">%d aktivní opakované transakce</item>
-        <item quantity="other">%d aktivních opakovaných transakcí</item>
+        <item quantity="one">%d active recurring transaction</item>
+        <item quantity="other">%d active recurring transactions</item>
     </plurals>
-    <string name="recur_summary_expenses">Výdaje za měsíc</string>
-    <string name="recur_summary_income">Příjmy za měsíc</string>
-    <!-- Another currency: "EUR: výdaje 12,00 €, příjmy 0,00 €" -->
-    <string name="recur_summary_other_currency">%1$s: výdaje %2$s, příjmy %3$s</string>
-    <string name="recur_summary_hint">Částky aktivních opakovaných transakcí přepočtené na jeden měsíc podle plánu. Převody se nezapočítávají.</string>
-    <!-- Schedule of a recurrence with more schedules: "Každý měsíc 15. (+1)" -->
+    <string name="recur_summary_expenses">Expenses per month</string>
+    <string name="recur_summary_income">Income per month</string>
+    <!-- Another currency: "EUR: expenses €12.00, income €0.00" -->
+    <string name="recur_summary_other_currency">%1$s: expenses %2$s, income %3$s</string>
+    <string name="recur_summary_hint">Amounts of active recurring transactions converted to one month based on their schedule. Transfers are not included.</string>
+    <!-- Schedule of a recurrence with more schedules: "Every month on day 15 (+1)" -->
     <string name="recur_schedule_more">%1$s (+%2$d)</string>
-    <string name="recur_paused">Pozastaveno</string>
-    <string name="recur_finished">Ukončeno</string>
-    <!-- "Další za 5 dní · 15. 12." -->
-    <string name="recur_next_occurrence">Další %1$s · %2$s</string>
-    <string name="recur_no_upcoming">Žádný další termín</string>
-    <string name="recur_load_more_error">Další transakce se nepodařilo načíst.</string>
+    <string name="recur_paused">Paused</string>
+    <string name="recur_finished">Finished</string>
+    <!-- "Next in 5 days · 12/15" -->
+    <string name="recur_next_occurrence">Next %1$s · %2$s</string>
+    <string name="recur_no_upcoming">No upcoming date</string>
+    <string name="recur_load_more_error">Couldn\'t load more transactions.</string>
 
     <!-- Schedule texts -->
-    <string name="recur_sched_daily">Každý den</string>
+    <string name="recur_sched_daily">Every day</string>
     <plurals name="recur_sched_every_days">
-        <item quantity="one">Každý %d den</item>
-        <item quantity="few">Každé %d dny</item>
-        <item quantity="many">Každého %d dne</item>
-        <item quantity="other">Každých %d dní</item>
+        <item quantity="one">Every %d day</item>
+        <item quantity="other">Every %d days</item>
     </plurals>
-    <!-- "Každý týden v pondělí" -->
-    <string name="recur_sched_weekly">Každý týden %1$s</string>
+    <!-- "Every week on Monday" -->
+    <string name="recur_sched_weekly">Every week %1$s</string>
     <plurals name="recur_sched_every_weeks">
-        <item quantity="one">Každý %1$d týden %2$s</item>
-        <item quantity="few">Každé %1$d týdny %2$s</item>
-        <item quantity="many">Každého %1$d týdne %2$s</item>
-        <item quantity="other">Každých %1$d týdnů %2$s</item>
+        <item quantity="one">Every %1$d week %2$s</item>
+        <item quantity="other">Every %1$d weeks %2$s</item>
     </plurals>
-    <!-- "Každý měsíc 15." -->
-    <string name="recur_sched_monthly">Každý měsíc %1$d.</string>
+    <!-- "Every month on day 15" -->
+    <string name="recur_sched_monthly">Every month on day %1$d</string>
     <plurals name="recur_sched_every_months">
-        <item quantity="one">Každý %1$d měsíc %2$d.</item>
-        <item quantity="few">Každé %1$d měsíce %2$d.</item>
-        <item quantity="many">Každého %1$d měsíce %2$d.</item>
-        <item quantity="other">Každých %1$d měsíců %2$d.</item>
+        <item quantity="one">Every %1$d month on day %2$d</item>
+        <item quantity="other">Every %1$d months on day %2$d</item>
     </plurals>
-    <!-- n-th weekday of the month; the gender of the weekday changes the form of "každý". -->
-    <string name="recur_sched_ndom_1">Každé %1$d. pondělí v měsíci</string>
-    <string name="recur_sched_ndom_2">Každé %1$d. úterý v měsíci</string>
-    <string name="recur_sched_ndom_3">Každou %1$d. středu v měsíci</string>
-    <string name="recur_sched_ndom_4">Každý %1$d. čtvrtek v měsíci</string>
-    <string name="recur_sched_ndom_5">Každý %1$d. pátek v měsíci</string>
-    <string name="recur_sched_ndom_6">Každou %1$d. sobotu v měsíci</string>
-    <string name="recur_sched_ndom_7">Každou %1$d. neděli v měsíci</string>
-    <!-- "Každý 2. čtvrtek v měsíci, každé 2 měsíce" -->
+    <!-- n-th weekday of the month; %1$d is the number of the week within the month (1 to 5). -->
+    <string name="recur_sched_ndom_1">Every %1$s Monday of the month</string>
+    <string name="recur_sched_ndom_2">Every %1$s Tuesday of the month</string>
+    <string name="recur_sched_ndom_3">Every %1$s Wednesday of the month</string>
+    <string name="recur_sched_ndom_4">Every %1$s Thursday of the month</string>
+    <string name="recur_sched_ndom_5">Every %1$s Friday of the month</string>
+    <string name="recur_sched_ndom_6">Every %1$s Saturday of the month</string>
+    <string name="recur_sched_ndom_7">Every %1$s Sunday of the month</string>
+    <!-- "Every Thursday, week 2 of the month, every 2 months" -->
     <plurals name="recur_sched_ndom_every_months">
-        <item quantity="one">%1$s, každý %2$d měsíc</item>
-        <item quantity="few">%1$s, každé %2$d měsíce</item>
-        <item quantity="many">%1$s, každého %2$d měsíce</item>
-        <item quantity="other">%1$s, každých %2$d měsíců</item>
+        <item quantity="one">%1$s, every %2$d month</item>
+        <item quantity="other">%1$s, every %2$d months</item>
     </plurals>
-    <!-- "Každý rok 3. 5." -->
-    <string name="recur_sched_yearly">Každý rok %1$s</string>
+    <!-- "Every year on 5/3" -->
+    <string name="recur_sched_yearly">Every year on %1$s</string>
     <plurals name="recur_sched_every_years">
-        <item quantity="one">Každý %1$d rok %2$s</item>
-        <item quantity="few">Každé %1$d roky %2$s</item>
-        <item quantity="many">Každého %1$d roku %2$s</item>
-        <item quantity="other">Každých %1$d let %2$s</item>
+        <item quantity="one">Every %1$d year on %2$s</item>
+        <item quantity="other">Every %1$d years on %2$s</item>
     </plurals>
-    <string name="recur_weekday_in_1">v pondělí</string>
-    <string name="recur_weekday_in_2">v úterý</string>
-    <string name="recur_weekday_in_3">ve středu</string>
-    <string name="recur_weekday_in_4">ve čtvrtek</string>
-    <string name="recur_weekday_in_5">v pátek</string>
-    <string name="recur_weekday_in_6">v sobotu</string>
-    <string name="recur_weekday_in_7">v neděli</string>
-    <string name="recur_rep_ndom">N-tý den v měsíci</string>
-    <string name="recur_interval_day_1">Každý den</string>
-    <string name="recur_interval_day_n">Každý %1$d. den</string>
-    <string name="recur_interval_week_1">Každý týden</string>
-    <string name="recur_interval_week_n">Každý %1$d. týden</string>
-    <string name="recur_interval_month_1">Každý měsíc</string>
-    <string name="recur_interval_month_n">Každý %1$d. měsíc</string>
-    <string name="recur_interval_year_1">Každý rok</string>
-    <string name="recur_interval_year_n">Každý %1$d. rok</string>
-    <string name="recur_weekend_keep">Vytvořit i o víkendu</string>
-    <string name="recur_weekend_skip">Přeskočit</string>
-    <string name="recur_weekend_friday">Posunout na pátek</string>
-    <string name="recur_weekend_monday">Posunout na pondělí</string>
-    <string name="recur_end_forever">Navždy</string>
-    <string name="recur_end_until">Do data</string>
-    <string name="recur_end_count">Počet opakování</string>
-    <string name="recur_end_count_short">Počet</string>
-    <string name="recur_end_until_value">Do %1$s</string>
+    <string name="recur_weekday_in_1">on Monday</string>
+    <string name="recur_weekday_in_2">on Tuesday</string>
+    <string name="recur_weekday_in_3">on Wednesday</string>
+    <string name="recur_weekday_in_4">on Thursday</string>
+    <string name="recur_weekday_in_5">on Friday</string>
+    <string name="recur_weekday_in_6">on Saturday</string>
+    <string name="recur_weekday_in_7">on Sunday</string>
+    <string name="recur_rep_ndom">Nth weekday of the month</string>
+    <string name="recur_interval_day_1">Every day</string>
+    <string name="recur_interval_day_n">Every %1$d days</string>
+    <string name="recur_interval_week_1">Every week</string>
+    <string name="recur_interval_week_n">Every %1$d weeks</string>
+    <string name="recur_interval_month_1">Every month</string>
+    <string name="recur_interval_month_n">Every %1$d months</string>
+    <string name="recur_interval_year_1">Every year</string>
+    <string name="recur_interval_year_n">Every %1$d years</string>
+    <string name="recur_weekend_keep">Create on weekends too</string>
+    <string name="recur_weekend_skip">Skip</string>
+    <string name="recur_weekend_friday">Move to Friday</string>
+    <string name="recur_weekend_monday">Move to Monday</string>
+    <string name="recur_end_forever">Forever</string>
+    <string name="recur_end_until">Until date</string>
+    <string name="recur_end_count">Number of repetitions</string>
+    <string name="recur_end_count_short">Count</string>
+    <string name="recur_end_until_value">Until %1$s</string>
     <plurals name="recur_end_count_value">
-        <item quantity="one">%d opakování</item>
-        <item quantity="few">%d opakování</item>
-        <item quantity="many">%d opakování</item>
-        <item quantity="other">%d opakování</item>
+        <item quantity="one">%d repetition</item>
+        <item quantity="other">%d repetitions</item>
     </plurals>
 
     <!-- Detail -->
-    <string name="recur_detail_title">Opakovaná transakce</string>
-    <string name="recur_to">na účet</string>
+    <string name="recur_detail_title">Recurring transaction</string>
+    <string name="recur_to">to</string>
     <!-- Description of the created transactions when it differs from the title. -->
-    <string name="recur_tx_description_value">Popis transakcí: %1$s</string>
-    <string name="recur_active_on">Transakce se vytvářejí automaticky podle plánu.</string>
-    <string name="recur_active_off">Pozastaveno, nové transakce se nevytvářejí.</string>
-    <string name="recur_activated">Opakovaná transakce je znovu aktivní</string>
-    <string name="recur_deactivated">Opakovaná transakce je pozastavená</string>
-    <string name="recur_web_only_title">Úpravy jen ve webovém rozhraní</string>
-    <string name="recur_web_only">Tato opakovaná transakce má víc plánů nebo víc částí. Upravit ji lze jen ve webovém rozhraní Firefly III, v aplikaci ji můžete jen zobrazit nebo smazat.</string>
-    <string name="recur_parts">Části</string>
-    <!-- "Běžný účet → Pronajímatel" -->
+    <string name="recur_tx_description_value">Transaction description: %1$s</string>
+    <string name="recur_active_on">Transactions are created automatically on schedule.</string>
+    <string name="recur_active_off">Paused. No new transactions are created.</string>
+    <string name="recur_activated">Recurring transaction is active again</string>
+    <string name="recur_deactivated">Recurring transaction is paused</string>
+    <string name="recur_web_only_title">Editing in the web interface only</string>
+    <string name="recur_web_only">This recurring transaction has multiple repetitions or splits. It can only be edited in the Firefly III web interface; in the app you can only view or delete it.</string>
+    <string name="recur_parts">Splits</string>
+    <!-- "Checking account → Landlord" -->
     <string name="recur_from_to">%1$s → %2$s</string>
-    <string name="recur_section_schedule">Plán</string>
-    <string name="recur_latest_date">Naposledy vytvořeno</string>
-    <string name="recur_next_occurrences">Nejbližší termíny</string>
-    <string name="recur_no_occurrences">Žádné další termíny.</string>
-    <string name="recur_no_occurrences_inactive">Pozastavená opakovaná transakce nevytváří žádné transakce.</string>
-    <string name="recur_created_transactions">Vytvořené transakce</string>
-    <string name="recur_created_empty">Zatím nebyla vytvořena žádná transakce.</string>
-    <string name="recur_delete">Smazat opakovanou transakci</string>
-    <string name="recur_delete_title">Smazat opakovanou transakci?</string>
-    <string name="recur_delete_text">Opakovaná transakce „%1$s“ se smaže a už nebude vytvářet nové transakce. Už vytvořené transakce zůstanou. Smazání nelze vrátit zpět.</string>
+    <string name="recur_section_schedule">Schedule</string>
+    <string name="recur_latest_date">Last created</string>
+    <string name="recur_next_occurrences">Upcoming dates</string>
+    <string name="recur_no_occurrences">No more upcoming dates.</string>
+    <string name="recur_no_occurrences_inactive">A paused recurring transaction doesn\'t create any transactions.</string>
+    <string name="recur_created_transactions">Created transactions</string>
+    <string name="recur_created_empty">No transaction has been created yet.</string>
+    <string name="recur_delete">Delete recurring transaction</string>
+    <string name="recur_delete_title">Delete recurring transaction?</string>
+    <string name="recur_delete_text">The recurring transaction “%1$s” will be deleted and will no longer create new transactions. Transactions that were already created will stay. This can\'t be undone.</string>
 
-    <!-- "Vytvořit teď": creates the transaction of one occurrence right away (POST recurrences/{id}/trigger). -->
-    <string name="recur_trigger_action">Vytvořit teď</string>
-    <string name="recur_trigger_hint">Vytvoří transakci vybraného termínu hned, například když ji server v plánovaný den nevytvořil.</string>
-    <string name="recur_trigger_dialog_title">Vytvořit transakci teď</string>
-    <string name="recur_trigger_dialog_text">Vyberte termín opakované transakce „%1$s“, za který se má transakce vytvořit. Transakce dostane dnešní datum.</string>
-    <string name="recur_trigger_field_date">Termín</string>
-    <!-- "5. 12. 2026 (sobota)" -->
+    <!-- "Create now": creates the transaction of one occurrence right away (POST recurrences/{id}/trigger). -->
+    <string name="recur_trigger_action">Create now</string>
+    <string name="recur_trigger_hint">Creates the transaction for the selected date right away, for example when the server didn\'t create it on the scheduled day.</string>
+    <string name="recur_trigger_dialog_title">Create transaction now</string>
+    <string name="recur_trigger_dialog_text">Select the date of the recurring transaction “%1$s” to create the transaction for. The transaction will get today\'s date.</string>
+    <string name="recur_trigger_field_date">Occurrence date</string>
+    <!-- "12/5/2026 (Saturday)" -->
     <string name="recur_trigger_date_value">%1$s (%2$s)</string>
-    <string name="recur_trigger_change_date">Změnit termín</string>
-    <string name="recur_trigger_kind_past">Uplynulý termín</string>
-    <string name="recur_trigger_kind_today">Dnešní termín</string>
-    <string name="recur_trigger_kind_upcoming">Budoucí termín, transakce se vytvoří předem</string>
-    <string name="recur_trigger_issue_inactive">Opakovaná transakce je pozastavená, server pro ni nic nevytvoří.</string>
-    <string name="recur_trigger_issue_before_first">Termín je před prvním datem opakované transakce, server pro něj nic nevytvoří.</string>
-    <!-- %1$s = latest date the server processed, e.g. "15. 11. 2026" -->
-    <string name="recur_trigger_issue_processed">Termíny do %1$s už server zpracoval, pro toto datum nic nevytvoří.</string>
-    <string name="recur_trigger_issue_after_end">Termín je po konci opakování, server pro něj nic nevytvoří.</string>
-    <string name="recur_trigger_issue_not_scheduled">Podle plánu na toto datum žádný termín nepřipadá, server nejspíš nic nevytvoří.</string>
-    <string name="recur_trigger_issue_created">Pro tento termín už transakce zřejmě existuje, podruhé se nevytvoří.</string>
-    <string name="recur_trigger_continue">Pokračovat</string>
-    <string name="recur_trigger_confirm_title">Vytvořit skutečnou transakci?</string>
+    <string name="recur_trigger_change_date">Change date</string>
+    <string name="recur_trigger_kind_past">Past date</string>
+    <string name="recur_trigger_kind_today">Today\'s date</string>
+    <string name="recur_trigger_kind_upcoming">Future date: the transaction will be created in advance</string>
+    <string name="recur_trigger_issue_inactive">The recurring transaction is paused, so the server won\'t create anything for it.</string>
+    <string name="recur_trigger_issue_before_first">The date is before the first date of the recurring transaction, so the server won\'t create anything for it.</string>
+    <!-- %1$s = latest date the server processed, e.g. "11/15/2026" -->
+    <string name="recur_trigger_issue_processed">The server has already processed dates up to %1$s, so it won\'t create anything for this date.</string>
+    <string name="recur_trigger_issue_after_end">The date is after the end of the recurrence, so the server won\'t create anything for it.</string>
+    <string name="recur_trigger_issue_not_scheduled">No occurrence falls on this date according to the schedule, so the server probably won\'t create anything.</string>
+    <string name="recur_trigger_issue_created">A transaction for this date probably already exists, so it won\'t be created again.</string>
+    <string name="recur_trigger_continue">Continue</string>
+    <string name="recur_trigger_confirm_title">Create a real transaction?</string>
     <!-- %1$s = description, %2$s = amount, %3$s = occurrence date -->
-    <string name="recur_trigger_confirm_text">Ve Firefly III se teď vytvoří skutečná transakce „%1$s“ na %2$s s dnešním datem, za termín %3$s. Firefly III na ni použije svá pravidla a za tento termín ji už znovu nevytvoří. Upravit nebo smazat ji pak můžete jako každou jinou transakci.</string>
-    <string name="recur_trigger_confirm">Vytvořit</string>
-    <string name="recur_trigger_done">Transakce vytvořena</string>
-    <string name="recur_trigger_open">Zobrazit</string>
-    <string name="recur_trigger_nothing">Server pro toto datum nic nevytvořil (transakce už možná existuje).</string>
+    <string name="recur_trigger_confirm_text">A real transaction “%1$s” for %2$s will now be created in Firefly III with today\'s date, for the occurrence on %3$s. Firefly III will apply its rules to it and won\'t create it again for this occurrence. You can edit or delete it afterward like any other transaction.</string>
+    <string name="recur_trigger_confirm">Create</string>
+    <string name="recur_trigger_done">Transaction created</string>
+    <string name="recur_trigger_open">View</string>
+    <string name="recur_trigger_nothing">The server didn\'t create anything for this date (the transaction may already exist).</string>
 
     <!-- Editor -->
-    <string name="recur_editor_new">Nová opakovaná transakce</string>
-    <string name="recur_editor_edit">Upravit opakovanou transakci</string>
-    <string name="recur_type_locked">Typ už nelze změnit. Pro jiný typ vytvořte novou opakovanou transakci.</string>
-    <string name="recur_foreign_kept">Částka v cizí měně (%1$s) zůstane beze změny, upravit ji lze jen ve webovém rozhraní Firefly III.</string>
-    <string name="recur_section_basics">Základní údaje</string>
-    <string name="recur_field_title">Název</string>
-    <string name="recur_field_title_placeholder">Např. Nájem</string>
-    <string name="recur_field_tx_description">Popis vytvářených transakcí</string>
-    <string name="recur_field_tx_description_hint">S tímto popisem se uloží každá vytvořená transakce.</string>
-    <string name="recur_from_account">Z účtu</string>
-    <string name="recur_to_account">Na účet</string>
-    <string name="recur_payee">Komu</string>
-    <string name="recur_payer">Od koho</string>
-    <string name="recur_swap_accounts">Prohodit účty</string>
-    <string name="recur_pick_account">Vyberte účet</string>
-    <string name="recur_pick_category">Vyberte kategorii</string>
-    <string name="recur_pick_budget">Vyberte rozpočet</string>
-    <string name="recur_picker_empty_counterparty">Nabízejí se jen existující účty. Nový výdajový nebo příjmový účet nejdřív založte v sekci Účty.</string>
-    <string name="recur_picker_empty_category">Nabízejí se jen existující kategorie. Novou kategorii nejdřív založte v sekci Kategorie.</string>
-    <string name="recur_selected">Vybráno</string>
-    <string name="recur_section_classification">Zařazení</string>
-    <string name="recur_tags_placeholder">Přidejte štítek</string>
-    <string name="recur_tags_hint">Potvrďte klávesou Enter nebo čárkou</string>
-    <string name="recur_remove_tag">Odebrat štítek %1$s</string>
-    <string name="recur_field_first_date">První datum</string>
-    <string name="recur_field_first_date_hint">Od tohoto dne se plán začne opakovat.</string>
-    <string name="recur_field_repetition">Opakování</string>
-    <string name="recur_field_weekday">Den v týdnu</string>
-    <string name="recur_field_day_of_month">Den v měsíci</string>
-    <!-- Day of the month or week of the month as an ordinal: "15." -->
-    <string name="recur_day_value">%1$d.</string>
-    <string name="recur_day_of_month_short_hint">V kratších měsících se použije poslední den měsíce.</string>
-    <string name="recur_field_week_of_month">Kolikátý v měsíci</string>
-    <string name="recur_week_five_hint">Ne každý měsíc má pátý takový den, termín pak může připadnout až na další měsíc.</string>
-    <string name="recur_field_yearly_date">Datum v roce</string>
+    <string name="recur_editor_new">New recurring transaction</string>
+    <string name="recur_editor_edit">Edit recurring transaction</string>
+    <string name="recur_type_locked">The type can no longer be changed. To use a different type, create a new recurring transaction.</string>
+    <string name="recur_foreign_kept">The foreign amount (%1$s) stays unchanged; it can only be edited in the Firefly III web interface.</string>
+    <string name="recur_section_basics">Basics</string>
+    <string name="recur_field_title">Name</string>
+    <string name="recur_field_title_placeholder">E.g. Rent</string>
+    <string name="recur_field_tx_description">Description of created transactions</string>
+    <string name="recur_field_tx_description_hint">Every created transaction is saved with this description.</string>
+    <string name="recur_from_account">From account</string>
+    <string name="recur_to_account">To account</string>
+    <string name="recur_payee">Paid to</string>
+    <string name="recur_payer">Received from</string>
+    <string name="recur_swap_accounts">Swap accounts</string>
+    <string name="recur_pick_account">Select account</string>
+    <string name="recur_pick_category">Select category</string>
+    <string name="recur_pick_budget">Select budget</string>
+    <string name="recur_picker_empty_counterparty">Only existing accounts are offered. Create a new expense or revenue account in the Accounts section first.</string>
+    <string name="recur_picker_empty_category">Only existing categories are offered. Create a new category in the Categories section first.</string>
+    <string name="recur_selected">Selected</string>
+    <string name="recur_section_classification">Classification</string>
+    <string name="recur_tags_placeholder">Add a tag</string>
+    <string name="recur_tags_hint">Confirm with Enter or a comma</string>
+    <string name="recur_remove_tag">Remove tag %1$s</string>
+    <string name="recur_field_first_date">First date</string>
+    <string name="recur_field_first_date_hint">The schedule starts repeating from this day.</string>
+    <string name="recur_field_repetition">Repeat</string>
+    <string name="recur_field_weekday">Day of the week</string>
+    <string name="recur_field_day_of_month">Day of the month</string>
+    <!-- Day of the month or week of the month as a number: "15" -->
+    <string name="recur_day_value">%1$d</string>
+    <string name="recur_day_of_month_short_hint">In shorter months, the last day of the month is used.</string>
+    <string name="recur_field_week_of_month">Occurrence in the month</string>
+    <string name="recur_week_five_hint">Not every month has a fifth such day, so the date may fall in the following month.</string>
+    <string name="recur_field_yearly_date">Date in the year</string>
     <string name="recur_field_interval">Interval</string>
-    <string name="recur_field_weekend">Termín o víkendu</string>
-    <string name="recur_preview_title">Náhled plánu</string>
-    <string name="recur_preview_weekend">O víkendu: %1$s</string>
-    <string name="recur_preview_next">Nejbližší termíny: %1$s</string>
-    <string name="recur_preview_none">S tímto nastavením nevychází žádný další termín.</string>
-    <string name="recur_preview_last">Poslední termín: %1$s</string>
-    <string name="recur_preview_note">Termíny jsou orientační, přesně je spočítá Firefly III po uložení.</string>
-    <string name="recur_section_end">Konec opakování</string>
-    <string name="recur_end_forever_hint">Opakuje se, dokud ji nepozastavíte nebo nesmažete.</string>
-    <string name="recur_field_until">Opakovat do</string>
-    <string name="recur_field_count_hint">Kolik transakcí se má vytvořit (1 až 255).</string>
-    <string name="recur_field_count_hint_edit">1 až 255. Počítají se i transakce, které už byly vytvořeny.</string>
-    <string name="recur_section_options">Další nastavení</string>
-    <string name="recur_field_apply_rules">Použít pravidla</string>
-    <string name="recur_field_apply_rules_hint">Na vytvořené transakce se použijí pravidla Firefly III.</string>
-    <string name="recur_field_active_hint">Pozastavená opakovaná transakce nevytváří nové transakce.</string>
-    <string name="recur_notes_flatten_hint">Při uložení Firefly III spojí víceřádkové poznámky do jednoho řádku.</string>
-    <string name="recur_discard_title">Zahodit změny?</string>
-    <string name="recur_discard_text">Neuložené změny opakované transakce se ztratí.</string>
-    <string name="recur_discard_confirm">Zahodit</string>
-    <string name="recur_keep_editing">Pokračovat v úpravách</string>
-    <string name="recur_fix_errors">Zkontrolujte zvýrazněná pole.</string>
+    <string name="recur_field_weekend">Date falls on a weekend</string>
+    <string name="recur_preview_title">Schedule preview</string>
+    <string name="recur_preview_weekend">On weekends: %1$s</string>
+    <string name="recur_preview_next">Upcoming dates: %1$s</string>
+    <string name="recur_preview_none">These settings produce no further dates.</string>
+    <string name="recur_preview_last">Last date: %1$s</string>
+    <string name="recur_preview_note">Dates are approximate; Firefly III calculates them exactly after saving.</string>
+    <string name="recur_section_end">End of repetition</string>
+    <string name="recur_end_forever_hint">Repeats until you pause or delete it.</string>
+    <string name="recur_field_until">Repeat until</string>
+    <string name="recur_field_count_hint">How many transactions to create (1 to 255).</string>
+    <string name="recur_field_count_hint_edit">1 to 255. Transactions that were already created count too.</string>
+    <string name="recur_section_options">More settings</string>
+    <string name="recur_field_apply_rules">Apply rules</string>
+    <string name="recur_field_apply_rules_hint">Firefly III rules are applied to created transactions.</string>
+    <string name="recur_field_active_hint">A paused recurring transaction doesn\'t create new transactions.</string>
+    <string name="recur_notes_flatten_hint">When saving, Firefly III merges multi-line notes into a single line.</string>
+    <string name="recur_discard_title">Discard changes?</string>
+    <string name="recur_discard_text">Unsaved changes to the recurring transaction will be lost.</string>
+    <string name="recur_discard_confirm">Discard</string>
+    <string name="recur_keep_editing">Keep editing</string>
+    <string name="recur_fix_errors">Check the highlighted fields.</string>
 
     <!-- Validation -->
-    <string name="recur_error_title_required">Zadejte název.</string>
-    <string name="recur_error_too_long">Text může mít nejvýše 255 znaků.</string>
-    <string name="recur_error_amount_required">Zadejte částku.</string>
-    <string name="recur_error_amount_invalid">Neplatná částka.</string>
-    <string name="recur_error_amount_positive">Částka musí být větší než nula.</string>
-    <string name="recur_error_description_required">Zadejte popis vytvářených transakcí.</string>
-    <string name="recur_error_account_required">Vyberte účet.</string>
-    <string name="recur_error_same_account">Zdrojový a cílový účet musí být různé.</string>
-    <string name="recur_error_transfer_mismatch">Převod je možný jen mezi dvěma účty aktiv, nebo mezi dvěma závazky.</string>
-    <string name="recur_error_currency_mismatch">Účty mají různé měny. Takový převod lze nastavit jen ve webovém rozhraní Firefly III.</string>
-    <string name="recur_error_first_date_future">U nové opakované transakce musí být první datum v budoucnosti.</string>
-    <string name="recur_error_until_required">Vyberte datum konce.</string>
-    <string name="recur_error_until_before_first">Datum konce nesmí být dřív než první datum.</string>
-    <string name="recur_error_count_invalid">Zadejte celé číslo od 1 do 255.</string>
+    <string name="recur_error_title_required">Enter a name.</string>
+    <string name="recur_error_too_long">The text can be at most 255 characters long.</string>
+    <string name="recur_error_amount_required">Enter an amount.</string>
+    <string name="recur_error_amount_invalid">Invalid amount.</string>
+    <string name="recur_error_amount_positive">The amount must be greater than zero.</string>
+    <string name="recur_error_description_required">Enter a description for the created transactions.</string>
+    <string name="recur_error_account_required">Select an account.</string>
+    <string name="recur_error_same_account">The source and destination accounts must be different.</string>
+    <string name="recur_error_transfer_mismatch">A transfer is only possible between two asset accounts or between two liabilities.</string>
+    <string name="recur_error_currency_mismatch">The accounts have different currencies. Such a transfer can only be set up in the Firefly III web interface.</string>
+    <string name="recur_error_first_date_future">For a new recurring transaction, the first date must be in the future.</string>
+    <string name="recur_error_until_required">Select an end date.</string>
+    <string name="recur_error_until_before_first">The end date can\'t be earlier than the first date.</string>
+    <string name="recur_error_count_invalid">Enter a whole number from 1 to 255.</string>
 </resources>

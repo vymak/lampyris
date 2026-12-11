@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Messages of the data layer: validation and server errors (prefix data_). -->
+<resources>
+    <!-- Shared checks -->
+    <string name="data_name_required">Zadejte název.</string>
+    <string name="data_description_required">Zadejte popis.</string>
+    <string name="data_text_too_long">Text může mít nejvýš %1$d znaků.</string>
+    <string name="data_amount_positive">Částka musí být větší než nula.</string>
+    <string name="data_amount_too_high">Částka je příliš vysoká.</string>
+    <string name="data_skip_range">Vynechat lze 0 až 31 období.</string>
+    <string name="data_source_account_required">Vyberte zdrojový účet.</string>
+    <string name="data_destination_account_required">Vyberte cílový účet.</string>
+
+    <!-- Transactions -->
+    <string name="data_tx_type_not_creatable">Tento typ transakce nelze v aplikaci vytvořit.</string>
+    <string name="data_tx_no_splits">Transakce musí mít alespoň jednu položku.</string>
+    <string name="data_tx_split_title_required">Rozdělená transakce potřebuje název.</string>
+    <string name="data_tx_splits_not_saved">Server uložil jen %1$d z %2$d položek. Zkontrolujte účty u nových položek a uložte znovu.</string>
+    <string name="data_search_query_error">Vyhledávací dotaz se nepodařilo zpracovat. Zkontrolujte jeho zápis.</string>
+
+    <!-- Rows without a category, budget or tag (insight charts) -->
+    <string name="data_no_category">Bez kategorie</string>
+    <string name="data_no_budget">Bez rozpočtu</string>
+    <string name="data_no_tag">Bez štítku</string>
+
+    <!-- Accounts -->
+    <string name="data_account_type_not_creatable">Tento typ účtu nelze v aplikaci vytvořit.</string>
+    <string name="data_account_role_required">Vyberte druh účtu.</string>
+    <string name="data_liability_type_required">Vyberte druh závazku.</string>
+    <string name="data_liability_direction_required">Vyberte, kdo komu dluží.</string>
+    <string name="data_credit_card_payment_date_required">Zadejte den splatnosti kreditní karty.</string>
+    <string name="data_opening_balance_positive">Zadejte kladnou částku, směr určuje, kdo komu dluží.</string>
+    <string name="data_opening_balance_date_required">Zadejte datum počátečního zůstatku.</string>
+    <string name="data_virtual_balance_positive">Virtuální zůstatek musí být kladný.</string>
+    <string name="data_interest_range">Úrok musí být mezi %1$d a %2$d %%.</string>
+
+    <!-- Budgets -->
+    <string name="data_auto_budget_amount_required">Zadejte kladnou částku automatického rozpočtu.</string>
+    <string name="data_period_start_before_end">Začátek období musí být před jeho koncem.</string>
+
+    <!-- Subscriptions -->
+    <string name="data_subscription_end_date_not_removable">Konec platnosti nejde v aplikaci odebrat (Firefly III to přes API nedovolí). Upravte ho ve webovém rozhraní.</string>
+    <string name="data_subscription_extension_date_not_removable">Datum prodloužení nejde v aplikaci odebrat (Firefly III to přes API nedovolí). Upravte ho ve webovém rozhraní.</string>
+    <string name="data_subscription_amount_min_above_max">Nejnižší částka nesmí být vyšší než nejvyšší.</string>
+    <string name="data_subscription_end_date_after_first">Konec platnosti musí být po datu první platby.</string>
+    <string name="data_subscription_extension_date_after_first">Datum prodloužení musí být po datu první platby.</string>
+
+    <!-- Piggy banks -->
+    <string name="data_piggy_account_holds_money">Na účtu „%1$s“ je v pokladničce naspořeno %2$s. Nejdřív peníze vyberte, potom účet odeberte.</string>
+    <string name="data_piggy_target_below_saved">Cílová částka je nižší než naspořená (%1$s). Nejdřív peníze vyberte.</string>
+    <string name="data_piggy_account_required">Vyberte alespoň jeden účet.</string>
+    <string name="data_piggy_target_date_after_start">Cílové datum musí být po datu začátku.</string>
+    <string name="data_piggy_target_negative">Cílová částka nesmí být záporná.</string>
+    <string name="data_piggy_currency_required">Vyberte měnu pokladničky.</string>
+    <string name="data_piggy_amount_changed">Částka v pokladničce se mezitím změnila. Zkontrolujte ji a zadejte změnu znovu.</string>
+    <string name="data_piggy_account_not_linked">Pokladnička není propojená s tímto účtem.</string>
+    <string name="data_piggy_remove_too_much">Z pokladničky nelze vybrat víc, než je na tomto účtu naspořeno.</string>
+    <string name="data_piggy_over_target">Částka by překročila cílovou částku pokladničky.</string>
+
+    <!-- Rules -->
+    <string name="data_rule_group_required">Vyberte skupinu pravidel.</string>
+    <string name="data_rule_trigger_required">Pravidlo musí mít alespoň jednu podmínku.</string>
+    <string name="data_rule_trigger_active_required">Alespoň jedna podmínka musí být aktivní.</string>
+    <string name="data_rule_action_required">Pravidlo musí mít alespoň jednu akci.</string>
+    <string name="data_rule_action_active_required">Alespoň jedna akce musí být aktivní.</string>
+    <string name="data_rule_trigger_value_required">Zadejte hodnotu podmínky.</string>
+    <string name="data_rule_value_too_long">Hodnota může mít nejvýš %1$d znaků.</string>
+    <string name="data_rule_group_no_active_rules">Skupina nemá žádné aktivní pravidlo.</string>
+
+    <!-- Recurring transactions -->
+    <string name="data_recurrence_web_only">Tuto opakovanou transakci (více opakování nebo položek) lze upravit jen ve webovém rozhraní.</string>
+    <string name="data_recurrence_type_not_changeable">Typ opakované transakce nelze změnit. Smažte ji a vytvořte novou.</string>
+    <string name="data_recurrence_changed">Opakovaná transakce se mezitím změnila. Načtěte ji znovu.</string>
+    <string name="data_recurrence_type_invalid">Opakovaná transakce může být jen výdaj, příjem nebo převod.</string>
+    <string name="data_recurrence_end_both">Zvolte buď datum konce, nebo počet opakování, ne obojí.</string>
+    <string name="data_recurrence_repetitions_range">Počet opakování musí být 1 až 255.</string>
+    <string name="data_recurrence_end_after_first">Datum konce musí být po prvním datu.</string>
+    <string name="data_recurrence_trigger_date_range">Datum musí být mezi 3. 1. 1970 a 16. 1. 2038.</string>
+
+    <!-- Object groups -->
+    <string name="data_group_title_required">Zadejte název skupiny.</string>
+    <string name="data_group_title_too_long">Název může mít nejvýš %1$d znaků.</string>
+    <string name="data_group_order_min">Pořadí musí být alespoň 1.</string>
+
+    <!-- Tags -->
+    <string name="data_tag_not_addressable">Štítek nelze na serveru jednoznačně najít (jiný štítek se jmenuje jako jeho číslo). Upravte ho ve webovém rozhraní.</string>
+
+    <!-- Transaction links -->
+    <string name="data_link_already_linked">Tyto transakce už jsou propojené. Dvě transakce mohou mít jen jedno propojení.</string>
+    <string name="data_link_same_journal">Transakci nelze propojit se sebou samou.</string>
+    <string name="data_link_unknown_journal">Transakce k propojení neexistuje nebo byla smazána.</string>
+    <string name="data_link_unknown_type">Tento typ propojení neexistuje. Načtěte prosím typy propojení znovu.</string>
+    <string name="data_link_notes_too_long">Poznámka k propojení může mít nejvýše 32 768 znaků.</string>
+
+    <!-- Attachments -->
+    <string name="data_attachment_too_large">Soubor je větší než 20 MB. Vyberte prosím menší soubor.</string>
+    <string name="data_attachment_empty">Soubor je prázdný.</string>
+    <string name="data_attachment_unreadable">Soubor se nepodařilo přečíst.</string>
+    <string name="data_attachment_missing_journal">Chybí transakce, ke které se má soubor připojit.</string>
+    <string name="data_attachment_rejected">Server soubor nepřijal. Firefly III přijímá obrázky (JPEG, PNG, WebP, GIF), PDF, textové soubory a kancelářské dokumenty.</string>
+    <string name="data_attachment_server_too_large">Soubor je pro server příliš velký.</string>
+    <string name="data_attachment_demo_full">V ukázkovém režimu lze uložit nejvýše 10 MB příloh. Smažte nejdřív některou jinou přílohu.</string>
+</resources>

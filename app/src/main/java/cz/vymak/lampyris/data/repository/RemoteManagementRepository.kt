@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.repository
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.api.ApiClientFactory
 import cz.vymak.lampyris.data.api.ApiErrors
 import cz.vymak.lampyris.data.api.FireflyApi.Companion.PAGE_SIZE
@@ -44,6 +45,7 @@ import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.domain.model.TagDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -282,9 +284,18 @@ class RemoteManagementRepository internal constructor(
     /** Re-reads the group after the PUT (the PUT response may hold the order from before the server renumbered). */
     override suspend fun updateObjectGroup(id: String, title: String, order: Int?): ObjectGroup {
         val name = title.trim()
-        if (name.isEmpty()) throw ManagementWriteRequests.validation("title", "Zadejte název skupiny.")
-        if (name.length > 255) throw ManagementWriteRequests.validation("title", "Název může mít nejvýš 255 znaků.")
-        if (order != null && order < 1) throw ManagementWriteRequests.validation("order", "Pořadí musí být alespoň 1.")
+        if (name.isEmpty()) {
+            throw ManagementWriteRequests.validation("title", AppTexts.string(R.string.data_group_title_required))
+        }
+        if (name.length > MAX_GROUP_TITLE_LENGTH) {
+            throw ManagementWriteRequests.validation(
+                "title",
+                AppTexts.string(R.string.data_group_title_too_long, MAX_GROUP_TITLE_LENGTH),
+            )
+        }
+        if (order != null && order < 1) {
+            throw ManagementWriteRequests.validation("order", AppTexts.string(R.string.data_group_order_min))
+        }
         return call { s ->
             val response = s.api.updateObjectGroup(id, ObjectGroupUpdateRequest(title = name, order = order))
             notifyChanged()
@@ -448,7 +459,10 @@ class RemoteManagementRepository internal constructor(
         val firstAccount = draft.accountIds.first { it.isNotBlank() }
         val currencyId = draft.currencyId?.trim()?.takeIf { it.isNotEmpty() }
             ?: s.api.accountDetail(firstAccount.trim()).data.attributes.currencyId?.trim()?.takeIf { it.isNotEmpty() }
-            ?: throw ManagementWriteRequests.validation("transaction_currency_id", "Vyberte měnu pokladničky.")
+            ?: throw ManagementWriteRequests.validation(
+                "transaction_currency_id",
+                AppTexts.string(R.string.data_piggy_currency_required),
+            )
         val body = ManagementWriteRequests.createPiggyBank(draft, currencyId, today())
         val response = s.api.createPiggyBank(body)
         notifyChanged()
@@ -757,21 +771,23 @@ class RemoteManagementRepository internal constructor(
         /** Safety stop for paging loops (10 000 items at 50 per page). */
         private const val MAX_PAGES = 200
 
+        /** Longest object group title the server accepts. */
+        private const val MAX_GROUP_TITLE_LENGTH = 255
+
         /** Parallel page requests of [allPagesParallel]. */
         private const val PAGE_CONCURRENCY = 4
 
         /** Read timeout for rule test/apply: the server runs every action synchronously inside the request. */
         const val SLOW_READ_TIMEOUT_MINUTES = 10L
 
-        const val NO_ACTIVE_RULES = "Skupina nemá žádné aktivní pravidlo."
+        val NO_ACTIVE_RULES: String get() = AppTexts.string(R.string.data_rule_group_no_active_rules)
 
         /** The trigger's `date` rule is `after:1970-01-02|before:2038-01-17` (DateRequest). */
         val TRIGGER_MIN_DATE: LocalDate = LocalDate.of(1970, 1, 3)
         val TRIGGER_MAX_DATE: LocalDate = LocalDate.of(2038, 1, 16)
-        const val TRIGGER_DATE_RANGE = "Datum musí být mezi 3. 1. 1970 a 16. 1. 2038."
+        val TRIGGER_DATE_RANGE: String get() = AppTexts.string(R.string.data_recurrence_trigger_date_range)
 
-        const val TAG_NOT_ADDRESSABLE =
-            "Štítek nelze na serveru jednoznačně najít (jiný štítek se jmenuje jako jeho číslo). Upravte ho ve webovém rozhraní."
+        val TAG_NOT_ADDRESSABLE: String get() = AppTexts.string(R.string.data_tag_not_addressable)
 
         /** The Retrofit service of one server and token; [slow] = long read timeout for rule runs. */
         fun createApi(credentials: Credentials, enableHttpLogging: Boolean, slow: Boolean): ManagementApi {

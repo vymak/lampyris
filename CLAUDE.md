@@ -6,7 +6,9 @@ kategorie, pokladničky a předplatné a umí zapisovat, upravovat a mazat trans
 **Demo** s ukázkovými daty.
 
 Uživatel komunikuje česky, takže odpovídej česky. Kód, identifikátory a komentáře piš anglicky. Texty UI jsou
-česky v `app/src/main/res/values/strings_*.xml` (jediný jazyk, každá oblast má vlastní soubor a prefix).
+dvojjazyčné: anglicky v `app/src/main/res/values/strings_*.xml` (výchozí) a česky v `values-cs/strings_*.xml`
+(každá oblast má vlastní soubor a prefix). Každý nový text patří do obou jazyků se stejnými zástupnými znaky (hlídá
+`TranslationsTest`). Kód bez Contextu bere jazyk a texty z `AppTexts` (`i18n/`).
 
 ## Klíčové dokumenty (čti před prací)
 - `docs/ARCHITECTURE.md` – stack a verze, balíčky, konvence, přesné signatury obrazovek. **Zdroj pravdy.**

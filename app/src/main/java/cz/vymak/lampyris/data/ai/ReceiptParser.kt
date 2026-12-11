@@ -1,8 +1,11 @@
 package cz.vymak.lampyris.data.ai
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.ReceiptItem
 import cz.vymak.lampyris.domain.ai.ReceiptScan
+import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.i18n.UiLanguage
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -17,26 +20,27 @@ import java.util.Locale
 /**
  * Turns a generateContent response into a validated [ReceiptScan] (docs/AI_ATTACHMENTS_NOTES.md, Gemini §4.3, §5).
  * Structured output guarantees JSON syntax, not correct values, so every field is checked; dubious values are dropped
- * with a Czech warning instead of failing the whole scan.
+ * with a warning (UI language) instead of failing the whole scan.
  */
 internal object ReceiptParser {
 
-    // User-facing Czech texts. AiException.Unreadable carries them as its message, so the UI may show it as is.
-    const val UNREADABLE_NOT_RECEIPT = "Na fotografii se nepodařilo najít účtenku."
-    const val UNREADABLE_NOTHING = "Z účtenky se nepodařilo nic přečíst."
-    const val UNREADABLE_TRUNCATED =
-        "Odpověď modelu byla zkrácená. Zkuste to znovu, případně zvolte v nastavení jiný model."
-    const val UNREADABLE_FORMAT = "Odpověď modelu nemá očekávaný formát. Zkuste to prosím znovu."
-    const val UNREADABLE_EMPTY = "Model nevrátil žádnou odpověď. Zkuste to prosím znovu."
+    // User-facing texts (string resources, UI language). AiException.Unreadable carries them as its message, so the UI
+    // may show it as is.
+    val UNREADABLE_NOT_RECEIPT: String get() = AppTexts.string(R.string.aimsg_receipt_not_receipt)
+    val UNREADABLE_NOTHING: String get() = AppTexts.string(R.string.aimsg_receipt_nothing)
+    val UNREADABLE_TRUNCATED: String get() = AppTexts.string(R.string.aimsg_answer_truncated)
+    val UNREADABLE_FORMAT: String get() = AppTexts.string(R.string.aimsg_answer_format)
+    val UNREADABLE_EMPTY: String get() = AppTexts.string(R.string.aimsg_answer_empty)
 
-    const val WARNING_TOTAL = "Celkovou částku se nepodařilo přečíst, doplňte ji prosím."
-    const val WARNING_DATE_UNREADABLE = "Datum na účtence se nepodařilo přečíst."
-    const val WARNING_CURRENCY_UNREADABLE = "Měnu na účtence se nepodařilo rozpoznat."
-    const val WARNING_LOW_CONFIDENCE = "Účtenka je špatně čitelná, zkontrolujte prosím všechny údaje."
+    val WARNING_TOTAL: String get() = AppTexts.string(R.string.aimsg_receipt_warning_total)
+    val WARNING_DATE_UNREADABLE: String get() = AppTexts.string(R.string.aimsg_receipt_warning_date_unreadable)
+    val WARNING_CURRENCY_UNREADABLE: String get() = AppTexts.string(R.string.aimsg_receipt_warning_currency_unreadable)
+    val WARNING_LOW_CONFIDENCE: String get() = AppTexts.string(R.string.aimsg_receipt_warning_low_confidence)
 
-    fun warningDateRange(date: String) = "Datum na účtence ($date) je mimo očekávaný rozsah, proto nebylo použito."
-    fun warningSum(sum: String, total: String) = "Součet položek ($sum) nesouhlasí s celkovou částkou ($total)."
-    fun warningCurrencyDiffers(receipt: String, expected: String) = "Účtenka je v měně $receipt, ne v $expected."
+    fun warningDateRange(date: String) = AppTexts.string(R.string.aimsg_receipt_warning_date_range, date)
+    fun warningSum(sum: String, total: String) = AppTexts.string(R.string.aimsg_receipt_warning_sum, sum, total)
+    fun warningCurrencyDiffers(receipt: String, expected: String) =
+        AppTexts.string(R.string.aimsg_receipt_warning_currency_differs, receipt, expected)
 
     /** finishReason values meaning that the answer was blocked (not merely incomplete). */
     private val BLOCKING_FINISH_REASONS = setOf(
@@ -130,7 +134,7 @@ internal object ReceiptParser {
         if (total != null && itemAmounts.isNotEmpty()) {
             val sum = itemAmounts.fold(BigDecimal.ZERO, BigDecimal::add)
             if ((sum - total).abs() > SUM_TOLERANCE) {
-                warnings += warningSum(CzechFormat.money(sum, currency), CzechFormat.money(total, currency))
+                warnings += warningSum(AiFormat.money(sum, currency), AiFormat.money(total, currency))
             }
         }
 
@@ -150,17 +154,20 @@ internal object ReceiptParser {
         )
     }
 
-    /** One line per item, e.g. "2× Rohlík … 7,80 Kč" (Czech number format, quantity only when it is not 1). */
+    /**
+     * One line per item, e.g. "2× Rohlík … 7,80 Kč" (number format of the UI language, see [AiFormat]; quantity only
+     * when it is not 1).
+     */
     fun notes(items: List<ReceiptItem>, currency: String?): String? {
         if (items.isEmpty()) return null
         return items.joinToString("\n") { item ->
             buildString {
                 val quantity = item.quantity
                 if (quantity != null && quantity.compareTo(BigDecimal.ONE) != 0) {
-                    append(CzechFormat.number(quantity, minDecimals = 0)).append("× ")
+                    append(AiFormat.number(quantity, minDecimals = 0)).append("× ")
                 }
                 append(item.name)
-                item.amount?.let { append(" … ").append(CzechFormat.money(it, currency)) }
+                item.amount?.let { append(" … ").append(AiFormat.money(it, currency)) }
             }
         }
     }
@@ -198,7 +205,7 @@ internal object ReceiptParser {
             return null
         }
         if (date.isBefore(today.minusYears(1)) || date.isAfter(today.plusDays(7))) {
-            warnings += warningDateRange(CzechFormat.date(date))
+            warnings += warningDateRange(AiFormat.date(date))
             return null
         }
         return date
@@ -259,37 +266,48 @@ internal object ReceiptParser {
 }
 
 /**
- * Minimal Czech formatting for the receipt notes and warnings. The data layer must not depend on ui/format, so this
- * mirrors its conventions: decimal comma, NBSP between digit groups and before the unit, "Kč" for CZK.
+ * Minimal formatting for the receipt notes and the AI warnings in the UI language ([AppTexts.language]). The data layer
+ * must not depend on ui/format, so this mirrors its conventions. Czech: decimal comma, NBSP between digit groups and
+ * before the unit, "Kč" for CZK, "8. 12. 2026". English: decimal point, comma between digit groups, NBSP before the
+ * currency code, "8 Dec 2026".
  */
-internal object CzechFormat {
+internal object AiFormat {
 
-    private const val NBSP = ' '
+    private const val NBSP = '\u00A0'
     private const val MAX_DECIMALS = 4
+    private val EN_MONTHS = listOf("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
 
     /** At least [minDecimals] decimals, more only when the value has them (at most 4). */
-    fun number(value: BigDecimal, minDecimals: Int): String {
+    fun number(value: BigDecimal, minDecimals: Int, language: UiLanguage = AppTexts.language): String {
         val scale = maxOf(minDecimals, value.stripTrailingZeros().scale()).coerceIn(0, MAX_DECIMALS)
         val rounded = value.setScale(scale, RoundingMode.HALF_UP)
         val plain = rounded.abs().toPlainString()
         val integer = plain.substringBefore('.')
         val fraction = plain.substringAfter('.', "")
-        val grouped = integer.reversed().chunked(3).joinToString(NBSP.toString()).reversed()
+        val (groupSeparator, decimalMark) = when (language) {
+            UiLanguage.CS -> NBSP to ','
+            UiLanguage.EN -> ',' to '.'
+        }
+        val grouped = integer.reversed().chunked(3).joinToString(groupSeparator.toString()).reversed()
         return buildString {
             if (rounded.signum() < 0) append('-')
             append(grouped)
-            if (fraction.isNotEmpty()) append(',').append(fraction)
+            if (fraction.isNotEmpty()) append(decimalMark).append(fraction)
         }
     }
 
-    fun money(value: BigDecimal, currency: String?): String {
-        val unit = when (currency) {
-            null -> null
-            "CZK" -> "Kč"
+    fun money(value: BigDecimal, currency: String?, language: UiLanguage = AppTexts.language): String {
+        val unit = when {
+            currency == null -> null
+            currency == "CZK" && language == UiLanguage.CS -> "Kč"
             else -> currency
         }
-        return number(value, minDecimals = 2) + (unit?.let { "$NBSP$it" } ?: "")
+        return number(value, minDecimals = 2, language = language) + (unit?.let { "$NBSP$it" } ?: "")
     }
 
-    fun date(date: LocalDate): String = "${date.dayOfMonth}.$NBSP${date.monthValue}.$NBSP${date.year}"
+    fun date(date: LocalDate, language: UiLanguage = AppTexts.language): String = when (language) {
+        UiLanguage.CS -> "${date.dayOfMonth}.$NBSP${date.monthValue}.$NBSP${date.year}"
+        // As ui/format formatDate: "Mar 1, 2019".
+        UiLanguage.EN -> "${EN_MONTHS[date.monthValue - 1]}$NBSP${date.dayOfMonth}, ${date.year}"
+    }
 }

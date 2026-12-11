@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Statistiky" screen (prefix insights_): expenses by merchant and tag, income by source. -->
+<resources>
+    <string name="insights_title">Statistiky</string>
+
+    <!-- Mode selector -->
+    <string name="insights_mode_merchants">Obchodníci</string>
+    <string name="insights_mode_tags">Štítky</string>
+    <string name="insights_mode_income">Příjmy</string>
+
+    <!-- Rankings -->
+    <string name="insights_list_merchants">Všichni obchodníci</string>
+    <string name="insights_list_income">Všechny zdroje příjmů</string>
+    <string name="insights_list_tags">Výdaje podle štítků</string>
+    <plurals name="insights_merchants_count">
+        <item quantity="one">%d obchodník</item>
+        <item quantity="few">%d obchodníci</item>
+        <item quantity="many">%d obchodníka</item>
+        <item quantity="other">%d obchodníků</item>
+    </plurals>
+    <plurals name="insights_sources_count">
+        <item quantity="one">%d zdroj</item>
+        <item quantity="few">%d zdroje</item>
+        <item quantity="many">%d zdroje</item>
+        <item quantity="other">%d zdrojů</item>
+    </plurals>
+    <plurals name="insights_tags_count">
+        <item quantity="one">%d štítek</item>
+        <item quantity="few">%d štítky</item>
+        <item quantity="many">%d štítku</item>
+        <item quantity="other">%d štítků</item>
+    </plurals>
+    <string name="insights_open_account">Otevřít účet</string>
+
+    <!-- Row labels -->
+    <!-- Firefly III's own cash account ("Cash account"): cash withdrawals and deposits without a counterparty. -->
+    <string name="insights_cash_account">Hotovost</string>
+    <string name="insights_untagged">Bez štítku</string>
+
+    <!-- Notes -->
+    <string name="insights_tags_overlap">Transakce s více štítky se počítá u každého z nich, takže součet může být vyšší než celkové výdaje.</string>
+    <string name="insights_no_tags_used">Žádný výdaj v tomto období nemá štítek.</string>
+    <string name="insights_other_currencies">Jen v %1$s; další měny vynechány</string>
+
+    <!-- Empty states -->
+    <string name="insights_empty_expenses_title">Žádné výdaje</string>
+    <string name="insights_empty_expenses_message">V tomto období nejsou žádné výdaje.</string>
+    <string name="insights_empty_income_title">Žádné příjmy</string>
+    <string name="insights_empty_income_message">V tomto období nejsou žádné příjmy.</string>
+</resources>

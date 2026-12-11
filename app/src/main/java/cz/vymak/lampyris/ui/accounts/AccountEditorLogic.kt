@@ -5,6 +5,7 @@ import cz.vymak.lampyris.domain.model.AccountDraft
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.AccountRole
 import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.ui.format.decimalSeparator
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import cz.vymak.lampyris.ui.format.parseAmount
 import java.math.BigDecimal
@@ -77,9 +78,9 @@ internal fun amountText(value: BigDecimal): String {
     return formatAmountPlain(value, decimals)
 }
 
-/** A percentage for an editable field: "4,5", "10". */
+/** A percentage for an editable field, with the UI language's decimal separator: "4,5" / "4.5", "10". */
 internal fun percentText(value: BigDecimal): String =
-    value.stripTrailingZeros().toPlainString().replace('.', ',')
+    value.stripTrailingZeros().toPlainString().replace('.', decimalSeparator())
 
 /** IBAN without whitespace, upper case ("cz65 0800 …" -> "CZ650800…"). */
 internal fun normalizeIban(text: String): String = text.filterNot { it.isWhitespace() }.uppercase(Locale.ROOT)

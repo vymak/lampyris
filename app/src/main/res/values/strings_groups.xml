@@ -2,54 +2,52 @@
 <!-- Object groups (prefix groups_): list, detail, rename/delete and the shared ObjectGroupField. -->
 <resources>
     <!-- ObjectGroupField (used by every editor that can put an object into a group) -->
-    <string name="groups_field_label">Skupina (volitelné)</string>
-    <string name="groups_field_clear">Odebrat skupinu</string>
-    <string name="groups_field_new_group">Nová skupina se vytvoří uložením</string>
+    <string name="groups_field_label">Group (optional)</string>
+    <string name="groups_field_clear">Remove group</string>
+    <string name="groups_field_new_group">A new group will be created on save</string>
 
     <!-- List -->
-    <string name="groups_title">Skupiny</string>
-    <string name="groups_reorder">Změnit pořadí</string>
-    <string name="groups_reorder_done">Hotovo</string>
-    <string name="groups_info_title">Jak vytvořit skupinu</string>
-    <string name="groups_info_text">Firefly III neumí vytvořit prázdnou skupinu. Novou skupinu založíte tak, že v editoru účtu, kategorie, pokladničky nebo pravidelné platby napíšete do pole Skupina nový název a uložíte.</string>
-    <string name="groups_empty_title">Zatím žádné skupiny</string>
-    <string name="groups_empty_message">Skupiny pomáhají uspořádat účty, kategorie, pokladničky a pravidelné platby.</string>
+    <string name="groups_title">Groups</string>
+    <string name="groups_reorder">Reorder</string>
+    <string name="groups_reorder_done">Done</string>
+    <string name="groups_info_title">How to create a group</string>
+    <string name="groups_info_text">Firefly III can\'t create an empty group. To create a new group, type a new name into the Group field in the editor of an account, category, piggy bank or subscription and save.</string>
+    <string name="groups_empty_title">No groups yet</string>
+    <string name="groups_empty_message">Groups help you organize accounts, categories, piggy banks and subscriptions.</string>
     <plurals name="groups_count">
-        <item quantity="one">%d skupina</item>
-        <item quantity="few">%d skupiny</item>
-        <item quantity="many">%d skupiny</item>
-        <item quantity="other">%d skupin</item>
+        <item quantity="one">%d group</item>
+        <item quantity="other">%d groups</item>
     </plurals>
-    <string name="groups_position_description">Pořadí %1$d</string>
-    <string name="groups_row_menu_description">Další možnosti skupiny %1$s</string>
-    <string name="groups_rename">Přejmenovat</string>
-    <string name="groups_move_up">Posunout výš</string>
-    <string name="groups_move_down">Posunout níž</string>
-    <string name="groups_move_up_description">Posunout skupinu %1$s výš</string>
-    <string name="groups_move_down_description">Posunout skupinu %1$s níž</string>
-    <string name="groups_move_failed">Pořadí se nepodařilo změnit. %1$s</string>
+    <string name="groups_position_description">Position %1$d</string>
+    <string name="groups_row_menu_description">More options for group %1$s</string>
+    <string name="groups_rename">Rename</string>
+    <string name="groups_move_up">Move up</string>
+    <string name="groups_move_down">Move down</string>
+    <string name="groups_move_up_description">Move group %1$s up</string>
+    <string name="groups_move_down_description">Move group %1$s down</string>
+    <string name="groups_move_failed">Couldn\'t change the order. %1$s</string>
 
     <!-- Rename -->
-    <string name="groups_rename_title">Přejmenovat skupinu</string>
-    <string name="groups_rename_error_empty">Zadejte název skupiny.</string>
-    <string name="groups_rename_error_too_long">Název může mít nejvýše %1$d znaků.</string>
-    <string name="groups_rename_error_duplicate">Skupina s tímto názvem už existuje.</string>
-    <string name="groups_renamed">Skupina přejmenována na „%1$s“</string>
+    <string name="groups_rename_title">Rename group</string>
+    <string name="groups_rename_error_empty">Enter a group name.</string>
+    <string name="groups_rename_error_too_long">The name can have at most %1$d characters.</string>
+    <string name="groups_rename_error_duplicate">A group with this name already exists.</string>
+    <string name="groups_renamed">Group renamed to “%1$s”</string>
 
     <!-- Detail -->
-    <string name="groups_detail_title">Skupina</string>
-    <string name="groups_detail_empty_title">Skupina je prázdná</string>
-    <string name="groups_detail_empty_message">Účet, kategorii, pokladničku nebo pravidelnou platbu do ní přidáte v jejich editoru.</string>
-    <string name="groups_section_subscriptions">Pravidelné platby</string>
-    <string name="groups_piggy_progress">Naspořeno %1$s z %2$s</string>
-    <string name="groups_piggy_saved">Naspořeno %1$s</string>
+    <string name="groups_detail_title">Group</string>
+    <string name="groups_detail_empty_title">The group is empty</string>
+    <string name="groups_detail_empty_message">Add an account, category, piggy bank or subscription to it in its editor.</string>
+    <string name="groups_section_subscriptions">Subscriptions</string>
+    <string name="groups_piggy_progress">Saved %1$s of %2$s</string>
+    <string name="groups_piggy_saved">Saved %1$s</string>
     <string name="groups_amount_range">%1$s – %2$s</string>
 
     <!-- Delete -->
-    <string name="groups_delete">Smazat skupinu</string>
-    <string name="groups_delete_title">Smazat skupinu?</string>
-    <string name="groups_delete_text">Skupina „%1$s“ se zruší. Položky v ní (%2$d) zůstanou zachované, jen budou bez skupiny. Akci nelze vrátit zpět.</string>
-    <string name="groups_delete_text_empty">Skupina „%1$s“ se smaže. Je prázdná, nic dalšího se nezmění.</string>
-    <string name="groups_deleted">Skupina byla smazána</string>
-    <string name="groups_delete_failed">Skupinu se nepodařilo smazat. Některé položky už mohou být bez skupiny. %1$s</string>
+    <string name="groups_delete">Delete group</string>
+    <string name="groups_delete_title">Delete group?</string>
+    <string name="groups_delete_text">The group “%1$s” will be removed. The items in it (%2$d) are kept, but they won\'t be in a group. This can\'t be undone.</string>
+    <string name="groups_delete_text_empty">The group “%1$s” will be deleted. It is empty, so nothing else changes.</string>
+    <string name="groups_deleted">Group deleted</string>
+    <string name="groups_delete_failed">Couldn\'t delete the group. Some items may already be without a group. %1$s</string>
 </resources>

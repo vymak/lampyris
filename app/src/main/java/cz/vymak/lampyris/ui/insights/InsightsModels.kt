@@ -4,9 +4,8 @@ import androidx.compose.runtime.Immutable
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.ui.charts.shareFractions
+import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
-import java.text.Collator
-import java.util.Locale
 
 /*
  * UI models of the statistics screen ("Statistiky") and the pure calculations behind them (no Android, no
@@ -167,7 +166,7 @@ internal fun insightsBreakdown(
             Merged(first.id, first.name, group.fold(BigDecimal.ZERO) { acc, item -> acc + item.amount }, kind)
         }
 
-    val collator = Collator.getInstance(Locale.forLanguageTag("cs-CZ"))
+    val collator = nameCollator()
     val ranked = merged
         .filter { it.kind != InsightRowKind.UNTAGGED }
         .sortedWith(compareByDescending<Merged> { it.amount }.thenComparator { a, b -> collator.compare(a.name, b.name) })

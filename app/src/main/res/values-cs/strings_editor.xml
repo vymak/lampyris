@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transaction editor (prefix editor_). Field names shared with other screens come from strings_common.xml. -->
+<resources>
+    <!-- Titles -->
+    <string name="editor_title_new">Nová transakce</string>
+    <string name="editor_title_new_withdrawal">Nový výdaj</string>
+    <string name="editor_title_new_deposit">Nový příjem</string>
+    <string name="editor_title_new_transfer">Nový převod</string>
+    <string name="editor_title_edit">Upravit transakci</string>
+    <string name="editor_title_duplicate">Kopie transakce</string>
+
+    <!-- Accounts -->
+    <string name="editor_from_account">Z účtu</string>
+    <string name="editor_to_account">Na účet</string>
+    <string name="editor_payee">Komu</string>
+    <string name="editor_payer">Od koho</string>
+    <string name="editor_payee_placeholder">Obchod, firma nebo osoba</string>
+    <string name="editor_payer_placeholder">Zaměstnavatel, klient nebo osoba</string>
+    <string name="editor_counterparty_new">Pokud účet s tímto názvem neexistuje, vytvoří se.</string>
+    <string name="editor_pick_account">Vyberte účet</string>
+    <string name="editor_search_account">Hledat účet</string>
+    <string name="editor_no_accounts">Žádný účet neodpovídá hledání.</string>
+    <string name="editor_selected">Vybráno</string>
+    <string name="editor_account_balance">Zůstatek %1$s</string>
+    <string name="editor_swap_accounts">Prohodit účty</string>
+
+    <!-- Fields -->
+    <string name="editor_description_placeholder">Např. Nákup potravin</string>
+    <string name="editor_category_placeholder">Např. Potraviny</string>
+    <string name="editor_tags_placeholder">Přidat štítek</string>
+    <string name="editor_tags_hint">Potvrďte Enterem nebo čárkou</string>
+    <string name="editor_remove_tag">Odebrat štítek %1$s</string>
+    <string name="editor_details">Podrobnosti</string>
+    <string name="editor_foreign_currency">Cizí měna</string>
+    <string name="editor_foreign_transfer_hint">Účty mají různé měny. Zadejte částku, která přijde na cílový účet (v %1$s).</string>
+    <string name="editor_no_time">Bez času</string>
+    <string name="editor_pick_time">Vyberte čas</string>
+    <string name="editor_time_input_mode">Zadat čas z klávesnice</string>
+    <string name="editor_time_dial_mode">Vybrat čas na ciferníku</string>
+    <string name="editor_subscription_linked">Pravidelná platba: %1$s</string>
+    <string name="editor_unlink_subscription">Zrušit propojení s pravidelnou platbou</string>
+    <string name="editor_limited_type">Typ „%1$s“ lze v aplikaci upravit jen částečně: typ transakce a účty zůstanou beze změny.</string>
+
+    <!-- Splits -->
+    <string name="editor_split">Rozdělit transakci</string>
+    <string name="editor_add_split">Přidat položku</string>
+    <string name="editor_split_title">Položka %1$d</string>
+    <string name="editor_remove_split">Odebrat položku %1$d</string>
+    <string name="editor_group_title">Název skupiny</string>
+    <string name="editor_group_title_placeholder">Např. Nákup v Albertu</string>
+    <string name="editor_total_of_type">%1$s celkem</string>
+
+    <!-- Leaving -->
+    <string name="editor_discard_title">Zahodit změny?</string>
+    <string name="editor_discard_text">Provedené úpravy nebudou uloženy.</string>
+    <string name="editor_discard_confirm">Zahodit</string>
+    <string name="editor_keep_editing">Pokračovat v úpravách</string>
+
+    <!-- Validation -->
+    <string name="editor_fix_errors">Zkontrolujte zvýrazněná pole.</string>
+    <string name="editor_save_outcome_unknown">Server uložení nepotvrdil, transakce se možná přesto uložila. Když ji uložíte znovu beze změn, duplicitní transakce nevznikne.</string>
+    <string name="editor_error_amount_required">Zadejte částku</string>
+    <string name="editor_error_amount_invalid">Neplatná částka</string>
+    <string name="editor_error_amount_positive">Částka musí být větší než nula</string>
+    <string name="editor_error_description_required">Zadejte popis</string>
+    <string name="editor_error_account_required">Vyberte účet</string>
+    <string name="editor_error_same_account">Zdrojový a cílový účet musí být různé</string>
+    <string name="editor_error_group_title_required">Zadejte název skupiny</string>
+    <string name="editor_error_foreign_amount_required">Zadejte částku v měně cílového účtu</string>
+    <string name="editor_error_currency_required">Zadejte kód měny</string>
+
+    <!-- Receipt scanning (AI) -->
+    <string name="editor_receipt_title">Načíst z účtenky</string>
+    <string name="editor_receipt_subtitle">AI vyplní částku, datum, obchod a kategorii.</string>
+    <string name="editor_receipt_camera">Vyfotit</string>
+    <string name="editor_receipt_gallery">Z galerie</string>
+    <string name="editor_receipt_reading">Čtu účtenku…</string>
+    <string name="editor_receipt_reading_hint">Obvykle to trvá několik sekund.</string>
+    <string name="editor_receipt_filled_title">Vyplněno z účtenky</string>
+    <string name="editor_receipt_filled_text">Zkontrolujte údaje, než transakci uložíte.</string>
+    <string name="editor_receipt_currency_mismatch">Účtenka je v %1$s, účet ale vede %2$s. Částka se nepřepočítala – upravte ji, nebo ji zadejte jako cizí měnu.</string>
+    <string name="editor_receipt_undo">Vrátit</string>
+    <string name="editor_receipt_hide">Skrýt</string>
+    <string name="editor_ai_tip">Účtenky může číst AI – nastavte klíč v Nastavení.</string>
+    <string name="editor_ai_tip_dismiss">Skrýt tip</string>
+    <string name="editor_receipt_error_not_configured">Čtení účtenek není nastavené. Nastavte klíč pro AI v Nastavení.</string>
+    <string name="editor_receipt_error_invalid_key">Klíč pro AI je neplatný. Změňte ho v Nastavení.</string>
+    <string name="editor_receipt_error_permission">Klíč pro AI nemá oprávnění nebo je zablokovaný. Zkontrolujte ho v Google AI Studiu.</string>
+    <string name="editor_receipt_error_quota">Limit pro AI je vyčerpaný. Zkuste to později.</string>
+    <string name="editor_receipt_error_model">Zvolený model AI už není dostupný. Vyberte jiný v Nastavení.</string>
+    <string name="editor_receipt_error_blocked">AI odmítla účtenku zpracovat. Zkuste jinou fotku.</string>
+    <string name="editor_receipt_error_unreadable">Účtenku se z fotky nepodařilo přečíst. Vyfoťte ji celou a ostře.</string>
+    <string name="editor_receipt_error_unreadable_detail">%1$s</string>
+    <string name="editor_receipt_error_network">Služba AI není dostupná. Zkontrolujte připojení k internetu.</string>
+    <string name="editor_receipt_error_server">Služba AI vrátila chybu (HTTP %1$d). Zkuste to později.</string>
+    <string name="editor_receipt_error_server_unknown">Služba AI vrátila neočekávanou odpověď. Zkuste to později.</string>
+    <string name="editor_receipt_error_storage">Nastavení AI se v telefonu nepodařilo načíst. Zkuste to znovu.</string>
+    <string name="editor_receipt_error_photo">Fotku se nepodařilo načíst.</string>
+    <string name="editor_receipt_error_generic">Účtenku se nepodařilo přečíst.</string>
+
+    <!-- Sentence entry (AI): "Zadat větou", typed or dictated -->
+    <string name="editor_sentence_label">Zadat větou</string>
+    <string name="editor_sentence_placeholder">Např. včera benzín 1 250 z karty</string>
+    <string name="editor_sentence_hint">Text a názvy vašich účtů, kategorií a rozpočtů zpracuje Google Gemini.</string>
+    <string name="editor_sentence_fill">Vyplnit</string>
+    <string name="editor_sentence_voice">Zadat hlasem</string>
+    <string name="editor_sentence_voice_prompt">Řekněte transakci</string>
+    <string name="editor_sentence_parsing">Zpracovávám…</string>
+    <plurals name="editor_sentence_too_long">
+        <item quantity="one">Zkraťte text na nejvýše %d znak.</item>
+        <item quantity="few">Zkraťte text na nejvýše %d znaky.</item>
+        <item quantity="many">Zkraťte text na nejvýše %d znaku.</item>
+        <item quantity="other">Zkraťte text na nejvýše %d znaků.</item>
+    </plurals>
+    <string name="editor_sentence_filled_title">Vyplněno z věty</string>
+    <string name="editor_sentence_skipped_tags">Štítky, které zatím neexistují, nebyly přidány: %1$s</string>
+    <string name="editor_sentence_currency_foreign">Částka ve větě je v %1$s, účet ale vede %2$s. Zadala se jako cizí měna – doplňte prosím částku v %2$s.</string>
+    <string name="editor_sentence_currency_mismatch">Částka ve větě je v %1$s, účet ale vede %2$s. Doplňte prosím částku v %2$s.</string>
+    <string name="editor_sentence_error_not_configured">AI není nastavená. Nastavte klíč pro AI v Nastavení.</string>
+    <string name="editor_sentence_error_blocked">AI odmítla větu zpracovat. Zkuste ji napsat jinak.</string>
+    <string name="editor_sentence_error_unreadable">Z věty se nepodařilo nic vyčíst. Uveďte aspoň částku a za co jste platili.</string>
+    <string name="editor_sentence_error_generic">Větu se nepodařilo zpracovat.</string>
+    <string name="editor_voice_unavailable">Rozpoznávání řeči není v telefonu k dispozici. Diktovat můžete i mikrofonem na klávesnici.</string>
+    <string name="editor_voice_no_match">Řeč se nepodařilo rozpoznat. Zkuste to znovu.</string>
+    <string name="editor_voice_network">Rozpoznávání řeči potřebuje připojení k internetu.</string>
+    <string name="editor_voice_audio">Mikrofon není dostupný.</string>
+    <string name="editor_voice_failed">Rozpoznávání řeči selhalo.</string>
+
+    <!-- Camera and pickers -->
+    <string name="editor_no_camera_app">V zařízení není aplikace fotoaparátu.</string>
+    <string name="editor_camera_error">Fotoaparát se nepodařilo spustit.</string>
+    <string name="editor_no_photo_picker">V zařízení chybí výběr fotek.</string>
+    <string name="editor_no_file_picker">V zařízení chybí aplikace pro výběr souborů.</string>
+
+    <!-- Attachments -->
+    <string name="editor_attachments_add_file">Přidat soubor</string>
+    <string name="editor_attachments_take_photo">Vyfotit přílohu</string>
+    <string name="editor_attachments_hint_empty">Účtenka, faktura nebo jiný doklad. Nahraje se po uložení transakce.</string>
+    <string name="editor_attachments_hint_pending">Soubory se nahrají po uložení transakce.</string>
+    <string name="editor_attachments_preparing">Připravuji soubor…</string>
+    <string name="editor_attachment_remove">Odebrat přílohu %1$s</string>
+    <string name="editor_attachment_receipt_switch">Přiložit fotku účtenky</string>
+    <string name="editor_attachment_error">Soubor se nepodařilo přidat.</string>
+    <string name="editor_attachment_too_large">Soubor je příliš velký. Připojit lze soubory do %1$s.</string>
+    <string name="editor_attachment_type_not_allowed">Tento typ souboru Firefly III nepřijme. Vyberte obrázek, PDF, text nebo dokument Office.</string>
+    <plurals name="editor_existing_attachments">
+        <item quantity="one">Transakce má %d přílohu. Přílohy spravujete v detailu transakce.</item>
+        <item quantity="few">Transakce má %d přílohy. Přílohy spravujete v detailu transakce.</item>
+        <item quantity="many">Transakce má %d přílohy. Přílohy spravujete v detailu transakce.</item>
+        <item quantity="other">Transakce má %d příloh. Přílohy spravujete v detailu transakce.</item>
+    </plurals>
+    <string name="editor_uploading">Nahrávám přílohy (%1$d/%2$d)…</string>
+    <string name="editor_upload_failed_title">Některé přílohy chybí</string>
+    <plurals name="editor_upload_failed_text">
+        <item quantity="one">Transakce je uložená, ale %d přílohu se nepodařilo nahrát. Zkuste ji přidat v detailu transakce.</item>
+        <item quantity="few">Transakce je uložená, ale %d přílohy se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
+        <item quantity="many">Transakce je uložená, ale %d přílohy se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
+        <item quantity="other">Transakce je uložená, ale %d příloh se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
+    </plurals>
+</resources>

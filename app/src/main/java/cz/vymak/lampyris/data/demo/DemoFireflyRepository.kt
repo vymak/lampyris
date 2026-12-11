@@ -22,6 +22,7 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -37,11 +38,12 @@ import java.time.LocalDate
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
- * Offline [FireflyRepository] with realistic Czech sample data ("Vyzkoušet demo" mode and screenshots).
+ * Offline [FireflyRepository] with realistic sample data (demo mode and screenshots).
  *
  * The data lives in memory and is writable: transactions can be created, edited and deleted, piggy banks changed.
  * Everything is generated on first use from a fixed seed relative to [clock]'s today (about four months of history
- * ending today); restarting the app restores the original data. Balances, budgets, charts and summaries are always
+ * ending today), with texts in the UI language of that moment (Czech or English, see [DemoSeed]; amounts, dates and
+ * ids are the same in both); restarting the app or [resetDemoData] restores the original data. Balances, budgets, charts and summaries are always
  * computed from the current transaction list, so they stay consistent after edits.
  *
  * Conventions that the remote repository may not share exactly:
@@ -66,7 +68,12 @@ class DemoFireflyRepository(
 
     private val mutex = Mutex()
 
-    private val ledger: DemoLedger by lazy { DemoSeed.create(LocalDate.now(clock), clock.zone) }
+    /** The current data; null until first use. Guarded by [mutex]. */
+    private var currentLedger: DemoLedger? = null
+
+    /** The data, generated on first use in the UI language of that moment. Only under [mutex]. */
+    private val ledger: DemoLedger
+        get() = currentLedger ?: DemoSeed.create(LocalDate.now(clock), clock.zone).also { currentLedger = it }
 
     private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 
@@ -90,6 +97,37 @@ class DemoFireflyRepository(
         if (warmUpStarted.compareAndSet(false, true)) {
             // A failure here is ignored: the first read builds the data again and reports the error.
             warmUpScope.launch { runCatching { mutex.withLock { ledger.index } } }
+        }
+    }
+
+    /**
+     * Throws away every change of the demo and generates the sample data again, in the CURRENT UI language
+     * ([cz.vymak.lampyris.i18n.AppTexts.language]); then emits on [changes] so every screen reloads. Call it after the
+     * language changed.
+     *
+     * Everything the demo keeps in the ledger starts over: transactions, accounts, budgets, categories, tags, piggy
+     * banks, subscriptions, object groups, rules, recurrences (with the occurrences created by "create now"). Ids of
+     * new objects continue after the old ones ([DemoLedger.continueIdsAfter]), so the demo attachments and transaction
+     * links, which live outside the ledger and are not cleared, stay with the seeded transactions they belonged to
+     * (the same ids in every language) and never attach to a different object.
+     *
+     * Runs in the background (amounts and dates do not change, only the texts); [Job.join] waits for it. Reads that
+     * come before it finishes see the old data and reload on the change.
+     */
+    fun resetDemoData(): Job = warmUpScope.launch {
+        // A failure keeps the old data (an uncaught exception here would end the app).
+        runCatching { reseed() }
+        mutableChanges.tryEmit(Unit)
+    }
+
+    private suspend fun reseed() {
+        mutex.withLock {
+            // Never used yet (e.g. a server account): the first read seeds it in the language of that moment.
+            val previous = currentLedger ?: return
+            val fresh = DemoSeed.create(today(), clock.zone)
+            fresh.continueIdsAfter(previous)
+            fresh.index // derived data now, not on the first read after the reload
+            currentLedger = fresh
         }
     }
 

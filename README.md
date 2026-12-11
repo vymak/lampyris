@@ -4,7 +4,7 @@
 
 A native Android app that connects to your own [Firefly III](https://firefly-iii.org) server through the REST API v1.
 It has been verified against Firefly III v6.7.15. It is written in Kotlin (Jetpack Compose, Material 3). The user
-interface is currently available in Czech only.
+interface is available in English and Czech.
 
 You can try the app without a server in **Demo** mode: the sample data lives only in memory and nothing is sent
 anywhere.
@@ -49,6 +49,13 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   transaction already has.
 - After you save the key, the app never shows it again; you can only change or delete it. Sending receipts and
   sending text each require their own consent.
+
+**Languages**
+- English and Czech. The app follows the phone's language (English for any other language); you can pick one in
+  Settings, on the first screen or, on Android 13+, in the system settings of the app.
+- Amounts and dates follow the language too: "$1,234.56" and "Dec 9, 2026" in English, "1 234,56 Kč" and
+  "9. 12. 2026" in Czech. Demo data and AI answers are in the chosen language; a sentence for the AI can be typed in
+  either language.
 
 **Privacy and security**
 - The Personal Access Token is encrypted with a key from the Android Keystore. It is never displayed or backed up.

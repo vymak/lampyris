@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.data.ai
 
 import android.content.Context
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiModel
 import cz.vymak.lampyris.domain.ai.AiRepository
@@ -10,6 +11,7 @@ import cz.vymak.lampyris.domain.ai.ReceiptScan
 import cz.vymak.lampyris.domain.ai.RuleCandidate
 import cz.vymak.lampyris.domain.ai.RuleSuggestion
 import cz.vymak.lampyris.domain.ai.TransactionParseContext
+import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -149,8 +151,10 @@ class GeminiAiRepository internal constructor(
     ): ReceiptScan = withContext(ioDispatcher) {
         val saved = storage { savedConfig() }
         val modelId = saved.modelId ?: throw AiException.NotConfigured()
-        if (jpeg.isEmpty()) throw AiException.Unreadable("Fotografie je prázdná.")
-        if (jpeg.size > MAX_IMAGE_BYTES) throw AiException.Unreadable("Fotografie je pro zpracování příliš velká.")
+        if (jpeg.isEmpty()) throw AiException.Unreadable(AppTexts.string(R.string.aimsg_receipt_photo_empty))
+        if (jpeg.size > MAX_IMAGE_BYTES) {
+            throw AiException.Unreadable(AppTexts.string(R.string.aimsg_receipt_photo_too_large))
+        }
         val today = LocalDate.now(clock)
         val currency = ReceiptParser.normalizeCurrency(preferredCurrency)
         val options = ReceiptCategories(categories)
@@ -167,9 +171,9 @@ class GeminiAiRepository internal constructor(
 
     /**
      * Sends the sentence (whitespace collapsed, at most [TransactionTextRequests.MAX_TEXT_LENGTH] characters), today's
-     * date with the Czech weekday and calendar, the primary currency code and the account/category/budget names of
-     * [context] (each capped at 100; enums up to 50 names, longer lists in the prompt). See [TransactionTextParser] for
-     * the validation and the account semantics of the result.
+     * date with the weekday and the calendar of relative date words (prompts in the UI language), the primary currency
+     * code and the account/category/budget names of [context] (each capped at 100; enums up to 50 names, longer lists
+     * in the prompt). See [TransactionTextParser] for the validation and the account semantics of the result.
      */
     override suspend fun parseTransaction(text: String, context: TransactionParseContext): ParsedTransaction =
         withContext(ioDispatcher) {

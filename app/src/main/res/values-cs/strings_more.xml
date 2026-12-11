@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Více" screen (prefix more_). -->
+<resources>
+    <string name="more_section_classification">Analýza a třídění</string>
+    <string name="more_section_planning">Plánování</string>
+    <string name="more_section_app">Aplikace</string>
+
+    <string name="more_insights">Statistiky</string>
+    <string name="more_insights_description">Obchodníci, štítky a zdroje příjmů</string>
+    <string name="more_categories_description">Výdaje a příjmy podle kategorií</string>
+    <string name="more_tags_description">Volné značky pro transakce</string>
+    <string name="more_object_groups">Skupiny</string>
+    <string name="more_object_groups_description">Seskupení účtů, pokladniček a plateb</string>
+    <string name="more_piggy_banks_description">Spoření na konkrétní cíle</string>
+    <string name="more_subscriptions">Pravidelné platby</string>
+    <string name="more_subscriptions_description">Předplatné a očekávané platby</string>
+    <string name="more_recurrences">Opakované transakce</string>
+    <string name="more_recurrences_description">Transakce, které se vytvoří samy</string>
+    <string name="more_rules">Pravidla</string>
+    <string name="more_rules_description">Automatické úpravy transakcí</string>
+    <string name="more_settings_description">Vzhled, soukromí a připojení</string>
+    <string name="more_about">O aplikaci</string>
+    <string name="more_about_description">Verze, knihovny a soukromí</string>
+
+    <!-- Connection header -->
+    <string name="more_header_server_version">Firefly III %1$s</string>
+    <string name="more_header_demo_text">Režim demo. Vlastní server připojíte v Nastavení.</string>
+</resources>

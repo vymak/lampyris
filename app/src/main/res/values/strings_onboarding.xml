@@ -1,45 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Onboarding (prefix onboarding_). -->
 <resources>
-    <string name="onboarding_tagline">Vaše Firefly III v kapse</string>
-    <string name="onboarding_form_title">Připojení k serveru</string>
-    <string name="onboarding_form_subtitle">Zadejte adresu svého serveru Firefly III a přístupový token.</string>
+    <string name="onboarding_tagline">Your Firefly III in your pocket</string>
+    <string name="onboarding_form_title">Connect to your server</string>
+    <string name="onboarding_form_subtitle">Enter the address of your Firefly III server and an access token.</string>
 
     <!-- Server URL -->
-    <string name="onboarding_url_label">Adresa serveru</string>
-    <string name="onboarding_url_placeholder">https://firefly.example.cz nebo http://192.168.0.10:8080</string>
-    <string name="onboarding_url_invalid">Neplatná adresa</string>
-    <string name="onboarding_url_normalized">Použije se %1$s</string>
-    <string name="onboarding_cleartext_local_title">Nešifrované spojení v místní síti</string>
-    <string name="onboarding_cleartext_local_text">Adresa používá http://. V domácí síti je to obvykle v pořádku, mimo ni ale používejte https://.</string>
-    <string name="onboarding_cleartext_public_title">Nezabezpečené spojení</string>
+    <string name="onboarding_url_label">Server address</string>
+    <string name="onboarding_url_placeholder">https://firefly.example.com or http://192.168.0.10:8080</string>
+    <string name="onboarding_url_invalid">Invalid address</string>
+    <string name="onboarding_url_normalized">%1$s will be used</string>
+    <string name="onboarding_cleartext_local_title">Unencrypted connection on a local network</string>
+    <string name="onboarding_cleartext_local_text">The address uses http://. That\'s usually fine on a home network, but use https:// anywhere else.</string>
+    <string name="onboarding_cleartext_public_title">Insecure connection</string>
 
     <!-- Token -->
-    <string name="onboarding_token_label">Přístupový token</string>
-    <string name="onboarding_token_supporting">Uloží se šifrovaně jen v tomto zařízení.</string>
-    <string name="onboarding_token_required">Zadejte token</string>
-    <string name="onboarding_token_show">Zobrazit token</string>
-    <string name="onboarding_token_hide">Skrýt token</string>
-    <string name="onboarding_paste">Vložit</string>
-    <string name="onboarding_paste_description">Vložit token ze schránky</string>
-    <string name="onboarding_clipboard_empty">Ve schránce není žádný text.</string>
+    <string name="onboarding_token_label">Access token</string>
+    <string name="onboarding_token_supporting">Stored encrypted on this device only.</string>
+    <string name="onboarding_token_required">Enter a token</string>
+    <string name="onboarding_token_show">Show token</string>
+    <string name="onboarding_token_hide">Hide token</string>
+    <string name="onboarding_paste">Paste</string>
+    <string name="onboarding_paste_description">Paste token from clipboard</string>
+    <string name="onboarding_clipboard_empty">There is no text on the clipboard.</string>
 
     <!-- Actions -->
-    <string name="onboarding_connect">Připojit</string>
-    <string name="onboarding_connecting">Připojování…</string>
-    <string name="onboarding_or">nebo</string>
-    <string name="onboarding_demo">Vyzkoušet demo</string>
-    <string name="onboarding_demo_supporting">Prohlédněte si aplikaci na ukázkových datech, bez serveru.</string>
+    <string name="onboarding_connect">Connect</string>
+    <string name="onboarding_connecting">Connecting…</string>
+    <string name="onboarding_or">or</string>
+    <string name="onboarding_demo">Try the demo</string>
+    <string name="onboarding_demo_supporting">Explore the app with sample data, no server needed.</string>
 
     <!-- Help -->
-    <string name="onboarding_help_title">Jak získat token</string>
-    <string name="onboarding_help_step1">Ve Firefly III otevřete Možnosti → Profil.</string>
-    <string name="onboarding_help_step2">Přejděte na stránku Vzdálený přístup a tokeny (Remote access and tokens, adresa /profile/oauth). Ve starších verzích je to záložka OAuth.</string>
-    <string name="onboarding_help_step3">V části Personal Access Tokens zvolte Vytvořit nový token a pojmenujte ho, třeba Lampyris.</string>
-    <string name="onboarding_help_step4">Token zkopírujte celý a vložte ho sem. Firefly III ho zobrazí jen jednou a platí 1 rok.</string>
-    <string name="onboarding_help_open_page">Otevřít stránku tokenů</string>
+    <string name="onboarding_help_title">How to get a token</string>
+    <string name="onboarding_help_step1">In Firefly III, open Options → Profile.</string>
+    <string name="onboarding_help_step2">Go to the Remote access and tokens page (address /profile/oauth). In older versions it\'s the OAuth tab.</string>
+    <string name="onboarding_help_step3">Under Personal Access Tokens, choose Create new token and give it a name, for example Lampyris.</string>
+    <string name="onboarding_help_step4">Copy the whole token and paste it here. Firefly III shows it only once, and it is valid for 1 year.</string>
+    <string name="onboarding_help_open_page">Open the tokens page</string>
 
     <!-- Error hints -->
-    <string name="onboarding_error_show_help">Zobrazit návod</string>
-    <string name="onboarding_error_not_firefly_hint">Tip: přihlašovací brána musí cestu /api/ propustit bez přihlášení (v Authelia pravidlem s policy bypass). Aplikace se prokazuje tokenem.</string>
+    <string name="onboarding_error_show_help">Show instructions</string>
+    <string name="onboarding_error_not_firefly_hint">Tip: your login gateway must let the /api/ path through without sign-in (in Authelia, use a rule with the bypass policy). The app authenticates with the token.</string>
 </resources>

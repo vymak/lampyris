@@ -8,11 +8,11 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Summary
+import cz.vymak.lampyris.ui.format.nameCollator
 import cz.vymak.lampyris.ui.insights.InsightsMode
 import cz.vymak.lampyris.ui.insights.insightsBreakdown
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.Collator
 import java.time.LocalDate
 import java.time.YearMonth
 import java.util.Locale
@@ -111,15 +111,16 @@ internal fun balanceTrend(series: List<ChartSeries>, primary: Currency?): Balanc
     return BalanceTrend(values = totals.values.toList(), currency = currency)
 }
 
-private val czechCollator: Collator = Collator.getInstance(Locale.forLanguageTag("cs-CZ"))
-
-/** Active accounts ordered like Firefly III does: by the user's order, then by name (Czech collation). */
-internal fun dashboardAccounts(accounts: List<Account>): List<Account> = accounts
-    .filter { it.active }
-    .sortedWith(
-        compareBy<Account> { it.order ?: Int.MAX_VALUE }
-            .thenComparator { a, b -> czechCollator.compare(a.name, b.name) },
-    )
+/** Active accounts ordered like Firefly III does: by the user's order, then by name (UI language's collation). */
+internal fun dashboardAccounts(accounts: List<Account>): List<Account> {
+    val collator = nameCollator()
+    return accounts
+        .filter { it.active }
+        .sortedWith(
+            compareBy<Account> { it.order ?: Int.MAX_VALUE }
+                .thenComparator { a, b -> collator.compare(a.name, b.name) },
+        )
+}
 
 /**
  * Income and expense of the last [CASH_FLOW_MONTHS] months ending with [currentMonth], from
@@ -232,6 +233,7 @@ internal fun budgetProgress(budgets: List<Budget>, primary: Currency?): List<Bud
  * active budgets without a limit this month (the most spent first, then by name), so the user can set one there.
  */
 internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?): DashboardBudgets {
+    val collator = nameCollator()
     val unlimited = budgets
         .filter { it.active && it.limits.isEmpty() }
         .map { budget ->
@@ -247,7 +249,7 @@ internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?): Dashbo
         }
         .sortedWith(
             compareByDescending<UnlimitedBudget> { it.spent?.amount ?: BigDecimal.ZERO }
-                .thenComparator { a, b -> czechCollator.compare(a.name, b.name) },
+                .thenComparator { a, b -> collator.compare(a.name, b.name) },
         )
     return DashboardBudgets(
         limited = budgetProgress(budgets, primary),

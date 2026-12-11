@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.repository
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.api.dto.AccountDetailAttributes
 import cz.vymak.lampyris.data.api.dto.PiggyBankAttributes
 import cz.vymak.lampyris.data.api.dto.RecurrenceAttributes
@@ -25,6 +26,7 @@ import cz.vymak.lampyris.domain.model.RuleGroupDraft
 import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.TagDraft
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -64,7 +66,7 @@ internal object ManagementWriteRequests {
             AccountType.EXPENSE -> "expense"
             AccountType.REVENUE -> "revenue"
             AccountType.LIABILITY -> "liabilities"
-            else -> throw validation("type", "Tento typ účtu nelze v aplikaci vytvořit.")
+            else -> throw validation("type", AppTexts.string(R.string.data_account_type_not_creatable))
         }
         val name = requireText(draft.name, "name", maxLength = 1024)
         return buildJsonObject {
@@ -79,7 +81,7 @@ internal object ManagementWriteRequests {
             draft.groupTitle.text()?.let { put("object_group_title", requireLength(it, "object_group_title", 255)) }
             when (draft.type) {
                 AccountType.ASSET -> {
-                    val role = draft.role ?: throw validation("account_role", "Vyberte druh účtu.")
+                    val role = draft.role ?: throw validation("account_role", AppTexts.string(R.string.data_account_role_required))
                     put("account_role", role.apiValue)
                     if (role == AccountRole.CREDIT_CARD) putCreditCard(draft)
                     draft.currencyCode.text()?.let { put("currency_code", it) }
@@ -87,9 +89,9 @@ internal object ManagementWriteRequests {
                     draft.virtualBalance?.takeIf { it.signum() != 0 }?.let { put("virtual_balance", positiveVirtualBalance(it)) }
                 }
                 AccountType.LIABILITY -> {
-                    val type = draft.liabilityType ?: throw validation("liability_type", "Vyberte druh závazku.")
+                    val type = draft.liabilityType ?: throw validation("liability_type", AppTexts.string(R.string.data_liability_type_required))
                     val direction = draft.liabilityDirection
-                        ?: throw validation("liability_direction", "Vyberte, kdo komu dluží.")
+                        ?: throw validation("liability_direction", AppTexts.string(R.string.data_liability_direction_required))
                     put("liability_type", type.apiValue)
                     put("liability_direction", direction.apiValue)
                     draft.currencyCode.text()?.let { put("currency_code", it) }
@@ -154,7 +156,7 @@ internal object ManagementWriteRequests {
             }
             if (isLiability) {
                 val direction = draft.liabilityDirection ?: LiabilityDirection.fromApi(current.liabilityDirection)
-                    ?: throw validation("liability_direction", "Vyberte, kdo komu dluží.")
+                    ?: throw validation("liability_direction", AppTexts.string(R.string.data_liability_direction_required))
                 draft.liabilityType?.let { put("liability_type", it.apiValue) }
                 put("liability_direction", direction.apiValue)
                 putOpeningBalanceUpdate(draft, current, direction)
@@ -167,7 +169,7 @@ internal object ManagementWriteRequests {
 
     private fun JsonObjectBuilder.putCreditCard(draft: AccountDraft) {
         val paymentDate = draft.monthlyPaymentDate
-            ?: throw validation("monthly_payment_date", "Zadejte den splatnosti kreditní karty.")
+            ?: throw validation("monthly_payment_date", AppTexts.string(R.string.data_credit_card_payment_date_required))
         put("credit_card_type", "monthlyFull")
         put("monthly_payment_date", paymentDate.toApi())
     }
@@ -176,10 +178,10 @@ internal object ManagementWriteRequests {
     private fun JsonObjectBuilder.putOpeningBalance(draft: AccountDraft, liabilityDirection: LiabilityDirection?) {
         val amount = draft.openingBalance?.takeIf { it.signum() != 0 } ?: return
         if (liabilityDirection != null && amount.signum() < 0) {
-            throw validation("opening_balance", "Zadejte kladnou částku, směr určuje, kdo komu dluží.")
+            throw validation("opening_balance", AppTexts.string(R.string.data_opening_balance_positive))
         }
         val date = draft.openingBalanceDate
-            ?: throw validation("opening_balance_date", "Zadejte datum počátečního zůstatku.")
+            ?: throw validation("opening_balance_date", AppTexts.string(R.string.data_opening_balance_date_required))
         put("opening_balance", plain(amount, "opening_balance"))
         put("opening_balance_date", date.toApi())
     }
@@ -205,22 +207,22 @@ internal object ManagementWriteRequests {
             return
         }
         if (isLiability && wanted.signum() < 0) {
-            throw validation("opening_balance", "Zadejte kladnou částku, směr určuje, kdo komu dluží.")
+            throw validation("opening_balance", AppTexts.string(R.string.data_opening_balance_positive))
         }
         val date = draft.openingBalanceDate
-            ?: throw validation("opening_balance_date", "Zadejte datum počátečního zůstatku.")
+            ?: throw validation("opening_balance_date", AppTexts.string(R.string.data_opening_balance_date_required))
         put("opening_balance", plain(wanted, "opening_balance"))
         put("opening_balance_date", date.toApi())
     }
 
     private fun positiveVirtualBalance(amount: BigDecimal): String {
-        if (amount.signum() < 0) throw validation("virtual_balance", "Virtuální zůstatek musí být kladný.")
+        if (amount.signum() < 0) throw validation("virtual_balance", AppTexts.string(R.string.data_virtual_balance_positive))
         return plain(amount, "virtual_balance")
     }
 
     private fun interest(value: BigDecimal): String {
         if (value.signum() < 0 || value > BigDecimal(100)) {
-            throw validation("interest", "Úrok musí být mezi 0 a 100 %.")
+            throw validation("interest", AppTexts.string(R.string.data_interest_range, 0, 100))
         }
         return value.withoutTrailingZeros().toPlainString()
     }
@@ -305,7 +307,7 @@ internal object ManagementWriteRequests {
 
     private fun JsonObjectBuilder.putAutoBudget(draft: BudgetDraft) {
         val amount = draft.autoBudgetAmount?.takeIf { it.signum() > 0 }
-            ?: throw validation("auto_budget_amount", "Zadejte kladnou částku automatického rozpočtu.")
+            ?: throw validation("auto_budget_amount", AppTexts.string(R.string.data_auto_budget_amount_required))
         put("auto_budget_type", draft.autoBudgetType.apiValue)
         put("auto_budget_amount", plain(amount, "auto_budget_amount"))
         put("auto_budget_period", draft.autoBudgetPeriod.apiValue)
@@ -315,7 +317,7 @@ internal object ManagementWriteRequests {
     /** Checks the input of setBudgetLimit; returns the amount to store, or null to delete the limit. */
     fun budgetLimitAmount(start: LocalDate, end: LocalDate, amount: BigDecimal?): String? {
         if (!start.isBefore(end)) {
-            throw validation("start", "Začátek období musí být před jeho koncem.")
+            throw validation("start", AppTexts.string(R.string.data_period_start_before_end))
         }
         val positive = amount?.takeIf { it.signum() > 0 } ?: return null
         return plain(positive, "amount")
@@ -345,10 +347,10 @@ internal object ManagementWriteRequests {
     fun updateSubscription(draft: SubscriptionDraft, current: SubscriptionDetailAttributes): JsonObject {
         checkSubscription(draft)
         if (draft.endDate == null && parseLocalDate(current.endDate) != null) {
-            throw validation("end_date", "Konec platnosti nejde v aplikaci odebrat (Firefly III to přes API nedovolí). Upravte ho ve webovém rozhraní.")
+            throw validation("end_date", AppTexts.string(R.string.data_subscription_end_date_not_removable))
         }
         if (draft.extensionDate == null && parseLocalDate(current.extensionDate) != null) {
-            throw validation("extension_date", "Datum prodloužení nejde v aplikaci odebrat (Firefly III to přes API nedovolí). Upravte ho ve webovém rozhraní.")
+            throw validation("extension_date", AppTexts.string(R.string.data_subscription_extension_date_not_removable))
         }
         return buildJsonObject {
             putSubscriptionFields(draft, storedCurrencyCode = current.currencyCode)
@@ -370,17 +372,17 @@ internal object ManagementWriteRequests {
 
     private fun checkSubscription(draft: SubscriptionDraft) {
         requireText(draft.name, "name", maxLength = 255)
-        if (draft.amountMin.signum() <= 0) throw validation("amount_min", "Částka musí být větší než nula.")
-        if (draft.amountMax.signum() <= 0) throw validation("amount_max", "Částka musí být větší než nula.")
+        if (draft.amountMin.signum() <= 0) throw validation("amount_min", AppTexts.string(R.string.data_amount_positive))
+        if (draft.amountMax.signum() <= 0) throw validation("amount_max", AppTexts.string(R.string.data_amount_positive))
         if (draft.amountMin > draft.amountMax) {
-            throw validation("amount_min", "Nejnižší částka nesmí být vyšší než nejvyšší.")
+            throw validation("amount_min", AppTexts.string(R.string.data_subscription_amount_min_above_max))
         }
-        if (draft.skip !in 0..31) throw validation("skip", "Vynechat lze 0 až 31 období.")
+        if (draft.skip !in 0..31) throw validation("skip", AppTexts.string(R.string.data_skip_range))
         draft.endDate?.let {
-            if (!it.isAfter(draft.date)) throw validation("end_date", "Konec platnosti musí být po datu první platby.")
+            if (!it.isAfter(draft.date)) throw validation("end_date", AppTexts.string(R.string.data_subscription_end_date_after_first))
         }
         draft.extensionDate?.let {
-            if (!it.isAfter(draft.date)) throw validation("extension_date", "Datum prodloužení musí být po datu první platby.")
+            if (!it.isAfter(draft.date)) throw validation("extension_date", AppTexts.string(R.string.data_subscription_extension_date_after_first))
         }
     }
 
@@ -450,7 +452,7 @@ internal object ManagementWriteRequests {
                 val saved = amount.toDecimalOrNull()?.withoutTrailingZeros()?.toPlainString() ?: amount
                 throw validation(
                     "accounts",
-                    "Na účtu „$accountName“ je v pokladničce naspořeno $saved. Nejdřív peníze vyberte, potom účet odeberte.",
+                    AppTexts.string(R.string.data_piggy_account_holds_money, accountName, saved),
                 )
             }
         }
@@ -460,7 +462,7 @@ internal object ManagementWriteRequests {
         if (target != null && savedTotal > target) {
             throw validation(
                 "target_amount",
-                "Cílová částka je nižší než naspořená (${savedTotal.withoutTrailingZeros().toPlainString()}). Nejdřív peníze vyberte.",
+                AppTexts.string(R.string.data_piggy_target_below_saved, savedTotal.withoutTrailingZeros().toPlainString()),
             )
         }
         val start = draft.startDate ?: parseLocalDate(current.startDate)
@@ -493,19 +495,19 @@ internal object ManagementWriteRequests {
 
     private fun checkPiggyAccounts(draft: PiggyBankDraft): List<String> {
         val accounts = draft.accountIds.mapNotNull { it.text() }.distinct()
-        if (accounts.isEmpty()) throw validation("accounts", "Vyberte alespoň jeden účet.")
+        if (accounts.isEmpty()) throw validation("accounts", AppTexts.string(R.string.data_piggy_account_required))
         return accounts
     }
 
     private fun checkPiggyDates(start: LocalDate, target: LocalDate?) {
         if (target != null && !target.isAfter(start)) {
-            throw validation("target_date", "Cílové datum musí být po datu začátku.")
+            throw validation("target_date", AppTexts.string(R.string.data_piggy_target_date_after_start))
         }
     }
 
     private fun piggyTarget(target: BigDecimal?): String {
         val value = target?.takeIf { it.signum() != 0 } ?: return "0"
-        if (value.signum() < 0) throw validation("target_amount", "Cílová částka nesmí být záporná.")
+        if (value.signum() < 0) throw validation("target_amount", AppTexts.string(R.string.data_piggy_target_negative))
         return plain(value, "target_amount")
     }
 
@@ -533,13 +535,13 @@ internal object ManagementWriteRequests {
      */
     fun rule(draft: RuleDraft): RuleWriteRequest {
         val title = requireText(draft.title, "title", maxLength = 100)
-        val groupId = draft.groupId.text() ?: throw validation("rule_group_id", "Vyberte skupinu pravidel.")
+        val groupId = draft.groupId.text() ?: throw validation("rule_group_id", AppTexts.string(R.string.data_rule_group_required))
         val triggers = draft.triggers.filter { it.type.isNotBlank() && it.type.trim() != USER_ACTION_TRIGGER }
-        if (triggers.isEmpty()) throw validation("triggers", "Pravidlo musí mít alespoň jednu podmínku.")
-        if (triggers.none { it.active }) throw validation("triggers", "Alespoň jedna podmínka musí být aktivní.")
-        if (draft.actions.none { it.type.isNotBlank() }) throw validation("actions", "Pravidlo musí mít alespoň jednu akci.")
+        if (triggers.isEmpty()) throw validation("triggers", AppTexts.string(R.string.data_rule_trigger_required))
+        if (triggers.none { it.active }) throw validation("triggers", AppTexts.string(R.string.data_rule_trigger_active_required))
+        if (draft.actions.none { it.type.isNotBlank() }) throw validation("actions", AppTexts.string(R.string.data_rule_action_required))
         val actions = draft.actions.filter { it.type.isNotBlank() }
-        if (actions.none { it.active }) throw validation("actions", "Alespoň jedna akce musí být aktivní.")
+        if (actions.none { it.active }) throw validation("actions", AppTexts.string(R.string.data_rule_action_active_required))
         return RuleWriteRequest(
             title = title,
             description = draft.description.text().orEmpty(),
@@ -554,7 +556,7 @@ internal object ManagementWriteRequests {
                 // Triggers without a value need exactly "true"; every other trigger needs a non-empty value (the
                 // server does not check that, and an empty "contains" would match everything).
                 val value = if (type in NO_VALUE_TRIGGERS) "true" else trigger.value.trim()
-                if (value.isEmpty()) throw validation(field, "Zadejte hodnotu podmínky.")
+                if (value.isEmpty()) throw validation(field, AppTexts.string(R.string.data_rule_trigger_value_required))
                 RuleTriggerWrite(
                     type = type,
                     value = ruleValue(value, field),
@@ -586,7 +588,7 @@ internal object ManagementWriteRequests {
 
     private fun ruleValue(value: String, field: String): String {
         if (value.length > MAX_RULE_VALUE_LENGTH) {
-            throw validation(field, "Hodnota může mít nejvýš $MAX_RULE_VALUE_LENGTH znaků.")
+            throw validation(field, AppTexts.string(R.string.data_rule_value_too_long, MAX_RULE_VALUE_LENGTH))
         }
         return value
     }
@@ -629,18 +631,18 @@ internal object ManagementWriteRequests {
         if (current.repetitions.size != 1 || current.transactions.size != 1) {
             throw validation(
                 "repetitions",
-                "Tuto opakovanou transakci (více opakování nebo položek) lze upravit jen ve webovém rozhraní.",
+                AppTexts.string(R.string.data_recurrence_web_only),
             )
         }
         val storedType = TransactionType.fromApi(current.type)
         if (storedType != draft.type) {
-            throw validation("type", "Typ opakované transakce nelze změnit. Smažte ji a vytvořte novou.")
+            throw validation("type", AppTexts.string(R.string.data_recurrence_type_not_changeable))
         }
         val storedTransactionId = current.transactions.single().id.text()
             ?: throw FireflyException.Server(0, "The recurrence transaction has no id")
         val draftTransactionId = draft.transactionId.text()
         if (draftTransactionId != null && draftTransactionId != storedTransactionId) {
-            throw validation("transactions.0.id", "Opakovaná transakce se mezitím změnila. Načtěte ji znovu.")
+            throw validation("transactions.0.id", AppTexts.string(R.string.data_recurrence_changed))
         }
         checkRecurrence(draft)
         return buildJsonObject {
@@ -679,25 +681,32 @@ internal object ManagementWriteRequests {
         TransactionType.WITHDRAWAL -> "withdrawal"
         TransactionType.DEPOSIT -> "deposit"
         TransactionType.TRANSFER -> "transfer"
-        else -> throw validation("type", "Opakovaná transakce může být jen výdaj, příjem nebo převod.")
+        else -> throw validation("type", AppTexts.string(R.string.data_recurrence_type_invalid))
     }
 
     private fun checkRecurrence(draft: RecurrenceDraft) {
         requireText(draft.title, "title", maxLength = 255)
         if (draft.repeatUntil != null && draft.nrOfRepetitions != null) {
-            throw validation("repeat_until", "Zvolte buď datum konce, nebo počet opakování, ne obojí.")
+            throw validation("repeat_until", AppTexts.string(R.string.data_recurrence_end_both))
         }
         draft.nrOfRepetitions?.let {
-            if (it !in 1..255) throw validation("nr_of_repetitions", "Počet opakování musí být 1 až 255.")
+            if (it !in 1..255) throw validation("nr_of_repetitions", AppTexts.string(R.string.data_recurrence_repetitions_range))
         }
         draft.repeatUntil?.let {
-            if (it.isBefore(draft.firstDate)) throw validation("repeat_until", "Datum konce musí být po prvním datu.")
+            if (it.isBefore(draft.firstDate)) throw validation("repeat_until", AppTexts.string(R.string.data_recurrence_end_after_first))
         }
-        if (draft.repetitionSkip !in 0..31) throw validation("repetitions.0.skip", "Vynechat lze 0 až 31 období.")
-        if (draft.amount.signum() <= 0) throw validation("transactions.0.amount", "Částka musí být větší než nula.")
-        requireText(draft.transactionDescription, "transactions.0.description", maxLength = 255, emptyMessage = "Zadejte popis.")
-        if (draft.sourceId.text() == null) throw validation("transactions.0.source_id", "Vyberte zdrojový účet.")
-        if (draft.destinationId.text() == null) throw validation("transactions.0.destination_id", "Vyberte cílový účet.")
+        if (draft.repetitionSkip !in 0..31) throw validation("repetitions.0.skip", AppTexts.string(R.string.data_skip_range))
+        if (draft.amount.signum() <= 0) throw validation("transactions.0.amount", AppTexts.string(R.string.data_amount_positive))
+        requireText(
+            draft.transactionDescription,
+            "transactions.0.description",
+            maxLength = 255,
+            emptyMessage = AppTexts.string(R.string.data_description_required),
+        )
+        if (draft.sourceId.text() == null) throw validation("transactions.0.source_id", AppTexts.string(R.string.data_source_account_required))
+        if (draft.destinationId.text() == null) {
+            throw validation("transactions.0.destination_id", AppTexts.string(R.string.data_destination_account_required))
+        }
     }
 
     /**
@@ -769,18 +778,18 @@ internal object ManagementWriteRequests {
 
     /** Plain decimal string with a dot, never an exponent; amounts beyond the server limit are rejected. */
     private fun plain(amount: BigDecimal, field: String): String {
-        if (amount.abs() >= MAX_AMOUNT) throw validation(field, "Částka je příliš vysoká.")
+        if (amount.abs() >= MAX_AMOUNT) throw validation(field, AppTexts.string(R.string.data_amount_too_high))
         return amount.toPlainString()
     }
 
-    private fun requireText(value: String, field: String, maxLength: Int, emptyMessage: String = "Zadejte název."): String {
+    private fun requireText(value: String, field: String, maxLength: Int, emptyMessage: String? = null): String {
         val text = value.trim()
-        if (text.isEmpty()) throw validation(field, emptyMessage)
+        if (text.isEmpty()) throw validation(field, emptyMessage ?: AppTexts.string(R.string.data_name_required))
         return requireLength(text, field, maxLength)
     }
 
     private fun requireLength(value: String, field: String, maxLength: Int): String {
-        if (value.length > maxLength) throw validation(field, "Text může mít nejvýš $maxLength znaků.")
+        if (value.length > maxLength) throw validation(field, AppTexts.string(R.string.data_text_too_long, maxLength))
         return value
     }
 

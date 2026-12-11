@@ -416,6 +416,7 @@ private fun SettingsList(
     ) {
         item(key = "appearance") {
             SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
+                LanguageSettingsItem()
                 SettingsItem(
                     title = stringResource(R.string.settings_theme),
                     icon = themeIcon(settings.themeMode),

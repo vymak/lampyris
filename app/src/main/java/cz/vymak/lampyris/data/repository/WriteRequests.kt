@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.repository
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.api.dto.PiggyBankAccountUpdate
 import cz.vymak.lampyris.data.api.dto.PiggyBankUpdateRequest
 import cz.vymak.lampyris.data.api.dto.TransactionSplitWrite
@@ -9,6 +10,7 @@ import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 
 /**
@@ -23,7 +25,7 @@ internal object WriteRequests {
      */
     fun createTransaction(draft: TransactionDraft): TransactionWriteRequest {
         val type = writeType(draft.type)
-            ?: throw validation("transactions.0.type", "Tento typ transakce nelze v aplikaci vytvořit.")
+            ?: throw validation("transactions.0.type", AppTexts.string(R.string.data_tx_type_not_creatable))
         return transactionRequest(draft, type, update = false)
     }
 
@@ -53,11 +55,11 @@ internal object WriteRequests {
 
     private fun transactionRequest(draft: TransactionDraft, type: String?, update: Boolean): TransactionWriteRequest {
         if (draft.splits.isEmpty()) {
-            throw validation("transactions", "Transakce musí mít alespoň jednu položku.")
+            throw validation("transactions", AppTexts.string(R.string.data_tx_no_splits))
         }
         draft.splits.forEachIndexed { index, split ->
             if (split.amount.signum() <= 0) {
-                throw validation("transactions.$index.amount", "Částka musí být větší než nula.")
+                throw validation("transactions.$index.amount", AppTexts.string(R.string.data_amount_positive))
             }
         }
         val isWithdrawal = draft.type == TransactionType.WITHDRAWAL
@@ -66,7 +68,7 @@ internal object WriteRequests {
             // null there and fail): fall back to the first non-blank split description.
             draft.groupTitle?.trim()?.takeIf { it.isNotEmpty() }
                 ?: draft.splits.firstNotNullOfOrNull { split -> split.description.trim().takeIf { it.isNotEmpty() } }
-                ?: throw validation("group_title", "Rozdělená transakce potřebuje název.")
+                ?: throw validation("group_title", AppTexts.string(R.string.data_tx_split_title_required))
         } else {
             draft.groupTitle?.trim()?.takeIf { it.isNotEmpty() }
         }
@@ -140,7 +142,7 @@ internal object WriteRequests {
             fresh.compareTo(expectedCurrent + delta) == 0 -> PiggyRetry.ALREADY_APPLIED
             else -> throw validation(
                 "accounts.$index.current_amount",
-                "Částka v pokladničce se mezitím změnila. Zkontrolujte ji a zadejte změnu znovu.",
+                AppTexts.string(R.string.data_piggy_amount_changed),
             )
         }
     }
@@ -153,17 +155,17 @@ internal object WriteRequests {
     fun piggyBankAmount(piggyBank: PiggyBank, accountId: String, delta: BigDecimal): PiggyBankUpdateRequest {
         val index = piggyBank.accounts.indexOfFirst { it.accountId == accountId }
         if (index < 0) {
-            throw validation("accounts", "Pokladnička není propojená s tímto účtem.")
+            throw validation("accounts", AppTexts.string(R.string.data_piggy_account_not_linked))
         }
         val field = "accounts.$index.current_amount"
         val decimals = piggyBank.currency.decimals
         val newAmount = (piggyBank.accounts[index].currentAmount + delta).scaledTo(decimals)
         if (newAmount.signum() < 0) {
-            throw validation(field, "Z pokladničky nelze vybrat víc, než je na tomto účtu naspořeno.")
+            throw validation(field, AppTexts.string(R.string.data_piggy_remove_too_much))
         }
         val target = piggyBank.targetAmount
         if (target != null && delta.signum() > 0 && (piggyBank.currentAmount + delta) > target) {
-            throw validation(field, "Částka by překročila cílovou částku pokladničky.")
+            throw validation(field, AppTexts.string(R.string.data_piggy_over_target))
         }
         return PiggyBankUpdateRequest(
             accounts = piggyBank.accounts.mapIndexed { i, account ->
