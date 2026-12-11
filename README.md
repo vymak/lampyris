@@ -132,3 +132,10 @@ Bug reports, ideas and pull requests are welcome. Report bugs and ideas through
 [Issues](https://github.com/vymak/lampyris/issues). Before you send a pull request, read
 [CONTRIBUTING.md](CONTRIBUTING.md): it explains the terms, the development setup and the coding conventions. Before
 your first pull request is merged, you sign the [Contributor License Agreement](CLA.md) online through CLA Assistant.
+
+## Support
+
+Lampyris is free and has no ads. If it saves you time and you want to support further development, you can buy me
+a coffee on [Ko-fi](https://ko-fi.com/vymak) or use the **Sponsor** button at the top of this repository.
+
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vymak)

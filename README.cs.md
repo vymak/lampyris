@@ -125,3 +125,10 @@ Hlášení chyb, nápady i pull requesty jsou vítané. Chyby a nápady hlaste p
 [Issues](https://github.com/vymak/lampyris/issues), klidně česky. Než pošlete pull request, přečtěte si
 [CONTRIBUTING.md](CONTRIBUTING.md): najdete tam podmínky, nastavení vývojového prostředí a konvence kódu. Před
 sloučením prvního pull requestu podepíšete online přes CLA Assistant [smlouvu o příspěvcích (CLA)](CLA.md).
+
+## Podpora
+
+Lampyris je zdarma a bez reklam. Pokud vám šetří čas a chcete podpořit další vývoj, můžete mi koupit kávu na
+[Ko-fi](https://ko-fi.com/vymak) nebo použít tlačítko **Sponsor** nahoře v tomto repozitáři.
+
+[![Podpořte mě na Ko-fi](https://img.shields.io/badge/Ko--fi-podpo%C5%99it-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vymak)
