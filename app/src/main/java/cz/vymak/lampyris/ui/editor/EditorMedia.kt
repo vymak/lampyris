@@ -1,18 +1,11 @@
 package cz.vymak.lampyris.ui.editor
 
-import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -31,11 +24,9 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -61,19 +52,19 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.ui.theme.financeColors
 
 /*
- * Receipt scanning and attachments in the transaction editor: the "Načíst z účtenky" card, the tip shown without an
- * AI key, the result card with undo (also after "Zadat větou"), the "Přílohy" section, the upload progress bar and the
- * notice about failed uploads. Stateless; the ActivityResult launchers live at the screen root.
+ * Receipt scanning and attachments in the transaction editor: the progress row of a receipt being read, the tip shown
+ * without an AI key, the result card with undo (also after "Zadat větou"), the "Přílohy" section, the upload progress
+ * bar and the notice about failed uploads. Stateless; the ActivityResult launchers live at the screen root. The AI row
+ * and its sheets are in EditorAiActions.kt.
  */
 
-/** Callbacks of the screen's launchers and the screen-only tip state; no-ops in previews. */
+/** Callbacks of the screen's launchers and the screen-only tip and sheet state; no-ops in previews. */
 @Immutable
 internal data class EditorMediaActions(
     val onScanWithCamera: () -> Unit = {},
@@ -85,107 +76,21 @@ internal data class EditorMediaActions(
     val onDismissAiTip: () -> Unit = {},
     /** "Vyplnit" of "Zadat větou" (the screen asks for the consent first). */
     val onFillFromSentence: () -> Unit = {},
-    /** The microphone of "Zadat větou" (the system speech recognizer). */
+    /** The microphone of "Zadat větou" (the system speech recognizer); it also opens the sentence sheet. */
     val onVoiceInput: () -> Unit = {},
+    /**
+     * The "Zadat větou" sheet is open. Kept at the screen root, so a dictation (also one a launcher shortcut starts)
+     * comes back into an open sheet.
+     */
+    val sentenceSheetOpen: Boolean = false,
+    val onSentenceSheetChange: (Boolean) -> Unit = {},
 )
 
 // ---- Receipt ----
 
-/** "Načíst z účtenky" with "Vyfotit" / "Z galerie"; while a receipt is read, a progress row with "Zrušit". */
+/** "Čtu účtenku…" with "Zrušit", in the AI row while a receipt is read. */
 @Composable
-internal fun ReceiptScanCard(
-    scanning: Boolean,
-    enabled: Boolean,
-    onCamera: () -> Unit,
-    onGallery: () -> Unit,
-    onCancel: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Surface(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.primaryContainer,
-        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-    ) {
-        AnimatedContent(
-            targetState = scanning,
-            transitionSpec = { fadeIn() togetherWith fadeOut() },
-            label = "receiptScan",
-        ) { reading ->
-            if (reading) {
-                ReceiptReadingRow(onCancel = onCancel)
-            } else {
-                Column(
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
-                            contentDescription = null,
-                            modifier = Modifier.size(24.dp),
-                        )
-                        Spacer(Modifier.width(12.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.editor_receipt_title),
-                                style = MaterialTheme.typography.titleSmall,
-                                modifier = Modifier.semantics { heading() },
-                            )
-                            Text(
-                                text = stringResource(R.string.editor_receipt_subtitle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = LocalContentColor.current.copy(alpha = 0.8f),
-                            )
-                        }
-                    }
-                    // Labels wrap instead of being cut ("Z galer") at a large font scale; both buttons stay as tall
-                    // as the taller one.
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        modifier = Modifier.height(IntrinsicSize.Min),
-                    ) {
-                        Button(
-                            onClick = onCamera,
-                            enabled = enabled,
-                            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PhotoCamera,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(text = stringResource(R.string.editor_receipt_camera), textAlign = TextAlign.Center)
-                        }
-                        OutlinedButton(
-                            onClick = onGallery,
-                            enabled = enabled,
-                            contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PhotoLibrary,
-                                contentDescription = null,
-                                modifier = Modifier.size(ButtonDefaults.IconSize),
-                            )
-                            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                            Text(text = stringResource(R.string.editor_receipt_gallery), textAlign = TextAlign.Center)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ReceiptReadingRow(onCancel: () -> Unit) {
+internal fun ReceiptReadingRow(onCancel: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()

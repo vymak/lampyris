@@ -70,6 +70,9 @@
     <string name="editor_error_currency_required">Zadejte kód měny</string>
 
     <!-- Receipt scanning (AI) -->
+    <!-- The thin AI row under the amount: each button opens a bottom sheet. -->
+    <string name="editor_ai_receipt_button">Z účtenky</string>
+    <string name="editor_ai_sentence_button">Zadat větou</string>
     <string name="editor_receipt_title">Načíst z účtenky</string>
     <string name="editor_receipt_subtitle">AI vyplní částku, datum, obchod a kategorii.</string>
     <string name="editor_receipt_camera">Vyfotit</string>

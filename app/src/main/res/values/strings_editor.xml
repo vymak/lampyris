@@ -70,6 +70,9 @@
     <string name="editor_error_currency_required">Enter a currency code</string>
 
     <!-- Receipt scanning (AI) -->
+    <!-- The thin AI row under the amount: each button opens a bottom sheet. -->
+    <string name="editor_ai_receipt_button">Scan receipt</string>
+    <string name="editor_ai_sentence_button">Describe it</string>
     <string name="editor_receipt_title">Scan a receipt</string>
     <string name="editor_receipt_subtitle">AI fills in the amount, date, merchant and category.</string>
     <string name="editor_receipt_camera">Take photo</string>

@@ -3,6 +3,8 @@
 <resources>
     <string name="dashboard_title">Overview</string>
     <string name="dashboard_add_transaction">Add transaction</string>
+    <!-- Top bar icon (sparkle) that opens the AI chat. -->
+    <string name="dashboard_open_chat">AI chat</string>
     <string name="dashboard_value_missing" translatable="false">–</string>
 
     <!-- Hero -->

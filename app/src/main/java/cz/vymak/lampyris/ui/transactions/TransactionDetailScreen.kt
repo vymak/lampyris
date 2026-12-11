@@ -69,6 +69,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -140,10 +141,10 @@ import java.math.BigDecimal
 
 /**
  * One transaction group with all its splits: amount, type, title and date in the header, then a card per split with
- * accounts (asset and liability accounts open their detail), category, budget, subscription, foreign amount, tags,
- * notes and reconciliation, below them the attachments of all splits (open, add by camera or file picker, delete)
- * and the links to other transactions (open the other one, link another one, remove a link). The top bar edits,
- * duplicates and deletes it.
+ * accounts (asset and liability accounts open their detail), category and budget (each opens its detail),
+ * subscription, foreign amount, tags, notes and reconciliation, below them the attachments of all splits (open, add
+ * by camera or file picker, delete) and the links to other transactions (open the other one, link another one, remove
+ * a link). The top bar edits, duplicates and deletes it.
  */
 @Composable
 fun TransactionDetailScreen(
@@ -152,6 +153,8 @@ fun TransactionDetailScreen(
     onEdit: (transactionId: String) -> Unit,
     onDuplicate: (transactionId: String) -> Unit,
     onOpenAccount: (accountId: String) -> Unit,
+    onOpenCategory: (categoryId: String) -> Unit,
+    onOpenBudget: (budgetId: String) -> Unit,
     onDeleted: () -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
 ) {
@@ -240,7 +243,9 @@ fun TransactionDetailScreen(
         onDuplicate = { onDuplicate(transactionId) },
         onDelete = viewModel::delete,
         onRetry = viewModel::retry,
-        onOpenAccount = onOpenAccount,
+        navigation = remember(onOpenAccount, onOpenCategory, onOpenBudget) {
+            DetailNavigation(onOpenAccount = onOpenAccount, onOpenCategory = onOpenCategory, onOpenBudget = onOpenBudget)
+        },
         onMessageShown = viewModel::onMessageShown,
         attachmentActions = attachmentActions,
         linkActions = linkActions,
@@ -263,6 +268,14 @@ private fun openInViewer(context: Context, file: File, mime: String?): Boolean =
 
 private enum class DetailMode { Loading, Error, NotFound, Content }
 
+/** Where the rows of a split card lead: an asset or liability account, the category and the budget. */
+@Immutable
+internal class DetailNavigation(
+    val onOpenAccount: (accountId: String) -> Unit = {},
+    val onOpenCategory: (categoryId: String) -> Unit = {},
+    val onOpenBudget: (budgetId: String) -> Unit = {},
+)
+
 /** Stateless content of [TransactionDetailScreen] (previewable). */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -273,7 +286,7 @@ internal fun TransactionDetailContent(
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
     onRetry: () -> Unit,
-    onOpenAccount: (String) -> Unit,
+    navigation: DetailNavigation,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
     attachmentActions: AttachmentActions = AttachmentActions.None,
@@ -442,7 +455,7 @@ internal fun TransactionDetailContent(
                         group = shownGroup,
                         scrollState = scrollState,
                         bottomPadding = bottomPadding,
-                        onOpenAccount = onOpenAccount,
+                        navigation = navigation,
                         attachments = state.attachments,
                         attachmentActions = attachmentActions,
                         attachmentsEnabled = !state.deleting && !state.deleted,
@@ -500,7 +513,7 @@ private fun TransactionDetailBody(
     group: TransactionGroup,
     scrollState: ScrollState,
     bottomPadding: Dp,
-    onOpenAccount: (String) -> Unit,
+    navigation: DetailNavigation,
     attachments: AttachmentsUiState,
     attachmentActions: AttachmentActions,
     attachmentsEnabled: Boolean,
@@ -526,7 +539,7 @@ private fun TransactionDetailBody(
                     split = split,
                     index = index,
                     count = group.splits.size,
-                    onOpenAccount = onOpenAccount,
+                    navigation = navigation,
                 )
             }
             AttachmentsSection(
@@ -646,7 +659,7 @@ private fun SplitCard(
     split: TransactionSplit,
     index: Int,
     count: Int,
-    onOpenAccount: (String) -> Unit,
+    navigation: DetailNavigation,
 ) {
     val isSplit = count > 1
     Card(
@@ -667,22 +680,32 @@ private fun SplitCard(
                 name = split.sourceName,
                 id = split.sourceId,
                 typeName = split.sourceType,
-                onOpenAccount = onOpenAccount,
+                onOpenAccount = navigation.onOpenAccount,
             )
             AccountRow(
                 label = stringResource(destinationLabelRes(split.type)),
                 name = split.destinationName,
                 id = split.destinationId,
                 typeName = split.destinationType,
-                onOpenAccount = onOpenAccount,
+                onOpenAccount = navigation.onOpenAccount,
             )
             split.categoryName?.takeIf { it.isNotBlank() }?.let { category ->
-                DetailRow(icon = Icons.Rounded.Category, label = stringResource(R.string.common_category)) {
+                DetailRow(
+                    icon = Icons.Rounded.Category,
+                    label = stringResource(R.string.common_category),
+                    onClick = split.categoryId?.let { id -> { navigation.onOpenCategory(id) } },
+                    onClickLabel = stringResource(R.string.tx_detail_open_category),
+                ) {
                     Text(category)
                 }
             }
             split.budgetName?.takeIf { it.isNotBlank() }?.let { budget ->
-                DetailRow(icon = Icons.Rounded.DonutLarge, label = stringResource(R.string.common_budget)) {
+                DetailRow(
+                    icon = Icons.Rounded.DonutLarge,
+                    label = stringResource(R.string.common_budget),
+                    onClick = split.budgetId?.let { id -> { navigation.onOpenBudget(id) } },
+                    onClickLabel = stringResource(R.string.tx_detail_open_budget),
+                ) {
                     Text(budget)
                 }
             }
@@ -1008,7 +1031,7 @@ private fun DetailPreview(state: TransactionDetailUiState) {
             onDuplicate = {},
             onDelete = {},
             onRetry = {},
-            onOpenAccount = {},
+            navigation = DetailNavigation(),
             onMessageShown = {},
         )
     }

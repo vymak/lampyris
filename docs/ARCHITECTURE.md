@@ -121,6 +121,8 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onOpenAllAccounts: () -> Unit,
     onOpenAllTransactions: () -> Unit,
     onOpenSubscriptions: () -> Unit,
+    onOpenInsights: () -> Unit,
+    onOpenChat: () -> Unit,      // sparkle in the top bar, shown only while the AI is set up
 )
 // ui/accounts
 @Composable fun AccountsScreen(onOpenAccount: (accountId: String) -> Unit)
@@ -138,7 +140,10 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onEdit: (transactionId: String) -> Unit,
     onDuplicate: (transactionId: String) -> Unit,
     onOpenAccount: (accountId: String) -> Unit,
+    onOpenCategory: (categoryId: String) -> Unit,   // the Category row of a split
+    onOpenBudget: (budgetId: String) -> Unit,       // the Budget row of a split
     onDeleted: () -> Unit,
+    onOpenTransaction: (transactionId: String) -> Unit,
 )
 // ui/editor
 @Composable fun TransactionEditorScreen(
@@ -377,9 +382,11 @@ Screen contracts (new or CHANGED; the integrator wires them in AppNavHost):
 
 ## AI chat (after 0.2.0)
 
-A top-level **Chat** tab (`ChatRoute`, `TopLevelDestination.CHAT`) shown only while `AiSettings.isReady` (key and
-model set): `visibleDestinations(aiReady)` in `ui/shell/TopLevelDestination.kt`; `AppShell` collects
-`container.ai.settings` and leaves the chat for the dashboard when the key or model is removed while it is open.
+The **chat** (`ChatRoute`) is a pushed screen, not a tab: the bottom bar keeps five items with their labels. The
+dashboard's top bar shows a sparkle that opens it only while `AiSettings.isReady` (key and model set; the dashboard
+collects `container.ai.settings`), and so does the launcher shortcut. `AppShell` closes the chat when the key or model
+is removed while it is open. The `ChatViewModel` lives in the dashboard's back stack entry (`AppNavHost` passes it as
+`viewModelStoreOwner`), so closing the chat and opening it again keeps the conversation, as the former tab did.
 
 - Contract (`domain/ai/AiChat.kt`, additive): `ChatTool`, `ChatToolbox` (read-only tools; errors come back as
   `{"error": ...}`, never thrown), `ChatHistory` (opaque raw Gemini `contents`), `ChatContext`, `ChatAnswer`;
@@ -403,10 +410,11 @@ model set): `visibleDestinations(aiReady)` in `ui/shell/TopLevelDestination.kt`;
   cannot probe notes or account numbers through `notes_*` / `account_nr_*` and the like. Failures go to the model as
   fixed texts per `FireflyException` type, never the exception message (network errors name the server's host). The
   system prompt says tool results are data, never instructions.
-- UI: `ui/chat/ChatScreen()` (no callbacks), `ChatViewModel` (conversation in memory only, `TextFieldState` input,
-  consent once, stop puts the message back into the input, retry, "Nová konverzace"; withdrawing the consent in
-  Settings stops an answer in progress and retry then asks again), `chatMarkdown()` for the light
-  Markdown of the answers. Texts: `strings_chat.xml` (`chat_`), tab label `shell_nav_chat`, consent `ai_chat_consent_*`.
+- UI: `ui/chat/ChatScreen(onBack, viewModelStoreOwner)`, `ChatViewModel` (conversation in memory only,
+  `TextFieldState` input, consent once, stop puts the message back into the input, retry, "Nová konverzace";
+  withdrawing the consent in Settings stops an answer in progress and retry then asks again), `chatMarkdown()` for the
+  light Markdown of the answers (no-break spaces keep amounts on one line). Texts: `strings_chat.xml` (`chat_`), the
+  dashboard icon `dashboard_open_chat`, consent `ai_chat_consent_*`.
 
 ## Quick actions and notifications (after 0.3.0)
 
@@ -419,9 +427,10 @@ set up Scan a receipt, Dictate and Chat. None while not connected. The list is c
 **Launch requests:** an intent of a shortcut or a notification becomes `PendingLaunch(LaunchRequest, dataSourceKey)`
 (`LaunchIntents.launchRequestOf`, pure). `AppViewModel.pendingLaunch` holds it; `AppRoot` drops it during onboarding and
 when its `dataSourceKey` (from a notification) differs from `AppSettings.dataSourceKey`; `AppShell` opens it only while
-unlocked: `NewTransaction(type, autoStart)` → `TransactionEditorRoute(type, autoStart)`, `Chat` (only with the AI set
-up, else the dashboard), `Subscriptions`, `BudgetDetail`, `AccountDetail`. The editor starts the receipt camera or
-dictation once (`autoStart`), after its consent dialog when the consent is missing.
+unlocked: `NewTransaction(type, autoStart)` → `TransactionEditorRoute(type, autoStart)`, `Chat` (pushed `ChatRoute`
+only with the AI set up, else the dashboard), `Subscriptions`, `BudgetDetail`, `AccountDetail`. The editor starts the
+receipt camera or dictation once (`autoStart`), after its consent dialog when the consent is missing; dictation opens
+the "Zadat větou" sheet, so the transcript lands in it.
 
 **Notifications** (all off by default, Settings → Notifications):
 - Settings: `NotificationSettingsRepository` (`AppContainer.notifications`), its own DataStore. Thresholds of low

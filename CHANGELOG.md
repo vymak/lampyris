@@ -27,6 +27,12 @@ Lampyris can now notify you about upcoming payments, budgets and low balances, a
   an account's role is hidden when it repeats its name, and a payment due within 3 days has an amber chip.
 - **Fixes:** amounts in AI chat answers no longer break across lines and use currency symbols (€) instead of codes, and
   the cursor in an empty amount field sits before "0 Kč" instead of on the "K".
+- **Bottom bar:** five items, all with their labels. The AI chat moved from its tab to a sparkle icon on the Overview
+  (still shown only with AI set up); closing it and opening it again keeps the conversation.
+- **Transaction editor:** the type and the amount come first. Scan receipt and Describe it are one thin row under the
+  amount, each opening a sheet (the sentence sheet with the field, dictation and the note on what Google Gemini
+  processes), so much more of the form fits on the first screen.
+- **Transaction detail:** the category and the budget open their detail.
 
 ### Upgrading
 

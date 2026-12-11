@@ -304,6 +304,17 @@ fun TransactionEditorScreen(
     var sentenceConsentFor by rememberSaveable { mutableStateOf<SentenceAction?>(null) }
     val textEntryConsentGiven = state.ai?.textEntryConsentGiven == true
 
+    /** The "Zadat větou" sheet; here, so a dictation comes back into it (also one a launcher shortcut starts). */
+    var sentenceSheetOpen by rememberSaveable { mutableStateOf(false) }
+    // A sentence that filled the form closes the sheet, so the result card and the filled fields show. Only at the end
+    // of a fill: the sheet opened again over an older result (or after a rotation) stays open.
+    val hasAiResult = state.receiptResult != null
+    var wasParsing by remember { mutableStateOf(false) }
+    LaunchedEffect(state.parsingSentence, hasAiResult) {
+        if (wasParsing && !state.parsingSentence && hasAiResult) sentenceSheetOpen = false
+        wasParsing = state.parsingSentence
+    }
+
     val media = EditorMediaActions(
         onScanWithCamera = {
             if (state.ai?.consentGiven == true) launchReceipt(ReceiptSource.CAMERA) else consentFor = ReceiptSource.CAMERA
@@ -326,8 +337,11 @@ fun TransactionEditorScreen(
         },
         // The consent also covers the speech recognizer (it may send the audio to its servers), so it comes first.
         onVoiceInput = {
+            sentenceSheetOpen = true
             if (textEntryConsentGiven) launchVoiceInput() else sentenceConsentFor = SentenceAction.VOICE
         },
+        sentenceSheetOpen = sentenceSheetOpen,
+        onSentenceSheetChange = { sentenceSheetOpen = it },
     )
 
     // A launcher shortcut ("Načíst účtenku", "Nadiktovat") starts the camera or dictation once, as soon as the form and
@@ -628,8 +642,6 @@ private fun EditorFormContent(
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            ReceiptBlock(state = state, actions = actions, media = media)
-
             if (form.isFullyEditable) {
                 TypeSelector(selected = form.type, onSelect = actions::onTypeChange, enabled = !state.saving)
             } else {
@@ -658,6 +670,8 @@ private fun EditorFormContent(
                     error = state.error(EditorField.AMOUNT, first.key).text(),
                 )
             }
+
+            AiBlock(state = state, actions = actions, media = media)
 
             EditorSection {
                 if (form.isSplit) {
@@ -729,25 +743,43 @@ private fun EditorFormContent(
 }
 
 /**
- * Top of the form: "Načíst z účtenky" and "Zadat větou" when the AI is set up (or a small tip for a new transaction
- * when it is not), and the result of the last scan or sentence with undo. Only for withdrawals, deposits and
- * transfers; the sentence only for a new (or copied) transaction without splits.
+ * Under the amount: the thin AI row ("Z účtenky", "Zadat větou") with its sheets when the AI is set up (or a small tip
+ * for a new transaction when it is not), and the result of the last scan or sentence with undo. Only for
+ * withdrawals, deposits and transfers; the sentence only for a new (or copied) transaction without splits.
  */
 @Composable
-private fun ReceiptBlock(state: EditorUiState, actions: TransactionEditorActions, media: EditorMediaActions) {
+private fun AiBlock(state: EditorUiState, actions: TransactionEditorActions, media: EditorMediaActions) {
     val ai = state.ai ?: return
+    var receiptSheetOpen by rememberSaveable { mutableStateOf(false) }
     if (state.form.isFullyEditable) {
         if (ai.isReady) {
-            ReceiptScanCard(
-                scanning = state.scanningReceipt,
+            // A running fill keeps its progress (and "Zrušit") even if a split was added meanwhile.
+            val sentenceOffered = state.parsingSentence || (state.mode != EditorMode.EDIT && !state.form.isSplit)
+            val mode = when {
+                state.scanningReceipt -> AiRowMode.READING_RECEIPT
+                state.parsingSentence && !media.sentenceSheetOpen -> AiRowMode.READING_SENTENCE
+                else -> AiRowMode.BUTTONS
+            }
+            AiQuickRow(
+                mode = mode,
                 enabled = !state.saving && !state.parsingSentence,
-                onCamera = media.onScanWithCamera,
-                onGallery = media.onScanFromGallery,
-                onCancel = actions::onReceiptScanCancel,
+                onReceipt = { receiptSheetOpen = true },
+                onSentence = if (sentenceOffered) {
+                    { media.onSentenceSheetChange(true) }
+                } else {
+                    null
+                },
+                onCancel = if (mode == AiRowMode.READING_RECEIPT) actions::onReceiptScanCancel else actions::onSentenceCancel,
             )
-            // A running fill keeps its card (and "Zrušit") even if a split was added meanwhile.
-            if (state.parsingSentence || (state.mode != EditorMode.EDIT && !state.form.isSplit)) {
-                SentenceEntryCard(
+            if (receiptSheetOpen) {
+                ReceiptSourceSheet(
+                    onCamera = media.onScanWithCamera,
+                    onGallery = media.onScanFromGallery,
+                    onDismiss = { receiptSheetOpen = false },
+                )
+            }
+            if (media.sentenceSheetOpen && sentenceOffered) {
+                SentenceSheet(
                     text = state.sentence,
                     onTextChange = actions::onSentenceChange,
                     parsing = state.parsingSentence,
@@ -757,6 +789,7 @@ private fun ReceiptBlock(state: EditorUiState, actions: TransactionEditorActions
                     onFill = media.onFillFromSentence,
                     onVoice = media.onVoiceInput,
                     onCancel = actions::onSentenceCancel,
+                    onDismiss = { media.onSentenceSheetChange(false) },
                 )
             }
         } else if (media.showAiTip && state.mode != EditorMode.EDIT) {

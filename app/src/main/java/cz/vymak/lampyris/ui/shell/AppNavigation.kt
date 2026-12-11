@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
-import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -40,9 +39,6 @@ internal fun railWindowInsets(): WindowInsets =
         .union(WindowInsets.displayCutout)
         .only(WindowInsetsSides.Vertical + WindowInsetsSides.Start)
 
-/** More bar items than this show a label only on the selected one. */
-private const val MAX_LABELLED_ITEMS = 5
-
 /*
  * The selected item's icon and label use the primary colour (Glow Cyan, the brand's "active" colour) on the default
  * secondaryContainer indicator. Material 3 would colour the label with `secondary`, which is Amber Gold here: amber is
@@ -69,9 +65,7 @@ fun AppNavigationBar(
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Six tabs (with Chat) do not fit with labels on a 360 dp phone: only the selected tab shows its label then, and
-    // it may be wider than its slot (the neighbours have none). The hidden labels stay in the semantics.
-    val crowded = destinations.size > MAX_LABELLED_ITEMS
+    // Five items fit with their labels on a 360 dp phone, so every label stays visible.
     val itemColors = barItemColors()
     NavigationBar(modifier = modifier) {
         destinations.forEach { destination ->
@@ -86,23 +80,13 @@ fun AppNavigationBar(
                     )
                 },
                 label = {
-                    if (crowded) {
-                        Text(
-                            text = stringResource(destination.labelRes),
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Visible,
-                            modifier = Modifier.wrapContentWidth(unbounded = true),
-                        )
-                    } else {
-                        Text(
-                            text = stringResource(destination.labelRes),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    Text(
+                        text = stringResource(destination.labelRes),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 },
-                alwaysShowLabel = !crowded,
+                alwaysShowLabel = true,
                 colors = itemColors,
             )
         }
@@ -165,7 +149,7 @@ private fun AppNavigationBarPreview() {
 @Composable
 private fun AppNavigationBarDarkPreview() {
     LampyrisTheme(themeMode = ThemeMode.DARK, dynamicColor = false) {
-        AppNavigationBar(destinations = visibleDestinations(aiReady = false), selected = TopLevelDestination.BUDGETS, onSelect = {})
+        AppNavigationBar(destinations = TopLevelDestination.entries, selected = TopLevelDestination.BUDGETS, onSelect = {})
     }
 }
 

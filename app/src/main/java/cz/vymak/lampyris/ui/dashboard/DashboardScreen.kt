@@ -13,6 +13,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -54,6 +55,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 import cz.vymak.lampyris.ui.budgets.BudgetLimitDialog
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.common.dataOrNull
@@ -80,8 +83,14 @@ fun DashboardScreen(
     onOpenAllTransactions: () -> Unit,
     onOpenSubscriptions: () -> Unit,
     onOpenInsights: () -> Unit,
+    onOpenChat: () -> Unit,
 ) {
     val container = LocalAppContainer.current
+    // The chat icon shows only while an AI key and model are set (hidden until the settings are read).
+    val aiSettings = container.ai.settings
+    val aiReady by remember(aiSettings) {
+        aiSettings.map { it.isReady }.catch { emit(false) }
+    }.collectAsStateWithLifecycle(initialValue = false)
     val viewModel: DashboardViewModel = viewModel {
         DashboardViewModel(
             repository = container.repository,
@@ -132,6 +141,7 @@ fun DashboardScreen(
             onOpenAllTransactions = onOpenAllTransactions,
             onOpenSubscriptions = onOpenSubscriptions,
             onOpenInsights = onOpenInsights,
+            onOpenChat = onOpenChat.takeIf { aiReady },
             onEditBudgetLimit = { limitBudgetId = it },
             snackbarHostState = snackbarHostState,
         )
@@ -176,6 +186,7 @@ internal fun DashboardContent(
     onOpenSubscriptions: () -> Unit,
     onOpenInsights: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenChat: (() -> Unit)? = null,
     onEditBudgetLimit: ((budgetId: String) -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -191,6 +202,7 @@ internal fun DashboardContent(
                 month = state.month,
                 hideAmounts = state.hideAmounts,
                 onToggleHideAmounts = onToggleHideAmounts,
+                onOpenChat = onOpenChat,
                 scrollBehavior = scrollBehavior,
             )
         },
@@ -323,6 +335,7 @@ private fun DashboardTopBar(
     month: YearMonth,
     hideAmounts: Boolean,
     onToggleHideAmounts: () -> Unit,
+    onOpenChat: (() -> Unit)?,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
     TopAppBar(
@@ -342,6 +355,14 @@ private fun DashboardTopBar(
             }
         },
         actions = {
+            if (onOpenChat != null) {
+                IconButton(onClick = onOpenChat) {
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = stringResource(R.string.dashboard_open_chat),
+                    )
+                }
+            }
             IconButton(onClick = onToggleHideAmounts) {
                 Icon(
                     imageVector = if (hideAmounts) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,

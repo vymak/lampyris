@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.chat
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -9,11 +10,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -26,6 +30,7 @@ import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Send
 import androidx.compose.material.icons.rounded.AddComment
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -59,6 +64,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
@@ -75,13 +81,18 @@ import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import kotlinx.coroutines.flow.first
 
 /**
- * The "Chat" tab: a conversation with the AI about the user's own data (read-only tools over the current data
- * source). The shell shows the tab only while an AI key and model are set.
+ * The AI chat: a conversation with the AI about the user's own data (read-only tools over the current data source).
+ * It opens from the dashboard's top bar, which offers it only while an AI key and model are set. The conversation
+ * lives in a ViewModel of [viewModelStoreOwner] (the dashboard's back stack entry), so it outlasts the screen.
  */
 @Composable
-fun ChatScreen(modifier: Modifier = Modifier) {
+fun ChatScreen(
+    onBack: () -> Unit,
+    viewModelStoreOwner: ViewModelStoreOwner,
+    modifier: Modifier = Modifier,
+) {
     val container = LocalAppContainer.current
-    val viewModel: ChatViewModel = viewModel {
+    val viewModel: ChatViewModel = viewModel(viewModelStoreOwner = viewModelStoreOwner) {
         ChatViewModel(
             ai = container.ai,
             repository = container.repository,
@@ -93,8 +104,9 @@ fun ChatScreen(modifier: Modifier = Modifier) {
     ChatContent(
         state = state,
         input = viewModel.input,
-        actions = remember(viewModel) {
+        actions = remember(viewModel, onBack) {
             ChatActions(
+                onBack = onBack,
                 onSendInput = viewModel::sendInput,
                 onSuggestion = { viewModel.send(it) },
                 onCancel = viewModel::cancel,
@@ -110,6 +122,7 @@ fun ChatScreen(modifier: Modifier = Modifier) {
 }
 
 internal class ChatActions(
+    val onBack: () -> Unit,
     val onSendInput: () -> Unit,
     val onSuggestion: (String) -> Unit,
     val onCancel: () -> Unit,
@@ -117,7 +130,14 @@ internal class ChatActions(
     val onNewConversation: () -> Unit,
 ) {
     companion object {
-        val None = ChatActions({}, {}, {}, {}, {})
+        val None = ChatActions(
+            onBack = {},
+            onSendInput = {},
+            onSuggestion = {},
+            onCancel = {},
+            onRetry = {},
+            onNewConversation = {},
+        )
     }
 }
 
@@ -134,6 +154,14 @@ internal fun ChatContent(
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.chat_title)) },
+                navigationIcon = {
+                    IconButton(onClick = actions.onBack) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = stringResource(R.string.common_back),
+                        )
+                    }
+                },
                 actions = {
                     if (state.messages.isNotEmpty() || state.sending) {
                         IconButton(onClick = actions.onNewConversation) {
@@ -364,7 +392,8 @@ private fun ChatInputBar(state: ChatUiState, input: TextFieldState, onSend: () -
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .imePadding()
+                // No bottom bar under the chat: keep clear of the keyboard and of the system navigation bar.
+                .windowInsetsPadding(WindowInsets.ime.union(WindowInsets.navigationBars))
                 .padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
             verticalAlignment = Alignment.Bottom,
         ) {

@@ -2,9 +2,7 @@ package cz.vymak.lampyris.ui.shell
 
 import androidx.annotation.StringRes
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Chat
 import androidx.compose.material.icons.automirrored.outlined.ReceiptLong
-import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Dashboard
@@ -21,15 +19,14 @@ import androidx.navigation.NavDestination.Companion.hierarchy
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.ui.navigation.AccountsRoute
 import cz.vymak.lampyris.ui.navigation.BudgetsRoute
-import cz.vymak.lampyris.ui.navigation.ChatRoute
 import cz.vymak.lampyris.ui.navigation.DashboardRoute
 import cz.vymak.lampyris.ui.navigation.MoreRoute
 import cz.vymak.lampyris.ui.navigation.TransactionsRoute
 import kotlin.reflect.KClass
 
 /**
- * The destinations of the bottom navigation bar / navigation rail, in display order. [CHAT] is shown only while an AI
- * key and model are set ([visibleDestinations]).
+ * The destinations of the bottom navigation bar / navigation rail, in display order: five, so every item keeps its
+ * label on a phone. The AI chat is not one of them; it opens from the dashboard's top bar.
  */
 enum class TopLevelDestination(
     /** Route object to navigate to. */
@@ -68,13 +65,6 @@ enum class TopLevelDestination(
         unselectedIcon = Icons.Outlined.PieChart,
         labelRes = R.string.common_budgets,
     ),
-    CHAT(
-        route = ChatRoute,
-        routeClass = ChatRoute::class,
-        selectedIcon = Icons.AutoMirrored.Rounded.Chat,
-        unselectedIcon = Icons.AutoMirrored.Outlined.Chat,
-        labelRes = R.string.shell_nav_chat,
-    ),
     MORE(
         route = MoreRoute,
         routeClass = MoreRoute::class,
@@ -83,10 +73,6 @@ enum class TopLevelDestination(
         labelRes = R.string.common_more,
     ),
 }
-
-/** The destinations to show: all of them, without [TopLevelDestination.CHAT] unless [aiReady]. */
-fun visibleDestinations(aiReady: Boolean): List<TopLevelDestination> =
-    TopLevelDestination.entries.filter { it != TopLevelDestination.CHAT || aiReady }
 
 /** True when this destination (or a graph containing it) is [destination]'s route. */
 fun NavDestination.isTopLevel(destination: TopLevelDestination): Boolean =

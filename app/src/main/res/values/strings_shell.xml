@@ -3,7 +3,6 @@
      The other tab labels reuse common_transactions, common_accounts, common_budgets and common_more. -->
 <resources>
     <string name="shell_nav_dashboard">Overview</string>
-    <string name="shell_nav_chat">Chat</string>
 
     <!-- Launcher shortcuts (long press on the app icon), in this order. The long label is used when it fits on one line
          (about 18 characters), else the short one. Receipt, dictation and chat are published only while the AI is set

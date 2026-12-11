@@ -3,6 +3,8 @@
 <resources>
     <string name="dashboard_title">Přehled</string>
     <string name="dashboard_add_transaction">Přidat transakci</string>
+    <!-- Top bar icon (sparkle) that opens the AI chat. -->
+    <string name="dashboard_open_chat">Chat s AI</string>
 
     <!-- Hero -->
     <string name="dashboard_trend_period">za 30 dní</string>

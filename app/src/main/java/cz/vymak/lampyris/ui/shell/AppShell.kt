@@ -60,8 +60,8 @@ private val RailMinWidth: Dp = 600.dp
 
 /**
  * The main app shell: [AppNavHost] with a bottom navigation bar on compact windows or a navigation rail on windows
- * >= 600 dp wide. The bar/rail is shown only on the top-level destinations; the Chat tab only while an AI key and
- * model are set (removing them while the chat is open goes back to the dashboard).
+ * >= 600 dp wide. The bar/rail is shown only on the top-level destinations. The AI chat opens from the dashboard
+ * while an AI key and model are set; removing them while the chat is open closes it.
  *
  * A [pendingLaunch] (launcher shortcut or notification tap) opens its screen, then the shell calls [onLaunchHandled].
  * The caller passes a request only while the app is unlocked.
@@ -84,11 +84,11 @@ fun AppShell(
         if (destination == null) TopLevelDestination.DASHBOARD else destination.topLevelDestination()
     val showNavigation = currentTopLevel != null
     val aiSettingsFlow = LocalAppContainer.current.ai.settings
-    // Null until DataStore is read: the Chat tab appears then (no flash of a tab that is not there).
+    // Null until DataStore is read: a chat shortcut waits for it.
     val aiReady: Boolean? by remember(aiSettingsFlow) {
         aiSettingsFlow.map<AiSettings, Boolean?> { it.isReady }.catch { emit(false) }
     }.collectAsStateWithLifecycle(initialValue = null)
-    val destinations = visibleDestinations(aiReady = aiReady == true)
+    val destinations = TopLevelDestination.entries
     val useRail = LocalWindowInfo.current.containerDpSize.width >= RailMinWidth
 
     val onSelect: (TopLevelDestination) -> Unit = { target ->
@@ -101,10 +101,11 @@ fun AppShell(
         onDispose { navController.setLifecycleOwner(DetachedLifecycleOwner) }
     }
 
-    // The key or the model was removed while the chat is shown: its tab is gone, so leave it.
-    LaunchedEffect(aiReady, currentTopLevel) {
-        if (aiReady == false && currentTopLevel == TopLevelDestination.CHAT) {
-            navController.navigateToTopLevel(DashboardRoute)
+    // The key or the model was removed while the chat is shown (Settings in split screen): close it.
+    val chatShown = destination?.hasRoute<ChatRoute>() == true
+    LaunchedEffect(aiReady, chatShown) {
+        if (aiReady == false && chatShown) {
+            navController.popBackStack<ChatRoute>(inclusive = true)
         }
     }
 
@@ -167,7 +168,10 @@ private fun NavHostController.open(request: LaunchRequest, current: NavBackStack
         is LaunchRequest.NewTransaction -> if (!current.isNewTransactionEditor(request)) {
             navigate(TransactionEditorRoute(type = request.type?.name, autoStart = request.autoStart?.name))
         }
-        LaunchRequest.Chat -> navigateToTopLevel(if (aiReady) ChatRoute else DashboardRoute)
+        LaunchRequest.Chat -> when {
+            !aiReady -> navigateToTopLevel(DashboardRoute)
+            !current.destination.hasRoute<ChatRoute>() -> navigate(ChatRoute)
+        }
         LaunchRequest.Subscriptions -> if (!current.destination.hasRoute<SubscriptionsRoute>()) {
             navigate(SubscriptionsRoute)
         }

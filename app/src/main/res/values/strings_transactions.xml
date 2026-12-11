@@ -24,6 +24,8 @@
     <string name="tx_detail_subscription">Subscription</string>
     <string name="tx_detail_date_time">%1$s, %2$s</string>
     <string name="tx_detail_open_account">Open account</string>
+    <string name="tx_detail_open_category">Open category</string>
+    <string name="tx_detail_open_budget">Open budget</string>
     <string name="tx_detail_no_description">No description</string>
     <string name="tx_detail_id">Transaction ID %1$s</string>
     <string name="tx_detail_delete_title">Delete transaction?</string>

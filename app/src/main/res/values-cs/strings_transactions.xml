@@ -24,6 +24,8 @@
     <string name="tx_detail_subscription">Pravidelná platba</string>
     <string name="tx_detail_date_time">%1$s, %2$s</string>
     <string name="tx_detail_open_account">Otevřít účet</string>
+    <string name="tx_detail_open_category">Otevřít kategorii</string>
+    <string name="tx_detail_open_budget">Otevřít rozpočet</string>
     <string name="tx_detail_no_description">Bez popisu</string>
     <string name="tx_detail_id">ID transakce %1$s</string>
     <string name="tx_detail_delete_title">Smazat transakci?</string>

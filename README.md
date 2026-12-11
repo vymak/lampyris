@@ -62,10 +62,10 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - "Enter as a sentence": type or dictate a transaction, for example "yesterday gas 1,250 from card".
 - Rule suggestions based on transactions without a category. A new rule never overwrites a category or budget that a
   transaction already has.
-- A **Chat** tab (shown once a key and a model are set): ask about your own data in plain words, for example "Where did
-  most of my money go in the last 3 months?". The AI reads what it needs (balances, totals, transactions, budgets,
-  subscriptions, piggy banks) through read-only tools and cannot change anything. The conversation stays only in the
-  app's memory.
+- An **AI chat** (the sparkle icon on the Overview, shown once a key and a model are set): ask about your own data in
+  plain words, for example "Where did most of my money go in the last 3 months?". The AI reads what it needs
+  (balances, totals, transactions, budgets, subscriptions, piggy banks) through read-only tools and cannot change
+  anything. The conversation stays only in the app's memory.
 - After you save the key, the app never shows it again; you can only change or delete it. Sending receipts, sending
   text, rule suggestions and the chat each require their own consent.
 

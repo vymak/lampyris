@@ -60,9 +60,10 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - „Zadat větou“: transakci stačí napsat nebo nadiktovat, například „včera benzín 1 250 z karty“.
 - Návrhy pravidel podle transakcí bez kategorie. Nové pravidlo nikdy nepřepíše kategorii nebo rozpočet, který už
   transakce má.
-- Záložka **Chat** (zobrazí se, když je nastavený klíč a model): ptejte se na svá data běžnou řečí, například „Za co
-  jsem za poslední 3 měsíce utratil nejvíc?“. AI si potřebné údaje (zůstatky, součty, transakce, rozpočty, pravidelné
-  platby, pokladničky) přečte přes nástroje jen pro čtení a nic nezmění. Konverzace zůstává jen v paměti aplikace.
+- **Chat s AI** (ikona jiskry na Přehledu, zobrazí se, když je nastavený klíč a model): ptejte se na svá data
+  běžnou řečí, například „Za co jsem za poslední 3 měsíce utratil nejvíc?“. AI si potřebné údaje (zůstatky, součty,
+  transakce, rozpočty, pravidelné platby, pokladničky) přečte přes nástroje jen pro čtení a nic nezmění. Konverzace
+  zůstává jen v paměti aplikace.
 - Klíč se po uložení už nikdy nezobrazí, jde jen změnit nebo smazat. Odeslání účtenek, odeslání textu, návrhy
   pravidel i chat vyžadují každý svůj vlastní souhlas.
 

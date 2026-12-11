@@ -13,6 +13,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
@@ -104,6 +105,7 @@ fun AppNavHost(
                 },
                 onOpenSubscriptions = { navController.navigateFrom(entry, SubscriptionsRoute) },
                 onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
+                onOpenChat = { navController.navigateFrom(entry, ChatRoute) },
             )
         }
 
@@ -126,10 +128,6 @@ fun AppNavHost(
                 onOpenBudget = { id -> navController.navigateFrom(entry, BudgetDetailRoute(budgetId = id)) },
                 onAddBudget = { navController.navigateFrom(entry, BudgetEditorRoute()) },
             )
-        }
-
-        composable<ChatRoute> {
-            ChatScreen()
         }
 
         composable<MoreRoute> { entry ->
@@ -183,6 +181,17 @@ fun AppNavHost(
             )
         }
 
+        // ---- AI chat (from the dashboard's top bar or a launcher shortcut) ----
+
+        composable<ChatRoute> { entry ->
+            // The conversation lives with the dashboard, which stays at the bottom of the back stack: closing the
+            // chat and opening it again keeps it. Without a dashboard entry it lives with the chat itself.
+            val owner = remember(entry) {
+                runCatching { navController.getBackStackEntry<DashboardRoute>() }.getOrDefault(entry)
+            }
+            ChatScreen(onBack = { navController.popFrom(entry) }, viewModelStoreOwner = owner)
+        }
+
         // ---- Transactions ----
 
         composable<TransactionDetailRoute> { entry ->
@@ -193,6 +202,8 @@ fun AppNavHost(
                 onEdit = { id -> navController.navigateFrom(entry, TransactionEditorRoute(transactionId = id)) },
                 onDuplicate = { id -> navController.navigateFrom(entry, TransactionEditorRoute(duplicateOf = id)) },
                 onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+                onOpenCategory = { id -> navController.navigateFrom(entry, CategoryDetailRoute(categoryId = id)) },
+                onOpenBudget = { id -> navController.navigateFrom(entry, BudgetDetailRoute(budgetId = id)) },
                 onDeleted = { navController.popFrom(entry) },
                 // A linked transaction opens its own detail on top of this one.
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
