@@ -3,8 +3,8 @@
 **Čeština** | [English](README.md)
 
 Nativní aplikace pro Android, která se připojuje k vlastnímu serveru [Firefly III](https://firefly-iii.org) přes
-REST API v1. Je ověřená proti Firefly III v6.7.15. Napsaná je v Kotlinu (Jetpack Compose, Material 3) a rozhraní je
-v češtině a angličtině.
+REST API v1. Je ověřená proti Firefly III v6.7.15 a změny API až po v6.7.17 jsou prověřené z hlediska
+kompatibility. Napsaná je v Kotlinu (Jetpack Compose, Material 3) a rozhraní je v češtině a angličtině.
 
 Bez serveru lze aplikaci vyzkoušet v režimu **Demo**: ukázková data jsou jen v paměti a nic se nikam neodesílá.
 

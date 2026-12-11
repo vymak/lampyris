@@ -1,6 +1,18 @@
-# Firefly III API notes (verified for v6.7.15)
+# Firefly III API notes (verified for v6.7.15, API changes up to v6.7.17 reviewed)
 
-Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them.
+Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them. The section right below lists what changed in v6.7.16 and v6.7.17; the topic sections are corrected where it matters.
+
+## Changes in v6.7.16 and v6.7.17
+
+Source: `git diff v6.7.15...v6.7.17` (86 commits, read 2026-12-11) plus the release notes. Reviewed in code only; not yet probed against a live v6.7.17 server. None of the changes needs a client change.
+
+- **`GET /summary/basic`, `left-to-spend-in-X`** (fix for issue 13329, annual budgets): the server now sums, for each budget limit overlapping the view-range period, `limit amount + spent of that budget in the limit's OWN period` (`start_date`..`end_date`, the limit's currency). Before, it subtracted the spending of ALL active budgets (with or without a limit) in the view-range period. Keys, fields and the `no_available_budgets` fallback are unchanged. `sub_title` = monetary_value / days from today to `end` (also negative when overspent). With `convert_to_primary` on, only the limit amount is converted, not the spent part (server-side quirk).
+- **`GET /subscriptions` (= `/bills`)** now uses `Bill\ShowRequest` = `PaginationRequest` (sort_class Bill) + `DateRangeRequest` + `DateRequest`. `start`, `end`, `page`, `limit` validate as before. New optional params: `sort` (comma-separated `id`, `order`, `name`, `active`, `amount`; `-` prefix = desc) and `filter[name]` (LIKE, max 50 chars) / `filter[object_group_id]` (`0` = no group). Without `sort` the order is unchanged and inactive subscriptions are still listed. **Per code, `sort=active` throws a FireflyException (500)**: `active` is allowed by the validator but `SubscriptionEnrichment::sortData` only handles `amount` besides the DB fields `id`, `name`, `order`. Optional `date` must fall within start..end.
+- **`BillRepository::getBills()` defaults to active only now.** Affected: `/insight/expense/bill` without `bills[]`, `/currencies/{code}/bills` and `/data/export/bills` return only active subscriptions. `/subscriptions` and `/object-groups/{id}/bills` are not affected. The app uses none of the affected endpoints.
+- **Accounts:** new attribute `is_payment_processor` (bool, expense/revenue accounts; meta `is_payment_processor`). Accepted by POST/PUT `/accounts` (`IsBoolean`). PUT without the field leaves it unchanged (`getAllData` takes only present keys). `DELETE /data/destroy` with unused accounts skips payment processors.
+- **Preferences:** names are lowercased on set/delete and in the `{preferenceList}` binder; `GET /preferences/{name}` lowercases and saves the stored name. Fix for setting protected preferences with a different case. The app does not use server preferences.
+- **Web only:** `AuthenticateSession` in the web middleware group, MFA and RemoteUserGuard fixes (issue 13399), registration error fix (issue 13402). API requests with a Personal Access Token are not affected.
+- **Server runtime:** v6.7.17 is announced as the last release on PHP 8.5; later ones require PHP 8.6 (concerns the Docker image only).
 
 
 
@@ -1363,6 +1375,7 @@ The spec's `AccountTypeFilter` enum omits `normal`, `Credit card` and the lowerc
 | `interest` | string\|null | Liabilities |
 | `interest_period` | string\|null | `daily`, `weekly`, `monthly`, `quarterly`, `half-year`, `yearly` |
 | `include_net_worth` | bool | |
+| `is_payment_processor` | bool | Since v6.7.16 (meta `is_payment_processor`, meant for expense/revenue accounts); `false` when unset |
 | `longitude`, `latitude` | number\|null | |
 | `zoom_level` | int\|null | |
 | `last_activity` | string\|null | Date of the latest transaction |
@@ -1552,7 +1565,7 @@ Related reads:
 | `earned-in-X` | Sum of deposits in the range | ≥ 0 |
 | `bills-paid-in-X` | Subscriptions paid in the range | Positive [sample] |
 | `bills-unpaid-in-X` | Subscriptions still expected in the range | Negative [sample] |
-| `left-to-spend-in-X` | Budget limits minus budgeted spending for the **user's view-range period that contains `start`**. That period comes from preference `viewRange`, e.g. `1M` = calendar month of `start`; it is not exactly start..end. `sub_title` = per-day amount left, counted from today to `end`. | Positive, or negative when overspent |
+| `left-to-spend-in-X` | Budget limits minus budgeted spending. The limits are those overlapping the **user's view-range period that contains `start`** (preference `viewRange`, e.g. `1M` = calendar month of `start`; not exactly start..end). Since v6.7.16 each limit's spending is taken for the limit's own period and budget, so only budgets with a limit count. `sub_title` = per-day amount left, counted from today to `end`. | Positive, or negative when overspent |
 | `net-worth-in-X` | Balance **at `end`** of active Asset/Default/Loan/Mortgage/Debt accounts with `include_net_worth` true or unset | Signed |
 
 **Which keys are present:**
@@ -1656,7 +1669,7 @@ Loop `page = 1..` with the **same query map** until `meta.pagination.current_pag
 - Summary `monetary_value` is a JSON string (e.g. "-4822.000000000000" or "0"), but the OpenAPI spec says number. Use a string-or-number serializer and BigDecimal.
 - /summary/basic returns a top-level JSON object keyed by dynamic names (`balance-in-CZK`, ...), not JSON:API. If the filter leaves nothing, PHP emits `[]` instead of `{}`, so decode as JsonElement first.
 - `balance-in-X` in the summary is the cash flow (earned + spent) over the range, not an account balance. Net worth is `net-worth-in-X`, computed at `end`.
-- `left-to-spend-in-X` can be missing. It is computed for the user's viewRange period that contains `start`, not strictly start..end. If no budget limits exist it carries `no_available_budgets: true` and holds plain 'spent'. `no_available_budgets` exists only on this key.
+- `left-to-spend-in-X` can be missing. It is computed for the user's viewRange period that contains `start`, not strictly start..end (since v6.7.16: limit amount + spending in each limit's own period). If no budget limits exist it carries `no_available_budgets: true` and holds plain 'spent'. `no_available_budgets` exists only on this key.
 - Summary sign conventions: spent is negative, earned positive, bills-paid positive (observed), bills-unpaid negative (observed). `title`, `value_parsed` and `sub_title` are translated or locale-formatted with NBSP; never parse them.
 - /accounts and /accounts/{id}/transactions use DateRangeRequest, which requires start strictly before end (same day gives 422) and requires start and end together. /summary/basic allows start == end. /transactions does not validate dates: invalid dates are silently ignored, so no filter is applied.
 - /accounts without `type` defaults to `all`, which includes system accounts (Initial balance, Reconciliation, Import, Cash, Beneficiary) and excludes Credit card. Always pass `type=asset` or `type=liabilities`. Comma-separated account types are rejected by the `in:` rule.
@@ -2079,7 +2092,7 @@ PUT /api/v1/piggy-banks/7
 ### GET /api/v1/subscriptions
 SRC `app/Api/V1/Controllers/Models/Bill/ShowController.php`, `app/Support/JsonApi/Enrichments/SubscriptionEnrichment.php`, `app/Transformers/BillTransformer.php`, `app/Support/Models/BillDateCalculator.php`
 
-- **Query:** `start`, `end` (DateRangeRequest: optional, both together, strict start<end), `page`, `limit`.
+- **Query:** `start`, `end` (DateRangeRequest: optional, both together, strict start<end), `page`, `limit`. Since v6.7.16 also optional `sort` and `filter[...]` (see "Changes in v6.7.16 and v6.7.17"; `sort=active` gives 500 per code).
 - **Results:** active and inactive subscriptions, ordered by `order`, then `active` DESC, then `name` (`BillRepository::getBills`).
 
 **What `start`/`end` populate.** Without both, `paid_dates = []`, `pay_dates = []`, `next_expected_match = null`, and `next_expected_match_diff` is the localized "not expected this period" text (sample `bills.json`). With both:

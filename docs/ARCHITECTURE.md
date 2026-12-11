@@ -1,8 +1,8 @@
 # Lampyris: architecture and contracts
 
-Native Android client for a self-hosted **Firefly III** server (tested against v6.7.15, REST API v1).
-This file is the source of truth for everyone writing code in this repository. The verified API details are in
-`docs/API_NOTES.md`.
+Native Android client for a self-hosted **Firefly III** server (tested against v6.7.15, API changes up to v6.7.17
+reviewed, REST API v1). This file is the source of truth for everyone writing code in this repository. The verified
+API details are in `docs/API_NOTES.md`.
 
 ## Stack (fixed; do not change versions)
 
