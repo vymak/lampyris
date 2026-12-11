@@ -28,7 +28,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   - top merchants,
   - budget status with a quick limit edit,
   - upcoming payments and recent transactions.
-- Statistics: expenses by merchant and tag and income by source, always for a chosen period.
+- Insights: expenses by merchant and tag and income by source, always for a chosen period.
 - Each account shows its balance history over time.
 
 **Transactions**
@@ -47,7 +47,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 
 **Artificial intelligence (optional, your own Google AI Studio key)**
 - A photo of a receipt fills in the amount, description and line items (the items go into the notes).
-- "Enter as a sentence": type or dictate a transaction, for example "yesterday petrol 1 250 from card".
+- "Enter as a sentence": type or dictate a transaction, for example "yesterday gas 1,250 from card".
 - Rule suggestions based on transactions without a category. A new rule never overwrites a category or budget that a
   transaction already has.
 - A **Chat** tab (shown once a key and a model are set): ask about your own data in plain words, for example "Where did
@@ -55,7 +55,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   subscriptions, piggy banks) through read-only tools and cannot change anything. The conversation stays only in the
   app's memory.
 - After you save the key, the app never shows it again; you can only change or delete it. Sending receipts, sending
-  text and the chat each require their own consent.
+  text, rule suggestions and the chat each require their own consent.
 
 **Languages**
 - English and Czech. The app follows the phone's language (English for any other language); you can pick one in
@@ -86,13 +86,14 @@ The debug build has the `applicationId` `cz.vymak.lampyris.debug`, so it can run
 
 ## Connecting to your server
 
-1. In Firefly III, open **Options → Profile** and go to the OAuth section (`/profile/oauth`).
+1. In Firefly III, open **Options → Profile → Remote access and tokens** (`/profile/oauth`; in older versions it's
+   the OAuth tab).
 2. Under **Personal Access Tokens**, create a new token, for example "Lampyris", and copy it.
 3. In Lampyris, enter the server address (such as `http://192.168.0.10:8080`) and paste the token.
    The app checks the connection and stores the token encrypted.
 
 For the AI features, create a key in [Google AI Studio](https://aistudio.google.com/app/apikey) and paste it in
-**Nastavení → Umělá inteligence** (Settings → Artificial intelligence). The app checks the key and offers the models
+**Settings → Artificial intelligence**. The app checks the key and offers the models
 you can choose from.
 
 ## Development

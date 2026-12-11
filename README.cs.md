@@ -51,8 +51,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Záložka **Chat** (zobrazí se, když je nastavený klíč a model): ptejte se na svá data běžnou řečí, například „Za co
   jsem za poslední 3 měsíce utratil nejvíc?“. AI si potřebné údaje (zůstatky, součty, transakce, rozpočty, pravidelné
   platby, pokladničky) přečte přes nástroje jen pro čtení a nic nezmění. Konverzace zůstává jen v paměti aplikace.
-- Klíč se po uložení už nikdy nezobrazí, jde jen změnit nebo smazat. Odeslání účtenek, odeslání textu i chat
-  vyžadují každý svůj vlastní souhlas.
+- Klíč se po uložení už nikdy nezobrazí, jde jen změnit nebo smazat. Odeslání účtenek, odeslání textu, návrhy
+  pravidel i chat vyžadují každý svůj vlastní souhlas.
 
 **Jazyky**
 - Čeština a angličtina. Aplikace se řídí jazykem telefonu (pro jiné jazyky použije angličtinu), jazyk lze zvolit
@@ -82,7 +82,8 @@ Debug build má `applicationId` `cz.vymak.lampyris.debug`, takže může běžet
 
 ## Připojení k serveru
 
-1. Ve Firefly III otevřete **Možnosti → Profil → Vzdálený přístup a tokeny** (`/profile/oauth`).
+1. Ve Firefly III otevřete **Možnosti → Profil → Vzdálený přístup a tokeny** (`/profile/oauth`; ve starších verzích
+   záložka OAuth).
 2. V části **Personal Access Tokens** vytvořte nový token, například „Lampyris“, a zkopírujte ho.
 3. V Lampyris zadejte adresu serveru (třeba `http://192.168.0.10:8080`) a vložte token.
    Aplikace spojení ověří a token uloží zašifrovaný.

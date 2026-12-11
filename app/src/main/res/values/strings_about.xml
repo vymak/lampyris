@@ -24,11 +24,11 @@
 
     <string name="about_section_privacy">Privacy</string>
     <string name="about_privacy_server_title">Data only on your server</string>
-    <string name="about_privacy_server_text">The app talks only to your Firefly III server. The one exception is the optional receipt scanning via Google AI. No analytics, ads or tracking.</string>
+    <string name="about_privacy_server_text">The app talks only to your Firefly III server. The one exception is the optional AI features via Google AI. No analytics, ads or tracking.</string>
     <string name="about_privacy_token_title">Encrypted token</string>
     <string name="about_privacy_token_text">The access token is stored on your phone encrypted with a key from the Android Keystore and is not backed up.</string>
-    <string name="about_privacy_ai_title">Receipts and Google AI</string>
-    <string name="about_privacy_ai_text">A photo of a receipt (and possibly the names of your categories) is sent to the Google Gemini API under your own key, only at the moment you scan a receipt. Without a Google AI Studio key, the app sends nothing to Google. The key is stored on your phone encrypted.</string>
+    <string name="about_privacy_ai_title">AI features and Google AI</string>
+    <string name="about_privacy_ai_text">Data goes to the Google Gemini API under your own key only when you use an AI feature, and each feature asks for your consent first: the receipt photo when scanning, the sentence when entering a transaction as a sentence, the selected uncategorized transactions for rule suggestions, and in the chat your questions along with the Firefly III data the AI reads to answer them. The names of your accounts, categories and budgets may be sent too. Without a Google AI Studio key, the app sends nothing to Google. The key is stored on your phone encrypted.</string>
 
     <string name="about_section_libraries">Open-source libraries</string>
     <string name="about_license_apache" translatable="false">Apache License 2.0</string>
