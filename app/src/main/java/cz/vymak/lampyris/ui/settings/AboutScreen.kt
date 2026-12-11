@@ -29,7 +29,9 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EnhancedEncryption
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -70,6 +72,8 @@ import kotlinx.coroutines.launch
 private const val FIREFLY_WEBSITE = "https://www.firefly-iii.org"
 private const val AUTHOR_NAME = "Libor Vymětalík"
 private const val AUTHOR_EMAIL = "info@vymak.cz"
+private const val KOFI_URL = "https://ko-fi.com/vymak"
+private const val BUY_ME_A_COFFEE_URL = "https://buymeacoffee.com/vymetalikl5"
 
 /** An open-source library credit: display name, Czech purpose, licence (all string resources). */
 private data class LibraryCredit(@StringRes val name: Int, @StringRes val purpose: Int, @StringRes val license: Int)
@@ -84,7 +88,8 @@ private val Libraries = listOf(
 
 /**
  * About the app: brand, version, description, "unofficial client" note with a link to Firefly III, author with a
- * clickable e-mail, privacy (including the optional Google AI receipt reading), libraries.
+ * clickable e-mail and Ko-fi and Buy Me a Coffee links to support development, privacy (including the optional
+ * Google AI receipt reading), libraries.
  */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
@@ -163,6 +168,30 @@ internal fun AboutContent(
                                 )
                             },
                             onClickLabel = stringResource(R.string.about_author_email_action),
+                            titleColor = MaterialTheme.colorScheme.primary,
+                            iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        SettingsItem(
+                            title = stringResource(R.string.about_support_kofi_title),
+                            icon = Icons.Rounded.VolunteerActivism,
+                            supporting = stringResource(R.string.about_support_kofi_link),
+                            onClick = {
+                                openLink(KOFI_URL, resources.getString(R.string.about_browser_unavailable))
+                            },
+                            onClickLabel = stringResource(R.string.about_support_kofi_action),
+                            titleColor = MaterialTheme.colorScheme.primary,
+                            iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
+                        SettingsItem(
+                            title = stringResource(R.string.about_support_bmc_title),
+                            icon = Icons.Rounded.LocalCafe,
+                            supporting = stringResource(R.string.about_support_bmc_link),
+                            onClick = {
+                                openLink(BUY_ME_A_COFFEE_URL, resources.getString(R.string.about_browser_unavailable))
+                            },
+                            onClickLabel = stringResource(R.string.about_support_bmc_action),
                             titleColor = MaterialTheme.colorScheme.primary,
                             iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
                             iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,

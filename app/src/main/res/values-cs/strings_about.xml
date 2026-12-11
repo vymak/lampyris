@@ -10,6 +10,10 @@
     <string name="about_author_email_action">Napsat e-mail autorovi</string>
     <string name="about_email_unavailable">Aplikaci pro e-mail se nepodařilo otevřít. Napište na %1$s.</string>
     <string name="about_browser_unavailable">Prohlížeč se nepodařilo otevřít.</string>
+    <string name="about_support_kofi_title">Podpořit přes Ko-fi</string>
+    <string name="about_support_kofi_action">Otevřít stránku autora na Ko-fi</string>
+    <string name="about_support_bmc_title">Kupte mi kávu</string>
+    <string name="about_support_bmc_action">Otevřít stránku autora na Buy Me a Coffee</string>
 
     <string name="about_unofficial_title">Neoficiální klient</string>
     <string name="about_unofficial_text">Lampyris není spojena s projektem Firefly III ani s jeho autorem. Firefly III je open-source software, jehož autorem je James Cole.</string>

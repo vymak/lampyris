@@ -10,6 +10,12 @@
     <string name="about_author_email_action">Email the author</string>
     <string name="about_email_unavailable">Couldn\'t open an email app. Write to %1$s.</string>
     <string name="about_browser_unavailable">Couldn\'t open the browser.</string>
+    <string name="about_support_kofi_title">Support on Ko-fi</string>
+    <string name="about_support_kofi_link" translatable="false">ko-fi.com/vymak</string>
+    <string name="about_support_kofi_action">Open the author\'s Ko-fi page</string>
+    <string name="about_support_bmc_title">Buy me a coffee</string>
+    <string name="about_support_bmc_link" translatable="false">buymeacoffee.com/vymetalikl5</string>
+    <string name="about_support_bmc_action">Open the author\'s Buy Me a Coffee page</string>
 
     <string name="about_unofficial_title">Unofficial client</string>
     <string name="about_unofficial_text">Lampyris is not affiliated with the Firefly III project or its author. Firefly III is open-source software created by James Cole.</string>
