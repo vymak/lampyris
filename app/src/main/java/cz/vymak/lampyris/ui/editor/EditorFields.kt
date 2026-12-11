@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -85,9 +86,11 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import cz.vymak.lampyris.R
@@ -233,6 +236,13 @@ internal fun AmountHeroField(
     )
     val suffixStyle = SpanStyle(fontSize = style.fontSize * 0.5f, color = content.copy(alpha = 0.72f))
     val transformation = remember(symbol, suffixStyle) { CurrencySuffixTransformation(symbol, suffixStyle) }
+    val placeholder = if (symbol.isEmpty()) "0" else "0$NBSP$symbol"
+    // The empty field's cursor is centred, i.e. in the middle of the centred placeholder ("0 K|č"): the field is
+    // shifted by half the placeholder's width so the cursor stands at its start.
+    val textMeasurer = rememberTextMeasurer()
+    val placeholderWidth = remember(placeholder, style, textMeasurer) {
+        textMeasurer.measure(placeholder, style).size.width
+    }
     val amountLabel = stringResource(R.string.common_amount)
     val focusReporter = rememberFocusReporter(onFocusChange)
     Surface(
@@ -272,7 +282,7 @@ internal fun AmountHeroField(
                     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                         if (value.isEmpty()) {
                             Text(
-                                text = if (symbol.isEmpty()) "0" else "0$NBSP$symbol",
+                                text = placeholder,
                                 style = style,
                                 color = content.copy(alpha = 0.38f),
                                 modifier = Modifier
@@ -280,7 +290,14 @@ internal fun AmountHeroField(
                                     .clearAndSetSemantics { },
                             )
                         }
-                        innerTextField()
+                        // One call site for the inner field in both states, so it keeps its focus on the first key.
+                        Box(
+                            modifier = Modifier.offset {
+                                IntOffset(x = if (value.isEmpty()) -placeholderWidth / 2 else 0, y = 0)
+                            },
+                        ) {
+                            innerTextField()
+                        }
                     }
                 },
             )

@@ -7,9 +7,13 @@
 
     <!-- Hero -->
     <string name="dashboard_trend_period">over 30 days</string>
+    <!-- After "Net worth" in the hero card. -->
+    <string name="dashboard_net_worth_caption">assets minus liabilities</string>
 
     <!-- KPI tiles -->
-    <string name="dashboard_kpi_unpaid_bills">Unpaid subscriptions</string>
+    <string name="dashboard_kpi_unpaid_bills">Still to pay</string>
+    <!-- Under the "Left to spend" amount: where the figure comes from. -->
+    <string name="dashboard_kpi_left_to_spend_caption">of budget limits</string>
 
     <!-- Accounts -->
     <string name="dashboard_accounts_empty">No active accounts</string>

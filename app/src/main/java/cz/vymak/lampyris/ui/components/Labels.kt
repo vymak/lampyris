@@ -104,6 +104,14 @@ fun accountSubtitle(account: Account): String {
     return stringResource(res)
 }
 
+/**
+ * [accountSubtitle], or null when it would only repeat the account's name (an account called "Běžný účet" with the
+ * role "Běžný účet").
+ */
+@Composable
+fun accountSubtitleUnlessName(account: Account): String? =
+    accountSubtitle(account).takeUnless { it.equals(account.name.trim(), ignoreCase = true) }
+
 /** Subscription repeat frequency (daily, weekly, monthly, quarterly, half-year, yearly) or null when unknown. */
 @StringRes
 fun repeatFrequencyLabelRes(frequency: String?): Int? = when (frequency?.lowercase()) {

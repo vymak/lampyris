@@ -82,6 +82,7 @@ import cz.vymak.lampyris.ui.theme.financeColors
 import cz.vymak.lampyris.ui.theme.tabularNumbers
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.temporal.ChronoUnit
 import kotlin.math.floor
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -306,7 +307,7 @@ internal fun SubscriptionCard(
                     )
                     if (!inactive) {
                         Spacer(Modifier.height(6.dp))
-                        StatusChip(status = item.status)
+                        StatusChip(status = item.status, dueSoon = isDueSoon(item, today))
                     }
                 }
                 Icon(
@@ -426,8 +427,19 @@ internal fun formatAmountRange(min: BigDecimal, max: BigDecimal, currency: Curre
 
 private data class ChipStyle(val container: Color, val content: Color, val icon: ImageVector, val label: String)
 
+/** Days ahead within which an expected payment gets the warning (amber) chip. */
+private const val DUE_SOON_DAYS = 3L
+
+/** An expected payment due today or within [DUE_SOON_DAYS] days. */
+private fun isDueSoon(item: SubscriptionItem, today: LocalDate): Boolean {
+    if (item.status != SubscriptionStatus.EXPECTED) return false
+    val next = item.nextDate ?: return false
+    return ChronoUnit.DAYS.between(today, next) in 0..DUE_SOON_DAYS
+}
+
+/** The status of the period; an expected payment that is [dueSoon] uses the warning colours instead of neutral ones. */
 @Composable
-private fun StatusChip(status: SubscriptionStatus, modifier: Modifier = Modifier) {
+private fun StatusChip(status: SubscriptionStatus, dueSoon: Boolean, modifier: Modifier = Modifier) {
     val finance = MaterialTheme.financeColors
     val scheme = MaterialTheme.colorScheme
     val style = when (status) {
@@ -438,8 +450,8 @@ private fun StatusChip(status: SubscriptionStatus, modifier: Modifier = Modifier
             stringResource(R.string.subs_status_paid),
         )
         SubscriptionStatus.EXPECTED -> ChipStyle(
-            scheme.secondaryContainer,
-            scheme.onSecondaryContainer,
+            if (dueSoon) finance.warningContainer else scheme.secondaryContainer,
+            if (dueSoon) finance.onWarningContainer else scheme.onSecondaryContainer,
             Icons.Rounded.Schedule,
             stringResource(R.string.subs_status_expected),
         )

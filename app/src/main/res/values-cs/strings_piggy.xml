@@ -7,6 +7,13 @@
     <!-- Accessibility text of the summary progress bar, e.g. "Naspořeno 45 % z cílových částek". -->
     <string name="piggy_summary_progress_description">Naspořeno %1$s z cílových částek</string>
     <string name="piggy_summary_other_currencies">Pokladničky v jiných měnách nejsou v součtu zahrnuty.</string>
+    <!-- In the summary line "3 pokladničky · 2 s cílem · 1 splněná". -->
+    <plurals name="piggy_summary_with_target">
+        <item quantity="one">%d s cílem</item>
+        <item quantity="few">%d s cílem</item>
+        <item quantity="many">%d s cílem</item>
+        <item quantity="other">%d s cílem</item>
+    </plurals>
     <plurals name="piggy_count">
         <item quantity="one">%d pokladnička</item>
         <item quantity="few">%d pokladničky</item>

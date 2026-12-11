@@ -75,6 +75,8 @@ data class PiggyBanksSummary(
     /** [savedTowardsTargets] / [targetTotal] in 0..1; null without targets. */
     val fraction: Float?,
     val count: Int,
+    /** Piggy banks of [currency] with a target (the ones [fraction] counts). */
+    val withTargetCount: Int,
     val reachedCount: Int,
     /** Some piggy banks use another currency and are not part of the totals. */
     val hasOtherCurrencies: Boolean,
@@ -370,6 +372,7 @@ private fun buildSummary(items: List<PiggyBankUi>, primary: Currency?): PiggyBan
         targetTotal = if (hasTargets) targetTotal else null,
         fraction = fraction,
         count = items.size,
+        withTargetCount = targeted.size,
         reachedCount = items.count { it.reached },
         hasOtherCurrencies = inCurrency.size < items.size,
     )

@@ -136,13 +136,19 @@ internal fun PiggyBanksSummaryCard(summary: PiggyBanksSummary, modifier: Modifie
         }
         Spacer(Modifier.height(16.dp))
         val countText = pluralStringResource(R.plurals.piggy_count, summary.count, summary.count)
+        // "3 pokladničky · 2 s cílem": the goal progress above counts only the piggy banks with a target.
+        val withTargetText = if (fraction != null && summary.withTargetCount < summary.count) {
+            pluralStringResource(R.plurals.piggy_summary_with_target, summary.withTargetCount, summary.withTargetCount)
+        } else {
+            null
+        }
         val reachedText = if (summary.reachedCount > 0) {
             pluralStringResource(R.plurals.piggy_reached_count, summary.reachedCount, summary.reachedCount)
         } else {
             null
         }
         Text(
-            text = listOfNotNull(countText, reachedText).joinToString(" · "),
+            text = listOfNotNull(countText, withTargetText, reachedText).joinToString(" · "),
             style = MaterialTheme.typography.bodyMedium,
             color = secondary,
         )

@@ -20,6 +20,13 @@ Lampyris can now notify you about upcoming payments, budgets and low balances, a
 
 - **Privacy:** notifications show only the kind of alert on the lock screen when the system hides sensitive content,
   and with Hide amounts on they contain no amounts. The About screen describes the background check.
+- **Clearer figures:** Net worth says it is assets minus liabilities, and the Accounts total says it is before
+  liabilities. Left to spend notes it comes from budget limits; the Unpaid subscriptions tile is now Still to pay.
+  Piggy banks show how many have a target, and the subscriptions summary shows a monthly average.
+- **Look and feel:** the selected tab is cyan instead of amber, months in the period picker start with a capital letter,
+  an account's role is hidden when it repeats its name, and a payment due within 3 days has an amber chip.
+- **Fixes:** amounts in AI chat answers no longer break across lines and use currency symbols (€) instead of codes, and
+  the cursor in an empty amount field sits before "0 Kč" instead of on the "K".
 
 ### Upgrading
 

@@ -6,9 +6,13 @@
 
     <!-- Hero -->
     <string name="dashboard_trend_period">za 30 dní</string>
+    <!-- After "Čisté jmění" in the hero card. -->
+    <string name="dashboard_net_worth_caption">majetek minus závazky</string>
 
     <!-- KPI tiles -->
-    <string name="dashboard_kpi_unpaid_bills">Nezaplacené platby</string>
+    <string name="dashboard_kpi_unpaid_bills">K zaplacení</string>
+    <!-- Under the "Zbývá utratit" amount: where the figure comes from. -->
+    <string name="dashboard_kpi_left_to_spend_caption">z limitů rozpočtů</string>
 
     <!-- Accounts -->
     <string name="dashboard_accounts_empty">Žádné aktivní účty</string>

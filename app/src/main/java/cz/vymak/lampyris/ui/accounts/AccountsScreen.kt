@@ -107,7 +107,7 @@ import cz.vymak.lampyris.ui.components.ErrorState
 import cz.vymak.lampyris.ui.components.HeroCard
 import cz.vymak.lampyris.ui.components.LoadingState
 import cz.vymak.lampyris.ui.components.MoneyText
-import cz.vymak.lampyris.ui.components.accountSubtitle
+import cz.vymak.lampyris.ui.components.accountSubtitleUnlessName
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.moneyString
 import cz.vymak.lampyris.ui.format.formatDate
@@ -676,12 +676,15 @@ private fun AccountBalanceText(account: Account) {
     }
 }
 
-/** "Spořicí účet · CZ65 … 5399", "Hypotéka · dlužím", "…6789/0800" or "Poslední pohyb 3. 12. 2026". */
+/**
+ * "Spořicí účet · CZ65 … 5399", "Hypotéka · dlužím", "…6789/0800" or "Poslední pohyb 3. 12. 2026". An asset role that
+ * only repeats the account's name is left out.
+ */
 @Composable
 private fun accountRowSubtitle(account: Account): String? {
     val parts = ArrayList<String>(3)
     when (account.type) {
-        AccountType.ASSET -> parts += accountSubtitle(account)
+        AccountType.ASSET -> accountSubtitleUnlessName(account)?.let { parts += it }
         AccountType.LIABILITY -> parts += accountKindText(account)
         else -> Unit
     }

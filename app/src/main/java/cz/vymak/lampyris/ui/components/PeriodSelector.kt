@@ -106,7 +106,8 @@ fun PeriodSelector(
                         label = "periodLabel",
                     ) { shown ->
                         Text(
-                            text = shown.label,
+                            // A standalone label, capitalised like the dashboard's "Prosinec 2026".
+                            text = shown.label.replaceFirstChar { it.uppercaseChar() },
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,

@@ -89,7 +89,8 @@ import cz.vymak.lampyris.ui.components.SectionHeader
 import cz.vymak.lampyris.ui.components.SkeletonBlock
 import cz.vymak.lampyris.ui.components.SkeletonList
 import cz.vymak.lampyris.ui.components.TransactionListItem
-import cz.vymak.lampyris.ui.components.accountSubtitle
+import cz.vymak.lampyris.ui.accounts.shortAccountNumber
+import cz.vymak.lampyris.ui.components.accountSubtitleUnlessName
 import cz.vymak.lampyris.ui.components.moneyString
 import cz.vymak.lampyris.ui.components.rememberShimmerProgress
 import cz.vymak.lampyris.ui.format.formatDateShort
@@ -177,7 +178,9 @@ private fun AccountCard(account: Account, onClick: () -> Unit, modifier: Modifie
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
-                text = accountSubtitle(account),
+                // The role, unless it repeats the name; then the account number. An empty line keeps the balances of
+                // neighbouring cards aligned.
+                text = accountSubtitleUnlessName(account) ?: shortAccountNumber(account).orEmpty(),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = 1,

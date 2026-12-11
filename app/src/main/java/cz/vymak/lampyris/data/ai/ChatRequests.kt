@@ -249,11 +249,13 @@ internal object ChatRequests {
             add(
                 AppTexts.pick(
                     "Odpovídej v jazyce otázky, stručně a věcně. Částky piš s měnou ve formátu obvyklém pro daný " +
-                        "jazyk. Piš prostý text v krátkých odstavcích; můžeš použít **tučné** a odrážky „- “, ne " +
+                        "jazyk, se symbolem měny místo kódu tam, kde symbol je (1 234,50 Kč, 12,00 €, ne CZK nebo " +
+                        "EUR). Piš prostý text v krátkých odstavcích; můžeš použít **tučné** a odrážky „- “, ne " +
                         "tabulky ani nadpisy.",
                     "Answer in the language of the question, briefly and to the point. Write amounts with their " +
-                        "currency in the format usual for that language. Write plain text in short paragraphs; " +
-                        "**bold** and \"- \" bullet lists are fine, no tables or headings.",
+                        "currency in the format usual for that language, with the currency symbol instead of the " +
+                        "code where there is one (1,234.50 Kč, €12.00, not CZK or EUR). Write plain text in short " +
+                        "paragraphs; **bold** and \"- \" bullet lists are fine, no tables or headings.",
                 ),
             )
             add(

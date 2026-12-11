@@ -40,6 +40,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SuggestionChip
+import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -219,6 +220,14 @@ private fun ChatIntro(state: ChatUiState, onSuggestion: (String) -> Unit, modifi
                 SuggestionChip(
                     onClick = { onSuggestion(text) },
                     label = { Text(text, modifier = Modifier.padding(vertical = 6.dp)) },
+                    // The sparkle marks a question that is sent on tap (a bare outline reads as a passive tag).
+                    icon = {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            modifier = Modifier.size(SuggestionChipDefaults.IconSize),
+                        )
+                    },
                     enabled = state.canSend,
                     modifier = Modifier.widthIn(max = 480.dp),
                 )

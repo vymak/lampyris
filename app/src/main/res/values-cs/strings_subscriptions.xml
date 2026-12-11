@@ -9,7 +9,7 @@
     <string name="subs_summary_remaining">Zbývá zaplatit</string>
     <!-- Accessibility text of the progress bar, e.g. "Zaplaceno 60 % očekávaných plateb". -->
     <string name="subs_summary_progress_description">Zaplaceno %1$s očekávaných plateb</string>
-    <string name="subs_summary_monthly">Měsíčně celkem</string>
+    <string name="subs_summary_monthly">Průměrně za měsíc</string>
     <string name="subs_summary_yearly">Ročně přibližně %1$s</string>
     <!-- Another currency: "EUR: v období 12,00 €, zbývá 0,00 €, měsíčně 12,00 €". -->
     <string name="subs_summary_other_currency">%1$s: v období %2$s, zbývá %3$s, měsíčně %4$s</string>

@@ -9,7 +9,7 @@
     <string name="subs_summary_remaining">Left to pay</string>
     <!-- Accessibility text of the progress bar, e.g. "Paid 60% of expected payments". -->
     <string name="subs_summary_progress_description">Paid %1$s of expected payments</string>
-    <string name="subs_summary_monthly">Total per month</string>
+    <string name="subs_summary_monthly">Monthly average</string>
     <string name="subs_summary_yearly">About %1$s per year</string>
     <!-- Another currency: "EUR: in period €12.00, remaining €0.00, monthly €12.00". -->
     <string name="subs_summary_other_currency">%1$s: in period %2$s, remaining %3$s, monthly %4$s</string>

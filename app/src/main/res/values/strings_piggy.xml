@@ -7,6 +7,11 @@
     <!-- Accessibility text of the summary progress bar, e.g. "Saved 45% of target amounts". -->
     <string name="piggy_summary_progress_description">%1$s of the target amounts saved</string>
     <string name="piggy_summary_other_currencies">Piggy banks in other currencies are not included in the total.</string>
+    <!-- In the summary line "3 piggy banks · 2 with a target · 1 reached". -->
+    <plurals name="piggy_summary_with_target">
+        <item quantity="one">%d with a target</item>
+        <item quantity="other">%d with a target</item>
+    </plurals>
     <plurals name="piggy_count">
         <item quantity="one">%d piggy bank</item>
         <item quantity="other">%d piggy banks</item>

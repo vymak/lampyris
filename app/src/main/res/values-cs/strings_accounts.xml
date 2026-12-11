@@ -17,7 +17,7 @@
 
     <!-- List: totals -->
     <string name="accounts_total_assets">Celkový zůstatek</string>
-    <string name="accounts_total_assets_caption">Aktivní účty započítané do čistého jmění</string>
+    <string name="accounts_total_assets_caption">Účty v čistém jmění, před odečtením závazků</string>
     <string name="accounts_total_liabilities">Závazky celkem</string>
     <string name="accounts_total_liabilities_caption">Aktivní závazky</string>
 

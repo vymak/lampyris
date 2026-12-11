@@ -10,10 +10,15 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemColors
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.NavigationRailItemColors
+import androidx.compose.material3.NavigationRailItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -38,6 +43,24 @@ internal fun railWindowInsets(): WindowInsets =
 /** More bar items than this show a label only on the selected one. */
 private const val MAX_LABELLED_ITEMS = 5
 
+/*
+ * The selected item's icon and label use the primary colour (Glow Cyan, the brand's "active" colour) on the default
+ * secondaryContainer indicator. Material 3 would colour the label with `secondary`, which is Amber Gold here: amber is
+ * reserved for the add-transaction FAB and budget warnings.
+ */
+
+@Composable
+private fun barItemColors(): NavigationBarItemColors {
+    val primary = MaterialTheme.colorScheme.primary
+    return NavigationBarItemDefaults.colors(selectedIconColor = primary, selectedTextColor = primary)
+}
+
+@Composable
+private fun railItemColors(): NavigationRailItemColors {
+    val primary = MaterialTheme.colorScheme.primary
+    return NavigationRailItemDefaults.colors(selectedIconColor = primary, selectedTextColor = primary)
+}
+
 /** Bottom navigation bar for compact windows with [destinations]. [selected] null = none highlighted. */
 @Composable
 fun AppNavigationBar(
@@ -49,6 +72,7 @@ fun AppNavigationBar(
     // Six tabs (with Chat) do not fit with labels on a 360 dp phone: only the selected tab shows its label then, and
     // it may be wider than its slot (the neighbours have none). The hidden labels stay in the semantics.
     val crowded = destinations.size > MAX_LABELLED_ITEMS
+    val itemColors = barItemColors()
     NavigationBar(modifier = modifier) {
         destinations.forEach { destination ->
             val isSelected = destination == selected
@@ -79,6 +103,7 @@ fun AppNavigationBar(
                     }
                 },
                 alwaysShowLabel = !crowded,
+                colors = itemColors,
             )
         }
     }
@@ -92,6 +117,7 @@ fun AppNavigationRail(
     onSelect: (TopLevelDestination) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val itemColors = railItemColors()
     NavigationRail(
         modifier = modifier,
         windowInsets = railWindowInsets(),
@@ -120,6 +146,7 @@ fun AppNavigationRail(
                         )
                     },
                     alwaysShowLabel = true,
+                    colors = itemColors,
                 )
             }
         }

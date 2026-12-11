@@ -36,7 +36,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Money
@@ -74,8 +78,14 @@ internal fun NetWorthHero(
             .padding(horizontal = DashboardHorizontalPadding),
     ) {
         val mutedColor = LocalContentColor.current.copy(alpha = 0.78f)
+        // "Čisté jmění · majetek minus závazky": the asset total on the Accounts screen is larger, say why.
+        val caption = stringResource(R.string.dashboard_net_worth_caption)
+        val captionSize = MaterialTheme.typography.bodySmall.fontSize
         Text(
-            text = stringResource(R.string.common_net_worth),
+            text = buildAnnotatedString {
+                append(stringResource(R.string.common_net_worth))
+                withStyle(SpanStyle(fontSize = captionSize)) { append(" · $caption") }
+            },
             style = MaterialTheme.typography.labelLarge,
             color = mutedColor,
         )
@@ -231,6 +241,8 @@ private class Kpi(
     val iconContentColor: Color,
     val valueColor: Color = Color.Unspecified,
     val onClick: (() -> Unit)? = null,
+    /** A short line under the amount saying where it comes from. */
+    val caption: String? = null,
 )
 
 /**
@@ -288,6 +300,7 @@ internal fun KpiGrid(
                         iconContainerColor = scheme.secondaryContainer,
                         iconContentColor = scheme.onSecondaryContainer,
                         valueColor = if (left.amount.signum() < 0) finance.expense else Color.Unspecified,
+                        caption = stringResource(R.string.dashboard_kpi_left_to_spend_caption),
                     ),
                 )
             }
@@ -351,6 +364,16 @@ private fun KpiTile(tile: Kpi, modifier: Modifier = Modifier) {
         modifier = modifier,
         iconContainerColor = tile.iconContainerColor,
         iconContentColor = tile.iconContentColor,
+        supporting = tile.caption?.let { caption ->
+            {
+                Text(
+                    text = caption,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        },
         onClick = tile.onClick,
     )
 }
