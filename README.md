@@ -114,6 +114,13 @@ Copyright © 2026 Libor Vymětalík. The source code is published under the
   original form),
 - the license does not permit commercial use.
 
-The code is public for reading only, so I do not accept contributions (pull requests). You can report bugs and ideas
-through [Issues](https://github.com/vymak/lampyris/issues). For any use beyond what the license permits, contact
-info@vymak.cz.
+The only exception is contributing: you may fork the repository and change the code, but solely to prepare a pull
+request to this repository. You may not publish or distribute your changed version. The exact terms, including the
+licensing of your contributions, are in [CONTRIBUTING.md](CONTRIBUTING.md). For any use beyond what the license
+permits, contact info@vymak.cz.
+
+## Contributing
+
+Bug reports, ideas and pull requests are welcome. Report bugs and ideas through
+[Issues](https://github.com/vymak/lampyris/issues). Before you send a pull request, read
+[CONTRIBUTING.md](CONTRIBUTING.md): it explains the terms, the development setup and the coding conventions.

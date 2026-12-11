@@ -108,6 +108,13 @@ Copyright © 2026 Libor Vymětalík. Zdrojový kód je zveřejněný pod licenc�
 - kód **nesmíte upravovat**, vytvářet z něj odvozená díla ani ho dál **šířit** (ani v upravené, ani v původní podobě),
 - komerční použití licence nepovoluje.
 
-Kód je veřejný jen ke čtení. Příspěvky (pull requesty) proto nepřijímám, chyby a nápady můžete hlásit přes
-[Issues](https://github.com/vymak/lampyris/issues). O jiné využití, než licence povoluje, se dá domluvit na
+Jedinou výjimkou je přispívání: repozitář smíte forknout a kód upravit, ale jen kvůli přípravě pull requestu do
+tohoto repozitáře. Upravenou verzi nesmíte zveřejnit ani šířit. Přesné podmínky, včetně licencování vašich příspěvků,
+jsou v [CONTRIBUTING.md](CONTRIBUTING.md) (anglicky). O jiné využití, než licence povoluje, se dá domluvit na
 info@vymak.cz.
+
+## Přispívání
+
+Hlášení chyb, nápady i pull requesty jsou vítané. Chyby a nápady hlaste přes
+[Issues](https://github.com/vymak/lampyris/issues), klidně česky. Než pošlete pull request, přečtěte si
+[CONTRIBUTING.md](CONTRIBUTING.md): najdete tam podmínky, nastavení vývojového prostředí a konvence kódu.

@@ -12,6 +12,7 @@ Uživatel komunikuje česky, takže odpovídej česky. Kód, identifikátory a k
 - `docs/ARCHITECTURE.md` – stack a verze, balíčky, konvence, přesné signatury obrazovek. **Zdroj pravdy.**
 - `docs/API_NOTES.md` – ověřené detaily Firefly III API (cesty, parametry, tvary JSON, záludnosti).
 - `README.md` (anglicky, hlavní) a `README.cs.md` (česky) – popis pro lidi (funkce, instalace, připojení k serveru). Při změně uprav obě verze.
+- `CONTRIBUTING.md` – podmínky přispívání (výjimka z licence pro pull requesty, licencování příspěvků) a konvence pro přispěvatele.
 
 ## Příkazy (Git Bash)
 ```bash

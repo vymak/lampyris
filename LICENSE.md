@@ -1,10 +1,16 @@
 Lampyris
 Copyright (c) 2026 Libor Vymětalík. All rights reserved, except as expressly
-granted by the license below.
+granted by the license below and by the additional permission in CONTRIBUTING.md.
 
 The software in this repository is licensed under the PolyForm Strict License
 1.0.0, reproduced below. In short: you may use it for noncommercial purposes,
 but you may not modify it, create derivative works or distribute it.
+
+Additional permission: the licensor also allows you to fork this repository on
+GitHub and change the software, solely to prepare pull requests to this
+repository, under the terms in CONTRIBUTING.md
+(https://github.com/vymak/lampyris/blob/main/CONTRIBUTING.md). That document
+also sets the terms under which contributions are accepted.
 
 For any other use, contact the licensor: info@vymak.cz
 
