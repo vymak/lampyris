@@ -190,9 +190,24 @@ class FireflyChatTools(
     } catch (e: ToolArgumentException) {
         error(e.message.orEmpty())
     } catch (e: FireflyException) {
-        error("Reading the data failed: ${e.javaClass.simpleName}${e.message?.let { " ($it)" }.orEmpty()}")
+        error(failureText(e))
     } catch (e: Exception) {
-        error("Reading the data failed: ${e.javaClass.simpleName}")
+        error("Reading the data failed.")
+    }
+
+    /**
+     * A fixed text per failure: exception messages are never passed on, because they can carry the server's address
+     * (network errors name the host and port) or texts from the server.
+     */
+    private fun failureText(e: FireflyException): String = when (e) {
+        is FireflyException.Network -> "The Firefly III server could not be reached (network error). Try again later."
+        is FireflyException.Unauthorized -> "The Firefly III server refused the app's access token."
+        is FireflyException.Forbidden -> "The Firefly III server does not allow this request."
+        is FireflyException.NotFound -> "The Firefly III server did not find the requested data."
+        is FireflyException.Validation -> "The Firefly III server rejected the request; for a search, the query could not be parsed."
+        is FireflyException.Server -> "The Firefly III server answered with an error (HTTP ${e.code})."
+        is FireflyException.NotFireflyApi -> "The server did not answer as the Firefly III API (HTTP ${e.code})."
+        is FireflyException.NotConfigured -> "The app is not connected to a Firefly III server."
     }
 
     // ---- Tools ----
@@ -332,8 +347,19 @@ class FireflyChatTools(
         val query = args.string("query")?.trim().orEmpty()
         if (query.isEmpty()) throw ToolArgumentException("query must not be empty.")
         if (query.length > MAX_QUERY_LENGTH) throw ToolArgumentException("query is longer than $MAX_QUERY_LENGTH characters.")
+        // Only the documented operators: others (notes_contains:, account_nr_is:, external_id: ...) would let the model
+        // probe the notes and account numbers that the results leave out.
+        val allowed = searchOperators()
+        val refused = OPERATOR.findAll(query).map { it.groupValues[1].lowercase() }.filter { it !in allowed }.distinct().toList()
+        if (refused.isNotEmpty()) {
+            throw ToolArgumentException(
+                "Operator not allowed: ${refused.joinToString()}. Allowed: ${allowed.sorted().joinToString()}.",
+            )
+        }
         return transactionPage(repository.searchTransactions(query, args.page()))
     }
+
+    private fun searchOperators(): Set<String> = if (demo) COMMON_OPERATORS else COMMON_OPERATORS + SERVER_OPERATORS
 
     private suspend fun subscriptions(start: LocalDate, end: LocalDate): JsonObject {
         val subscriptions = repository.subscriptions(start, end)
@@ -511,6 +537,25 @@ class FireflyChatTools(
         private const val MAX_PAGE = 100
         private const val MAX_QUERY_LENGTH = 500
         private const val MAX_YEARS = 20L
+
+        /**
+         * A word followed by ':' anywhere a Firefly III operator could start (the server matches operator names
+         * case-insensitively, at the start of a term, after "-" or "("). Broader than the server on purpose: a quoted
+         * phrase with a colon is refused too, which only costs the model one more try.
+         */
+        private val OPERATOR = Regex("(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*):")
+
+        /** The operators [searchSyntax] describes for both data sources (`type` is the server's alias of `transaction_type`). */
+        private val COMMON_OPERATORS = setOf(
+            "type", "transaction_type", "amount_more", "amount_less", "amount_is", "category_is", "category_contains",
+            "budget_is", "tag_is", "description_contains", "date_after", "date_before", "date_on",
+        )
+
+        /** The further operators [searchSyntax] describes for a server (names only, never numbers or notes). */
+        private val SERVER_OPERATORS = setOf(
+            "source_account_is", "destination_account_is", "account_contains", "has_no_category", "has_no_budget",
+            "has_any_tag", "currency_is",
+        )
 
         private fun objectSchema(
             required: List<String> = emptyList(),

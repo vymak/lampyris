@@ -1,6 +1,11 @@
 package cz.vymak.lampyris.data.ai
 
 import cz.vymak.lampyris.data.demo.DemoFireflyRepository
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.Summary
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.buildJsonObject
@@ -15,8 +20,11 @@ import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.IOException
+import java.lang.reflect.Proxy
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 
 /** [FireflyChatTools] over the demo data: shapes of the results, data minimisation and argument errors. */
@@ -101,6 +109,38 @@ class FireflyChatToolsTest {
     }
 
     @Test
+    fun `search refuses operators that could probe notes or account numbers`() = runTest {
+        listOf(
+            "notes_contains:pin",
+            "NOTES_CONTAINS:pin",
+            "albert -notes:pin",
+            "(account_nr_is:123)",
+            "external_id:abc",
+        ).forEach { query ->
+            val result = tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to query))
+            assertNotNull(result["error"], query)
+            assertNull(result["transactions"], query)
+        }
+        assertNull(tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to "Type:deposit amount_more:100"))["error"])
+        // The server-only operators are not described, so not allowed, in the demo mode.
+        assertNotNull(tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to "currency_is:EUR"))["error"])
+    }
+
+    @Test
+    fun `a failure is described without the exception's message`() = runTest {
+        val failing = object : FireflyRepository by unsupported<FireflyRepository>() {
+            override val changes: SharedFlow<Unit> = MutableSharedFlow()
+            override suspend fun summary(start: LocalDate, end: LocalDate): Summary =
+                throw FireflyException.Network(IOException("Failed to connect to /192.168.0.107:30105"))
+        }
+        val result = FireflyChatTools(failing).call(FireflyChatTools.GET_SUMMARY, args("start" to "2026-12-01", "end" to "2026-12-10"))
+        val error = result["error"]!!.jsonPrimitive.content
+        assertTrue(error.contains("network"), error)
+        assertFalse(error.contains("192.168"), error)
+        assertFalse(error.contains("30105"), error)
+    }
+
+    @Test
     fun `bad arguments and unknown tools come back as errors, not exceptions`() = runTest {
         assertNotNull(tools.call(FireflyChatTools.GET_SUMMARY, args("start" to "yesterday", "end" to "2026-12-10"))["error"])
         assertNotNull(tools.call(FireflyChatTools.GET_SUMMARY, args("start" to "2026-12-10", "end" to "2026-12-01"))["error"])
@@ -123,3 +163,8 @@ class FireflyChatToolsTest {
         assertNotNull(tools.call(FireflyChatTools.EXPENSES_BY_BUDGET, args(*period))["items"])
     }
 }
+
+private inline fun <reified T : Any> unsupported(): T =
+    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+        throw UnsupportedOperationException(method.name)
+    } as T

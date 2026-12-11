@@ -167,7 +167,11 @@ class GeminiChatTest {
         repeat(ChatRequests.MAX_TOOL_ROUNDS) {
             enqueue("""{"candidates":[{"content":{"role":"model","parts":[{"functionCall":{"name":"get_summary","args":{}}}]},"finishReason":"STOP"}]}""")
         }
-        enqueue("""{"candidates":[{"content":{"role":"model","parts":[{"text":"Konečně."}]},"finishReason":"STOP"}]}""")
+        // The final answer still asks for a tool: the call is not run and not kept in the history.
+        enqueue(
+            """{"candidates":[{"content":{"role":"model","parts":[{"text":"Konečně."},
+              {"functionCall":{"name":"get_summary","args":{}}}]},"finishReason":"STOP"}]}""",
+        )
         val toolbox = RecordingToolbox()
 
         val answer = repository().chat(ChatHistory.EMPTY, "Smyčka", context, toolbox)
@@ -177,6 +181,37 @@ class GeminiChatTest {
         repeat(ChatRequests.MAX_TOOL_ROUNDS) { take() }
         val last = take().json()
         assertEquals("NONE", last["toolConfig"]!!.jsonObject["functionCallingConfig"]!!.jsonObject["mode"]!!.jsonPrimitive.content)
+        val finalTurn = answer.history.contents.last()
+        assertEquals("model", finalTurn["role"]!!.jsonPrimitive.content)
+        assertEquals(listOf("Konečně."), finalTurn["parts"]!!.jsonArray.map { it.jsonObject["text"]!!.jsonPrimitive.content })
+    }
+
+    @Test
+    fun `an invalid function call is asked again, then the model must answer in text`() = runTest {
+        val malformed = """{"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"MALFORMED_FUNCTION_CALL"}]}"""
+        enqueue(malformed)
+        enqueue("""{"candidates":[{"content":{"role":"model","parts":[{"text":"Napodruhé."}]},"finishReason":"STOP"}]}""")
+        val first = repository().chat(ChatHistory.EMPTY, "Otázka", context, RecordingToolbox())
+        assertEquals("Napodruhé.", first.text)
+        // The invalid turn is not part of the conversation.
+        assertEquals(2, first.history.contents.size)
+        assertEquals(take().json().contents(), take().json().contents())
+
+        enqueue(malformed)
+        enqueue(malformed)
+        enqueue("""{"candidates":[{"content":{"role":"model","parts":[{"text":"Z toho, co mám."}]},"finishReason":"STOP"}]}""")
+        val second = repository().chat(ChatHistory.EMPTY, "Otázka", context, RecordingToolbox())
+        assertEquals("Z toho, co mám.", second.text)
+        take()
+        take()
+        val forced = take().json()
+        assertEquals("NONE", forced["toolConfig"]!!.jsonObject["functionCallingConfig"]!!.jsonObject["mode"]!!.jsonPrimitive.content)
+
+        enqueue(malformed)
+        enqueue(malformed)
+        enqueue("""{"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"UNEXPECTED_TOOL_CALL"}]}""")
+        expect<AiException.Unreadable> { repository().chat(ChatHistory.EMPTY, "Otázka", context, RecordingToolbox()) }
+        assertEquals(8, server.requestCount)
     }
 
     @Test
@@ -185,9 +220,6 @@ class GeminiChatTest {
         expect<AiException.Blocked> { repository().chat(ChatHistory.EMPTY, "Otázka", context, RecordingToolbox()) }
 
         enqueue("""{"candidates":[{"content":{"role":"model","parts":[{"text":"…","thought":true}]},"finishReason":"STOP"}]}""")
-        expect<AiException.Unreadable> { repository().chat(ChatHistory.EMPTY, "Otázka", context, RecordingToolbox()) }
-
-        enqueue("""{"candidates":[{"content":{"role":"model","parts":[]},"finishReason":"MALFORMED_FUNCTION_CALL"}]}""")
         expect<AiException.Unreadable> { repository().chat(ChatHistory.EMPTY, "Otázka", context, RecordingToolbox()) }
     }
 
@@ -239,6 +271,41 @@ class GeminiChatTest {
         assertTrue(ChatRequests.isUserMessage(trimmed.first()))
         assertEquals("q3", trimmed.first()["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content)
         assertFalse(ChatRequests.isUserMessage(contents[2]))
+    }
+
+    @Test
+    fun `the next request keeps one exchange fewer than the limit and full results only of the newest`() {
+        val contents = buildList {
+            repeat(15) { i ->
+                add(ChatRequests.userText("q$i"))
+                add(buildJsonObject { put("role", "model"); put("parts", JsonArray(listOf(buildJsonObject { put("text", "call$i") }))) })
+                add(
+                    ChatRequests.functionResponses(
+                        listOf(ChatFunctionCall("get_summary", JsonObject(emptyMap()), "id$i")),
+                        listOf(buildJsonObject { put("result", "r$i") }),
+                    ),
+                )
+                add(buildJsonObject { put("role", "model"); put("parts", JsonArray(listOf(buildJsonObject { put("text", "a$i") }))) })
+            }
+        }
+
+        val history = ChatRequests.historyForNextMessage(contents)
+
+        // With the new message, the request has MAX_EXCHANGES exchanges.
+        assertEquals(ChatRequests.MAX_EXCHANGES - 1, history.count { ChatRequests.isUserMessage(it) })
+        assertEquals("q4", history.first()["parts"]!!.jsonArray[0].jsonObject["text"]!!.jsonPrimitive.content)
+        val responses = history.filter { !ChatRequests.isUserMessage(it) && it["role"]!!.jsonPrimitive.content == "user" }
+            .map { it["parts"]!!.jsonArray.single().jsonObject["functionResponse"]!!.jsonObject }
+        val full = ChatRequests.FULL_RESULT_EXCHANGES - 1
+        responses.dropLast(full).forEach {
+            assertEquals(ChatRequests.OMITTED_RESULT, it["response"])
+            assertEquals("get_summary", it["name"]!!.jsonPrimitive.content)
+        }
+        assertEquals(listOf("r13", "r14"), responses.takeLast(full).map { it["response"]!!.jsonObject["result"]!!.jsonPrimitive.content })
+        // Model turns and the earlier calls' ids are kept.
+        assertEquals("id4", responses.first()["id"]!!.jsonPrimitive.content)
+        assertEquals(contents.subList(contents.size - history.size, contents.size).filter { it["role"]!!.jsonPrimitive.content == "model" },
+            history.filter { it["role"]!!.jsonPrimitive.content == "model" })
     }
 
     @Test

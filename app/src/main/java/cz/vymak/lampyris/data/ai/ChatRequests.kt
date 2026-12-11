@@ -21,9 +21,17 @@ internal data class ChatFunctionCall(val name: String, val args: JsonObject, val
 
 /**
  * One parsed model turn. [content] is the model's `content` exactly as received (with `thoughtSignature`s and thought
- * parts), because it must go back unchanged in the next request of a function-calling conversation.
+ * parts), because it must go back unchanged in the next request of a function-calling conversation. [badCall]: the
+ * model produced an invalid function call ([finishReason] MALFORMED_FUNCTION_CALL or UNEXPECTED_TOOL_CALL); the turn is
+ * not usable and the request may be repeated.
  */
-internal class ChatModelTurn(val content: JsonObject, val calls: List<ChatFunctionCall>, val text: String)
+internal class ChatModelTurn(
+    val content: JsonObject,
+    val calls: List<ChatFunctionCall>,
+    val text: String,
+    val badCall: Boolean = false,
+    val finishReason: String? = null,
+)
 
 /**
  * Request bodies and response parsing of the chat (generateContent with function calling, REST v1beta). The model's
@@ -37,8 +45,25 @@ internal object ChatRequests {
     /** Most function-calling rounds for one message; the last request then forbids calls (mode NONE). */
     const val MAX_TOOL_ROUNDS = 8
 
-    /** Older exchanges (a user message with everything after it) are dropped beyond this many, to bound the cost. */
+    /**
+     * Most exchanges (a user message with everything after it) in one request, the new message included; older ones
+     * are dropped, to bound the cost.
+     */
     const val MAX_EXCHANGES = 12
+
+    /**
+     * Tool results are sent in full only for this many newest exchanges (the new message included); older results are
+     * replaced by [OMITTED_RESULT] (the model's answers stay), so the request does not grow with every page it read.
+     */
+    const val FULL_RESULT_EXCHANGES = 3
+
+    /** Repeats of a request whose answer was an invalid function call, before the model must answer in text. */
+    const val MAX_BAD_CALL_RETRIES = 1
+
+    /** The function response that replaces an old tool result. */
+    val OMITTED_RESULT: JsonObject = buildJsonObject {
+        put("omitted", "This older result was left out to save space. Call the tool again if you need the data.")
+    }
 
     private val WHITESPACE_RUN = Regex("[ \\t\\x0B\\f\\r]+")
     private val BLANK_LINES = Regex("\\n{3,}")
@@ -83,7 +108,46 @@ internal object ChatRequests {
     fun trimmed(contents: List<JsonObject>, maxExchanges: Int = MAX_EXCHANGES): List<JsonObject> {
         val starts = contents.indices.filter { isUserMessage(contents[it]) }
         if (starts.size <= maxExchanges) return contents
+        if (maxExchanges <= 0) return emptyList()
         return contents.subList(starts[starts.size - maxExchanges], contents.size)
+    }
+
+    /**
+     * [contents] with the tool results of all but the newest [keepFull] exchanges replaced by [OMITTED_RESULT]. The
+     * function responses themselves stay (with id and name), so every call keeps its answer; model turns are untouched.
+     */
+    fun compacted(contents: List<JsonObject>, keepFull: Int): List<JsonObject> {
+        val starts = contents.indices.filter { isUserMessage(contents[it]) }
+        val cutoff = if (keepFull <= 0) contents.size else starts.getOrNull(starts.size - keepFull) ?: return contents
+        return contents.mapIndexed { index, content -> if (index < cutoff) withOmittedResults(content) else content }
+    }
+
+    /**
+     * The earlier conversation as it goes into the request for a new message: at most [MAX_EXCHANGES] - 1 exchanges
+     * (the new message is the last one), full tool results only for the newest [FULL_RESULT_EXCHANGES] - 1.
+     */
+    fun historyForNextMessage(contents: List<JsonObject>): List<JsonObject> =
+        compacted(trimmed(contents, MAX_EXCHANGES - 1), FULL_RESULT_EXCHANGES - 1)
+
+    private fun withOmittedResults(content: JsonObject): JsonObject {
+        val parts = content["parts"] as? JsonArray ?: return content
+        if (parts.none { (it as? JsonObject)?.get("functionResponse") is JsonObject }) return content
+        val compactParts = parts.map { part ->
+            val response = (part as? JsonObject)?.get("functionResponse") as? JsonObject ?: return@map part
+            JsonObject(part + ("functionResponse" to JsonObject(response + ("response" to OMITTED_RESULT))))
+        }
+        return JsonObject(content + ("parts" to JsonArray(compactParts)))
+    }
+
+    /**
+     * A model [content] without its `functionCall` parts: for a final answer that came with calls the app will not
+     * run (the last round forbids calls), because a call without a function response would break the next request.
+     */
+    fun withoutFunctionCalls(content: JsonObject): JsonObject {
+        val parts = content["parts"] as? JsonArray ?: return content
+        val kept = parts.filterNot { (it as? JsonObject)?.containsKey("functionCall") == true }
+        if (kept.size == parts.size) return content
+        return JsonObject(content + ("parts" to JsonArray(kept)))
     }
 
     /**
@@ -225,9 +289,10 @@ internal object ChatRequests {
     }
 
     /**
-     * The model turn of a generateContent [body]. Throws [AiException.Blocked] for a blocked prompt or answer,
-     * [AiException.Unreadable] for an answer with neither text nor calls or an unusable ending (malformed call,
-     * truncated without text), [AiException.Server] for a body that is not a Gemini response.
+     * The model turn of a generateContent [body]. An invalid function call comes back as a turn with
+     * [ChatModelTurn.badCall]. Throws [AiException.Blocked] for a blocked prompt or answer, [AiException.Unreadable]
+     * for an answer with neither text nor calls or an unusable ending (truncated without text), [AiException.Server]
+     * for a body that is not a Gemini response.
      */
     fun parseTurn(body: String): ChatModelTurn {
         val root = try {
@@ -261,6 +326,9 @@ internal object ChatRequests {
             .joinToString("") { (it["text"] as? JsonPrimitive)?.contentOrNull.orEmpty() }
             .trim()
 
+        if (finish != null && finish in BAD_CALL_FINISH_REASONS) {
+            return ChatModelTurn(content = content, calls = emptyList(), text = "", badCall = true, finishReason = finish)
+        }
         val usableEnding = finish == null || finish == "STOP" || (finish == "MAX_TOKENS" && text.isNotEmpty())
         if (!usableEnding) throw AiException.Unreadable("finishReason $finish")
         if (calls.isEmpty() && text.isEmpty()) throw AiException.Unreadable(UNREADABLE_EMPTY)
@@ -268,6 +336,8 @@ internal object ChatRequests {
     }
 
     private const val UNREADABLE_EMPTY = "empty chat answer"
+
+    private val BAD_CALL_FINISH_REASONS = setOf("MALFORMED_FUNCTION_CALL", "UNEXPECTED_TOOL_CALL")
 
     private val BLOCKING_FINISH_REASONS = setOf(
         "SAFETY", "RECITATION", "SPII", "BLOCKLIST", "PROHIBITED_CONTENT",

@@ -164,6 +164,42 @@ class ChatViewModelTest {
     }
 
     @Test
+    fun `retry asks for the consent again when it was withdrawn after the failure`() = runTest {
+        val ai = FakeAi(consent = true).apply { error = IllegalStateException("boom") }
+        val vm = viewModel(ai)
+        vm.send("Otázka")
+        assertEquals(1, ai.messages.size)
+        ai.error = null
+
+        ai.state.update { it.copy(chatConsentGiven = false) }
+        vm.retry()
+
+        assertTrue(vm.state.value.showConsent)
+        assertNull(vm.state.value.error)
+        assertEquals(1, ai.messages.size)
+
+        vm.onConsentAgreed()
+        assertEquals(listOf("Otázka", "Otázka"), ai.messages.map { it.first })
+        assertEquals(2, vm.state.value.messages.size)
+    }
+
+    @Test
+    fun `withdrawing the consent while an answer is coming stops it`() = runTest {
+        val ai = FakeAi(consent = true).apply { gate = CompletableDeferred() }
+        val vm = viewModel(ai)
+        vm.send("Otázka")
+        assertTrue(vm.state.value.sending)
+
+        ai.state.update { it.copy(chatConsentGiven = false) }
+
+        assertFalse(vm.state.value.sending)
+        assertTrue(vm.state.value.messages.isEmpty())
+        assertEquals("Otázka", vm.input.text.toString())
+        ai.gate!!.complete(Unit)
+        assertTrue(vm.state.value.messages.isEmpty())
+    }
+
+    @Test
     fun `a new message after a failure replaces the unanswered one`() = runTest {
         val ai = FakeAi(consent = true).apply { error = IllegalStateException("boom") }
         val vm = viewModel(ai)

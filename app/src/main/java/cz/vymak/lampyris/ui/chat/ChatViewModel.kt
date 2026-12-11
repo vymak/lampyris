@@ -69,6 +69,9 @@ class ChatViewModel(
 
     private var history: ChatHistory = ChatHistory.EMPTY
     private var consentGiven = false
+
+    /** The stored chat consent as last read; a change from true to false is a revocation. */
+    private var storedConsent: Boolean? = null
     private var nextId = 0L
     private var sendJob: Job? = null
     private var currencyCode: String? = null
@@ -81,7 +84,11 @@ class ChatViewModel(
             ai.settings
                 .catch { _state.update { it.copy(aiReady = false) } }
                 .collect { settings ->
+                    val revoked = storedConsent == true && !settings.chatConsentGiven
+                    storedConsent = settings.chatConsentGiven
                     consentGiven = settings.chatConsentGiven
+                    // Consent withdrawn in Settings while an answer is coming: stop sending data.
+                    if (revoked) cancel()
                     _state.update {
                         it.copy(
                             aiReady = settings.isReady,
@@ -128,10 +135,14 @@ class ChatViewModel(
         if (text != null && input.text.isEmpty()) input.setTextAndPlaceCursorAtEnd(text)
     }
 
-    /** Sends the unanswered message again. */
+    /** Sends the unanswered message again; asks for the consent first when it was withdrawn meanwhile. */
     fun retry() {
         val text = pendingText ?: return
         if (_state.value.error == null || _state.value.sending) return
+        if (!consentGiven) {
+            _state.update { it.copy(error = null, showConsent = true) }
+            return
+        }
         _state.update { it.copy(error = null) }
         ask(text)
     }

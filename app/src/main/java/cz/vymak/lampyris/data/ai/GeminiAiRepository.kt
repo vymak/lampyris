@@ -234,8 +234,10 @@ class GeminiAiRepository internal constructor(
      * Function-calling loop (docs: Gemini function calling): sends the trimmed history plus the new message; while the
      * model asks for tools, runs them through [toolbox] (on the caller's dispatcher, the toolbox is main-safe) and
      * sends their results back, at most [ChatRequests.MAX_TOOL_ROUNDS] rounds, then once more with calls forbidden.
-     * The model's turns are kept verbatim (thought signatures must go back unchanged). LOW thinking as for the other
-     * text features; a 400 naming "thinking" is retried once without it.
+     * The model's turns are kept verbatim (thought signatures must go back unchanged); calls in a final answer are
+     * dropped from it. An invalid call is repeated [ChatRequests.MAX_BAD_CALL_RETRIES] times, then the model must
+     * answer from what it has read. LOW thinking as for the other text features; a 400 naming "thinking" is retried
+     * once without it.
      */
     override suspend fun chat(
         history: ChatHistory,
@@ -250,11 +252,12 @@ class GeminiAiRepository internal constructor(
         if (text.isEmpty()) throw AiException.Unreadable("empty message")
         if (text.length > ChatRequests.MAX_MESSAGE_LENGTH) throw AiException.Unreadable("message too long")
 
-        val contents = ChatRequests.trimmed(history.contents).toMutableList()
+        val contents = ChatRequests.historyForNextMessage(history.contents).toMutableList()
         contents += ChatRequests.userText(text)
         val used = LinkedHashSet<String>()
         var thinking = GeminiRequests.receiptThinkingLevel(modelId)
         var round = 0
+        var badCalls = 0
         while (true) {
             val allowCalls = round < ChatRequests.MAX_TOOL_ROUNDS
             val turn = try {
@@ -269,11 +272,21 @@ class GeminiAiRepository internal constructor(
                 }
                 throw e
             }
-            contents += turn.content
+            if (turn.badCall) {
+                badCalls++
+                when {
+                    badCalls <= ChatRequests.MAX_BAD_CALL_RETRIES -> Unit // the same request again
+                    allowCalls -> round = ChatRequests.MAX_TOOL_ROUNDS // answer from what was read so far
+                    else -> throw AiException.Unreadable("finishReason ${turn.finishReason}")
+                }
+                continue
+            }
             if (turn.calls.isEmpty() || !allowCalls) {
                 if (turn.text.isEmpty()) throw AiException.Unreadable("no text after the tool calls")
+                contents += ChatRequests.withoutFunctionCalls(turn.content)
                 return ChatAnswer(text = turn.text, history = ChatHistory(contents.toList()), toolsUsed = used.toList())
             }
+            contents += turn.content
             val results = turn.calls.map { call ->
                 used += call.name
                 onToolCall(call.name)
