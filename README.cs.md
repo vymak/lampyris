@@ -129,6 +129,8 @@ sloučením prvního pull requestu podepíšete online přes CLA Assistant [smlo
 ## Podpora
 
 Lampyris je zdarma a bez reklam. Pokud vám šetří čas a chcete podpořit další vývoj, můžete mi koupit kávu na
-[Ko-fi](https://ko-fi.com/vymak) nebo použít tlačítko **Sponsor** nahoře v tomto repozitáři.
+[Ko-fi](https://ko-fi.com/vymak) nebo [Buy Me a Coffee](https://buymeacoffee.com/vymetalikl5), případně použít
+tlačítko **Sponsor** nahoře v tomto repozitáři.
 
 [![Podpořte mě na Ko-fi](https://img.shields.io/badge/Ko--fi-podpo%C5%99it-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vymak)
+[![Kupte mi kávu](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-podpo%C5%99it-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/vymetalikl5)

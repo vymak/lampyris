@@ -136,6 +136,8 @@ your first pull request is merged, you sign the [Contributor License Agreement](
 ## Support
 
 Lampyris is free and has no ads. If it saves you time and you want to support further development, you can buy me
-a coffee on [Ko-fi](https://ko-fi.com/vymak) or use the **Sponsor** button at the top of this repository.
+a coffee on [Ko-fi](https://ko-fi.com/vymak) or [Buy Me a Coffee](https://buymeacoffee.com/vymetalikl5), or use the
+**Sponsor** button at the top of this repository.
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vymak)
+[![Buy me a coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support%20me-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/vymetalikl5)
