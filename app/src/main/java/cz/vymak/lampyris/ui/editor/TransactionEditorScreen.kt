@@ -133,7 +133,8 @@ import java.time.LocalTime
  * ([transactionId]) or a copy of an existing one ([duplicateOf]). [initialType] is a [TransactionType] name for a
  * new transaction (withdrawal by default); [initialAccountId] preselects its own account (or, for an expense or
  * revenue account, the counterparty). Unsaved changes are confirmed before [onClose]; [onSaved] gets the id of the
- * stored transaction group.
+ * stored transaction group. [autoStart] (an [EditorAutoStart] name, from a launcher shortcut) starts the receipt
+ * camera or dictation once the form is ready; without the AI set up a message says so.
  */
 @Composable
 fun TransactionEditorScreen(
@@ -143,6 +144,7 @@ fun TransactionEditorScreen(
     duplicateOf: String?,        // copy this transaction into a new one
     onClose: () -> Unit,
     onSaved: (transactionId: String) -> Unit,
+    autoStart: String? = null,   // EditorAutoStart name
 ) {
     val container = LocalAppContainer.current
     val viewModel: TransactionEditorViewModel = viewModel(
@@ -327,6 +329,24 @@ fun TransactionEditorScreen(
             if (textEntryConsentGiven) launchVoiceInput() else sentenceConsentFor = SentenceAction.VOICE
         },
     )
+
+    // A launcher shortcut ("Načíst účtenku", "Nadiktovat") starts the camera or dictation once, as soon as the form and
+    // the AI settings are ready. A missing consent opens its dialog first, as for a tap.
+    var autoStartPending by rememberSaveable { mutableStateOf(autoStart != null) }
+    val loadedAi = state.ai
+    LaunchedEffect(autoStartPending, loadedAi != null, state.isLoaded) {
+        if (!autoStartPending || loadedAi == null || !state.isLoaded) return@LaunchedEffect
+        autoStartPending = false
+        val start = EditorAutoStart.entries.firstOrNull { it.name == autoStart } ?: return@LaunchedEffect
+        if (!loadedAi.isReady || !state.form.isFullyEditable) {
+            showMessage(R.string.editor_quick_action_ai_unavailable)
+            return@LaunchedEffect
+        }
+        when (start) {
+            EditorAutoStart.RECEIPT_CAMERA -> media.onScanWithCamera()
+            EditorAutoStart.VOICE -> media.onVoiceInput()
+        }
+    }
 
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val requestClose: () -> Unit = {

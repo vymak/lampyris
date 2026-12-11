@@ -41,8 +41,14 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.editor.initialTypeOf
+import cz.vymak.lampyris.ui.navigation.AccountDetailRoute
 import cz.vymak.lampyris.ui.navigation.AppNavHost
+import cz.vymak.lampyris.ui.navigation.BudgetDetailRoute
+import cz.vymak.lampyris.ui.navigation.ChatRoute
 import cz.vymak.lampyris.ui.navigation.DashboardRoute
+import cz.vymak.lampyris.ui.navigation.SubscriptionsRoute
 import cz.vymak.lampyris.ui.navigation.TransactionEditorRoute
 import cz.vymak.lampyris.ui.navigation.navigateToTopLevel
 import kotlinx.coroutines.flow.catch
@@ -57,8 +63,8 @@ private val RailMinWidth: Dp = 600.dp
  * >= 600 dp wide. The bar/rail is shown only on the top-level destinations; the Chat tab only while an AI key and
  * model are set (removing them while the chat is open goes back to the dashboard).
  *
- * When [pendingNewTransaction] is true (launcher shortcut "Nová transakce"), the shell opens a new transaction editor
- * and calls [onNewTransactionHandled]. The caller passes true only while the app is unlocked.
+ * A [pendingLaunch] (launcher shortcut or notification tap) opens its screen, then the shell calls [onLaunchHandled].
+ * The caller passes a request only while the app is unlocked.
  *
  * Top-level screens have their own Scaffold + TopAppBar; this Scaffold adds no window insets of its own, so the
  * screens draw edge to edge under the status bar, and only the bar/rail space (with the navigation bar inset it
@@ -66,8 +72,8 @@ private val RailMinWidth: Dp = 600.dp
  */
 @Composable
 fun AppShell(
-    pendingNewTransaction: Boolean,
-    onNewTransactionHandled: () -> Unit,
+    pendingLaunch: LaunchRequest?,
+    onLaunchHandled: () -> Unit,
     modifier: Modifier = Modifier,
     navController: NavHostController = rememberNavController(),
 ) {
@@ -102,15 +108,15 @@ fun AppShell(
         }
     }
 
-    val currentOnNewTransactionHandled by rememberUpdatedState(onNewTransactionHandled)
-    LaunchedEffect(navController, pendingNewTransaction) {
-        if (!pendingNewTransaction) return@LaunchedEffect
+    val currentOnLaunchHandled by rememberUpdatedState(onLaunchHandled)
+    LaunchedEffect(navController, pendingLaunch, aiReady) {
+        val request = pendingLaunch ?: return@LaunchedEffect
+        // The chat waits until the AI settings are read (this effect runs again when they are).
+        if (request == LaunchRequest.Chat && aiReady == null) return@LaunchedEffect
         // Waits until the NavHost has set its graph and shows the start destination.
         val current = navController.currentBackStackEntryFlow.first()
-        if (!current.isNewTransactionEditor()) {
-            navController.navigate(TransactionEditorRoute())
-        }
-        currentOnNewTransactionHandled()
+        navController.open(request, current, aiReady = aiReady == true)
+        currentOnLaunchHandled()
     }
 
     Scaffold(
@@ -151,11 +157,42 @@ fun AppShell(
     }
 }
 
-/** True for an editor that creates a brand-new transaction (not an edit or a duplicate). */
-private fun NavBackStackEntry.isNewTransactionEditor(): Boolean {
-    if (!destination.hasRoute<TransactionEditorRoute>()) return false
+/**
+ * Opens the screen of [request] on top of [current], unless [current] already is that screen (a second tap on the same
+ * shortcut, or a notification of the detail that is open). The chat opens only while the AI is set up ([aiReady]);
+ * a stale chat shortcut shows the dashboard instead.
+ */
+private fun NavHostController.open(request: LaunchRequest, current: NavBackStackEntry, aiReady: Boolean) {
+    when (request) {
+        is LaunchRequest.NewTransaction -> if (!current.isNewTransactionEditor(request)) {
+            navigate(TransactionEditorRoute(type = request.type?.name, autoStart = request.autoStart?.name))
+        }
+        LaunchRequest.Chat -> navigateToTopLevel(if (aiReady) ChatRoute else DashboardRoute)
+        LaunchRequest.Subscriptions -> if (!current.destination.hasRoute<SubscriptionsRoute>()) {
+            navigate(SubscriptionsRoute)
+        }
+        is LaunchRequest.BudgetDetail -> {
+            val shown = current.destination.hasRoute<BudgetDetailRoute>() &&
+                current.toRoute<BudgetDetailRoute>().budgetId == request.budgetId
+            if (!shown) navigate(BudgetDetailRoute(budgetId = request.budgetId))
+        }
+        is LaunchRequest.AccountDetail -> {
+            val shown = current.destination.hasRoute<AccountDetailRoute>() &&
+                current.toRoute<AccountDetailRoute>().accountId == request.accountId
+            if (!shown) navigate(AccountDetailRoute(accountId = request.accountId))
+        }
+    }
+}
+
+/**
+ * True for an editor of a brand-new transaction (not an edit or a duplicate) of the type [request] asks for, when the
+ * request starts nothing by itself; a receipt or dictation request always opens its own editor.
+ */
+private fun NavBackStackEntry.isNewTransactionEditor(request: LaunchRequest.NewTransaction): Boolean {
+    if (request.autoStart != null || !destination.hasRoute<TransactionEditorRoute>()) return false
     val route = toRoute<TransactionEditorRoute>()
-    return route.transactionId == null && route.duplicateOf == null
+    return route.transactionId == null && route.duplicateOf == null && route.autoStart == null &&
+        initialTypeOf(route.type) == (request.type ?: TransactionType.WITHDRAWAL)
 }
 
 /** An already destroyed lifecycle: a NavController moved to it stops observing the activity (and gets no events). */

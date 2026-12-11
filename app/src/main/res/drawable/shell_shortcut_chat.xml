@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher shortcut "Zeptat se AI" in the Lampyris brand: a card-coloured circle on Deep Base with a thin ring and the
+     Material Rounded glyph the app uses for it, both in #00D4B2 (48 dp, 24 dp glyph). Expense uses the Amber Gold
+     shell_shortcut_new_transaction like the add-transaction FAB. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FF081E26"
+        android:pathData="M24,24m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <path
+        android:fillColor="#FF0D2933"
+        android:pathData="M24,24m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0" />
+    <path
+        android:strokeColor="#FF00D4B2"
+        android:strokeWidth="1.5"
+        android:pathData="M24,24m-21.25,0a21.25,21.25 0,1 1,42.5 0a21.25,21.25 0,1 1,-42.5 0" />
+    <group
+        android:translateX="12"
+        android:translateY="12">
+        <path
+            android:fillColor="#FF00D4B2"
+            android:pathData="M20 2L4 2c-1.1 0-1.99 .9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2L22 4c0-1.1-.9-2-2-2ZM7 9h10c.55 0 1 .45 1 1s-.45 1-1 1L7 11c-.55 0-1-.45-1-1s.45-1 1-1ZM13 14L7 14c-.55 0-1-.45-1-1s.45-1 1-1h6c.55 0 1 .45 1 1s-.45 1-1 1ZM17 8L7 8c-.55 0-1-.45-1-1s.45-1 1-1h10c.55 0 1 .45 1 1s-.45 1-1 1Z" />
+    </group>
+</vector>

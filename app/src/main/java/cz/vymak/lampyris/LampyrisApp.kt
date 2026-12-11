@@ -16,6 +16,8 @@ class LampyrisApp : Application() {
         // Before the container: demo data and formatters read the UI language from AppTexts.
         AppLanguage.init(this)
         container = AppContainer(this)
+        // Notification channels in the UI language and the reminder's alarm, also for a start by a broadcast.
+        container.startBackgroundWork()
         // Stale cache files (camera originals of lost results, uploads left behind, opened downloads) go once per
         // start, off the main thread. Only files older than a day are removed, so a camera target that still waits
         // for its result after a process death (and the editor's restored files) stay.

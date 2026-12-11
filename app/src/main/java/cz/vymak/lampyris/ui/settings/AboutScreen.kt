@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EnhancedEncryption
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LocalCafe
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material3.ButtonDefaults
@@ -209,6 +210,11 @@ internal fun AboutContent(
                             title = stringResource(R.string.about_privacy_token_title),
                             icon = Icons.Rounded.EnhancedEncryption,
                             supporting = stringResource(R.string.about_privacy_token_text),
+                        )
+                        SettingsItem(
+                            title = stringResource(R.string.about_privacy_notifications_title),
+                            icon = Icons.Rounded.Notifications,
+                            supporting = stringResource(R.string.about_privacy_notifications_text),
                         )
                         SettingsItem(
                             title = stringResource(R.string.about_privacy_ai_title),

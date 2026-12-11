@@ -5,7 +5,19 @@
     <string name="shell_nav_dashboard">Přehled</string>
     <string name="shell_nav_chat">Chat</string>
 
-    <!-- Launcher shortcut (long press on the app icon); the long label is used when the launcher has room. -->
-    <string name="shell_shortcut_new_transaction">Nová transakce</string>
-    <string name="shell_shortcut_new_transaction_long">Přidat novou transakci</string>
+    <!-- Launcher shortcuts (long press on the app icon), in this order. The long label is used when it fits on one line
+         (about 18 characters), else the short one. Receipt, dictation and chat are published only while the AI is set
+         up. -->
+    <string name="shell_shortcut_expense">Nový výdaj</string>
+    <string name="shell_shortcut_expense_long">Přidat nový výdaj</string>
+    <string name="shell_shortcut_income">Nový příjem</string>
+    <string name="shell_shortcut_income_long">Přidat nový příjem</string>
+    <string name="shell_shortcut_transfer">Převod</string>
+    <string name="shell_shortcut_transfer_long">Převod mezi účty</string>
+    <string name="shell_shortcut_receipt">Účtenka</string>
+    <string name="shell_shortcut_receipt_long">Načíst účtenku</string>
+    <string name="shell_shortcut_dictate">Nadiktovat</string>
+    <string name="shell_shortcut_dictate_long">Nadiktovat transakci</string>
+    <string name="shell_shortcut_chat">Zeptat se AI</string>
+    <string name="shell_shortcut_chat_long">Zeptat se AI</string>
 </resources>

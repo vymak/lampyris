@@ -43,6 +43,18 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Pokladničky, pravidelné platby (předplatné) a opakované transakce, včetně tlačítka „Vytvořit teď“.
 - Pravidla a skupiny pravidel: podmínky, akce, test na historii a ruční spuštění.
 
+**Oznámení a rychlé akce**
+- Podržení ikony aplikace: nový výdaj, nový příjem, převod a s nastavenou AI načtení účtenky, nadiktování transakce
+  a chat.
+- Volitelná oznámení (všechna vypnutá, dokud je nezapnete):
+  - blížící se platba předplatného (v den splatnosti, den nebo 3 dny předem),
+  - rozpočet na 80 % a po překročení,
+  - účet pod nastavenou částkou,
+  - denní připomínka zapsat výdaje, která nepřijde, když jste ten den už něco uložili.
+- Kontroly běží na pozadí zhruba každých 6 hodin a krátce po zápisu, jen když je server dosažitelný (u serveru
+  v domácí síti tedy doma); mezi 21. a 8. hodinou nic nechodí. Klepnutí otevře seznam pravidelných plateb, rozpočet
+  nebo účet.
+
 **Umělá inteligence (volitelná, vlastní klíč Google AI Studio)**
 - Fotka účtenky vyplní částku, popis a položky (ty se zapíšou do poznámky).
 - „Zadat větou“: transakci stačí napsat nebo nadiktovat, například „včera benzín 1 250 z karty“.
@@ -63,6 +75,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 **Soukromí a zabezpečení**
 - Personal Access Token je zašifrovaný klíčem z Android Keystore. Nikdy se nevypisuje ani nezálohuje.
 - Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek.
+- Oznámení se ptají jen vašeho serveru. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý
+  obsah, a se skrytými částkami neobsahují částky.
 - Server v domácí síti funguje i přes `http://` a s vlastním certifikátem. Na Androidu 17 si aplikace řekne
   o oprávnění k místní síti.
 

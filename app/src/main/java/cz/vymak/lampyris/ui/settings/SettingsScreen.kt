@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
@@ -94,6 +95,8 @@ import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.ThemeMode
+import cz.vymak.lampyris.domain.notifications.NotificationPrefs
+import cz.vymak.lampyris.ui.format.formatTime
 import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountType
@@ -118,13 +121,14 @@ import kotlinx.coroutines.launch
  * (sign out / leave demo) and app version.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
+fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, onOpenNotifications: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel: SettingsViewModel = viewModel {
         SettingsViewModel(container.settingsRepository, container.repository)
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val notificationSettings by container.notifications.settings.collectAsStateWithLifecycle(initialValue = null)
     val aiViewModel: AiSettingsViewModel = viewModel { AiSettingsViewModel(container.ai) }
     val aiState by aiViewModel.state.collectAsStateWithLifecycle()
     val aiActions = remember(aiViewModel) { AiSettingsActions.from(aiViewModel) }
@@ -162,6 +166,8 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit) {
         onRetryServerInfo = viewModel::loadServerInfo,
         onSignOut = viewModel::signOut,
         onMessageShown = viewModel::messageShown,
+        notificationPrefs = notificationSettings?.prefs,
+        onOpenNotifications = onOpenNotifications,
     )
 }
 
@@ -192,6 +198,8 @@ internal fun SettingsContent(
     onSignOut: () -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
+    notificationPrefs: NotificationPrefs? = null,
+    onOpenNotifications: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -280,6 +288,8 @@ internal fun SettingsContent(
                         onOpenInBrowser = openInBrowser,
                         onSignOutClick = { showSignOutDialog = true },
                         onLeaveDemo = onSignOut,
+                        notificationPrefs = notificationPrefs,
+                        onOpenNotifications = onOpenNotifications,
                         aiSection = {
                             AiSettingsSection(
                                 settings = aiState.settings,
@@ -412,6 +422,8 @@ private fun SettingsList(
     onOpenInBrowser: (url: String) -> Unit,
     onSignOutClick: () -> Unit,
     onLeaveDemo: () -> Unit,
+    notificationPrefs: NotificationPrefs?,
+    onOpenNotifications: () -> Unit,
     aiSection: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -480,6 +492,22 @@ private fun SettingsList(
                         icon = Icons.Rounded.AccountBalanceWallet,
                         supporting = defaultAccountLabel(settings.defaultAccountId, state.accounts),
                         onClick = onDefaultAccountClick,
+                    )
+                }
+            }
+            item(key = "notifications") {
+                SettingsSection(title = stringResource(R.string.notif_settings_title)) {
+                    SettingsItem(
+                        title = stringResource(R.string.notif_settings_entry),
+                        icon = Icons.Rounded.Notifications,
+                        supporting = notificationSummary(notificationPrefs),
+                        onClick = onOpenNotifications,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                            )
+                        },
                     )
                 }
             }
@@ -795,7 +823,7 @@ private fun DefaultAccountDialog(
 
 /** A radio option row: the whole row is the touch target (>= 56 dp) with the RadioButton role. */
 @Composable
-private fun RadioRow(
+internal fun RadioRow(
     selected: Boolean,
     onClick: () -> Unit,
     content: @Composable RowScope.() -> Unit,
@@ -918,4 +946,18 @@ private fun SettingsDemoPreview() {
             onMessageShown = {},
         )
     }
+}
+
+/** "Platby, připomínka 20:00" for the kinds turned on, "Vypnuto" for none; null until the settings are read. */
+@Composable
+private fun notificationSummary(prefs: NotificationPrefs?): String? {
+    if (prefs == null) return null
+    val kinds = buildList {
+        if (prefs.subscriptions) add(stringResource(R.string.notif_kind_subscriptions))
+        if (prefs.budgets) add(stringResource(R.string.notif_kind_budgets))
+        if (prefs.lowBalance) add(stringResource(R.string.notif_kind_low_balance))
+        if (prefs.reminder) add(stringResource(R.string.notif_kind_reminder, formatTime(prefs.reminderTime)))
+    }
+    if (kinds.isEmpty()) return stringResource(R.string.notif_summary_off)
+    return kinds.joinToString(", ").replaceFirstChar { it.titlecase() }
 }

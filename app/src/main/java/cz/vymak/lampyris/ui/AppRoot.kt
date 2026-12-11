@@ -35,6 +35,7 @@ import cz.vymak.lampyris.ui.lock.AppLockGate
 import cz.vymak.lampyris.ui.onboarding.OnboardingScreen
 import cz.vymak.lampyris.ui.permissions.LocalNetworkPermissionGate
 import cz.vymak.lampyris.ui.shell.AppShell
+import cz.vymak.lampyris.ui.shell.PendingLaunch
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -45,24 +46,24 @@ import kotlinx.coroutines.launch
 
 /**
  * Activity-scoped state of the app root: the settings (null until DataStore has been read; MainActivity keeps the
- * splash screen up until then) and a pending "new transaction" request from the launcher shortcut.
+ * splash screen up until then) and a pending launch request from a launcher shortcut or a notification tap.
  */
 class AppViewModel(settingsRepository: SettingsRepository) : ViewModel() {
 
     val settings: StateFlow<AppSettings?> =
         settingsRepository.settings.stateIn(viewModelScope, SharingStarted.Eagerly, initialValue = null)
 
-    private val _pendingNewTransaction = MutableStateFlow(false)
+    private val _pendingLaunch = MutableStateFlow<PendingLaunch?>(null)
 
-    /** True after the "Nová transakce" shortcut until the shell has opened the editor. */
-    val pendingNewTransaction: StateFlow<Boolean> = _pendingNewTransaction.asStateFlow()
+    /** Set by a shortcut or notification intent until the shell has opened its screen (or it was dropped). */
+    val pendingLaunch: StateFlow<PendingLaunch?> = _pendingLaunch.asStateFlow()
 
-    fun requestNewTransaction() {
-        _pendingNewTransaction.value = true
+    fun requestLaunch(launch: PendingLaunch) {
+        _pendingLaunch.value = launch
     }
 
-    fun onNewTransactionHandled() {
-        _pendingNewTransaction.value = false
+    fun onLaunchHandled() {
+        _pendingLaunch.value = null
     }
 }
 
@@ -74,14 +75,15 @@ class AppViewModel(settingsRepository: SettingsRepository) : ViewModel() {
  *   (see LocalNetworkPermissionGate).
  *
  * A different data source (demo vs. server, another server) gets a fresh shell, so no screen keeps ids of the old one.
- * [pendingNewTransaction] opens the transaction editor once the app is connected and unlocked.
+ * [pendingLaunch] is opened by the shell once the app is connected and unlocked. It is dropped during onboarding and
+ * when it belongs to another data source than the one shown (ids from a notification of the server, opened in demo).
  */
 @Composable
 fun AppRoot(
     settings: AppSettings,
     lockController: AppLockController,
-    pendingNewTransaction: Boolean,
-    onNewTransactionHandled: () -> Unit,
+    pendingLaunch: PendingLaunch?,
+    onLaunchHandled: () -> Unit,
 ) {
     val shellStores: ShellViewModelStores = viewModel { ShellViewModelStores() }
     val activity = LocalActivity.current
@@ -118,10 +120,16 @@ fun AppRoot(
                             // The onboarding is not protected, so finishing it must not trigger the lock; the
                             // next cold start or a long background will.
                             LaunchedEffect(lockController) { lockController.setEnabled(false) }
+                            // A shortcut or notification must not open a screen right after connecting.
+                            LaunchedEffect(pendingLaunch) { if (pendingLaunch != null) onLaunchHandled() }
                             OnboardingScreen(onConnected = {})
                         }
 
                         is RootGate.Connected -> {
+                            val launch = pendingLaunch?.takeIf { it.belongsTo(settings.dataSourceKey) }
+                            LaunchedEffect(pendingLaunch, launch) {
+                                if (pendingLaunch != null && launch == null) onLaunchHandled()
+                            }
                             // The shell's NavHost keeps the ViewModels of every back stack entry (saved tab stacks
                             // too) in this store. It belongs to this data source only and is cleared once the shell
                             // has left composition (after its exit animation), so no ViewModel of the old source keeps
@@ -152,8 +160,8 @@ fun AppRoot(
                                         },
                                     ) {
                                         AppShell(
-                                            pendingNewTransaction = pendingNewTransaction && unlocked,
-                                            onNewTransactionHandled = onNewTransactionHandled,
+                                            pendingLaunch = launch?.request?.takeIf { unlocked },
+                                            onLaunchHandled = onLaunchHandled,
                                         )
                                     }
                                 }
@@ -220,3 +228,7 @@ internal sealed interface RootGate {
         override val stableKey: String get() = "connected:${mode.name}:${serverUrl.orEmpty()}"
     }
 }
+
+/** A request without a data source (launcher shortcut) fits any; one from a notification only its own source. */
+private fun PendingLaunch.belongsTo(currentSource: String?): Boolean =
+    dataSourceKey == null || dataSourceKey == currentSource

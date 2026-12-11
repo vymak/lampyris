@@ -50,6 +50,7 @@ import cz.vymak.lampyris.ui.rules.RuleSuggestionsScreen
 import cz.vymak.lampyris.ui.rules.RuleTestScreen
 import cz.vymak.lampyris.ui.rules.RulesScreen
 import cz.vymak.lampyris.ui.settings.AboutScreen
+import cz.vymak.lampyris.ui.settings.NotificationSettingsScreen
 import cz.vymak.lampyris.ui.settings.SettingsScreen
 import cz.vymak.lampyris.ui.shell.topLevelDestination
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorScreen
@@ -206,6 +207,7 @@ fun AppNavHost(
                 initialType = route.type,
                 initialAccountId = route.accountId,
                 duplicateOf = route.duplicateOf,
+                autoStart = route.autoStart,
                 onClose = { navController.popFrom(entry) },
                 // A new (or duplicated) transaction opens its detail; an edit returns to the detail, which reloads
                 // through FireflyRepository.changes.
@@ -443,7 +445,12 @@ fun AppNavHost(
                 onBack = { navController.popFrom(entry) },
                 // Signing out switches AppSettings.connectionMode to NONE and AppRoot shows onboarding by itself.
                 onSignedOut = {},
+                onOpenNotifications = { navController.navigateFrom(entry, NotificationSettingsRoute) },
             )
+        }
+
+        composable<NotificationSettingsRoute> { entry ->
+            NotificationSettingsScreen(onBack = { navController.popFrom(entry) })
         }
 
         composable<AboutRoute> { entry ->

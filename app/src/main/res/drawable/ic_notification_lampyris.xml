@@ -1,14 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Small notification icon (white silhouette). Use with
-     setSmallIcon(R.drawable.ic_notification_lampyris).setColor(ContextCompat.getColor(context, R.color.lampyris_glow_cyan)).
-     The app posts no notifications yet, hence tools:ignore. -->
+<!-- Small notification icon (white silhouette), used by notifications/AndroidNotificationSink with
+     setColor(ContextCompat.getColor(context, R.color.lampyris_glow_cyan)). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
-    android:viewportHeight="24"
-    tools:ignore="UnusedResources">
+    android:viewportHeight="24">
     <!-- Simplified Lampyris Notification Glyph (pure white for Android status bar) -->
     <path
         android:fillColor="#FFFFFF"

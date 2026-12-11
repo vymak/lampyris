@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notifications: Settings → Notifications, the channels and the notifications themselves (prefix notif_). -->
+<resources>
+    <!-- Settings entry and screen -->
+    <string name="notif_settings_title">Notifications</string>
+    <string name="notif_settings_entry">Alerts and reminder</string>
+    <string name="notif_summary_off">Off</string>
+    <string name="notif_kind_subscriptions">payments</string>
+    <string name="notif_kind_budgets">budgets</string>
+    <string name="notif_kind_low_balance">balances</string>
+    <string name="notif_kind_reminder">reminder %1$s</string>
+
+    <!-- System permission and blocked notifications -->
+    <string name="notif_permission_title">Notifications are turned off</string>
+    <string name="notif_permission_text">Android doesn\'t let Lampyris show notifications. Allow them in the system settings.</string>
+    <string name="notif_permission_open">Open settings</string>
+    <string name="notif_permission_denied">Without the permission Lampyris can\'t show notifications.</string>
+    <string name="notif_settings_unavailable">The system notification settings can\'t be opened.</string>
+    <string name="notif_channel_blocked">Turned off in the system settings</string>
+
+    <!-- Upcoming payments -->
+    <string name="notif_section_subscriptions">Upcoming payments</string>
+    <string name="notif_subscriptions_switch">Notify about payments</string>
+    <string name="notif_subscriptions_supporting">Firefly III subscriptions that aren\'t paid yet.</string>
+    <string name="notif_lead_days">When to notify</string>
+    <string name="notif_lead_0">On the due date</string>
+    <string name="notif_lead_1">A day before</string>
+    <string name="notif_lead_3">3 days before</string>
+
+    <!-- Budgets -->
+    <string name="notif_section_budgets">Budgets</string>
+    <string name="notif_budgets_switch">Notify about budget spending</string>
+    <string name="notif_budgets_supporting" formatted="false">At 80% and when the limit is exceeded.</string>
+
+    <!-- Low balance -->
+    <string name="notif_section_low_balance">Low balance</string>
+    <string name="notif_low_balance_switch">Notify about low balances</string>
+    <string name="notif_low_balance_supporting">For the accounts below that you set an amount for.</string>
+    <string name="notif_threshold_none">Not watched</string>
+    <string name="notif_threshold_set">Notify below %1$s</string>
+    <string name="notif_threshold_dialog_title">Amount for %1$s</string>
+    <string name="notif_threshold_dialog_text">You\'ll be notified when the balance falls below this amount.</string>
+    <string name="notif_threshold_field">Amount</string>
+    <string name="notif_threshold_invalid">Enter a valid amount.</string>
+    <string name="notif_threshold_remove">Stop watching</string>
+    <string name="notif_accounts_error">The accounts couldn\'t be loaded.</string>
+    <string name="notif_accounts_empty">No active accounts.</string>
+
+    <!-- The check of the server -->
+    <string name="notif_section_check">Server check</string>
+    <string name="notif_check_info">Lampyris checks the server about every 6 hours and shortly after you save something, only when the server can be reached. No notifications come between 9 pm and 8 am.</string>
+    <string name="notif_check_info_demo">In demo mode the check runs only with the button below.</string>
+    <string name="notif_check_last">Last check</string>
+    <string name="notif_check_never">Not yet</string>
+    <string name="notif_check_last_ok">%1$s, OK</string>
+    <string name="notif_check_last_failed">%1$s, the server couldn\'t be reached</string>
+    <string name="notif_check_now">Check now</string>
+    <string name="notif_check_now_supporting">Shows everything that applies right now.</string>
+    <string name="notif_check_result_none">Nothing to notify about.</string>
+    <plurals name="notif_check_result_shown">
+        <item quantity="one">Showed %d notification.</item>
+        <item quantity="other">Showed %d notifications.</item>
+    </plurals>
+    <string name="notif_check_result_failed">The server couldn\'t be checked. Try again later.</string>
+
+    <!-- Daily reminder -->
+    <string name="notif_section_reminder">Daily reminder</string>
+    <string name="notif_reminder_switch">Remind me to add expenses</string>
+    <string name="notif_reminder_switch_supporting">Every day at the chosen time; works without the server.</string>
+    <string name="notif_reminder_time">Reminder time</string>
+    <string name="notif_reminder_skip">Skip after today\'s entry</string>
+    <string name="notif_reminder_skip_supporting">No reminder on a day you saved something in the app.</string>
+    <string name="notif_reminder_title">Today\'s expenses</string>
+    <string name="notif_reminder_text">Don\'t forget to add today\'s expenses.</string>
+
+    <!-- The notifications (due date phrases like "tomorrow" or "in 3 days" come from the date formatter) -->
+    <string name="notif_subscription_text">Due %1$s · %2$s</string>
+    <string name="notif_subscription_text_hidden">Due %1$s</string>
+    <string name="notif_amount_range">%1$s – %2$s</string>
+    <string name="notif_budget_warning_title">Budget %1$s: %2$s</string>
+    <string name="notif_budget_exceeded_title">Budget %1$s is exceeded</string>
+    <string name="notif_budget_text">Spent %1$s of %2$s.</string>
+    <string name="notif_budget_text_hidden">%1$s of the budget spent.</string>
+    <string name="notif_low_balance_title">Low balance: %1$s</string>
+    <string name="notif_low_balance_text">The balance %1$s is below %2$s.</string>
+    <string name="notif_low_balance_text_hidden">The balance fell below the amount you set.</string>
+
+    <!-- Channels (system settings of the app's notifications) -->
+    <string name="notif_channel_subscriptions">Upcoming payments</string>
+    <string name="notif_channel_subscriptions_text">Subscriptions due in the next few days</string>
+    <string name="notif_channel_budgets">Budgets</string>
+    <string name="notif_channel_budgets_text" formatted="false">A budget at 80% and when it is exceeded</string>
+    <string name="notif_channel_low_balance">Low balance</string>
+    <string name="notif_channel_low_balance_text">An account fell below the amount you set</string>
+    <string name="notif_channel_reminder">Daily reminder</string>
+    <string name="notif_channel_reminder_text">A reminder to add today\'s expenses</string>
+</resources>

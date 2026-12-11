@@ -5,7 +5,19 @@
     <string name="shell_nav_dashboard">Overview</string>
     <string name="shell_nav_chat">Chat</string>
 
-    <!-- Launcher shortcut (long press on the app icon); the long label is used when the launcher has room. -->
-    <string name="shell_shortcut_new_transaction">New transaction</string>
-    <string name="shell_shortcut_new_transaction_long">Add a new transaction</string>
+    <!-- Launcher shortcuts (long press on the app icon), in this order. The long label is used when it fits on one line
+         (about 18 characters), else the short one. Receipt, dictation and chat are published only while the AI is set
+         up. -->
+    <string name="shell_shortcut_expense">New expense</string>
+    <string name="shell_shortcut_expense_long">Add a new expense</string>
+    <string name="shell_shortcut_income">New income</string>
+    <string name="shell_shortcut_income_long">Add a new income</string>
+    <string name="shell_shortcut_transfer">Transfer</string>
+    <string name="shell_shortcut_transfer_long">Transfer between accounts</string>
+    <string name="shell_shortcut_receipt">Scan receipt</string>
+    <string name="shell_shortcut_receipt_long">Scan a receipt</string>
+    <string name="shell_shortcut_dictate">Dictate</string>
+    <string name="shell_shortcut_dictate_long">Dictate a transaction</string>
+    <string name="shell_shortcut_chat">Ask AI</string>
+    <string name="shell_shortcut_chat_long">Ask the AI</string>
 </resources>

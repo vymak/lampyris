@@ -1,0 +1,174 @@
+package cz.vymak.lampyris.ui.shell
+
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.editor.EditorAutoStart
+
+/*
+ * Launcher shortcuts (long press on the app icon) and what an intent of the app asks the shell to open. Pure logic
+ * without Android types, so the parsing and the shortcut list are unit-testable; AppShortcuts and MainActivity do the
+ * Android part.
+ */
+
+/** A screen the app should open once it is connected and unlocked (a launcher shortcut or a notification tap). */
+sealed interface LaunchRequest {
+    /** A new transaction of [type] (null = withdrawal), optionally starting an AI entry right away. */
+    data class NewTransaction(
+        val type: TransactionType? = null,
+        val autoStart: EditorAutoStart? = null,
+    ) : LaunchRequest
+
+    /** The AI chat tab (only while the AI is set up). */
+    data object Chat : LaunchRequest
+
+    data object Subscriptions : LaunchRequest
+
+    data class BudgetDetail(val budgetId: String) : LaunchRequest
+
+    data class AccountDetail(val accountId: String) : LaunchRequest
+}
+
+/**
+ * A [LaunchRequest] read from an intent. [dataSourceKey] (AppSettings.dataSourceKey) is set by notifications: their
+ * ids belong to the data source that was checked, so the request is dropped when the app shows another one.
+ */
+data class PendingLaunch(val request: LaunchRequest, val dataSourceKey: String? = null)
+
+/**
+ * The launcher shortcuts in display order ([rank] 0 is next to the icon; launchers usually show only the first four).
+ * [EXPENSE] keeps the id of the former "Nová transakce" shortcut, so shortcuts pinned to the home screen keep working.
+ */
+enum class QuickAction(
+    val id: String,
+    @param:StringRes val shortLabel: Int,
+    @param:StringRes val longLabel: Int,
+    @param:DrawableRes val icon: Int,
+    val request: LaunchRequest,
+    val requiresAi: Boolean = false,
+) {
+    EXPENSE(
+        id = "new_transaction",
+        shortLabel = R.string.shell_shortcut_expense,
+        longLabel = R.string.shell_shortcut_expense_long,
+        icon = R.drawable.shell_shortcut_new_transaction,
+        request = LaunchRequest.NewTransaction(TransactionType.WITHDRAWAL),
+    ),
+    INCOME(
+        id = "new_deposit",
+        shortLabel = R.string.shell_shortcut_income,
+        longLabel = R.string.shell_shortcut_income_long,
+        icon = R.drawable.shell_shortcut_income,
+        request = LaunchRequest.NewTransaction(TransactionType.DEPOSIT),
+    ),
+    TRANSFER(
+        id = "new_transfer",
+        shortLabel = R.string.shell_shortcut_transfer,
+        longLabel = R.string.shell_shortcut_transfer_long,
+        icon = R.drawable.shell_shortcut_transfer,
+        request = LaunchRequest.NewTransaction(TransactionType.TRANSFER),
+    ),
+    RECEIPT(
+        id = "scan_receipt",
+        shortLabel = R.string.shell_shortcut_receipt,
+        longLabel = R.string.shell_shortcut_receipt_long,
+        icon = R.drawable.shell_shortcut_receipt,
+        request = LaunchRequest.NewTransaction(TransactionType.WITHDRAWAL, EditorAutoStart.RECEIPT_CAMERA),
+        requiresAi = true,
+    ),
+    DICTATE(
+        id = "dictate_transaction",
+        shortLabel = R.string.shell_shortcut_dictate,
+        longLabel = R.string.shell_shortcut_dictate_long,
+        icon = R.drawable.shell_shortcut_dictate,
+        request = LaunchRequest.NewTransaction(TransactionType.WITHDRAWAL, EditorAutoStart.VOICE),
+        requiresAi = true,
+    ),
+    CHAT(
+        id = "open_chat",
+        shortLabel = R.string.shell_shortcut_chat,
+        longLabel = R.string.shell_shortcut_chat_long,
+        icon = R.drawable.shell_shortcut_chat,
+        request = LaunchRequest.Chat,
+        requiresAi = true,
+    ),
+    ;
+
+    /** Position in the launcher's list (lower = closer to the icon). */
+    val rank: Int get() = ordinal
+}
+
+/**
+ * The shortcuts to publish: none while the app is not connected (after signing out), the AI ones only while the AI is
+ * set up, at most [max] (the platform rejects a longer list as a whole).
+ */
+fun quickActions(connected: Boolean, aiReady: Boolean, max: Int): List<QuickAction> {
+    if (!connected) return emptyList()
+    return QuickAction.entries
+        .filter { aiReady || !it.requiresAi }
+        .take(max.coerceAtLeast(0))
+}
+
+/** Intent actions and extras of the app's own intents (launcher shortcuts and notification taps). */
+object LaunchIntents {
+    /** A new transaction; extras [EXTRA_TYPE] and [EXTRA_AUTO_START] are optional (none = a withdrawal). */
+    const val ACTION_NEW_TRANSACTION: String = "cz.vymak.lampyris.action.NEW_TRANSACTION"
+
+    /** Opens [EXTRA_DESTINATION] (with [EXTRA_ID] for a detail). */
+    const val ACTION_OPEN: String = "cz.vymak.lampyris.action.OPEN"
+
+    const val EXTRA_TYPE: String = "cz.vymak.lampyris.extra.TYPE"
+    const val EXTRA_AUTO_START: String = "cz.vymak.lampyris.extra.AUTO_START"
+    const val EXTRA_DESTINATION: String = "cz.vymak.lampyris.extra.DESTINATION"
+    const val EXTRA_ID: String = "cz.vymak.lampyris.extra.ID"
+    const val EXTRA_DATA_SOURCE: String = "cz.vymak.lampyris.extra.DATA_SOURCE"
+
+    const val DESTINATION_CHAT: String = "chat"
+    const val DESTINATION_SUBSCRIPTIONS: String = "subscriptions"
+    const val DESTINATION_BUDGET: String = "budget"
+    const val DESTINATION_ACCOUNT: String = "account"
+
+    /** The action and string extras that describe [request] (the inverse of [launchRequestOf]). */
+    fun extrasOf(request: LaunchRequest): Pair<String, Map<String, String>> = when (request) {
+        is LaunchRequest.NewTransaction -> ACTION_NEW_TRANSACTION to buildMap {
+            request.type?.let { put(EXTRA_TYPE, it.name) }
+            request.autoStart?.let { put(EXTRA_AUTO_START, it.name) }
+        }
+        LaunchRequest.Chat -> ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_CHAT)
+        LaunchRequest.Subscriptions -> ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_SUBSCRIPTIONS)
+        is LaunchRequest.BudgetDetail ->
+            ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_BUDGET, EXTRA_ID to request.budgetId)
+        is LaunchRequest.AccountDetail ->
+            ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_ACCOUNT, EXTRA_ID to request.accountId)
+    }
+
+    /**
+     * The request of an intent with [action] whose string extras [extra] returns, or null for any other intent (the
+     * launcher's MAIN). The "Nová transakce" shortcut of older versions has no extras and opens a withdrawal; unknown
+     * types and auto-starts are ignored rather than refused (a shortcut pinned by a newer version).
+     */
+    fun launchRequestOf(action: String?, extra: (String) -> String?): PendingLaunch? {
+        val request: LaunchRequest = when (action) {
+            ACTION_NEW_TRANSACTION -> LaunchRequest.NewTransaction(
+                type = extra(EXTRA_TYPE)?.let { name -> EDITOR_TYPES.firstOrNull { it.name == name } },
+                autoStart = extra(EXTRA_AUTO_START)?.let { name -> EditorAutoStart.entries.firstOrNull { it.name == name } },
+            )
+            ACTION_OPEN -> {
+                val id = extra(EXTRA_ID)?.takeIf { it.isNotBlank() }
+                when (extra(EXTRA_DESTINATION)) {
+                    DESTINATION_CHAT -> LaunchRequest.Chat
+                    DESTINATION_SUBSCRIPTIONS -> LaunchRequest.Subscriptions
+                    DESTINATION_BUDGET -> id?.let { LaunchRequest.BudgetDetail(it) }
+                    DESTINATION_ACCOUNT -> id?.let { LaunchRequest.AccountDetail(it) }
+                    else -> null
+                } ?: return null
+            }
+            else -> return null
+        }
+        return PendingLaunch(request, dataSourceKey = extra(EXTRA_DATA_SOURCE)?.takeIf { it.isNotBlank() })
+    }
+
+    /** Types a new transaction can be opened with. */
+    private val EDITOR_TYPES = listOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)
+}

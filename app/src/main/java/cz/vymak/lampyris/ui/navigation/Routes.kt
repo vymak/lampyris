@@ -22,13 +22,15 @@ import kotlinx.serialization.Serializable
 /**
  * Transaction editor. [transactionId] null = new transaction. [type] is a TransactionType name for a new one
  * (WITHDRAWAL default); [accountId] preselects the asset account (source of a withdrawal or transfer, destination
- * of a deposit). [duplicateOf] copies an existing transaction into a new one.
+ * of a deposit). [duplicateOf] copies an existing transaction into a new one. [autoStart] is an EditorAutoStart name
+ * (launcher shortcuts): the editor of a new transaction starts the receipt camera or dictation once it is shown.
  */
 @Serializable data class TransactionEditorRoute(
     val transactionId: String? = null,
     val type: String? = null,
     val accountId: String? = null,
     val duplicateOf: String? = null,
+    val autoStart: String? = null,
 )
 
 @Serializable data class BudgetDetailRoute(val budgetId: String)
@@ -37,6 +39,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object PiggyBanksRoute
 @Serializable data object SubscriptionsRoute
 @Serializable data object SettingsRoute
+/** Settings → Notifications (reminder, upcoming payments, budgets, low balances). */
+@Serializable data object NotificationSettingsRoute
 @Serializable data object AboutRoute
 
 // ---- Management (phase 2) ----

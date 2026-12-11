@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Launcher shortcut "Nový příjem" in the Lampyris brand: a card-coloured circle on Deep Base with a thin ring and the
+     Material Rounded glyph the app uses for it, both in #2CEAA3 (48 dp, 24 dp glyph). Expense uses the Amber Gold
+     shell_shortcut_new_transaction like the add-transaction FAB. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#FF081E26"
+        android:pathData="M24,24m-22,0a22,22 0,1 1,44 0a22,22 0,1 1,-44 0" />
+    <path
+        android:fillColor="#FF0D2933"
+        android:pathData="M24,24m-20,0a20,20 0,1 1,40 0a20,20 0,1 1,-40 0" />
+    <path
+        android:strokeColor="#FF2CEAA3"
+        android:strokeWidth="1.5"
+        android:pathData="M24,24m-21.25,0a21.25,21.25 0,1 1,42.5 0a21.25,21.25 0,1 1,-42.5 0" />
+    <group
+        android:translateX="12"
+        android:translateY="12">
+        <path
+            android:fillColor="#FF2CEAA3"
+            android:pathData="M15 18L15 18c0-.56-.45-1-1-1H8.41L19.3 6.11c.39-.39 .39-1.02 0-1.41l0 0c-.39-.39-1.02-.39-1.41 0L7 15.59V10c0-.55-.45-1-1-1H6c-.55 0-1 .45-1 1V18c0 .55 .45 1 1 1H14C14.55 19 15 18.55 15 18Z" />
+    </group>
+</vector>

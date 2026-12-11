@@ -83,6 +83,7 @@
     <string name="editor_receipt_hide">Hide</string>
     <string name="editor_ai_tip">AI can read receipts – set a key in Settings.</string>
     <string name="editor_ai_tip_dismiss">Dismiss tip</string>
+    <string name="editor_quick_action_ai_unavailable">The AI isn\'t set up. Set a key and a model in Settings to read receipts and dictate.</string>
     <string name="editor_receipt_error_not_configured">Receipt reading isn\'t set up. Set an AI key in Settings.</string>
     <string name="editor_receipt_error_invalid_key">The AI key is invalid. Change it in Settings.</string>
     <string name="editor_receipt_error_permission">The AI key lacks permission or is blocked. Check it in Google AI Studio.</string>

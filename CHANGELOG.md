@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+Lampyris can now notify you about upcoming payments, budgets and low balances, and offers quick actions on its icon.
+
+### New
+
+- **Quick actions:** a long press on the app icon offers New expense, New income and Transfer, and with AI set up also
+  Scan a receipt (opens the camera), Dictate (starts dictation) and the chat. The former "New transaction" shortcut,
+  also one pinned to the home screen, now opens a new expense.
+- **Notifications** (Settings → Notifications, all off until you turn them on): an upcoming subscription payment (on
+  the due date, a day or 3 days before), a budget at 80% and when it is exceeded, an account below an amount you set,
+  and a daily reminder to add expenses that skips days you already saved something. A tap opens the subscription
+  list, the budget or the account; "Check now" shows what applies right away (also in demo mode).
+- **Background check:** about every 6 hours and shortly after you save something, only when your server can be
+  reached; no notifications between 9 pm and 8 am. Each alert comes once; an unreachable server is not reported.
+
+### Changes
+
+- **Privacy:** notifications show only the kind of alert on the lock screen when the system hides sensitive content,
+  and with Hide amounts on they contain no amounts. The About screen describes the background check.
+
+### Upgrading
+
+- Android 13+ asks for the notification permission when you turn the first notification on.
+
 ## 0.3.0 – 2026-12-11
 
 Lampyris can now answer questions about your finances in an AI chat.

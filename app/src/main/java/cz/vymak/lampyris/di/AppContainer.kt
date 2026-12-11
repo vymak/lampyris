@@ -12,6 +12,7 @@ import cz.vymak.lampyris.data.extras.DemoExtrasRepository
 import cz.vymak.lampyris.data.extras.RemoteExtrasRepository
 import cz.vymak.lampyris.data.extras.RoutingExtrasRepository
 import cz.vymak.lampyris.data.demo.DemoManagementRepository
+import cz.vymak.lampyris.data.notifications.DataStoreNotificationSettings
 import cz.vymak.lampyris.data.repository.RemoteConnectionTester
 import cz.vymak.lampyris.data.repository.RemoteFireflyRepository
 import cz.vymak.lampyris.data.repository.RemoteManagementRepository
@@ -24,9 +25,24 @@ import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
+import cz.vymak.lampyris.notifications.AndroidNotificationSink
+import cz.vymak.lampyris.notifications.NotificationCheck
+import cz.vymak.lampyris.notifications.NotificationScheduler
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.launch
+import java.time.LocalDate
 
 /** Manual dependency container, created once in [cz.vymak.lampyris.LampyrisApp]. */
 class AppContainer(context: Context) {
@@ -89,6 +105,59 @@ class AppContainer(context: Context) {
      */
     fun onLanguageChanged() {
         demoRepository.resetDemoData().invokeOnCompletion { languageChanges.tryEmit(Unit) }
+        notificationSink.ensureChannels()
+    }
+
+    // ---- Notifications ----
+
+    /** Work that outlives every screen (scheduling, broadcast receivers): lives as long as the process. */
+    val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /** What the user wants to be notified about, and per data source the thresholds and shown notifications. */
+    val notifications: NotificationSettingsRepository = DataStoreNotificationSettings(appContext)
+
+    val notificationSink: AndroidNotificationSink = AndroidNotificationSink(appContext)
+
+    val notificationScheduler: NotificationScheduler = NotificationScheduler(appContext)
+
+    /** The check of subscriptions, budgets and balances (periodic worker and "Zkontrolovat teď"). */
+    val notificationCheck: NotificationCheck = NotificationCheck(
+        repository = repository,
+        settings = settingsRepository,
+        notifications = notifications,
+        sink = notificationSink,
+    )
+
+    /**
+     * Called once per process (LampyrisApp): creates the notification channels, keeps the schedule in step with the
+     * settings (also after signing out or switching to demo) and after a write in the app remembers its day (for the
+     * daily reminder's "nepřipomínat po dnešním zápisu") and checks budgets and balances soon.
+     */
+    fun startBackgroundWork() {
+        notificationSink.ensureChannels()
+        backgroundScope.launch {
+            combine(settingsRepository.settings, notifications.settings) { app, notif -> app to notif }
+                .distinctUntilChanged { old, new ->
+                    old.first.connectionMode == new.first.connectionMode &&
+                        old.first.dataSourceKey == new.first.dataSourceKey &&
+                        old.second.prefs == new.second.prefs &&
+                        old.second.lastReminderDate == new.second.lastReminderDate
+                }
+                .catch { /* Unreadable settings: keep the schedule as it is. */ }
+                .collect { (app, notif) -> notificationScheduler.sync(app, notif) }
+        }
+        backgroundScope.launch {
+            // Writes only: not the reloads after a language switch or a new connection.
+            merge(remoteRepository.changes, demoRepository.changes, management.changes, attachments.changes, extras.changes)
+                .collect {
+                    runCatching {
+                        notifications.setLastEntryDate(LocalDate.now())
+                        val prefs = notifications.settings.first().prefs
+                        val server = settingsRepository.settings.first().connectionMode == ConnectionMode.SERVER
+                        if (server && (prefs.budgets || prefs.lowBalance)) notificationScheduler.checkSoon()
+                    }
+                }
+        }
     }
 
     /** Checks a URL and token before onboarding saves them. */

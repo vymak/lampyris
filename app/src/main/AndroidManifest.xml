@@ -8,6 +8,10 @@
          ...). Runtime permission of the NEARBY_DEVICES group, requested only when the server URL is local
          (ui/permissions). Unknown to older Android versions, where it is simply ignored. -->
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
+    <!-- Android 13+: notifications (Settings → Notifications), asked for when the user turns one on. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- The daily reminder's alarm does not survive a reboot: ReminderReceiver sets it again. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- No CAMERA permission on purpose: photos are taken by the system camera app (ACTION_IMAGE_CAPTURE), which
          would throw a SecurityException if CAMERA were declared but not granted. -->
 
@@ -53,6 +57,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths" />
         </provider>
+
+        <!-- The daily reminder (an inexact alarm, notifications/NotificationScheduler) and setting it again after a
+             reboot, a clock or time zone change and an app update. Not exported: only the system and the app's own
+             alarm reach it. -->
+        <receiver
+            android:name=".notifications.ReminderReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

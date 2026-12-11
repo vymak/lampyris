@@ -45,6 +45,18 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Piggy banks, subscriptions and recurring transactions, including a "Create now" button.
 - Rules and rule groups: triggers, actions, a test against past transactions and manual runs.
 
+**Notifications and quick actions**
+- Long press on the app icon: new expense, new income, transfer and, with AI set up, scan a receipt, dictate a
+  transaction and the chat.
+- Optional notifications (all off until you turn them on):
+  - an upcoming subscription payment (on the due date, a day or 3 days before),
+  - a budget at 80% and when it is exceeded,
+  - an account below an amount you set,
+  - a daily reminder to add the day's expenses, skipped on a day you already saved something.
+- The checks run in the background about every 6 hours and shortly after you save something, only when your server
+  can be reached (at home, for a server on your home network); nothing comes between 9 pm and 8 am. A tap opens the
+  subscription list, the budget or the account.
+
 **Artificial intelligence (optional, your own Google AI Studio key)**
 - A photo of a receipt fills in the amount, description and line items (the items go into the notes).
 - "Enter as a sentence": type or dictate a transaction, for example "yesterday gas 1,250 from card".
@@ -67,6 +79,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 **Privacy and security**
 - The Personal Access Token is encrypted with a key from the Android Keystore. It is never displayed or backed up.
 - Optional app lock (fingerprint, face or device lock) and hiding of amounts.
+- Notifications ask only your own server. On the lock screen they show only the kind of alert when the system hides
+  sensitive content, and with hidden amounts they contain no amounts.
 - A server on your home network works over `http://` and with a self-signed certificate. On Android 17 the app asks
   for the local network permission.
 

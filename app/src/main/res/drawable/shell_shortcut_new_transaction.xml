@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Launcher shortcut "Nová transakce" in the Lampyris brand, like the add-transaction FAB: an Amber Gold circle with a
-     Deep Base plus and a thin Glow Cyan ring (48 dp, 24 dp glyph). -->
+<!-- Launcher shortcut "Nový výdaj" (id new_transaction) in the Lampyris brand, like the add-transaction FAB: an Amber
+     Gold circle with a Deep Base plus and a thin Glow Cyan ring (48 dp, 24 dp glyph). -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"

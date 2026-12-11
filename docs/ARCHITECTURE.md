@@ -12,8 +12,8 @@ API details are in `docs/API_NOTES.md`.
 - compileSdk/targetSdk 37, minSdk 26, Java 17 bytecode.
 - Jetpack Compose (BOM 2026.09.00: material3 1.4.0, ui 1.12.x), material-icons-extended, Navigation Compose 2.10.2
   (type-safe routes with `@Serializable`), Lifecycle 2.11 (ViewModel + `collectAsStateWithLifecycle`), DataStore
-  Preferences 1.2.1, Core SplashScreen, Biometric 1.4.0, Fragment 1.9.1 (`MainActivity` is a `FragmentActivity`
-  because `BiometricPrompt` needs one).
+  Preferences 1.2.1, WorkManager 2.12.0 (background checks for notifications), Core SplashScreen, Biometric 1.4.0,
+  Fragment 1.9.1 (`MainActivity` is a `FragmentActivity` because `BiometricPrompt` needs one).
 - Networking: Retrofit 3.0.0 + `converter-kotlinx-serialization`, OkHttp 4.12.0 (+ logging-interceptor, debug only,
   **never log the Authorization header**: use `redactHeader("Authorization")`).
 - Tests: JUnit 5 (Jupiter) on the JVM (`./gradlew :app:testDebugUnitTest`), kotlinx-coroutines-test, OkHttp
@@ -57,6 +57,11 @@ ui/lock/                   biometric app lock
 ui/onboarding/  ui/dashboard/  ui/accounts/  ui/transactions/  ui/editor/  ui/budgets/  ui/categories/
 ui/piggybanks/  ui/subscriptions/  ui/more/  ui/settings/
 ui/tags/  ui/groups/  ui/rules/  ui/recurrences/   (phase 2: management)
+ui/shell/QuickActions.kt   launcher shortcuts (QuickAction), LaunchRequest, LaunchIntents; AppShortcuts publishes them
+domain/notifications/      NotificationPrefs, SourceNotificationState, NotificationSettingsRepository
+data/notifications/        DataStoreNotificationSettings (own DataStore "notifications", one JSON document)
+notifications/             channels and sink, NotificationRules + NotificationCheck (pure, tested), the periodic
+                           NotificationCheckWorker, the daily reminder (alarm + ReminderReceiver), NotificationScheduler
 ```
 
 ## Conventions
@@ -143,6 +148,7 @@ ui/tags/  ui/groups/  ui/rules/  ui/recurrences/   (phase 2: management)
     duplicateOf: String?,        // copy this transaction into a new one
     onClose: () -> Unit,
     onSaved: (transactionId: String) -> Unit,
+    autoStart: String? = null,   // EditorAutoStart name (launcher shortcut): RECEIPT_CAMERA or VOICE
 )
 // ui/budgets
 @Composable fun BudgetsScreen(onOpenBudget: (budgetId: String) -> Unit)
@@ -167,7 +173,8 @@ ui/tags/  ui/groups/  ui/rules/  ui/recurrences/   (phase 2: management)
     onOpenAbout: () -> Unit,
 )
 // ui/settings
-@Composable fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit)
+@Composable fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, onOpenNotifications: () -> Unit)
+@Composable fun NotificationSettingsScreen(onBack: () -> Unit)   // NotificationSettingsRoute
 @Composable fun AboutScreen(onBack: () -> Unit)
 ```
 
@@ -400,3 +407,38 @@ model set): `visibleDestinations(aiReady)` in `ui/shell/TopLevelDestination.kt`;
   consent once, stop puts the message back into the input, retry, "Nová konverzace"; withdrawing the consent in
   Settings stops an answer in progress and retry then asks again), `chatMarkdown()` for the light
   Markdown of the answers. Texts: `strings_chat.xml` (`chat_`), tab label `shell_nav_chat`, consent `ai_chat_consent_*`.
+
+## Quick actions and notifications (after 0.3.0)
+
+**Launcher shortcuts** (`ui/shell/QuickActions.kt`, `AppShortcuts`): dynamic shortcuts in this order (rank), published by
+`MainActivity` once per Activity and whenever the connection or `AiSettings.isReady` changes: New expense (id
+`new_transaction`, the former "Nová transakce", so pinned shortcuts keep working), New income, Transfer, and with the AI
+set up Scan a receipt, Dictate and Chat. None while not connected. The list is cut to
+`ShortcutManagerCompat.getMaxShortcutCountPerActivity` (a longer one is refused as a whole).
+
+**Launch requests:** an intent of a shortcut or a notification becomes `PendingLaunch(LaunchRequest, dataSourceKey)`
+(`LaunchIntents.launchRequestOf`, pure). `AppViewModel.pendingLaunch` holds it; `AppRoot` drops it during onboarding and
+when its `dataSourceKey` (from a notification) differs from `AppSettings.dataSourceKey`; `AppShell` opens it only while
+unlocked: `NewTransaction(type, autoStart)` → `TransactionEditorRoute(type, autoStart)`, `Chat` (only with the AI set
+up, else the dashboard), `Subscriptions`, `BudgetDetail`, `AccountDetail`. The editor starts the receipt camera or
+dictation once (`autoStart`), after its consent dialog when the consent is missing.
+
+**Notifications** (all off by default, Settings → Notifications):
+- Settings: `NotificationSettingsRepository` (`AppContainer.notifications`), its own DataStore. Thresholds of low
+  balances and the keys of shown notifications are stored per data source (`AppSettings.dataSourceKey`), so the demo
+  never touches the server's.
+- `NotificationCheck.run(manual)` reads subscriptions (`today − 14 … today + lead days`, the rules of
+  `SubscriptionMath`), budgets (`budgets(today, today)`, each limit's own `spent`, 80 % and > 100 %) and asset accounts
+  (thresholds) and shows what is due (`NotificationRules`, pure). The periodic check (`NotificationCheckWorker`, every
+  6 h with a network, SERVER only, KEEP) shows each key once and nothing from 21:00 to 8:00; "Zkontrolovat teď" (also
+  demo) shows everything that applies now. Unreachable server → `lastCheckOk = false`, never an error notification.
+- After a write in the app (`AppContainer.startBackgroundWork`, the repositories' own `changes`, not language or
+  connection reloads) the last entry day is stored and, for a server with budgets or low balances on, a check runs
+  30 s later (`checkSoon`, REPLACE).
+- Daily reminder: `AlarmManager.setWindow` (10 min window, no exact-alarm permission), `ReminderReceiver` (alarm, boot,
+  time and zone change, app update; not exported). Once a day (`lastReminderDate`), skipped after a write that day when
+  `reminderSkipIfEntered`; a missed one comes within 3 h.
+- `AndroidNotificationSink`: four channels (names via AppTexts, renamed on a language switch), `VISIBILITY_PRIVATE` with
+  a public version naming only the kind, no amounts with `hideAmounts`, each notification `tag = key` and a distinct
+  PendingIntent (data URI), so taps never mix up extras.
+- Texts: `strings_notifications.xml` (`notif_`), shortcuts `shell_shortcut_*`.

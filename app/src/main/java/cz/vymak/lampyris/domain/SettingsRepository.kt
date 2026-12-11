@@ -29,7 +29,23 @@ data class AppSettings(
      * dialog is not shown on every start for it, only when the user asks for it from a network error.
      */
     val localNetworkDeclinedFor: String? = null,
-)
+) {
+    /**
+     * Identifies the data source: the server URL, [DEMO_SOURCE_KEY] for demo data, null while not connected. Ids of
+     * accounts, budgets and the like are valid only within one source (notification taps and per-source settings).
+     */
+    val dataSourceKey: String?
+        get() = when (connectionMode) {
+            ConnectionMode.SERVER -> serverUrl
+            ConnectionMode.DEMO -> DEMO_SOURCE_KEY
+            ConnectionMode.NONE -> null
+        }
+
+    companion object {
+        /** [dataSourceKey] of the offline demo data (never a valid server URL). */
+        const val DEMO_SOURCE_KEY: String = "demo"
+    }
+}
 
 data class Credentials(val baseUrl: String, val token: String)
 
