@@ -1,12 +1,29 @@
 # Changelog
 
-## Unreleased
+## 0.3.0 – 2026-12-11
+
+Lampyris can now answer questions about your finances in an AI chat.
+
+### New
 
 - **AI chat:** a new Chat tab, shown once an AI key and a model are set. Ask about your own finances in plain words
   ("How much did I spend this month?", "How am I doing with my budgets?"). The AI reads only the data it needs through
   read-only tools (accounts, totals, categories, budgets, transactions, search, subscriptions, piggy banks, tags) and
-  cannot create, change or delete anything. Under each answer the app shows what the AI looked at. The chat asks for
-  its own consent before the first message (it can be turned off in Settings); the conversation is kept only in memory.
+  cannot create, change or delete anything. Account numbers, IBANs and notes are never sent. Under each answer the app
+  shows what the AI looked at. The chat asks for its own consent before the first message (it can be turned off in
+  Settings); the conversation is kept only in memory.
+
+### Changes
+
+- **Clearer privacy texts:** the About screen now describes what each AI feature sends to Google (receipt scanning,
+  sentence entry, rule suggestions and the chat), not only receipt scanning.
+- **Compatibility:** the Firefly III API changes up to v6.7.17 have been reviewed; the app is verified against
+  v6.7.15.
+
+### Upgrading
+
+- Nothing to do. Your server, token and settings are kept. The Chat tab appears once an AI key and a model are set in
+  Settings → Artificial intelligence.
 
 ## 0.2.0 – 2026-12-11
 
