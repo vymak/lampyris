@@ -374,9 +374,12 @@ internal fun CategoriesSection(
                         text = stringResource(R.string.dashboard_categories_empty),
                     )
                 } else {
-                    CategoryDonut(data = data, onOpenCategory = onOpenCategory)
-                    if (data.omittedCurrencies.isNotEmpty()) {
-                        OmittedCurrenciesNote(currencyCode = data.currency.code)
+                    // SectionContent stacks its children (AnimatedContent is a Box): the note goes under the chart.
+                    Column {
+                        CategoryDonut(data = data, onOpenCategory = onOpenCategory)
+                        if (data.omittedCurrencies.isNotEmpty()) {
+                            OmittedCurrenciesNote(currencyCode = data.currency.code)
+                        }
                     }
                 }
             }

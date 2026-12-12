@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Overview:** the note "CZK only; other currencies omitted" on the Spending by category card sits under the chart
+  instead of over the donut.
+
 ## 0.6.0 – 2026-12-12
 
 Lampyris can now draw where your income flows as a river, and a security review made signing out, sharing,
