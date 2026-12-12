@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.4.1 – 2026-12-12
+
+Lampyris now links a transaction's payee to its account and has a tidier transaction detail, editor, Overview and AI
+chat.
 
 ### Changes
 
@@ -12,6 +15,10 @@
   Spending by category has an All link to the categories.
 - **AI chat:** a short conversation starts at the top instead of the middle of the screen, and the subscriptions
   suggestion is shorter so it fits on one line.
+
+### Upgrading
+
+- Nothing to do. Your server, token and settings are kept.
 
 ## 0.4.0 – 2026-12-11
 
