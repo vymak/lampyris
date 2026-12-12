@@ -222,15 +222,23 @@ private fun AccountsSkeleton() {
 
 private val CashFlowChartHeight = 200.dp
 
-/** "Příjmy a výdaje": bars of up to the last six months (from the first with data) and this month's net. */
+/**
+ * "Příjmy a výdaje": bars of up to the last six months (from the first with data) and this month's net; "Detail"
+ * opens the cash flow river ([onOpenCashFlow]).
+ */
 @Composable
 internal fun CashFlowSection(
     state: LoadState<CashFlowData?>,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCashFlow: (() -> Unit)? = null,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeader(title = stringResource(R.string.dashboard_cash_flow_title))
+        SectionHeader(
+            title = stringResource(R.string.dashboard_cash_flow_title),
+            actionLabel = onOpenCashFlow?.let { stringResource(R.string.dashboard_cash_flow_open) },
+            onAction = onOpenCashFlow,
+        )
         DashboardCard {
             SectionContent(
                 state = state,

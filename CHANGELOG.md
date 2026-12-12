@@ -6,6 +6,12 @@
 
 - **Read shared receipts right away** (Settings → Artificial intelligence, on by default): turn it off and a receipt
   photo or PDF shared to Lampyris is only attached; it is sent to the AI when you tap Extract.
+- **Cash flow** (Detail on the Overview's Income and expenses card, or More → Cash flow): a river chart of a chosen
+  period. Income flows in from its sources and splits into what you saved, what you spent (expandable by budget or by
+  category, with overspending hatched), the subscriptions still due this month and what is left in your budgets; when
+  spending is higher than income, the deficit flows in from the side. Tap a stream for its share of the income and a
+  link to its budget, category, income account or subscriptions. Light particles drift down the river while you look
+  (not with system animations off).
 
 ### Changes
 
@@ -22,6 +28,9 @@
 - Sharing to Lampyris before the app is set up no longer copies the file, and a shared file nobody opened is removed
   when the next one comes.
 - Payments from notifications read only the beginning of a long notification.
+- **About** links to the project website, www.lampyris.app.
+- **Budget and category detail** opened from another screen with a period (Cash flow) shows that period instead of
+  the current month.
 
 ## 0.5.0 – 2026-12-12
 

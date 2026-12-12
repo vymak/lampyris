@@ -24,6 +24,7 @@
     <string name="dashboard_cash_flow_title">Income and expenses</string>
     <string name="dashboard_cash_flow_net">This month\'s net</string>
     <string name="dashboard_cash_flow_empty">No income or expenses in the last 6 months.</string>
+    <string name="dashboard_cash_flow_open">Details</string>
 
     <!-- Categories -->
     <string name="dashboard_categories_title">Spending by category</string>

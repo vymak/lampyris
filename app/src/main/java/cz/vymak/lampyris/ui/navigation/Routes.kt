@@ -84,9 +84,11 @@ import kotlinx.serialization.Serializable
 /** Settings → Platby z oznámení: which bank and wallet apps' payment notifications offer a new transaction. */
 @Serializable data object PaymentCaptureRoute
 
-@Serializable data class BudgetDetailRoute(val budgetId: String)
+/** [start] and [end] (ISO dates, both or neither) open the detail on that period instead of the current month. */
+@Serializable data class BudgetDetailRoute(val budgetId: String, val start: String? = null, val end: String? = null)
 @Serializable data object CategoriesRoute
-@Serializable data class CategoryDetailRoute(val categoryId: String)
+/** [start] and [end] (ISO dates, both or neither) open the detail on that period instead of the current month. */
+@Serializable data class CategoryDetailRoute(val categoryId: String, val start: String? = null, val end: String? = null)
 @Serializable data object PiggyBanksRoute
 @Serializable data object SubscriptionsRoute
 @Serializable data object SettingsRoute
@@ -117,3 +119,5 @@ import kotlinx.serialization.Serializable
 @Serializable data object InsightsRoute
 /** AI rule suggestions for uncategorised transactions. */
 @Serializable data object RuleSuggestionsRoute
+/** "Peněžní tok": the river of income, savings and spending. */
+@Serializable data object CashFlowRoute

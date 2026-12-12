@@ -5,6 +5,8 @@
     <string name="about_subtitle">Klient pro Firefly III</string>
     <string name="about_version">Verze %1$s</string>
     <string name="about_description">Moderní klient pro váš vlastní server Firefly III. Přehled, transakce, účty a rozpočty máte vždy po ruce.</string>
+    <string name="about_website_url">https://www.lampyris.app/</string>
+    <string name="about_open_website">Otevřít web Lampyris</string>
 
     <string name="about_section_author">Autor</string>
     <string name="about_author_email_action">Napsat e-mail autorovi</string>

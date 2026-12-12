@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EnhancedEncryption
 import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Widgets
@@ -90,7 +91,8 @@ private val Libraries = listOf(
 )
 
 /**
- * About the app: brand, version, description, "unofficial client" note with a link to Firefly III, author with a
+ * About the app: brand, version, description with a link to the project website (www.lampyris.app, the English page
+ * in English), "unofficial client" note with a link to Firefly III, author with a
  * clickable e-mail and Ko-fi and Buy Me a Coffee links to support development, privacy (including the optional
  * Google AI receipt reading), libraries.
  */
@@ -150,7 +152,17 @@ internal fun AboutContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                item(key = "hero") { AboutHero(appVersion = appVersion) }
+                item(key = "hero") {
+                    AboutHero(
+                        appVersion = appVersion,
+                        onOpenWebsite = {
+                            openLink(
+                                resources.getString(R.string.about_website_url),
+                                resources.getString(R.string.about_browser_unavailable),
+                            )
+                        },
+                    )
+                }
                 item(key = "unofficial") {
                     UnofficialCard(
                         onOpenWebsite = {
@@ -254,7 +266,7 @@ internal fun AboutContent(
 }
 
 @Composable
-private fun AboutHero(appVersion: String) {
+private fun AboutHero(appVersion: String, onOpenWebsite: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -300,6 +312,25 @@ private fun AboutHero(appVersion: String) {
                 .widthIn(max = 480.dp)
                 .padding(horizontal = 8.dp),
         )
+        Spacer(Modifier.height(4.dp))
+        TextButton(
+            onClick = onOpenWebsite,
+            contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Language,
+                contentDescription = null,
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.about_website_link))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+                contentDescription = stringResource(R.string.about_open_website),
+                modifier = Modifier.size(ButtonDefaults.IconSize),
+            )
+        }
     }
 }
 

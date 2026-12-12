@@ -38,4 +38,5 @@
     <string name="charts_progress_spent">Vyčerpáno %1$d %%</string>
     <string name="charts_progress_overspent">Překročeno, vyčerpáno %1$d %%</string>
     <string name="charts_ring_progress">Splněno %1$d %%</string>
+    <string name="charts_river_content_description">Diagram toků: %1$s.</string>
 </resources>

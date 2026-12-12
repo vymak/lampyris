@@ -120,10 +120,11 @@ fun BudgetDetailScreen(
     onBack: () -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
     onEdit: (budgetId: String) -> Unit,
+    initialPeriod: Period? = null,
 ) {
     val container = LocalAppContainer.current
     val viewModel: BudgetDetailViewModel = viewModel(key = "budget-detail-$budgetId") {
-        BudgetDetailViewModel(container.repository, budgetId)
+        BudgetDetailViewModel(container.repository, budgetId, initialPeriod = initialPeriod)
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()

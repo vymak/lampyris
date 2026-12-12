@@ -27,6 +27,9 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   - stav rozpočtů s rychlou úpravou limitu,
   - nadcházející platby a poslední transakce.
 - Statistiky: výdaje podle obchodníků a štítků a příjmy podle zdrojů, vždy za zvolené období.
+- Peněžní tok: říční graf zvoleného období. Příjmy ze svých zdrojů tečou do toho, co jste ušetřili, utratili (podle
+  rozpočtů nebo kategorií), co ještě čeká na pravidelné platby a co zbývá v rozpočtech. Klepnutím na proud zobrazíte
+  podrobnosti.
 - U účtu je vývoj zůstatku v čase.
 
 **Transakce**

@@ -30,6 +30,7 @@ import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -67,7 +68,7 @@ import cz.vymak.lampyris.ui.theme.LampyrisTheme
 
 /**
  * Top-level "Více" screen: a connection summary and grouped entries to the secondary sections of the app, the
- * statistics ("Statistiky", [onOpenInsights]) first. Lives inside the shell's Scaffold (bottom bar insets are already
+ * statistics ("Statistiky", [onOpenInsights]) and the cash flow river ("Peněžní tok", [onOpenCashFlow]) first. Lives inside the shell's Scaffold (bottom bar insets are already
  * consumed there).
  */
 @Composable
@@ -82,6 +83,7 @@ fun MoreScreen(
     onOpenSettings: () -> Unit,
     onOpenAbout: () -> Unit,
     onOpenInsights: () -> Unit,
+    onOpenCashFlow: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: MoreViewModel = viewModel {
@@ -100,6 +102,7 @@ fun MoreScreen(
         onOpenSettings = onOpenSettings,
         onOpenAbout = onOpenAbout,
         onOpenInsights = onOpenInsights,
+        onOpenCashFlow = onOpenCashFlow,
     )
 }
 
@@ -131,9 +134,11 @@ internal fun MoreContent(
     onOpenAbout: () -> Unit,
     onOpenInsights: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCashFlow: () -> Unit = {},
 ) {
     val classification = listOf(
         MoreEntry("insights", Icons.Rounded.QueryStats, R.string.more_insights, R.string.more_insights_description, onOpenInsights),
+        MoreEntry("cash_flow", Icons.Rounded.Waves, R.string.common_cash_flow, R.string.more_cash_flow_description, onOpenCashFlow),
         MoreEntry("categories", Icons.Rounded.Category, R.string.common_categories, R.string.more_categories_description, onOpenCategories),
         MoreEntry("tags", Icons.Rounded.Sell, R.string.common_tags, R.string.more_tags_description, onOpenTags),
         MoreEntry("groups", Icons.Rounded.Workspaces, R.string.more_object_groups, R.string.more_object_groups_description, onOpenObjectGroups),

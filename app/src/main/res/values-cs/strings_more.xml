@@ -7,6 +7,7 @@
 
     <string name="more_insights">Statistiky</string>
     <string name="more_insights_description">Obchodníci, štítky a zdroje příjmů</string>
+    <string name="more_cash_flow_description">Kam tečou vaše příjmy</string>
     <string name="more_categories_description">Výdaje a příjmy podle kategorií</string>
     <string name="more_tags_description">Volné značky pro transakce</string>
     <string name="more_object_groups">Skupiny</string>

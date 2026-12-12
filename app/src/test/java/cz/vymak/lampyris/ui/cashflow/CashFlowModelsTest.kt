@@ -1,0 +1,393 @@
+package cz.vymak.lampyris.ui.cashflow
+
+import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.BudgetLimit
+import cz.vymak.lampyris.domain.model.ChartPoint
+import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.ui.common.Period
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.math.BigDecimal
+import java.time.LocalDate
+
+class CashFlowModelsTest {
+
+    private val czk = Currency(id = "1", code = "CZK", symbol = "Kč", decimals = 2)
+    private val eur = Currency(id = "2", code = "EUR", symbol = "€", decimals = 2)
+    private val december = Period(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+    private val inDecember = LocalDate.of(2026, 12, 12)
+    private val inJanuary = LocalDate.of(2027, 1, 5)
+
+    private fun d(value: String) = BigDecimal(value)
+
+    private fun assertAmount(expected: String, actual: BigDecimal?, message: String = "") =
+        assertEquals(0, d(expected).compareTo(actual ?: error("null amount $message")), "$message: expected $expected, was $actual")
+
+    private fun history(earned: String, spent: String, currency: Currency = czk) = listOf(
+        ChartSeries("earned", currency, listOf(ChartPoint(december.start, d(earned)))),
+        ChartSeries("spent", currency, listOf(ChartPoint(december.start, d(spent)))),
+    )
+
+    private fun named(id: String?, name: String, amount: String, currency: Currency = czk) =
+        NamedAmount(id = id, name = name, amount = d(amount), currency = currency)
+
+    private fun budget(id: String, name: String, limit: String?, spent: String, active: Boolean = true) = Budget(
+        id = id,
+        name = name,
+        active = active,
+        spent = listOf(Money(d(spent), czk)),
+        limits = listOfNotNull(
+            limit?.let {
+                BudgetLimit(
+                    id = "l$id",
+                    budgetId = id,
+                    start = december.start,
+                    end = december.end,
+                    amount = d(it),
+                    currency = czk,
+                    spent = d(spent),
+                    period = "monthly",
+                )
+            },
+        ),
+        autoBudgetType = null,
+        autoBudgetAmount = null,
+        autoBudgetPeriod = null,
+        notes = null,
+        order = null,
+    )
+
+    private fun subscription(
+        id: String,
+        name: String,
+        min: String,
+        max: String = min,
+        payDates: List<LocalDate>,
+        currency: Currency = czk,
+        active: Boolean = true,
+    ) = Subscription(
+        id = id,
+        name = name,
+        currency = currency,
+        amountMin = d(min),
+        amountMax = d(max),
+        date = LocalDate.of(2026, 1, payDates.firstOrNull()?.dayOfMonth ?: 1),
+        endDate = null,
+        repeatFrequency = "monthly",
+        skip = 0,
+        active = active,
+        payDates = payDates,
+        paidDates = emptyList(),
+        nextExpectedMatch = null,
+        notes = null,
+        groupTitle = null,
+    )
+
+    private val budgets = listOf(
+        budget("10", "Jídlo", limit = "9000", spent = "8000"),
+        budget("11", "Zábava", limit = "2000", spent = "2500"),
+        budget("12", "Domácnost", limit = null, spent = "0"),
+    )
+
+    private fun sources(
+        earned: String = "50000",
+        spent: String = "20000",
+        incomeBySource: List<NamedAmount>? = listOf(named("100", "Zaměstnavatel", "50000")),
+        byBudget: List<NamedAmount>? = listOf(
+            named("10", "Jídlo", "8000"),
+            named("11", "Zábava", "2500"),
+            named(null, "Bez rozpočtu", "9500"),
+        ),
+        byCategory: List<NamedAmount>? = listOf(named("20", "Potraviny", "12000"), named("21", "Bydlení", "8000")),
+        budgetList: List<Budget>? = budgets,
+        subscriptions: List<Subscription>? = listOf(
+            subscription("30", "Telefon", "1000", payDates = listOf(LocalDate.of(2026, 12, 20))),
+        ),
+        primary: Currency? = czk,
+    ) = CashFlowSources(
+        period = december,
+        primary = primary,
+        history = history(earned, spent),
+        incomeBySource = incomeBySource,
+        expensesByBudget = byBudget,
+        expensesByCategory = byCategory,
+        budgets = budgetList,
+        subscriptions = subscriptions,
+    )
+
+    private fun CashFlowData.assertBalanced() {
+        val inflow = sources.fold(BigDecimal.ZERO) { acc, s -> acc + s.amount }
+        val outflow = outflows.fold(BigDecimal.ZERO) { acc, s -> acc + s.amount }
+        assertAmount(total.toPlainString(), inflow, "sources")
+        assertAmount(total.toPlainString(), outflow, "outflows")
+        byBudget?.let { list -> assertAmount(spent.toPlainString(), list.fold(BigDecimal.ZERO) { acc, s -> acc + s.amount }, "byBudget") }
+        byCategory?.let { list -> assertAmount(spent.toPlainString(), list.fold(BigDecimal.ZERO) { acc, s -> acc + s.amount }, "byCategory") }
+    }
+
+    @Test
+    fun currentPeriodHasPlannedLeftAndProjectedSaving() {
+        val data = buildCashFlowRiver(sources(), inDecember)
+
+        assertEquals(CashFlowPhase.CURRENT, data.phase)
+        assertAmount("50000", data.income)
+        assertAmount("20000", data.spent)
+        assertAmount("1000", data.planned)
+        // Jídlo has 1000 left; Zábava is overspent and adds nothing.
+        assertAmount("1000", data.left)
+        assertAmount("28000", data.saved)
+        assertAmount("0", data.deficit)
+        assertEquals(listOf("saved", "spent", "planned", "left"), data.outflows.map { it.key })
+        assertEquals(listOf(BudgetLeft("10", "Jídlo", d("1000.00"))).map { it.budgetId }, data.budgetsLeft.map { it.budgetId })
+        assertAmount("500", data.overspentTotal)
+        assertTrue(data.hasLimits)
+        assertEquals(20L, data.daysLeft)
+        assertFalse(data.incomplete)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun pastPeriodHasOnlySpentAndSaved() {
+        val data = buildCashFlowRiver(sources(), inJanuary)
+
+        assertEquals(CashFlowPhase.PAST, data.phase)
+        assertAmount("0", data.planned)
+        assertAmount("0", data.left)
+        assertAmount("30000", data.saved)
+        assertEquals(listOf("saved", "spent"), data.outflows.map { it.key })
+        assertTrue(data.plannedPayments.isEmpty())
+        assertTrue(data.budgetsLeft.isEmpty())
+        assertFalse(data.hasLimits)
+        assertNull(data.daysLeft)
+        // Subscriptions are not needed for a past period.
+        assertFalse(buildCashFlowRiver(sources(subscriptions = null), inJanuary).incomplete)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun spendingAboveIncomeFlowsInAsDeficit() {
+        val data = buildCashFlowRiver(sources(earned = "15000", incomeBySource = listOf(named("100", "Zaměstnavatel", "15000"))), inJanuary)
+
+        assertAmount("5000", data.deficit)
+        assertAmount("0", data.saved)
+        assertEquals("deficit", data.sources.last().key)
+        assertEquals(StreamKind.DEFICIT, data.sources.last().kind)
+        assertEquals(listOf("spent"), data.outflows.map { it.key })
+        data.assertBalanced()
+    }
+
+    @Test
+    fun noIncomeMeansTheDeficitIsTheOnlySource() {
+        val data = buildCashFlowRiver(sources(earned = "0", incomeBySource = emptyList()), inJanuary)
+
+        assertEquals(listOf("deficit"), data.sources.map { it.key })
+        assertAmount("20000", data.deficit)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun missingNoBudgetRowIsFilledFromTheRemainder() {
+        // The demo leaves the "no budget" row out.
+        val data = buildCashFlowRiver(
+            sources(byBudget = listOf(named("10", "Jídlo", "8000"), named("11", "Zábava", "2500"))),
+            inJanuary,
+        )
+
+        val none = data.byBudget!!.last()
+        assertEquals("b:none", none.key)
+        assertEquals(StreamKind.UNBUDGETED, none.kind)
+        assertAmount("9500", none.amount)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun serverNoBudgetRowBecomesUnbudgeted() {
+        val data = buildCashFlowRiver(sources(), inJanuary)
+
+        assertEquals(listOf("b:10", "b:11", "b:none"), data.byBudget!!.map { it.key })
+        assertAmount("9500", data.byBudget!!.last().amount)
+    }
+
+    @Test
+    fun breakdownLargerThanTheHistoryWins() {
+        val data = buildCashFlowRiver(
+            sources(spent = "1000", byBudget = listOf(named("10", "Jídlo", "1500")), byCategory = listOf(named("20", "Potraviny", "1200"))),
+            inJanuary,
+        )
+
+        assertAmount("1500", data.spent)
+        assertEquals("c:none", data.byCategory!!.last().key)
+        assertAmount("300", data.byCategory!!.last().amount)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun uncategorizedRowWithoutIdIsItsOwnStream() {
+        val data = buildCashFlowRiver(
+            sources(byCategory = listOf(named("20", "Potraviny", "15000"), named(null, "(žádná kategorie)", "5000"))),
+            inJanuary,
+        )
+
+        assertEquals(listOf("c:20", "c:none"), data.byCategory!!.map { it.key })
+        assertEquals(StreamKind.UNCATEGORIZED, data.byCategory!!.last().kind)
+    }
+
+    @Test
+    fun sixBudgetsAreAllShownNineAreFolded() {
+        val six = (1..6).map { named("$it", "R$it", "${1000 * it}") }
+        val sixData = buildCashFlowRiver(sources(spent = "21000", byBudget = six), inJanuary)
+        assertEquals(6, sixData.byBudget!!.size)
+        assertTrue(sixData.byBudget!!.none { it.kind == StreamKind.OTHER_CHILD })
+
+        val nine = (1..9).map { named("$it", "R$it", "${1000 * it}") }
+        val nineData = buildCashFlowRiver(sources(spent = "50000", byBudget = nine), inJanuary)
+        val keys = nineData.byBudget!!.map { it.key }
+        assertEquals(listOf("b:9", "b:8", "b:7", "b:6", "b:5", "b:other", "b:none"), keys)
+        val other = nineData.byBudget!!.first { it.key == "b:other" }
+        assertEquals(4, other.members.size)
+        assertAmount("10000", other.amount)
+        assertAmount("5000", nineData.byBudget!!.last().amount)
+        nineData.assertBalanced()
+    }
+
+    @Test
+    fun overspentBudgetCarriesItsLimitAndExcess() {
+        val data = buildCashFlowRiver(sources(), inDecember)
+
+        val fun_ = data.byBudget!!.first { it.key == "b:11" }
+        assertAmount("2000", fun_.limit)
+        assertAmount("500", fun_.overspent)
+        val food = data.byBudget!!.first { it.key == "b:10" }
+        assertAmount("9000", food.limit)
+        assertNull(food.overspent)
+    }
+
+    @Test
+    fun tributariesKeepCashAndFoldTheRemainder() {
+        val data = buildCashFlowRiver(
+            sources(incomeBySource = listOf(named("100", "Zaměstnavatel", "45000"), named("101", "Cash account", "1000"))),
+            inJanuary,
+        )
+
+        assertEquals(listOf("src:100", "src:101", "src:other"), data.sources.map { it.key })
+        assertEquals(StreamKind.CASH_SOURCE, data.sources[1].kind)
+        assertNull(data.sources[1].targetId)
+        assertEquals("100", data.sources[0].targetId)
+        assertAmount("4000", data.sources[2].amount)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun manySourcesAreFolded() {
+        val rows = (1..7).map { named("$it", "Z$it", "${1000 * it}") }
+        val data = buildCashFlowRiver(sources(earned = "28000", incomeBySource = rows), inJanuary)
+
+        assertEquals(listOf("src:7", "src:6", "src:5", "src:4", "src:other"), data.sources.map { it.key })
+        assertEquals(3, data.sources.last().members.size)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun missingSourcesGiveOneIncomeStreamAndMarkIncomplete() {
+        val data = buildCashFlowRiver(sources(incomeBySource = null), inJanuary)
+
+        assertEquals(listOf(StreamKind.INCOME_TOTAL), data.sources.map { it.kind })
+        assertTrue(data.incomplete)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun missingBreakdownsAreNullAndMarkIncomplete() {
+        val data = buildCashFlowRiver(sources(byBudget = null, byCategory = null), inJanuary)
+
+        assertNull(data.byBudget)
+        assertNull(data.byCategory)
+        assertTrue(data.incomplete)
+        assertAmount("20000", data.spent)
+    }
+
+    @Test
+    fun plannedCountsOnlyActivePrimaryCurrencyPaymentsFromToday() {
+        val subscriptions = listOf(
+            subscription("1", "Telefon", "99.99", "100", payDates = listOf(LocalDate.of(2026, 12, 20))),
+            // Two weekly-like dates in the rest of the month.
+            subscription("2", "Úklid", "500", payDates = listOf(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 28))),
+            // Overdue: before today.
+            subscription("3", "Nájem", "15000", payDates = listOf(LocalDate.of(2026, 12, 5))),
+            subscription("4", "Spotify", "10", payDates = listOf(LocalDate.of(2026, 12, 18)), currency = eur),
+            subscription("5", "Vypnuté", "300", payDates = listOf(LocalDate.of(2026, 12, 22)), active = false),
+        )
+        val data = buildCashFlowRiver(sources(subscriptions = subscriptions), inDecember)
+
+        assertEquals(listOf("2", "1"), data.plannedPayments.map { it.subscriptionId })
+        // 99.995 rounds to 100.00 per payment.
+        assertAmount("100.00", data.plannedPayments.first { it.subscriptionId == "1" }.amount)
+        assertAmount("1000", data.plannedPayments.first { it.subscriptionId == "2" }.amount)
+        assertAmount("1100", data.planned)
+        assertEquals(listOf("EUR"), data.omittedCurrencies)
+        data.assertBalanced()
+    }
+
+    @Test
+    fun otherCurrenciesAreListedNotAdded() {
+        val src = CashFlowSources(
+            period = december,
+            primary = czk,
+            history = history("50000", "20000") + history("100", "40", eur),
+            incomeBySource = listOf(named("100", "Zaměstnavatel", "50000")),
+            expensesByBudget = listOf(named("10", "Jídlo", "8000"), named("13", "Dovolená", "40", eur)),
+            expensesByCategory = emptyList(),
+            budgets = budgets,
+            subscriptions = emptyList(),
+        )
+        val data = buildCashFlowRiver(src, inJanuary)
+
+        assertAmount("50000", data.income)
+        assertAmount("20000", data.spent)
+        assertEquals(listOf("EUR"), data.omittedCurrencies)
+        assertTrue(data.byBudget!!.none { it.key == "b:13" })
+        data.assertBalanced()
+    }
+
+    @Test
+    fun missingPrimaryFallsBackToTheEarnedCurrency() {
+        val data = buildCashFlowRiver(sources(primary = null), inJanuary)
+
+        assertEquals("CZK", data.currency.code)
+        assertAmount("50000", data.income)
+    }
+
+    @Test
+    fun nothingHappenedIsEmpty() {
+        val data = buildCashFlowRiver(
+            sources(earned = "0", spent = "0", incomeBySource = emptyList(), byBudget = emptyList(), byCategory = emptyList(), subscriptions = emptyList(), budgetList = emptyList()),
+            inJanuary,
+        )
+
+        assertTrue(data.isEmpty)
+        assertTrue(data.sources.isEmpty())
+        assertTrue(data.outflows.isEmpty())
+    }
+
+    @Test
+    fun futurePeriodIsEmpty() {
+        val data = buildCashFlowRiver(sources(), LocalDate.of(2026, 11, 20))
+
+        assertEquals(CashFlowPhase.FUTURE, data.phase)
+        assertTrue(data.isEmpty)
+    }
+
+    @Test
+    fun phaseFollowsToday() {
+        assertEquals(CashFlowPhase.PAST, cashFlowPhase(december, LocalDate.of(2027, 1, 1)))
+        assertEquals(CashFlowPhase.CURRENT, cashFlowPhase(december, december.end))
+        assertEquals(CashFlowPhase.CURRENT, cashFlowPhase(december, december.start))
+        assertEquals(CashFlowPhase.FUTURE, cashFlowPhase(december, LocalDate.of(2026, 11, 30)))
+    }
+}

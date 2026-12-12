@@ -29,6 +29,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   - budget status with a quick limit edit,
   - upcoming payments and recent transactions.
 - Insights: expenses by merchant and tag and income by source, always for a chosen period.
+- Cash flow: a river chart of a chosen period. Income from its sources flows into what you saved, what you spent (by
+  budget or by category), the subscriptions still due and what is left in your budgets. Tap a stream for details.
 - Each account shows its balance history over time.
 
 **Transactions**

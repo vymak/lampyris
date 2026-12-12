@@ -5,6 +5,9 @@
     <string name="about_subtitle">A client for Firefly III</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_description">A modern client for your own Firefly III server. Your overview, transactions, accounts and budgets are always at hand.</string>
+    <string name="about_website_link" translatable="false">www.lampyris.app</string>
+    <string name="about_website_url">https://www.lampyris.app/en/</string>
+    <string name="about_open_website">Open the Lampyris website</string>
 
     <string name="about_section_author">Author</string>
     <string name="about_author_email_action">Email the author</string>

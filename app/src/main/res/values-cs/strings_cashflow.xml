@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Obrazovka „Peněžní tok“ (prefix cashflow_): řeka příjmů, úspor, výdajů, naplánovaných plateb a rozpočtů. -->
+<resources>
+    <string name="cashflow_breakdown_label">Výdaje podle</string>
+    <string name="cashflow_breakdown_summary">Souhrn</string>
+    <string name="cashflow_saved">Ušetřeno</string>
+    <string name="cashflow_projected">Ušetříte</string>
+    <string name="cashflow_deficit">Schodek</string>
+    <string name="cashflow_not_covered">Zatím nepokryto</string>
+    <string name="cashflow_planned">Naplánováno</string>
+    <string name="cashflow_left">Zbývá v rozpočtech</string>
+    <string name="cashflow_other_income">Ostatní příjmy</string>
+    <string name="cashflow_hero_summary">Příjmy %1$s · Utraceno %2$s</string>
+    <string name="cashflow_overspent_note">Rozpočty překročené o %1$s</string>
+    <string name="cashflow_overspent_by">Překročeno o %1$s</string>
+    <string name="cashflow_limit_of">Limit rozpočtu %1$s</string>
+    <string name="cashflow_share_of_income">%1$s příjmů</string>
+    <string name="cashflow_show_transactions">Zobrazit transakce</string>
+    <string name="cashflow_open_subscriptions">Otevřít pravidelné platby</string>
+    <string name="cashflow_open_budgets">Otevřít rozpočty</string>
+    <string name="cashflow_open_account">Otevřít účet</string>
+    <string name="cashflow_saved_explanation">Příjmy minus výdaje v tomto období.</string>
+    <string name="cashflow_projected_explanation">Co zbude z příjmů po výdajích, naplánovaných platbách a zbytku rozpočtů.</string>
+    <string name="cashflow_deficit_explanation">Výdaje převýšily příjmy; rozdíl šel z úspor nebo zůstatků na účtech.</string>
+    <string name="cashflow_not_covered_explanation">Výdaje, naplánované platby a zbytek rozpočtů převyšují dosud přijaté příjmy.</string>
+    <string name="cashflow_planned_explanation">Pravidelné platby, které se ještě čekají od dneška do konce období, v průměrné výši.</string>
+    <string name="cashflow_left_explanation">Kolik vám rozpočty s limitem ještě dovolí v tomto období utratit.</string>
+    <string name="cashflow_planned_overlap_note">Naplánované platby už mohou být součástí některého rozpočtu.</string>
+    <string name="cashflow_tap_hint">Klepnutím na proud zobrazíte podrobnosti</string>
+    <string name="cashflow_section_sources">Zdroje příjmů</string>
+    <string name="cashflow_section_outflows">Kam peníze tekly</string>
+    <string name="cashflow_section_by_budget">Utraceno podle rozpočtů</string>
+    <string name="cashflow_section_by_category">Utraceno podle kategorií</string>
+    <string name="cashflow_section_planned">Naplánované platby</string>
+    <string name="cashflow_breakdown_unavailable">Tento rozpis se nepodařilo načíst.</string>
+    <string name="cashflow_incomplete">Některé části se nepodařilo načíst. Stáhněte dolů a zkuste to znovu.</string>
+    <string name="cashflow_empty_title">Zatím nic neteklo</string>
+    <string name="cashflow_empty_message">V tomto období nejsou žádné příjmy ani výdaje.</string>
+    <string name="cashflow_future_title">Toto období ještě nezačalo</string>
+    <string name="cashflow_future_message">Řeka se naplní, jakmile přijdou příjmy a výdaje.</string>
+    <string name="cashflow_a11y_stream">%1$s %2$s</string>
+    <plurals name="cashflow_planned_count">
+        <item quantity="one">%1$d platba do %2$s</item>
+        <item quantity="few">%1$d platby do %2$s</item>
+        <item quantity="many">%1$d platby do %2$s</item>
+        <item quantity="other">%1$d plateb do %2$s</item>
+    </plurals>
+</resources>

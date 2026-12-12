@@ -87,6 +87,7 @@ fun DashboardScreen(
     onOpenSubscriptions: () -> Unit,
     onOpenInsights: () -> Unit,
     onOpenChat: () -> Unit,
+    onOpenCashFlow: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     // The chat icon shows only while an AI key and model are set (hidden until the settings are read).
@@ -146,6 +147,7 @@ fun DashboardScreen(
             onOpenSubscriptions = onOpenSubscriptions,
             onOpenInsights = onOpenInsights,
             onOpenChat = onOpenChat.takeIf { aiReady },
+            onOpenCashFlow = onOpenCashFlow,
             onEditBudgetLimit = { limitBudgetId = it },
             snackbarHostState = snackbarHostState,
         )
@@ -192,6 +194,7 @@ internal fun DashboardContent(
     onOpenInsights: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenChat: (() -> Unit)? = null,
+    onOpenCashFlow: (() -> Unit)? = null,
     onEditBudgetLimit: ((budgetId: String) -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -277,6 +280,7 @@ internal fun DashboardContent(
                         state = state.cashFlow,
                         onRetry = { onRetry(DashboardSection.CASH_FLOW) },
                         modifier = Modifier.padding(top = SectionSpacing),
+                        onOpenCashFlow = onOpenCashFlow,
                     )
                 }
                 item(key = "categories", contentType = "categories") {

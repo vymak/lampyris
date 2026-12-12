@@ -1,9 +1,11 @@
 package cz.vymak.lampyris.baselineprofile
 
+import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.Direction
+import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.Until
 import org.junit.Rule
 import org.junit.Test
@@ -12,8 +14,8 @@ import java.util.regex.Pattern
 
 /**
  * The common path through the app in demo mode (no server needed): start, the Overview scrolled through, the
- * transaction list and a transaction's detail. A fresh install starts with onboarding, where "Try the demo" is
- * tapped; texts are matched in both UI languages.
+ * transaction list, a transaction's detail and the cash flow river. A fresh install starts with onboarding, where
+ * "Try the demo" is tapped; texts are matched in both UI languages.
  */
 @RunWith(AndroidJUnit4::class)
 class BaselineProfileGenerator {
@@ -51,6 +53,34 @@ class BaselineProfileGenerator {
         device.waitForIdle()
         device.pressBack()
         device.waitForIdle()
+
+        // The cash flow river (More → Cash flow): the chart by budget and by category, and the list under it.
+        device.findObject(By.text(MORE))?.click()
+        device.wait(Until.hasObject(By.text(CASH_FLOW)), TIMEOUT_MS)
+        device.findObject(By.text(CASH_FLOW))?.click()
+        device.wait(Until.hasObject(By.text(SUMMARY)), TIMEOUT_MS)
+        device.waitForIdle()
+        device.findObject(By.text(CATEGORIES))?.click()
+        device.waitForIdle()
+        // The list's items animate when the breakdown changes, so its node can go stale: scroll with fresh lookups.
+        repeat(2) { scrollList(Direction.DOWN) }
+        repeat(2) { scrollList(Direction.UP) }
+        device.pressBack()
+        device.waitForIdle()
+    }
+
+    /** Scrolls the screen's list one page, finding it again when the node it found went stale meanwhile. */
+    private fun MacrobenchmarkScope.scrollList(direction: Direction) {
+        repeat(3) {
+            val list = device.findObject(By.scrollable(true)) ?: return
+            try {
+                list.setGestureMargin(device.displayWidth / 5)
+                list.scroll(direction, 1f)
+                return
+            } catch (_: StaleObjectException) {
+                device.waitForIdle()
+            }
+        }
     }
 
     private companion object {
@@ -60,5 +90,9 @@ class BaselineProfileGenerator {
         val OVERVIEW: Pattern = Pattern.compile("Overview|Přehled")
         val TRANSACTIONS: Pattern = Pattern.compile("Transactions|Transakce")
         val TODAY: Pattern = Pattern.compile("Today|Dnes")
+        val MORE: Pattern = Pattern.compile("More|Více")
+        val CASH_FLOW: Pattern = Pattern.compile("Cash flow|Peněžní tok")
+        val SUMMARY: Pattern = Pattern.compile("Summary|Souhrn")
+        val CATEGORIES: Pattern = Pattern.compile("Categories|Kategorie")
     }
 }

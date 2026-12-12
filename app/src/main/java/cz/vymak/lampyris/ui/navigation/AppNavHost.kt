@@ -35,8 +35,10 @@ import cz.vymak.lampyris.ui.accounts.AccountsScreen
 import cz.vymak.lampyris.ui.budgets.BudgetDetailScreen
 import cz.vymak.lampyris.ui.budgets.BudgetEditorScreen
 import cz.vymak.lampyris.ui.budgets.BudgetsScreen
+import cz.vymak.lampyris.ui.cashflow.CashFlowScreen
 import cz.vymak.lampyris.ui.categories.CategoriesScreen
 import cz.vymak.lampyris.ui.chat.ChatScreen
+import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.components.LocalSharedTransitionScope
 import cz.vymak.lampyris.ui.components.ProvideNavAnimatedScope
 import cz.vymak.lampyris.ui.categories.CategoryDetailScreen
@@ -67,6 +69,7 @@ import cz.vymak.lampyris.ui.tags.TagDetailScreen
 import cz.vymak.lampyris.ui.tags.TagsScreen
 import cz.vymak.lampyris.ui.transactions.TransactionDetailScreen
 import cz.vymak.lampyris.ui.transactions.TransactionsScreen
+import java.time.LocalDate
 
 /**
  * The app's navigation graph: every route of Routes.kt wired to its screen. Start destination: [DashboardRoute].
@@ -125,6 +128,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenSubscriptions = { navController.navigateFrom(entry, SubscriptionsRoute) },
                 onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
                 onOpenChat = { navController.navigateFrom(entry, ChatRoute) },
+                onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
             )
         }
 
@@ -161,6 +165,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenSettings = { navController.navigateFrom(entry, SettingsRoute) },
                 onOpenAbout = { navController.navigateFrom(entry, AboutRoute) },
                 onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
+                onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
             )
         }
 
@@ -261,6 +266,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onBack = { navController.popFrom(entry) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
                 onEdit = { id -> navController.navigateFrom(entry, BudgetEditorRoute(budgetId = id)) },
+                initialPeriod = routePeriod(route.start, route.end),
             )
         }
 
@@ -297,6 +303,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 categoryId = route.categoryId,
                 onBack = { navController.popFrom(entry) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                initialPeriod = routePeriod(route.start, route.end),
             )
         }
 
@@ -347,6 +354,27 @@ private fun AppNavGraph(navController: NavHostController) {
             InsightsScreen(
                 onBack = { navController.popFrom(entry) },
                 onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+            )
+        }
+
+        composable<CashFlowRoute> { entry ->
+            CashFlowScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenBudget = { id, period ->
+                    navController.navigateFrom(
+                        entry,
+                        BudgetDetailRoute(budgetId = id, start = period.start.toString(), end = period.end.toString()),
+                    )
+                },
+                onOpenCategory = { id, period ->
+                    navController.navigateFrom(
+                        entry,
+                        CategoryDetailRoute(categoryId = id, start = period.start.toString(), end = period.end.toString()),
+                    )
+                },
+                onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+                onOpenSubscriptions = { navController.navigateFrom(entry, SubscriptionsRoute) },
+                onOpenBudgets = { if (navController.isCurrent(entry)) navController.navigateToTopLevel(BudgetsRoute) },
             )
         }
 
@@ -524,6 +552,12 @@ fun NavController.navigateToTopLevel(route: Any) {
 }
 
 private fun NavController.isCurrent(entry: NavBackStackEntry): Boolean = currentBackStackEntry?.id == entry.id
+
+/** The period of a detail route's optional ISO [start] and [end], or null when absent or invalid. */
+private fun routePeriod(start: String?, end: String?): Period? {
+    if (start == null || end == null) return null
+    return runCatching { Period(LocalDate.parse(start), LocalDate.parse(end)) }.getOrNull()
+}
 
 /** Navigates only while [from] is the current entry (ignores double taps and taps during an exit animation). */
 private fun NavController.navigateFrom(from: NavBackStackEntry, route: Any) {

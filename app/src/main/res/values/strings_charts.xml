@@ -34,4 +34,5 @@
     <string name="charts_progress_spent">%1$d%% used</string>
     <string name="charts_progress_overspent">Overspent, %1$d%% used</string>
     <string name="charts_ring_progress">%1$d%% complete</string>
+    <string name="charts_river_content_description">Flow chart: %1$s.</string>
 </resources>

@@ -60,9 +60,11 @@ class CategoryDetailViewModel(
     private val management: ManagementRepository,
     private val categoryId: String,
     today: () -> LocalDate = { LocalDate.now() },
+    /** The period to open on (e.g. the one of the cash flow river); null = the current month. */
+    initialPeriod: Period? = null,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(CategoryDetailUiState(period = Period.thisMonth(today())))
+    private val _state = MutableStateFlow(CategoryDetailUiState(period = initialPeriod ?: Period.thisMonth(today())))
     val state: StateFlow<CategoryDetailUiState> = _state.asStateFlow()
 
     private val _events = Channel<CategoriesEvent>(Channel.BUFFERED)

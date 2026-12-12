@@ -180,6 +180,11 @@ fun stableColorIndex(key: String, size: Int): Int
 @Composable fun Sparkline(values: List<Double>, color: Color, modifier: Modifier = Modifier, fill: Boolean = true, strokeWidth: Dp = 2.dp, showEndDot: Boolean = true, contentDescription: String? = null)
 @Composable fun BudgetProgressBar(fraction: Float, modifier: Modifier = Modifier, overspent: Boolean = fraction > 1f, height: Dp = 10.dp, color: Color = MaterialTheme.colorScheme.primary, trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh, overColor: Color = MaterialTheme.colorScheme.error, overStripeColor: Color = MaterialTheme.colorScheme.onError.copy(alpha = 0.3f), animate: Boolean = true, contentDescription: String? = null)
 @Composable fun ProgressRing(fraction: Float, modifier: Modifier = Modifier, size: Dp = 56.dp, stroke: Dp = 6.dp, color: Color = MaterialTheme.colorScheme.primary, trackColor: Color = MaterialTheme.colorScheme.surfaceContainerHigh, animate: Boolean = true, contentDescription: String? = null, content: @Composable () -> Unit = {})
+enum class RiverStreamStyle { SOLID, RESERVED, HATCHED }   // flowed money; expected or reserved; a shortfall
+@Immutable data class RiverStream(val key: String, val value: Double, val label: String, val valueText: String, val color: Color, val style: RiverStreamStyle = RiverStreamStyle.SOLID, val hatchedFraction: Float = 0f, val children: List<RiverStream> = emptyList())
+@Immutable data class RiverChartColors(val label: Color, val value: Color, val pill: Color, val pillBorder: Color, val leader: Color, val hatch: Color, val particle: Color)
+@Composable fun riverChartColors(): RiverChartColors
+@Composable fun RiverFlowChart(sources: List<RiverStream>, outflows: List<RiverStream>, trunkColor: Color, contentDescription: String, modifier: Modifier = Modifier, trunkLabel: String? = null, trunkValueText: String? = null, expandedKey: String? = null, selectedKey: String? = null, onStreamSelected: (String?) -> Unit = {}, revealKey: Any? = null, animate: Boolean = true, flowAnimation: Boolean = true, colors: RiverChartColors = riverChartColors())
 object ChartDefaults { val NumberLocale: Locale; val LineStrokeWidth: Dp; val MinChartHeight: Dp; const val TabularFigures: String
   @Composable fun compactFormatter(): (Double) -> String; @Composable fun axisDateFormatter(): (LocalDate) -> String; @Composable fun tooltipDateFormatter(): (LocalDate) -> String
   @Composable @ReadOnlyComposable fun seriesColors(): List<Color> /* primary, tertiary, secondary, error, onSurfaceVariant */; @Composable @ReadOnlyComposable fun axisLabelStyle(): TextStyle }
@@ -201,6 +206,7 @@ class CompactNumberFormatter(locale: Locale, thousands: String, millions: String
 - **Sizing:** give LineChart and BarChart a size, e.g. `Modifier.fillMaxWidth().height(200.dp)`; the minimum height is 160 dp. DonutChart is square, so give it a width.
 - **Donut with legend:** keep one `selected: Int?` and pass it to both `DonutChart` and `ChartLegend`. Use `shareFractions(...)` for `LegendItem.share`.
 - **Money values:** convert `BigDecimal` to `Double` only for chart geometry, and pass `formatMoney`-based text as `tooltipFormatter`.
+- **River:** Σ `sources` should equal Σ `outflows` (add a deficit source when needed); the outflow named `expandedKey` shows its `children` as a cascade under a pill. The chart sizes its own height from its width, draws texts on the canvas (give `contentDescription` and list the streams elsewhere) and keeps the selection hoisted (`selectedKey`). Layout maths: `RiverFlowLayout.kt` (internal, tested).
 
 Changed files (all under `C:/Users/vymet/AndroidStudio/firefly-iii/app/src/`):
 - `main/java/cz/vymak/lampyris/ui/components/Errors.kt`

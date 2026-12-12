@@ -123,10 +123,11 @@ fun CategoryDetailScreen(
     categoryId: String,
     onBack: () -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
+    initialPeriod: Period? = null,
 ) {
     val container = LocalAppContainer.current
     val viewModel: CategoryDetailViewModel = viewModel(key = "category-detail-$categoryId") {
-        CategoryDetailViewModel(container.repository, container.management, categoryId)
+        CategoryDetailViewModel(container.repository, container.management, categoryId, initialPeriod = initialPeriod)
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()

@@ -23,6 +23,7 @@
     <string name="dashboard_cash_flow_title">Příjmy a výdaje</string>
     <string name="dashboard_cash_flow_net">Bilance tohoto měsíce</string>
     <string name="dashboard_cash_flow_empty">Za posledních 6 měsíců nejsou žádné příjmy ani výdaje.</string>
+    <string name="dashboard_cash_flow_open">Detail</string>
 
     <!-- Categories -->
     <string name="dashboard_categories_title">Výdaje podle kategorií</string>

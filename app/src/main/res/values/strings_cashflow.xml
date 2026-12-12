@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- "Cash flow" screen (prefix cashflow_): the river of income, savings, spending, planned payments and budgets. -->
+<resources>
+    <string name="cashflow_breakdown_label">Spending by</string>
+    <string name="cashflow_breakdown_summary">Summary</string>
+    <string name="cashflow_saved">Saved</string>
+    <string name="cashflow_projected">Projected savings</string>
+    <string name="cashflow_deficit">Deficit</string>
+    <string name="cashflow_not_covered">Not covered yet</string>
+    <string name="cashflow_planned">Planned</string>
+    <string name="cashflow_left">Left in budgets</string>
+    <string name="cashflow_other_income">Other income</string>
+    <string name="cashflow_hero_summary">Income %1$s · Spent %2$s</string>
+    <string name="cashflow_overspent_note">Over budget limits by %1$s</string>
+    <string name="cashflow_overspent_by">Over the limit by %1$s</string>
+    <string name="cashflow_limit_of">Budget limit %1$s</string>
+    <string name="cashflow_share_of_income">%1$s of income</string>
+    <string name="cashflow_show_transactions">Show transactions</string>
+    <string name="cashflow_open_subscriptions">Open subscriptions</string>
+    <string name="cashflow_open_budgets">Open budgets</string>
+    <string name="cashflow_open_account">Open account</string>
+    <string name="cashflow_saved_explanation">Income minus spending in this period.</string>
+    <string name="cashflow_projected_explanation">What remains of the income after spending, planned payments and the room left in budgets.</string>
+    <string name="cashflow_deficit_explanation">Spending was higher than income; the difference came from savings or account balances.</string>
+    <string name="cashflow_not_covered_explanation">Spending, planned payments and the room left in budgets are higher than the income received so far.</string>
+    <string name="cashflow_planned_explanation">Subscriptions still expected from today to the end of the period, at their average amount.</string>
+    <string name="cashflow_left_explanation">What the budgets with a limit still allow you to spend in this period.</string>
+    <string name="cashflow_planned_overlap_note">Planned payments may already be part of a budget.</string>
+    <string name="cashflow_tap_hint">Tap a stream for details</string>
+    <string name="cashflow_section_sources">Income sources</string>
+    <string name="cashflow_section_outflows">Where the money went</string>
+    <string name="cashflow_section_by_budget">Spent by budget</string>
+    <string name="cashflow_section_by_category">Spent by category</string>
+    <string name="cashflow_section_planned">Planned payments</string>
+    <string name="cashflow_breakdown_unavailable">This breakdown could not be loaded.</string>
+    <string name="cashflow_incomplete">Some parts could not be loaded. Pull down to try again.</string>
+    <string name="cashflow_empty_title">Nothing has flowed yet</string>
+    <string name="cashflow_empty_message">There is no income or spending in this period.</string>
+    <string name="cashflow_future_title">This period has not started</string>
+    <string name="cashflow_future_message">The river fills in as income and spending arrive.</string>
+    <string name="cashflow_a11y_stream">%1$s %2$s</string>
+    <plurals name="cashflow_planned_count">
+        <item quantity="one">%1$d payment by %2$s</item>
+        <item quantity="other">%1$d payments by %2$s</item>
+    </plurals>
+</resources>

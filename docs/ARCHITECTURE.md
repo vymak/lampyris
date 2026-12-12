@@ -51,13 +51,15 @@ i18n/                      UiLanguage, AppTexts (language + texts for code witho
                            LocaleManager on Android 13+, own prefs + attachBaseContext on 8–12)
 ui/common/                 LoadState, Period, small helpers
 ui/components/             shared composables (MoneyText, cards, states, list items, pickers, ...)
-ui/charts/                 LineChart, BarChart, DonutChart, Sparkline, progress indicators
+ui/charts/                 LineChart, BarChart, DonutChart, Sparkline, progress indicators, RiverFlowChart (+ its pure
+                           RiverFlowLayout)
 ui/navigation/             Routes.kt (exists), AppNavHost
 ui/AppRoot.kt              theme + onboarding/app-lock gate + shell with bottom bar / navigation rail
 ui/lock/                   biometric app lock
 ui/onboarding/  ui/dashboard/  ui/accounts/  ui/transactions/  ui/editor/  ui/budgets/  ui/categories/
 ui/piggybanks/  ui/subscriptions/  ui/more/  ui/settings/
 ui/tags/  ui/groups/  ui/rules/  ui/recurrences/   (phase 2: management)
+ui/insights/  ui/cashflow/                         (statistics; the cash flow river)
 ui/shell/QuickActions.kt   launcher shortcuts (QuickAction), LaunchRequest, SharedInput, LaunchIntents; AppShortcuts publishes them
 widget/                    home screen widget (Glance): WidgetModel (pure), WidgetUpdater + worker, LampyrisWidget
 tile/                      Quick Settings tile "Nový výdaj"
@@ -129,6 +131,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onOpenSubscriptions: () -> Unit,
     onOpenInsights: () -> Unit,
     onOpenChat: () -> Unit,      // sparkle in the top bar, shown only while the AI is set up
+    onOpenCashFlow: () -> Unit,  // "Detail" on the "Příjmy a výdaje" card
 )
 // ui/accounts
 @Composable fun AccountsScreen(onOpenAccount: (accountId: String) -> Unit)
@@ -166,6 +169,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
 // ui/budgets
 @Composable fun BudgetsScreen(onOpenBudget: (budgetId: String) -> Unit)
 @Composable fun BudgetDetailScreen(budgetId: String, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
+// (both details take `initialPeriod: Period? = null`, see "Cash flow")
 // ui/categories
 @Composable fun CategoriesScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String) -> Unit)
 @Composable fun CategoryDetailScreen(categoryId: String, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
@@ -547,7 +551,8 @@ gives `SegmentTick` on a type switch, `Confirm` on save and `Reject` on errors; 
 `ToggleOn`/`ToggleOff`. (material3 1.4.0 keeps `MotionScheme` internal, so there is no app-wide expressive motion yet.)
 
 **Baseline Profile:** module `:baselineprofile` (`com.android.test`, androidx.baselineprofile 1.5.0, macrobenchmark,
-UiAutomator) with `BaselineProfileGenerator` (demo: onboarding → Overview scrolled → Transactions → a detail). The
+UiAutomator) with `BaselineProfileGenerator` (demo: onboarding → Overview scrolled → Transactions → a detail → More →
+Cash flow by category, scrolled). The
 generated profile lives in `app/src/release/generated/baselineProfiles` and `profileinstaller` installs it. Regenerate
 on an emulator only (it installs the `nonMinifiedRelease` build under the release package name and signature, so on a
 phone it would replace the installed app):
@@ -585,3 +590,63 @@ Settings → Platby z oznámení (`PaymentCaptureRoute`, `ui/settings/PaymentCap
 - After an app update Android rebinds the listener by itself after a while (`requestRebind` does not speed it up, so
   the app does not call it). The Settings summary warns when access or Lampyris notifications are missing; a denied
   POST_NOTIFICATIONS still turns the switch on and the screen shows why no offer appears.
+
+## Cash flow (after 0.5.0)
+
+"Peněžní tok" (`ui/cashflow/`, `CashFlowRoute`, opened from "Detail" on the dashboard's "Příjmy a výdaje" card and from
+Více right after Statistiky): a vertical river (Sankey) of one period, inspired by Toshl's River flow.
+
+```kotlin
+// ui/cashflow (new)
+@Composable fun CashFlowScreen(
+    onBack: () -> Unit,
+    onOpenBudget: (budgetId: String, period: Period) -> Unit,     // BudgetDetailRoute(id, start, end)
+    onOpenCategory: (categoryId: String, period: Period) -> Unit, // CategoryDetailRoute(id, start, end)
+    onOpenAccount: (accountId: String) -> Unit,                   // an income source (revenue account)
+    onOpenSubscriptions: () -> Unit,                              // the Planned stream
+    onOpenBudgets: () -> Unit,                                    // the Left in budgets stream (Budgets tab)
+)
+// ui/budgets, ui/categories (CHANGED, appended): the detail opens on that period instead of the current month
+@Composable fun BudgetDetailScreen(..., initialPeriod: Period? = null)
+@Composable fun CategoryDetailScreen(..., initialPeriod: Period? = null)
+// ui/dashboard (CHANGED, appended): DashboardScreen(..., onOpenCashFlow: () -> Unit)
+// ui/more (CHANGED, appended):      MoreScreen(..., onOpenInsights: () -> Unit, onOpenCashFlow: () -> Unit)
+```
+`BudgetDetailRoute` and `CategoryDetailRoute` got optional `start` / `end` (ISO dates, both or neither).
+
+**Data** (`CashFlowModels.kt`, pure, tested; `CashFlowViewModel` loads in parallel, caches 6 periods, `ChangeGate`):
+- Phases: PAST (ended before today), CURRENT (contains today), FUTURE (loads nothing, empty state).
+- Required: `incomeExpenseHistory(start, end, YEAR)` (insight totals, one bucket per year clipped to the period).
+  Optional (a failure marks the river `incomplete`): `incomeByRevenue`, `expensesByBudget`, `expensesByCategory`,
+  `budgets`, and for CURRENT `subscriptions`.
+- Only the primary currency; other currencies are named in a note, never added.
+- Income = max(history, Σ sources); the rest of the income is "Ostatní příjmy". Spent = max(history, Σ budgets,
+  Σ categories), so both breakdowns add up exactly to it: rows without an id plus the remainder are "Bez rozpočtu" /
+  "Bez kategorie" (the demo leaves the no-budget row out). Top 4 sources and top 5 budgets/categories, the rest folded
+  into "Ostatní" (all shown when one more fits).
+- CURRENT only: Planned = active subscriptions in the primary currency with unpaid dates from today to the end
+  (`buildSubscriptionItem`; overdue ones left out), each payment at its average rounded to the currency. Left in
+  budgets = Σ max(limit − spent, 0) over the budgets with a limit (`buildBudgetsData`); overspending is already in
+  Spent, so the hero says "Zbývá v rozpočtech" (not the KPI's netted "Zbývá utratit").
+- Outflows: Saved (PAST "Ušetřeno", CURRENT "Ušetříte") = income − spent − planned − left, else a Deficit source
+  (PAST "Schodek", CURRENT "Zatím nepokryto"). Σ sources == Σ outflows always. A planned payment may also be in a
+  budget's room; the screen says so instead of netting.
+
+**Chart** (`ui/charts/RiverFlowChart.kt`; generic: colours and texts come from the caller, `CashFlowRiver.kt`):
+- `RiverFlowLayout.kt` (pure, tested): sources merge into a trunk (≤ 42 % of the width, ≤ 200 dp) that splits into the
+  outflows; labels in one row or two staggered rows with leader lines; widths proportional with a 3 dp minimum and
+  2 dp seams. The expanded outflow (Spent, by budget or category) bends to the centre, passes a pill with its label and
+  widens to at least 70 % of the trunk (its children stay in proportion to each other), then its children peel off one
+  per row, alternately left and right, the last one straight on. Ribbons are cubic Béziers with vertical tangents;
+  `streamAt` hit-tests labels first, then the narrowest ribbon.
+- Colours (dataviz palette validator, dark and light): income and Saved `financeColors.income`, Spent `expense`,
+  Planned the chart amber (slot 1) and Left the chart blue (slot 6), both translucent with stripes (not spent yet;
+  Glow Cyan next to Income Mint failed the check, ΔE 7), a deficit hatched (coral in PAST, outline in CURRENT),
+  sources/budgets/categories `assignSliceColors` (the same colours as the donuts), "Bez …" outline. Overspent budgets
+  hatch the part above the limit. Texts use text colours, never the stream's.
+- Motion: the river fills from the top per period (1.1 s) and an expanded branch unrolls; particles drift down the
+  solid streams only while resumed, visible, `ValueAnimator.areAnimatorsEnabled()` and touched in the last 30 s.
+- Tap selects a stream (it and the streams it flows from stay bright) and shows its detail under the chart with the
+  action. Hidden amounts: chart values become shares of the river. The list under the chart repeats every stream
+  (with the folded members) for screen readers.
+
