@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.7.0 – 2026-12-12
+
+Lampyris can now save **transaction templates**, compare this month's spending pace with last month's, show a
+spending calendar, calculate in amount fields and connect to a server behind a gateway with custom headers.
 
 ### New
 
@@ -10,8 +13,9 @@
   plus) and = replaces the calculation with its result.
 - **Transaction templates:** in a transaction's menu, Save as template keeps its type, accounts, amount, description,
   category, budget, tags and notes. A new transaction offers Templates under the amount; More → Templates lists them,
-  renames or deletes them and adds one to the home screen as a shortcut. An account, category or budget that no longer
-  exists is left out with a note instead of being created again. Templates stay on the phone and are not backed up.
+  renames or deletes them and adds one to the home screen as a shortcut. An account, category, budget or tag that no
+  longer exists is left out with a note instead of being created again. Templates stay on the phone and are not backed
+  up.
 - **Spending pace** on the Overview: this month's spending day by day against last month's, with how much more or less
   you have spent by the same day. Without subscriptions leaves out payments linked to a subscription.
 - **Spending calendar** (Calendar on the Spending pace card, or More → Spending calendar): a month of daily spending
@@ -24,6 +28,11 @@
 
 - **Overview:** the note "CZK only; other currencies omitted" on the Spending by category card sits under the chart
   instead of over the donut.
+
+### Upgrading
+
+- Nothing to do. Your server, token and settings are kept.
+- Templates are kept only on the phone and are not backed up; they are removed when you sign out.
 
 ## 0.6.0 – 2026-12-12
 
