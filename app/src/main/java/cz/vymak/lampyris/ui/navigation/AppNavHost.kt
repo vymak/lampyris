@@ -97,6 +97,7 @@ fun AppNavHost(
                 onAddTransaction = { navController.navigateFrom(entry, TransactionEditorRoute()) },
                 onOpenBudget = { id -> navController.navigateFrom(entry, BudgetDetailRoute(budgetId = id)) },
                 onOpenCategory = { id -> navController.navigateFrom(entry, CategoryDetailRoute(categoryId = id)) },
+                onOpenCategories = { navController.navigateFrom(entry, CategoriesRoute) },
                 onOpenAllAccounts = {
                     if (navController.isCurrent(entry)) navController.navigateToTopLevel(AccountsRoute)
                 },

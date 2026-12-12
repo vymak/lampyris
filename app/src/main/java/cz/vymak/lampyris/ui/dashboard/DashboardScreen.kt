@@ -79,6 +79,7 @@ fun DashboardScreen(
     onAddTransaction: () -> Unit,
     onOpenBudget: (budgetId: String) -> Unit,
     onOpenCategory: (categoryId: String) -> Unit,
+    onOpenCategories: () -> Unit,
     onOpenAllAccounts: () -> Unit,
     onOpenAllTransactions: () -> Unit,
     onOpenSubscriptions: () -> Unit,
@@ -137,6 +138,7 @@ fun DashboardScreen(
             onAddTransaction = onAddTransaction,
             onOpenBudget = onOpenBudget,
             onOpenCategory = onOpenCategory,
+            onOpenCategories = onOpenCategories,
             onOpenAllAccounts = onOpenAllAccounts,
             onOpenAllTransactions = onOpenAllTransactions,
             onOpenSubscriptions = onOpenSubscriptions,
@@ -181,6 +183,7 @@ internal fun DashboardContent(
     onAddTransaction: () -> Unit,
     onOpenBudget: (budgetId: String) -> Unit,
     onOpenCategory: (categoryId: String) -> Unit,
+    onOpenCategories: () -> Unit,
     onOpenAllAccounts: () -> Unit,
     onOpenAllTransactions: () -> Unit,
     onOpenSubscriptions: () -> Unit,
@@ -278,6 +281,7 @@ internal fun DashboardContent(
                     CategoriesSection(
                         state = state.categories,
                         onOpenCategory = onOpenCategory,
+                        onOpenCategories = onOpenCategories,
                         onRetry = { onRetry(DashboardSection.CATEGORIES) },
                         modifier = Modifier.padding(top = SectionSpacing),
                     )

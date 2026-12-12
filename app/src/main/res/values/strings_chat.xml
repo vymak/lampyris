@@ -10,7 +10,7 @@
     <string name="chat_suggestion_month">How much did I spend this month?</string>
     <string name="chat_suggestion_categories">Where did most of my money go in the last 3 months?</string>
     <string name="chat_suggestion_budgets">How am I doing with my budgets this month?</string>
-    <string name="chat_suggestion_subscriptions">Which subscriptions are still due this month?</string>
+    <string name="chat_suggestion_subscriptions">Which subscriptions are due this month?</string>
     <string name="chat_input_hint">Ask about your data…</string>
     <string name="chat_send">Send</string>
     <string name="chat_thinking">Thinking…</string>

@@ -271,7 +271,10 @@ private val SUGGESTIONS = listOf(
     R.string.chat_suggestion_subscriptions,
 )
 
-/** Newest at the bottom; reverse layout keeps the bottom in view when the keyboard opens. */
+/**
+ * Newest at the bottom; reverse layout keeps the bottom in view when the keyboard opens. A short conversation starts
+ * at the top, right under the top bar, instead of hanging from the input.
+ */
 @Composable
 private fun ChatMessages(state: ChatUiState, actions: ChatActions, contentPadding: PaddingValues) {
     val listState = rememberLazyListState()
@@ -287,7 +290,7 @@ private fun ChatMessages(state: ChatUiState, actions: ChatActions, contentPaddin
             start = 12.dp,
             end = 12.dp,
         ),
-        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Bottom),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.Top),
         modifier = Modifier.fillMaxSize(),
     ) {
         when {

@@ -118,6 +118,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onAddTransaction: () -> Unit,
     onOpenBudget: (budgetId: String) -> Unit,
     onOpenCategory: (categoryId: String) -> Unit,
+    onOpenCategories: () -> Unit, // "Vše" next to "Výdaje podle kategorií"
     onOpenAllAccounts: () -> Unit,
     onOpenAllTransactions: () -> Unit,
     onOpenSubscriptions: () -> Unit,
@@ -139,7 +140,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onBack: () -> Unit,
     onEdit: (transactionId: String) -> Unit,
     onDuplicate: (transactionId: String) -> Unit,
-    onOpenAccount: (accountId: String) -> Unit,
+    onOpenAccount: (accountId: String) -> Unit,     // From/To rows: asset, liability, expense and revenue accounts
     onOpenCategory: (categoryId: String) -> Unit,   // the Category row of a split
     onOpenBudget: (budgetId: String) -> Unit,       // the Budget row of a split
     onDeleted: () -> Unit,

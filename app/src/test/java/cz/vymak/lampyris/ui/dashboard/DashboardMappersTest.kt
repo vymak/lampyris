@@ -201,6 +201,39 @@ class DashboardMappersTest {
         assertNull(cashFlowData(emptyList(), month))
     }
 
+    @Test
+    fun cashFlowLeavesOutLeadingEmptyMonthsButKeepsGaps() {
+        val month = YearMonth.of(2026, 12)
+        val series = listOf(
+            ChartSeries(
+                "earned",
+                czk,
+                listOf(
+                    ChartPoint(LocalDate.of(2026, 7, 1), BigDecimal.ZERO),
+                    ChartPoint(LocalDate.of(2026, 9, 1), BigDecimal("50000")),
+                    ChartPoint(LocalDate.of(2026, 12, 1), BigDecimal("58400")),
+                ),
+            ),
+            ChartSeries("spent", czk, listOf(ChartPoint(LocalDate.of(2026, 9, 1), BigDecimal("1200")))),
+        )
+        val data = cashFlowData(series, month)!!
+        // July and August have nothing; October and November are gaps after the first month with data.
+        assertEquals((9..12).map { YearMonth.of(2026, it) }, data.months)
+        assertEquals(4, data.earned.size)
+        assertEquals(4, data.spent.size)
+        assertAmount("50000", data.earned.first())
+        assertAmount("0", data.earned[1])
+        assertAmount("58400", data.currentNet)
+    }
+
+    @Test
+    fun cashFlowWithoutAnyDataKeepsOnlyTheCurrentMonth() {
+        val month = YearMonth.of(2026, 12)
+        val data = cashFlowData(listOf(ChartSeries("earned", czk, emptyList()), ChartSeries("spent", czk, emptyList())), month)!!
+        assertEquals(listOf(month), data.months)
+        assertAmount("0", data.currentNet)
+    }
+
     // --- categories ---
 
     private fun named(id: String?, name: String, amount: String, currency: Currency = czk) =

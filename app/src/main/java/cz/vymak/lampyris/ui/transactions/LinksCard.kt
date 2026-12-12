@@ -319,7 +319,7 @@ private fun LinksLoadError(onRetry: () -> Unit) {
     }
 }
 
-/** "Propojit s jinou transakcí": outlined on its own (no links), a text button inside the card. */
+/** "Propojit s jinou transakcí": outlined and full width on its own (no links), a text button inside the card. */
 @Composable
 private fun AddLinkButton(enabled: Boolean, onClick: () -> Unit, outlined: Boolean, modifier: Modifier = Modifier) {
     val label = stringResource(R.string.tx_links_add)
@@ -327,7 +327,7 @@ private fun AddLinkButton(enabled: Boolean, onClick: () -> Unit, outlined: Boole
         OutlinedButton(
             onClick = onClick,
             enabled = enabled,
-            modifier = modifier,
+            modifier = modifier.fillMaxWidth(),
             contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
         ) {
             Icon(imageVector = Icons.Rounded.AddLink, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))

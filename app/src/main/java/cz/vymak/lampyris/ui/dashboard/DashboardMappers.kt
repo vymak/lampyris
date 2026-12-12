@@ -124,14 +124,16 @@ internal fun dashboardAccounts(accounts: List<Account>): List<Account> {
 
 /**
  * Income and expense of the last [CASH_FLOW_MONTHS] months ending with [currentMonth], from
- * `incomeExpenseHistory` (labels "earned" and "spent", positive values; missing months count as zero).
+ * `incomeExpenseHistory` (labels "earned" and "spent", positive values; missing months count as zero). Leading months
+ * without any income or expense are left out (a ledger started in August shows no empty July bar); gaps after the
+ * first month with data stay, and [currentMonth] is always kept.
  */
 internal fun cashFlowData(series: List<ChartSeries>, currentMonth: YearMonth): CashFlowData? {
     val earnedSeries = series.firstOrNull { it.label.equals("earned", ignoreCase = true) } ?: series.getOrNull(0)
     val spentSeries = series.firstOrNull { it.label.equals("spent", ignoreCase = true) }
         ?: series.getOrNull(1)?.takeIf { it !== earnedSeries }
     val currency = earnedSeries?.currency ?: spentSeries?.currency ?: return null
-    val months = (CASH_FLOW_MONTHS - 1 downTo 0).map { currentMonth.minusMonths(it.toLong()) }
+    val window = (CASH_FLOW_MONTHS - 1 downTo 0).map { currentMonth.minusMonths(it.toLong()) }
 
     fun perMonth(s: ChartSeries?): List<BigDecimal> {
         val sums = HashMap<YearMonth, BigDecimal>()
@@ -139,13 +141,16 @@ internal fun cashFlowData(series: List<ChartSeries>, currentMonth: YearMonth): C
             val month = YearMonth.from(point.date)
             sums[month] = (sums[month] ?: BigDecimal.ZERO) + point.value.abs()
         }
-        return months.map { sums[it] ?: BigDecimal.ZERO }
+        return window.map { sums[it] ?: BigDecimal.ZERO }
     }
 
+    val earned = perMonth(earnedSeries)
+    val spent = perMonth(spentSeries)
+    val first = window.indices.firstOrNull { earned[it].signum() != 0 || spent[it].signum() != 0 } ?: window.lastIndex
     return CashFlowData(
-        months = months,
-        earned = perMonth(earnedSeries),
-        spent = perMonth(spentSeries),
+        months = window.drop(first),
+        earned = earned.drop(first),
+        spent = spent.drop(first),
         currency = currency,
     )
 }

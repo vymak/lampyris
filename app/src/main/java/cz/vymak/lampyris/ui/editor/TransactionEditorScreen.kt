@@ -10,6 +10,7 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -78,6 +80,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -535,12 +538,22 @@ private fun editorTitle(state: EditorUiState): String = when (state.mode) {
 @Composable
 private fun SaveButton(saving: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val savingText = stringResource(R.string.common_saving)
+    val scheme = MaterialTheme.colorScheme
+    // The default disabled look (38 % text on 12 %) is hard to read in the dark top bar. Not ready yet: no fill, an
+    // outline and onSurfaceVariant text (>= 4.9:1), clearly apart from the filled enabled button. Saving keeps the
+    // enabled look behind the progress indicator.
+    val inactive = !enabled && !saving
     FilledTonalButton(
         onClick = onClick,
         enabled = enabled && !saving,
         modifier = Modifier
             .padding(end = 8.dp)
             .then(if (saving) Modifier.semantics { contentDescription = savingText } else Modifier),
+        colors = ButtonDefaults.filledTonalButtonColors(
+            disabledContainerColor = if (saving) scheme.secondaryContainer else Color.Transparent,
+            disabledContentColor = if (saving) scheme.onSecondaryContainer else scheme.onSurfaceVariant,
+        ),
+        border = if (inactive) BorderStroke(1.dp, scheme.outline) else null,
     ) {
         Box(contentAlignment = Alignment.Center) {
             // The label keeps its width while the progress indicator is shown, so the button does not jump.

@@ -126,8 +126,6 @@ import cz.vymak.lampyris.ui.components.accountIcon
 import cz.vymak.lampyris.ui.components.accountTypeLabel
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.rememberShimmerProgress
-import cz.vymak.lampyris.ui.components.transactionTypeIcon
-import cz.vymak.lampyris.ui.components.transactionTypeLabel
 import cz.vymak.lampyris.ui.format.formatDateLongWithWeekday
 import cz.vymak.lampyris.ui.format.formatTime
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
@@ -586,8 +584,9 @@ private fun DetailHeader(group: TransactionGroup) {
             .animateContentSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        // Decorative here: the type pill below names the type for screen readers.
-        TransactionTypeIcon(type = group.type, size = 72.dp, modifier = Modifier.clearAndSetSemantics { })
+        // The icon, the amount's colour and its sign already say the type, so there is no type pill; the icon names
+        // the type for screen readers.
+        TransactionTypeIcon(type = group.type, size = 72.dp)
         Spacer(Modifier.height(16.dp))
         Text(
             text = titleOf(group),
@@ -614,30 +613,19 @@ private fun DetailHeader(group: TransactionGroup) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(16.dp))
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            val finance = MaterialTheme.financeColors
+        if (group.isSplit) {
+            val count = group.splits.size
+            Spacer(Modifier.height(16.dp))
             Pill(
-                icon = transactionTypeIcon(group.type),
-                text = transactionTypeLabel(group.type),
-                containerColor = finance.containerForType(group.type),
-                contentColor = finance.onContainerForType(group.type),
+                icon = Icons.AutoMirrored.Rounded.CallSplit,
+                text = stringResource(R.string.common_split_transaction) + " · " +
+                    pluralStringResource(R.plurals.common_splits_count, count, count),
+                containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
             )
-            if (group.isSplit) {
-                val count = group.splits.size
-                Pill(
-                    icon = Icons.AutoMirrored.Rounded.CallSplit,
-                    text = stringResource(R.string.common_split_transaction) + " · " +
-                        pluralStringResource(R.plurals.common_splits_count, count, count),
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-            } else if (group.first.reconciled) {
-                ReconciledPill()
-            }
+        } else if (group.first.reconciled) {
+            Spacer(Modifier.height(16.dp))
+            ReconciledPill()
         }
     }
 }
@@ -841,6 +829,9 @@ private fun accountKind(typeName: String?): AccountKind = when (typeName?.trim()
     else -> AccountKind(AccountType.OTHER)
 }
 
+private val OPENABLE_ACCOUNT_TYPES =
+    setOf(AccountType.ASSET, AccountType.LIABILITY, AccountType.EXPENSE, AccountType.REVENUE)
+
 @Composable
 private fun AccountRow(
     label: String,
@@ -855,8 +846,9 @@ private fun AccountRow(
         name.isNullOrBlank() -> stringResource(R.string.common_unknown)
         else -> name
     }
-    // Only asset and liability accounts have a detail screen worth opening.
-    val openableId = id?.takeIf { kind.type == AccountType.ASSET || kind.type == AccountType.LIABILITY }
+    // Asset, liability, expense and revenue accounts have a detail screen (an expense account's lists the payee's
+    // transactions); the cash, initial balance and reconciliation accounts are Firefly III internals.
+    val openableId = id?.takeIf { kind.type in OPENABLE_ACCOUNT_TYPES }
     val isLiability = kind.type == AccountType.LIABILITY
     DetailRow(
         icon = accountIcon(kind.type, liabilityType = kind.liabilityType),

@@ -222,7 +222,7 @@ private fun AccountsSkeleton() {
 
 private val CashFlowChartHeight = 200.dp
 
-/** "Příjmy a výdaje": bars of the last six months and this month's net. */
+/** "Příjmy a výdaje": bars of up to the last six months (from the first with data) and this month's net. */
 @Composable
 internal fun CashFlowSection(
     state: LoadState<CashFlowData?>,
@@ -336,16 +336,24 @@ private fun CashFlowChart(data: CashFlowData) {
 // Expenses by category
 // ---------------------------------------------------------------------------------------------------------------
 
-/** "Výdaje podle kategorií": donut of this month's expenses with a linked, selectable legend. */
+/**
+ * "Výdaje podle kategorií": donut of this month's expenses with a linked, selectable legend; "Vše" opens the
+ * categories screen.
+ */
 @Composable
 internal fun CategoriesSection(
     state: LoadState<CategoryBreakdown?>,
     onOpenCategory: (categoryId: String) -> Unit,
+    onOpenCategories: () -> Unit,
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
-        SectionHeader(title = stringResource(R.string.dashboard_categories_title))
+        SectionHeader(
+            title = stringResource(R.string.dashboard_categories_title),
+            actionLabel = stringResource(R.string.common_all),
+            onAction = onOpenCategories,
+        )
         DashboardCard {
             SectionContent(
                 state = state,

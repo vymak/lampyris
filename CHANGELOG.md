@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Transaction detail:** the payee and the payer open their account with all its transactions, like the asset
+  account does. The type pill under the date is gone (the icon, colour and sign already say it), and Add attachment
+  and Link to another transaction span the full width.
+- **Transaction editor:** the amount field no longer repeats the type, and a disabled Save is easier to read.
+- **Overview:** Income and expenses starts with the first month that has any, without empty bars before it, and
+  Spending by category has an All link to the categories.
+- **AI chat:** a short conversation starts at the top instead of the middle of the screen, and the subscriptions
+  suggestion is shorter so it fits on one line.
+
 ## 0.4.0 – 2026-12-11
 
 Lampyris can now notify you about upcoming payments, budgets and low balances, offers quick actions on its icon, and

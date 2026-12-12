@@ -99,8 +99,6 @@ import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.SingleDatePickerDialog
-import cz.vymak.lampyris.ui.components.transactionTypeIcon
-import cz.vymak.lampyris.ui.components.transactionTypeLabel
 import cz.vymak.lampyris.ui.format.NBSP
 import cz.vymak.lampyris.ui.format.currencySymbol
 import cz.vymak.lampyris.ui.format.formatDate
@@ -211,7 +209,7 @@ private data class CurrencySuffixTransformation(
 
 /**
  * The big centred amount of a single-split transaction, on a container tinted by the transaction type
- * (expense red, income green, transfer blue) with the type name above it.
+ * (expense red, income green, transfer blue).
  */
 @Composable
 internal fun AmountHeroField(
@@ -255,16 +253,7 @@ internal fun AmountHeroField(
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
-                    imageVector = transactionTypeIcon(type),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(text = transactionTypeLabel(type), style = MaterialTheme.typography.labelLarge)
-            }
-            Spacer(Modifier.size(8.dp))
+            // No type label here: the type selector right above names it and the colour repeats it.
             BasicTextField(
                 value = value,
                 onValueChange = onValueChange,

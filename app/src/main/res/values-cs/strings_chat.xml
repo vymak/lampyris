@@ -10,7 +10,7 @@
     <string name="chat_suggestion_month">Kolik jsem tento měsíc utratil?</string>
     <string name="chat_suggestion_categories">Za co jsem za poslední 3 měsíce utratil nejvíc?</string>
     <string name="chat_suggestion_budgets">Jak si tento měsíc stojím s rozpočty?</string>
-    <string name="chat_suggestion_subscriptions">Které pravidelné platby mě tento měsíc ještě čekají?</string>
+    <string name="chat_suggestion_subscriptions">Které platby mě tento měsíc ještě čekají?</string>
     <string name="chat_input_hint">Zeptejte se na svá data…</string>
     <string name="chat_send">Odeslat</string>
     <string name="chat_thinking">Přemýšlím…</string>

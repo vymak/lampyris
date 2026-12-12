@@ -200,6 +200,7 @@ private fun PreviewDashboard(state: DashboardUiState, themeMode: ThemeMode) {
             onAddTransaction = {},
             onOpenBudget = {},
             onOpenCategory = {},
+            onOpenCategories = {},
             onOpenAllAccounts = {},
             onOpenAllTransactions = {},
             onOpenSubscriptions = {},

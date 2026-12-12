@@ -451,8 +451,8 @@ private fun AttachmentSkeletonRows(rows: Int) {
 }
 
 /**
- * "Přidat přílohu" with a menu: "Vyfotit" / "Vybrat soubor". [outlined] is the stand-alone button shown when the
- * transaction has no attachments; inside the card it is a text button. The launchers live at the screen root.
+ * "Přidat přílohu" with a menu: "Vyfotit" / "Vybrat soubor". [outlined] is the stand-alone full-width button shown
+ * when the transaction has no attachments; inside the card it is a text button. The launchers live at the screen root.
  */
 @Composable
 private fun AddAttachmentButton(
@@ -463,12 +463,13 @@ private fun AddAttachmentButton(
     modifier: Modifier = Modifier,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    Box(modifier = modifier) {
+    Box(modifier = if (outlined) modifier.fillMaxWidth() else modifier) {
         val label = stringResource(R.string.tx_attachments_add)
         if (outlined) {
             OutlinedButton(
                 onClick = { expanded = true },
                 enabled = enabled,
+                modifier = Modifier.fillMaxWidth(),
                 contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
             ) {
                 Icon(
