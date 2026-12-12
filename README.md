@@ -88,12 +88,18 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 
 **Privacy and security**
 - The Personal Access Token is encrypted with a key from the Android Keystore. It is never displayed or backed up.
-- Optional app lock (fingerprint, face or device lock) and hiding of amounts.
+- Optional app lock (fingerprint, face or device lock) and hiding of amounts. Turning the lock off needs the same
+  verification, and with the lock on the app does not show in the recent apps overview (on Android 8–12 this also
+  blocks screenshots of the app).
+- Signing out removes the server address and token, the cached attachments, receipt photos and exports, the widget's
+  figures and the notification thresholds of that server. The AI setup stays until you remove the key.
 - Notifications ask only your own server. On the lock screen they show only the kind of alert when the system hides
   sensitive content, and with hidden amounts they contain no amounts.
 - The widget also asks only your own server; with hidden amounts or the app lock on it shows no amounts.
 - Shared files are copied into the app. With AI set up, a shared receipt photo or PDF is sent to the Google Gemini API
-  right away to be read (once you have agreed); other files go nowhere until you save the transaction.
+  right away to be read (once you have agreed); other files go nowhere until you save the transaction. You can turn
+  the automatic reading off in Settings; the file is then sent only when you tap "Extract".
+- The AI chat does not get bank account numbers or IBANs: they are masked in descriptions and account names.
 - Payments from notifications read only the notifications of the apps you pick, recognize the payment on your phone
   and send nothing until you save the transaction.
 - A server on your home network works over `http://` and with a self-signed certificate. On Android 17 the app asks

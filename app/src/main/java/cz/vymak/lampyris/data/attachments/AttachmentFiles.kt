@@ -10,6 +10,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
 import java.io.FileOutputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -29,6 +30,12 @@ internal object AttachmentRules {
      * from nginx / PHP / a reverse proxy in front of it (official image: 100M), so stay well below that.
      */
     const val MAX_UPLOAD_BYTES: Long = 20L * 1024 * 1024
+
+    /**
+     * Largest attachment the app downloads (100 MiB, the upload limit of the official image): what the web UI could
+     * store is still opened, a response without an end is not.
+     */
+    const val MAX_DOWNLOAD_BYTES: Long = 100L * 1024 * 1024
 
     /** Longest `filename` and `title` Firefly III accepts (`max:255`). */
     const val MAX_NAME_LENGTH = 255
@@ -144,6 +151,48 @@ internal suspend fun copyCancellable(input: InputStream, output: OutputStream): 
 }
 
 private const val COPY_BUFFER_SIZE = 64 * 1024
+
+/**
+ * A response body that may be at most [maxBytes] long: reading past it throws [FireflyException.Server] (not an
+ * IOException, which the callers would report as a network problem). Downloads have no natural end the app could
+ * trust, so a broken or hostile server must not be able to fill the device's storage; with [writeAtomically] the
+ * partial file is removed.
+ */
+internal class SizeLimitedInputStream(input: InputStream, private val maxBytes: Long) : FilterInputStream(input) {
+
+    private var total = 0L
+
+    override fun read(): Int {
+        val byte = super.read()
+        if (byte >= 0) count(1)
+        return byte
+    }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int {
+        val read = super.read(b, off, len)
+        if (read > 0) count(read.toLong())
+        return read
+    }
+
+    override fun skip(n: Long): Long {
+        val skipped = super.skip(n)
+        if (skipped > 0) count(skipped)
+        return skipped
+    }
+
+    /** No going back: every byte counts once. */
+    override fun markSupported(): Boolean = false
+
+    private fun count(bytes: Long) {
+        total += bytes
+        if (total > maxBytes) {
+            throw FireflyException.Server(0, "The server sent more than ${maxBytes / (1024 * 1024)} MiB")
+        }
+    }
+}
+
+/** [SizeLimitedInputStream] over this stream. */
+internal fun InputStream.limitedTo(maxBytes: Long): InputStream = SizeLimitedInputStream(this, maxBytes)
 
 /**
  * MIME type of a file by its first bytes (the formats the app can create or the picker offers), else by the

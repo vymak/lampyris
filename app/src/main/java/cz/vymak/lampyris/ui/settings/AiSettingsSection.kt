@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.KeyOff
 import androidx.compose.material.icons.rounded.PrivacyTip
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.AlertDialog
@@ -51,6 +52,7 @@ internal class AiSettingsActions(
     val onConsentChange: (Boolean) -> Unit,
     val onTextEntryConsentChange: (Boolean) -> Unit,
     val onChatConsentChange: (Boolean) -> Unit,
+    val onAutoExtractSharedChange: (Boolean) -> Unit,
     val onKeyChange: (String) -> Unit,
     val onKeyPasted: (String?) -> Unit,
     val onVerifyKey: () -> Unit,
@@ -71,6 +73,7 @@ internal class AiSettingsActions(
             onConsentChange = viewModel::setConsent,
             onTextEntryConsentChange = viewModel::setTextEntryConsent,
             onChatConsentChange = viewModel::setChatConsent,
+            onAutoExtractSharedChange = viewModel::setAutoExtractShared,
             onKeyChange = viewModel::onKeyChange,
             onKeyPasted = viewModel::onKeyPasted,
             onVerifyKey = viewModel::verifyKey,
@@ -85,7 +88,7 @@ internal class AiSettingsActions(
         )
 
         /** Does nothing; for previews. */
-        val None = AiSettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+        val None = AiSettingsActions({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
@@ -96,6 +99,7 @@ internal class AiSettingsActions(
  *
  * [onConsentChange], [onTextEntryConsentChange] and [onChatConsentChange] get the switches' new values; the caller asks
  * with [AiConsentDialog], [AiTextEntryConsentDialog] and [AiChatConsentDialog] before turning them on.
+ * [onAutoExtractSharedChange] is a plain preference (no dialog): whether a shared receipt is read at once.
  * [onRemoveKeyClick] should confirm before removing.
  */
 @Composable
@@ -108,6 +112,7 @@ internal fun AiSettingsSection(
     onConsentChange: (Boolean) -> Unit,
     onTextEntryConsentChange: (Boolean) -> Unit,
     onChatConsentChange: (Boolean) -> Unit,
+    onAutoExtractSharedChange: (Boolean) -> Unit,
     onOpenInBrowser: (url: String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -130,6 +135,7 @@ internal fun AiSettingsSection(
                     onConsentChange = onConsentChange,
                     onTextEntryConsentChange = onTextEntryConsentChange,
                     onChatConsentChange = onChatConsentChange,
+                    onAutoExtractSharedChange = onAutoExtractSharedChange,
                 )
             }
         }
@@ -171,6 +177,7 @@ private fun SavedKeyItems(
     onConsentChange: (Boolean) -> Unit,
     onTextEntryConsentChange: (Boolean) -> Unit,
     onChatConsentChange: (Boolean) -> Unit,
+    onAutoExtractSharedChange: (Boolean) -> Unit,
 ) {
     // Deliberately no part of the key: once saved it is only replaceable (never shown, not even masked).
     SettingsItem(
@@ -204,6 +211,16 @@ private fun SavedKeyItems(
         supporting = stringResource(if (settings.consentGiven) R.string.ai_consent_on else R.string.ai_consent_off),
         checked = settings.consentGiven,
         onCheckedChange = onConsentChange,
+        enabled = !removing,
+    )
+    SettingsSwitchItem(
+        title = stringResource(R.string.ai_auto_extract_shared),
+        icon = Icons.Rounded.Share,
+        supporting = stringResource(
+            if (settings.autoExtractShared) R.string.ai_auto_extract_shared_on else R.string.ai_auto_extract_shared_off,
+        ),
+        checked = settings.autoExtractShared,
+        onCheckedChange = onAutoExtractSharedChange,
         enabled = !removing,
     )
     SettingsSwitchItem(

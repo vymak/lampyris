@@ -85,15 +85,13 @@ class WidgetUpdater(
 
     /**
      * Loads the figures and redraws. A failure (server unreachable) keeps the last figures with their time; signing
-     * out clears them.
+     * out clears them, also when no widget is placed any more (one removed earlier left its figures behind).
      */
     suspend fun refresh() {
+        val key = settings.settings.first().dataSourceKey
+        if (key == null) clearSnapshot()
         if (!hasWidgets()) return
-        val app = settings.settings.first()
-        val key = app.dataSourceKey
-        if (key == null) {
-            context.widgetDataStore.edit { it.remove(SNAPSHOT) }
-        } else {
+        if (key != null) {
             try {
                 val month = YearMonth.from(LocalDate.now())
                 val primary = try {
@@ -113,6 +111,14 @@ class WidgetUpdater(
             }
         }
         redraw()
+    }
+
+    /**
+     * Forgets the stored figures (they name the data source: the server URL). Unlike [refresh] it does not need a
+     * placed widget: used when signing out and when the last widget is removed.
+     */
+    suspend fun clearSnapshot() {
+        context.widgetDataStore.edit { it.remove(SNAPSHOT) }
     }
 
     /** Draws every widget again from the stored figures (no network). */

@@ -16,7 +16,9 @@
     <string name="settings_section_privacy">Privacy</string>
     <string name="settings_app_lock">App lock</string>
     <string name="settings_app_lock_supporting">Require a fingerprint, face or screen lock when the app starts and when you return to it.</string>
+    <string name="settings_app_lock_supporting_secure">Require a fingerprint, face or screen lock when the app starts and when you return to it. While it is on, screenshots of the app are blocked.</string>
     <string name="settings_app_lock_unavailable">Set up a screen lock on your phone</string>
+    <string name="settings_app_lock_off_prompt">Turn off the app lock</string>
     <string name="settings_hide_amounts_supporting">Shows ••• instead of amounts. Handy in public.</string>
 
     <!-- Transactions -->

@@ -1,9 +1,11 @@
 package cz.vymak.lampyris.data.extras
 
 import cz.vymak.lampyris.data.extras.ExportCsv.Cell
+import cz.vymak.lampyris.domain.FireflyException
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Test
 import java.io.ByteArrayOutputStream
 import java.io.StringReader
@@ -72,6 +74,18 @@ class ExportCsvTest {
         assertEquals("last,\"\"", last.raw)
         assertNull(reader.next())
         assertNull(CsvRecordReader(StringReader("")).next())
+    }
+
+    @Test
+    fun `a record longer than the limit is refused instead of read into memory`() {
+        // A quote that is never closed would make the rest of the export one record.
+        val unclosed = CsvRecordReader(StringReader("a,b\n1,\"" + "x".repeat(100)), maxRecordChars = 20)
+        assertEquals(listOf("a", "b"), unclosed.next()!!.fields)
+        assertThrows(FireflyException.Server::class.java) { unclosed.next() }
+
+        val fits = CsvRecordReader(StringReader("a,b\n" + "x".repeat(19) + "\n"), maxRecordChars = 20)
+        fits.next()
+        assertEquals(listOf("x".repeat(19)), fits.next()!!.fields)
     }
 
     @Test

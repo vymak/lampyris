@@ -88,6 +88,7 @@ class GeminiAiRepository internal constructor(
                 consentGiven = it.consentGiven,
                 textEntryConsentGiven = it.textEntryConsentGiven,
                 chatConsentGiven = it.chatConsentGiven,
+                autoExtractShared = it.autoExtractShared,
             )
         }
         .distinctUntilChanged()
@@ -132,7 +133,8 @@ class GeminiAiRepository internal constructor(
 
     override suspend fun removeKey() {
         withContext(ioDispatcher) {
-            storage { store.update { StoredAiSettings() } }
+            // The sharing preference is not tied to the key: turning it off must not come back on with a new key.
+            storage { store.update { StoredAiSettings(autoExtractShared = it.autoExtractShared) } }
             storage { cipher.deleteKey() }
         }
     }
@@ -152,6 +154,12 @@ class GeminiAiRepository internal constructor(
     override suspend fun setChatConsent(given: Boolean) {
         withContext(ioDispatcher) {
             storage { store.update { it.copy(chatConsentGiven = given) } }
+        }
+    }
+
+    override suspend fun setAutoExtractShared(enabled: Boolean) {
+        withContext(ioDispatcher) {
+            storage { store.update { it.copy(autoExtractShared = enabled) } }
         }
     }
 

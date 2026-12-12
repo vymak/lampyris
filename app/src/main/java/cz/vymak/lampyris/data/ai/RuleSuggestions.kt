@@ -51,15 +51,24 @@ internal object PrivacyMask {
     private val DIGIT_RUN = Regex("\\d[\\d *\\-/.]*\\d")
 
     fun mask(text: String): String {
-        val account = ACCOUNT_TOKEN
         val email = EMAIL_TOKEN
         val number = NUMBER_TOKEN
+        return maskAccounts(text)
+            .replace(EMAIL) { email }
+            .replace(DIGIT_RUN) { if (it.value.count(Char::isDigit) >= 6) number else it.value }
+    }
+
+    /**
+     * Masks only what identifies a bank account: IBANs and Czech account numbers. For the AI chat, which promises not
+     * to send account numbers but keeps the other numbers (variable symbols, order numbers, e-mails), so the user can
+     * still ask about them.
+     */
+    fun maskAccounts(text: String): String {
+        val account = ACCOUNT_TOKEN
         return text
             // An IBAN is mostly digits; the guard keeps "CZ12 ALBERT VYSOCANY" from being swallowed.
             .replace(IBAN) { if (it.value.count(Char::isDigit) >= 8) IBAN_TOKEN else it.value }
             .replace(CZ_ACCOUNT) { account }
-            .replace(EMAIL) { email }
-            .replace(DIGIT_RUN) { if (it.value.count(Char::isDigit) >= 6) number else it.value }
     }
 }
 /**

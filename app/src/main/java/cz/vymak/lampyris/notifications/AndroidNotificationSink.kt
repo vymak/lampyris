@@ -86,6 +86,11 @@ class AndroidNotificationSink(context: Context) : NotificationSink {
         runCatching { manager.notify(notification.key, notification.channel.notificationId, built) }
     }
 
+    /** Removes every notification of the app from the shade: after signing out none keeps names or amounts there. */
+    fun cancelAll() {
+        runCatching { manager.cancelAll() }
+    }
+
     /**
      * Opens the app on [AppNotification.launch]. The data URI makes each notification's intent distinct, so
      * PendingIntents of different notifications never replace each other's extras.

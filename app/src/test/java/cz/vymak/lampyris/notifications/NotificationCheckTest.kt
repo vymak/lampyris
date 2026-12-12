@@ -56,6 +56,8 @@ private class FakeNotifications(settings: NotificationSettings) : NotificationSe
         transform: (SourceNotificationState) -> SourceNotificationState,
     ) = settings.update { it.copy(sources = it.sources + (sourceKey to transform(it.source(sourceKey)))) }
 
+    override suspend fun removeSource(sourceKey: String) = settings.update { it.copy(sources = it.sources - sourceKey) }
+
     override suspend fun setLastEntryDate(date: LocalDate) = settings.update { it.copy(lastEntryDate = date) }
 
     override suspend fun setLastReminderDate(date: LocalDate) = settings.update { it.copy(lastReminderDate = date) }

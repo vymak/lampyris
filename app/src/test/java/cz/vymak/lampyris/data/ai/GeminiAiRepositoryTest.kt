@@ -306,6 +306,20 @@ class GeminiAiRepositoryTest {
     }
 
     @Test
+    fun `reading shared receipts at once is on by default and stays off across a removed key`() = runTest {
+        assertTrue(repository().settings.first().autoExtractShared)
+        configured()
+        repository().setAutoExtractShared(false)
+        assertFalse(repository().settings.first().autoExtractShared)
+        // A new key must not quietly turn it back on.
+        repository().removeKey()
+        assertEquals(StoredAiSettings(autoExtractShared = false), store.state.value)
+        assertFalse(repository().settings.first().autoExtractShared)
+        repository().setAutoExtractShared(true)
+        assertTrue(repository().settings.first().autoExtractShared)
+    }
+
+    @Test
     fun `the text-entry consent is separate from the receipt consent`() = runTest {
         repository().setConsent(true)
         assertFalse(repository().settings.first().textEntryConsentGiven, "receipts do not cover sentences")

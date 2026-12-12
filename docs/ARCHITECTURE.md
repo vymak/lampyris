@@ -231,6 +231,22 @@ phones, navigation rail when the window is wide). The shell shows the bottom bar
   `BIOMETRIC_WEAK or DEVICE_CREDENTIAL`); asks on cold start and after 60 s in background.
   While locked the shell is not composed at all (`AppLockGate` keeps its saveable state and the ViewModels survive),
   so no dialog, sheet, menu or focusable view of the app can sit above or behind the lock screen.
+  Turning the lock off asks for the same verification first (`ui/lock/rememberDeviceConfirmation`; without a screen
+  lock on the device it stays removable). With the lock on the Recents screen shows no screenshot of the app
+  (`AppRoot.HideFromRecents`): `setRecentsScreenshotEnabled(false)` on Android 13+, `FLAG_SECURE` on Android 8–12,
+  which there also blocks screenshots and screen recording (the settings caption says so).
+- Signing out (`AppContainer.signOut`, also "leave the demo") forgets the server and the token and then removes what
+  that data source left on the device: everything in `cache/camera`, `cache/receipts` and `cache/attachments`
+  (`MediaFiles.clearCache`: downloaded attachments, receipt photos, CSV exports; the download cache has no data source
+  in its file names), the widget's figures (`WidgetUpdater.clearSnapshot`, also when the last widget is removed), the
+  notification thresholds and shown keys stored under the source (`NotificationSettingsRepository.removeSource`; the
+  key is the server URL) and the app's notifications in the shade (`AndroidNotificationSink.cancelAll`). The AI setup
+  and the app's own preferences stay.
+- What the server sends is bounded: an attachment download at 100 MiB and the CSV export at 200 MiB
+  (`SizeLimitedInputStream`, a `FireflyException.Server`; the partial file is removed), one CSV record of the one-day
+  export at about 1 M characters (`CsvRecordReader`), an answer of the connection test at 1 MiB. An attachment is not
+  handed to another app when its type or file name says app package, web page or script
+  (`MediaFiles.isViewableAttachment`, a deny list: both come from the server).
 
 ## Phase 2: management (create / edit / delete)
 
@@ -341,10 +357,14 @@ object MediaFiles {
     suspend fun copyToCache(context: Context, uri: Uri, maxBytes: Long = 20L * 1024 * 1024): CachedFile
     /** Decodes [source] (respecting EXIF orientation), downscales to [maxEdge] px and writes a JPEG into cache/receipts. */
     suspend fun downscaledJpeg(context: Context, source: Uri, maxEdge: Int = 1600, quality: Int = 85): File
-    /** Opens [file] in another app (ACTION_VIEW + read grant); returns false when no app can open it. */
+    /** Opens [file] in another app (ACTION_VIEW + read grant); false when no app can open it or it is not viewable. */
     fun openWithViewer(context: Context, file: File, mime: String?): Boolean
+    /** False for app packages, web pages and scripts (by the server's MIME type or the file extension). */
+    internal fun isViewableAttachment(mime: String?, fileName: String): Boolean
     /** Deletes stale files (older than 1 day) in the cache dirs, except [keep]. */
     fun cleanCache(context: Context, keep: Set<File> = emptySet())
+    /** Deletes everything in the cache dirs (signing out). */
+    fun clearCache(context: Context)
     /** MIME types the attachment picker offers (Firefly III allowed types: images, PDF, text, office docs). */
     val ATTACHMENT_MIME_TYPES: Array<String>
 }
@@ -419,7 +439,9 @@ is removed while it is open. The `ChatViewModel` lives in the dashboard's back s
 - Tools: `data/ai/FireflyChatTools(repository, demo)` over `FireflyRepository` (server or demo): accounts, summary,
   expenses by category / budget, income-expense history, budgets, categories, transactions (paged), search (Firefly III
   syntax; the demo search understands a subset), subscriptions, piggy banks, tags. Data minimisation: names, dates,
-  amounts, currencies, types, categories, budgets and tags only; no ids, account numbers, IBANs or notes. The search
+  amounts, currencies, types, categories, budgets and tags only; no ids, account numbers, IBANs or notes. Descriptions
+  and account names go through `PrivacyMask.maskAccounts` (banks write account numbers and IBANs into them; other
+  numbers such as variable symbols stay, unlike in the rule suggestions' full `PrivacyMask.mask`). The search
   allows only the operators its description names (an allowlist, case-insensitive like the server), so the model
   cannot probe notes or account numbers through `notes_*` / `account_nr_*` and the like. Failures go to the model as
   fixed texts per `FireflyException` type, never the exception message (network errors name the server's host). The
@@ -490,7 +512,9 @@ schemes of the app's `themeMode` (or the dynamic ones with Material You), money 
 `application/x-pdf`, `application/octet-stream` (many apps send PDFs so), `text/plain`, CSV and the Word, Excel and
 OpenDocument types Firefly III takes; Samsung My Files uses SEND_MULTIPLE even for one file, the first file is used):
 `files/SharedContent` copies `EXTRA_STREAM` into `cache/attachments` (`MediaFiles.copyToCache`, 20 MB limit) at once
-(in `AppViewModel`'s scope, so a rotation meanwhile does not lose it), or takes `EXTRA_TEXT` (with a new `EXTRA_SUBJECT`
+(in `AppViewModel`'s scope, so a rotation meanwhile does not lose it; not at all while the app is not set up, and a
+share that is still waiting when the next one comes, or when the Activity ends, has its file deleted, so shares sent
+straight to the exported activity cannot pile up in the cache), or takes `EXTRA_TEXT` (with a new `EXTRA_SUBJECT`
 first, at most 2000 characters, which "Zadat větou" and its AI request take whole). Only `content://` Uris of other
 apps are read: no `file://`, no authority of the app's own package, also with a user before it (`0@…`, which Android
 ignores), and no provider `resolveContentProvider` names as the app's own; no other app can make Lampyris upload or send
@@ -501,7 +525,9 @@ an intent extra of the app's own actions. `TransactionEditorRoute.forNew` carrie
 `sharedName`, `sharedMime`) and the editor handles it once: a file becomes a pending attachment first
 (`onSharedFileAttached`, HEIC converted to JPEG); with the AI ready an image or a PDF is then read like "Vytěžit"
 (`onScanAttachment` at once with the receipt consent, else `EditorEvent.AskExtractConsent` opens it), so declining,
-cancelling, a failed reading or a process death keeps the file. A text goes into the "Zadat větou" sheet (sent only on
+cancelling, a failed reading or a process death keeps the file. Settings → AI "Sdílené účtenky vytěžit hned"
+(`AiSettings.autoExtractShared`, on by default, kept when the key is removed) turns that off: the file is then only
+attached and goes to the AI on "Vytěžit", so no other app can make Lampyris send a file to Google by sharing it. A text goes into the "Zadat větou" sheet (sent only on
 "Vyplnit") with the AI, else into a note. Failures before the UI exists are toasts (`shell_share_*`).
 
 **"Vytěžit"** on a pending image or PDF attachment (`scannableKind`; with the AI ready, after the receipt consent):
@@ -533,7 +559,9 @@ Settings → Platby z oznámení (`PaymentCaptureRoute`, `ui/settings/PaymentCap
 - `payments/PaymentNotificationListener` (`NotificationListenerService`, active once the user allows Notification
   access) hands every notification (title, big text or text, or the last message of a messaging-style one; no group
   summaries, nothing ongoing) to `PaymentCapture` (`AppContainer.payments`), which drops all but the packages the user
-  picked (own DataStore "payments": `enabled`, `packages`, the time and app of the last match; no amounts).
+  picked (own DataStore "payments": `enabled`, `packages`, the time and app of the last match; no amounts). Only the
+  first 200 characters of the title and 1000 of the text are read (a chat app the user allowed can post pages), and
+  the duplicate check keeps a SHA-256 of the notification (`paymentDedupeKey`), not its text.
 - `parsePaymentNotification` (pure, tested): a text that speaks of a payment (card, payment, purchase, …; not just
   "Pošli mi 500 Kč"), not an approval, a code, a declined or a future payment or an advert (words with and without
   diacritics); an amount with a currency (`349,90 Kč`, `CZK 2.499,00`, `€4.50`) that does not start inside another

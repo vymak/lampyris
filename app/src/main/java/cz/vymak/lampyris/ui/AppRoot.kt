@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.ui
 
 import android.os.Build
+import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -35,14 +36,18 @@ import cz.vymak.lampyris.ui.lock.AppLockGate
 import cz.vymak.lampyris.ui.onboarding.OnboardingScreen
 import cz.vymak.lampyris.ui.permissions.LocalNetworkPermissionGate
 import cz.vymak.lampyris.ui.shell.AppShell
+import cz.vymak.lampyris.ui.shell.LaunchRequest
 import cz.vymak.lampyris.ui.shell.PendingLaunch
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.io.File
 
 /**
  * Activity-scoped state of the app root: the settings (null until DataStore has been read; MainActivity keeps the
@@ -59,12 +64,23 @@ class AppViewModel(settingsRepository: SettingsRepository) : ViewModel() {
     val pendingLaunch: StateFlow<PendingLaunch?> = _pendingLaunch.asStateFlow()
 
     fun requestLaunch(launch: PendingLaunch) {
-        _pendingLaunch.value = launch
+        val replaced = _pendingLaunch.getAndUpdate { launch }
+        // Still waiting (the app stayed locked) and now replaced: nothing would open its shared file any more, and
+        // repeated shares must not pile up in the cache.
+        replaced?.sharedFile()?.let { file -> viewModelScope.launch(Dispatchers.IO) { runCatching { file.delete() } } }
     }
 
     fun onLaunchHandled() {
         _pendingLaunch.value = null
     }
+
+    /** The Activity is gone for good with a share nobody opened. One unlink, so it runs here (the scope is cancelled). */
+    override fun onCleared() {
+        _pendingLaunch.value?.sharedFile()?.let { file -> runCatching { file.delete() } }
+    }
+
+    private fun PendingLaunch.sharedFile(): File? =
+        (request as? LaunchRequest.NewTransaction)?.shared?.file?.let(::File)
 }
 
 /**
@@ -175,15 +191,20 @@ fun AppRoot(
 }
 
 /**
- * With the app lock on, the Recents screen must not show a screenshot of balances and transactions (Android 13+;
- * screenshots by the user stay allowed). Older versions show the last frame, as without the lock.
+ * With the app lock on, the Recents screen must not show a screenshot of balances and transactions. Android 13+ can
+ * hide just that (screenshots by the user stay allowed). Android 8–12 only has FLAG_SECURE, so there the lock also
+ * blocks screenshots and screen recording of the app; the lock engages only on return, so without it Recents would
+ * always show the last unlocked frame.
  */
 @Composable
 private fun HideFromRecents(hidden: Boolean) {
     val activity = LocalActivity.current
     LaunchedEffect(activity, hidden) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            activity?.setRecentsScreenshotEnabled(!hidden)
+        val host = activity ?: return@LaunchedEffect
+        when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU -> host.setRecentsScreenshotEnabled(!hidden)
+            hidden -> host.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+            else -> host.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
     }
 }

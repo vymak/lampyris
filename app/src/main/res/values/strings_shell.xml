@@ -22,4 +22,5 @@
     <string name="shell_share_label">Add to Lampyris</string>
     <string name="shell_share_unsupported">Lampyris can add only an image, a PDF or a text.</string>
     <string name="shell_share_failed">The shared content could not be read. Try sharing it again.</string>
+    <string name="shell_share_not_connected">Set up Lampyris first, then share it again.</string>
 </resources>

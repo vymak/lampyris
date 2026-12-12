@@ -25,6 +25,7 @@ internal data class StoredAiSettings(
     val consentGiven: Boolean = false,
     val textEntryConsentGiven: Boolean = false,
     val chatConsentGiven: Boolean = false,
+    val autoExtractShared: Boolean = true,
 )
 
 /** Persistence of the AI settings (a separate preferences DataStore in the app, an in-memory fake in JVM tests). */
@@ -80,6 +81,7 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         consentGiven = this[CONSENT] ?: false,
         textEntryConsentGiven = this[TEXT_ENTRY_CONSENT] ?: false,
         chatConsentGiven = this[CHAT_CONSENT] ?: false,
+        autoExtractShared = this[AUTO_EXTRACT_SHARED] ?: true,
     )
 
     private fun MutablePreferences.write(settings: StoredAiSettings) {
@@ -90,6 +92,8 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         remove(CONSENT_V1)
         if (settings.textEntryConsentGiven) this[TEXT_ENTRY_CONSENT] = true else remove(TEXT_ENTRY_CONSENT)
         if (settings.chatConsentGiven) this[CHAT_CONSENT] = true else remove(CHAT_CONSENT)
+        // On is the default, so only "off" is stored.
+        if (settings.autoExtractShared) remove(AUTO_EXTRACT_SHARED) else this[AUTO_EXTRACT_SHARED] = false
     }
 
     private fun MutablePreferences.setOrRemove(key: Preferences.Key<String>, value: String?) {
@@ -109,5 +113,6 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         val CONSENT_V1 = booleanPreferencesKey("consent_given")
         val TEXT_ENTRY_CONSENT = booleanPreferencesKey("text_entry_consent_given")
         val CHAT_CONSENT = booleanPreferencesKey("chat_consent_given")
+        val AUTO_EXTRACT_SHARED = booleanPreferencesKey("auto_extract_shared")
     }
 }

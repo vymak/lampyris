@@ -1,5 +1,28 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Read shared receipts right away** (Settings → Artificial intelligence, on by default): turn it off and a receipt
+  photo or PDF shared to Lampyris is only attached; it is sent to the AI when you tap Extract.
+
+### Changes
+
+- **Signing out cleans up:** besides the server address and the token, the app now removes downloaded attachments,
+  receipt photos and CSV exports from its cache, the widget's figures, the low balance thresholds stored for that
+  server and its notifications still shown. The AI setup stays.
+- **App lock:** turning it off asks for your fingerprint, face or screen lock first. On Android 8–12 the app no
+  longer shows in the recent apps overview while the lock is on; there this also blocks screenshots of the app
+  (Android 13 and newer already hid it and keeps screenshots).
+- **AI chat:** bank account numbers and IBANs in transaction descriptions and in account names are masked before
+  they are sent, as the consent text has promised. Other numbers, such as variable symbols, stay.
+- **Safer handling of what the server sends:** an attachment that is an app package, a web page or a script is not
+  opened in another app, and downloads, the CSV export and the connection test have size limits.
+- Sharing to Lampyris before the app is set up no longer copies the file, and a shared file nobody opened is removed
+  when the next one comes.
+- Payments from notifications read only the beginning of a long notification.
+
 ## 0.5.0 – 2026-12-12
 
 Lampyris can now offer to add the card payments your bank or wallet apps announce, take receipts and PDF invoices

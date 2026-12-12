@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.data.extras
 
 import cz.vymak.lampyris.data.repository.parseLocalDate
+import cz.vymak.lampyris.domain.FireflyException
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.BufferedReader
@@ -108,9 +109,11 @@ internal class CsvRecord(val raw: String, val fields: List<String>)
 
 /**
  * Reads RFC 4180 records (quoted fields with doubled quotes and line breaks inside, LF or CRLF line ends) one at a
- * time, so a large export never has to fit in memory. A blank line is a record with one empty field.
+ * time, so a large export never has to fit in memory. A blank line is a record with one empty field. One record may
+ * be at most [maxRecordChars] long: a quote that is never closed would otherwise read the rest of the input into
+ * memory as a single record.
  */
-internal class CsvRecordReader(private val reader: Reader) {
+internal class CsvRecordReader(private val reader: Reader, private val maxRecordChars: Int = MAX_RECORD_CHARS) {
 
     private var pending = NONE
 
@@ -138,6 +141,9 @@ internal class CsvRecordReader(private val reader: Reader) {
                 return CsvRecord(raw.toString(), fields)
             }
             val ch = c.toChar()
+            if (raw.length >= maxRecordChars) {
+                throw FireflyException.Server(0, "A CSV record is longer than $maxRecordChars characters")
+            }
             raw.append(ch)
             if (inQuotes) {
                 if (ch == '"') {
@@ -179,7 +185,10 @@ internal class CsvRecordReader(private val reader: Reader) {
         }
     }
 
-    private companion object {
-        const val NONE = -1
+    companion object {
+        private const val NONE = -1
+
+        /** About 1 M characters: far above any real row (notes included), far below what would exhaust the heap. */
+        const val MAX_RECORD_CHARS = 1 shl 20
     }
 }

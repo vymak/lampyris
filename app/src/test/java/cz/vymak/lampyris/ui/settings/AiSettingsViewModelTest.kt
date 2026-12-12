@@ -100,6 +100,10 @@ private class FakeAiRepository(initial: AiSettings = AiSettings()) : AiRepositor
         state.update { it.copy(chatConsentGiven = given) }
     }
 
+    override suspend fun setAutoExtractShared(enabled: Boolean) {
+        state.update { it.copy(autoExtractShared = enabled) }
+    }
+
     override suspend fun chat(
         history: ChatHistory,
         message: String,

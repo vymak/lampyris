@@ -127,7 +127,9 @@ class RemoteAttachmentRepository internal constructor(
             if (body.contentType()?.subtype?.contains("json", ignoreCase = true) == true) {
                 throw FireflyException.Server(response.code(), "JSON instead of the file")
             }
-            writeAtomically(target) { output -> body.byteStream().use { input -> copyCancellable(input, output) } }
+            writeAtomically(target) { output ->
+                body.byteStream().limitedTo(AttachmentRules.MAX_DOWNLOAD_BYTES).use { input -> copyCancellable(input, output) }
+            }
         }
     }
 

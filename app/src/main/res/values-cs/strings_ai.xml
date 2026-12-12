@@ -21,6 +21,9 @@
     <string name="ai_consent">Souhlas s odesíláním účtenek do Googlu</string>
     <string name="ai_consent_on">Fotky účtenek se při skenování odesílají do Google Gemini API.</string>
     <string name="ai_consent_off">Před prvním skenováním se aplikace zeptá.</string>
+    <string name="ai_auto_extract_shared">Sdílené účtenky vytěžit hned</string>
+    <string name="ai_auto_extract_shared_on">Fotka účtenky nebo PDF sdílené do Lampyris z jiné aplikace se hned odešle do Google Gemini API.</string>
+    <string name="ai_auto_extract_shared_off">Sdílený soubor se jen přiloží. Odešle se až po klepnutí na Vytěžit.</string>
     <string name="ai_text_consent">Souhlas s odesíláním zadaného textu do Googlu</string>
     <string name="ai_text_consent_on">Věta napsaná nebo nadiktovaná v editoru transakce se při vyplňování odesílá do Google Gemini API.</string>
     <string name="ai_text_consent_off">Před prvním zadáním větou nebo hlasem se aplikace zeptá.</string>

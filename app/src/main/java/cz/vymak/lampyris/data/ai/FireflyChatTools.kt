@@ -33,7 +33,10 @@ import java.time.format.DateTimeParseException
  * The chat's READ-ONLY tools over [repository] (server or demo, whatever the app is connected to). No tool writes.
  *
  * Data minimisation: results carry names, dates, amounts, currencies, types, categories, budgets and tags; never ids,
- * account numbers, IBANs or notes. Lists are capped ([MAX_LIST]); transaction lists are pages of the repository.
+ * account numbers, IBANs or notes. Banks write account numbers into descriptions and into the names of the
+ * counterparties they create, so every description and account name goes through [PrivacyMask.maskAccounts] ([safe]);
+ * other numbers (variable symbols, order numbers) stay, the user may ask about them. Lists are capped ([MAX_LIST]);
+ * transaction lists are pages of the repository.
  *
  * @param demo true in the demo mode: the search tool then describes only the syntax the demo search understands.
  */
@@ -232,7 +235,7 @@ class FireflyChatTools(
             putJsonArray("accounts") {
                 shown.forEach { account ->
                     addJsonObject {
-                        put("name", account.name)
+                        put("name", safe(account.name))
                         account.role?.takeIf { it.isNotBlank() }?.let { put("role", it) }
                         account.liabilityType?.takeIf { it.isNotBlank() }?.let { put("liability_type", it) }
                         put("balance", account.balance.plain())
@@ -397,7 +400,7 @@ class FireflyChatTools(
                         piggy.leftToSave?.let { put("left_to_save", it.plain()) }
                         piggy.targetDate?.let { put("target_date", it.toString()) }
                         put("active", piggy.active)
-                        putJsonArray("accounts") { piggy.accounts.forEach { add(it.accountName) } }
+                        putJsonArray("accounts") { piggy.accounts.forEach { add(safe(it.accountName)) } }
                     }
                 }
             }
@@ -424,16 +427,16 @@ class FireflyChatTools(
                     addJsonObject {
                         put("date", split.date.toLocalDate().toString())
                         put("type", split.type.apiValue.ifEmpty { "other" })
-                        put("description", split.description)
-                        if (group.isSplit) group.title?.takeIf { it.isNotBlank() }?.let { put("split_of", it) }
+                        put("description", safe(split.description))
+                        if (group.isSplit) group.title?.takeIf { it.isNotBlank() }?.let { put("split_of", safe(it)) }
                         put("amount", split.amount.plain())
                         put("currency", split.currency.code)
                         if (split.foreignAmount != null && split.foreignCurrency != null) {
                             put("foreign_amount", split.foreignAmount.plain())
                             put("foreign_currency", split.foreignCurrency.code)
                         }
-                        split.sourceName?.let { put("from", it) }
-                        split.destinationName?.let { put("to", it) }
+                        split.sourceName?.let { put("from", safe(it)) }
+                        split.destinationName?.let { put("to", safe(it)) }
                         split.categoryName?.let { put("category", it) }
                         split.budgetName?.let { put("budget", it) }
                         if (split.tags.isNotEmpty()) putJsonArray("tags") { split.tags.forEach { add(it) } }
@@ -442,6 +445,9 @@ class FireflyChatTools(
             }
         }
     }
+
+    /** A description or an account name as it may leave the device: without IBANs and account numbers. */
+    private fun safe(text: String): String = PrivacyMask.maskAccounts(text)
 
     private fun namedAmounts(items: List<NamedAmount>): JsonObject = buildJsonObject {
         putJsonArray("items") {

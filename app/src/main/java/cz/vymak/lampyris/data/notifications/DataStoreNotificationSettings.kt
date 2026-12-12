@@ -43,6 +43,8 @@ class DataStoreNotificationSettings(context: Context) : NotificationSettingsRepo
         settings.copy(sources = settings.sources + (sourceKey to transform(settings.source(sourceKey))))
     }
 
+    override suspend fun removeSource(sourceKey: String) = update { it.copy(sources = it.sources - sourceKey) }
+
     override suspend fun setLastEntryDate(date: LocalDate) = update { it.copy(lastEntryDate = date) }
 
     override suspend fun setLastReminderDate(date: LocalDate) = update { it.copy(lastReminderDate = date) }

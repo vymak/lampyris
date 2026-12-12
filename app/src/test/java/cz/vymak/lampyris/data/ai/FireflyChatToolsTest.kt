@@ -3,7 +3,10 @@ package cz.vymak.lampyris.data.ai
 import cz.vymak.lampyris.data.demo.DemoFireflyRepository
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.Summary
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionListType
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.test.runTest
@@ -96,6 +99,46 @@ class FireflyChatToolsTest {
         val text = page.toString()
         assertFalse(text.contains("notes"))
         assertFalse(text.contains("\"id\""))
+    }
+
+    @Test
+    fun `account numbers and IBANs in descriptions and names are masked, other numbers stay`() = runTest {
+        val demo = DemoFireflyRepository(clock = clock, latencyMs = 0)
+        // What a bank import leaves behind: the account number in the description, an IBAN as the payee's name.
+        val imported = object : FireflyRepository by demo {
+            override suspend fun transactions(
+                page: Int,
+                type: TransactionListType,
+                start: LocalDate?,
+                end: LocalDate?,
+            ): Page<TransactionGroup> {
+                val real = demo.transactions(page, type, start, end)
+                return real.copy(
+                    items = real.items.map { group ->
+                        group.copy(
+                            title = "Na 19-2000145399/0800",
+                            splits = group.splits.map {
+                                it.copy(
+                                    description = "Platba na 19-2000145399/0800 VS 1234567890",
+                                    sourceName = "Běžný účet 2000145399/0800",
+                                    destinationName = "CZ65 0800 0000 1920 0014 5399",
+                                )
+                            },
+                        )
+                    },
+                )
+            }
+        }
+        val page = FireflyChatTools(imported, demo = true).call(
+            FireflyChatTools.LIST_TRANSACTIONS,
+            args("start" to "2026-11-01", "end" to "2026-12-10"),
+        )
+        val first = page["transactions"]!!.jsonArray[0].jsonObject
+        assertEquals("Platba na [účet] VS 1234567890", first["description"]!!.jsonPrimitive.content)
+        assertEquals("Běžný účet [účet]", first["from"]!!.jsonPrimitive.content)
+        assertEquals("[IBAN]", first["to"]!!.jsonPrimitive.content)
+        val text = page.toString()
+        listOf("2000145399", "1920 0014", "/0800").forEach { assertFalse(text.contains(it), it) }
     }
 
     @Test

@@ -6,6 +6,7 @@ import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.ListResponse
 import cz.vymak.lampyris.data.api.dto.Resource
 import cz.vymak.lampyris.data.attachments.copyCancellable
+import cz.vymak.lampyris.data.attachments.limitedTo
 import cz.vymak.lampyris.data.attachments.writeAtomically
 import cz.vymak.lampyris.data.extras.ExtrasApi.Companion.EXPORT_TYPE_CSV
 import cz.vymak.lampyris.data.extras.ExtrasRules.connects
@@ -281,7 +282,7 @@ class RemoteExtrasRepository internal constructor(
                 throw FireflyException.Server(response.code(), "JSON instead of the CSV export")
             }
             writeAtomically(target) { output ->
-                body.byteStream().use { input ->
+                body.byteStream().limitedTo(MAX_EXPORT_BYTES).use { input ->
                     if (singleDay) ExportCsv.copyRowsOfDay(input, output, from) else copyCancellable(input, output)
                 }
             }
@@ -315,6 +316,12 @@ class RemoteExtrasRepository internal constructor(
     internal companion object {
         /** Page size of the link and link type lists (the server allows up to 65536). */
         const val LIST_LIMIT = 100
+
+        /**
+         * Largest CSV export the app stores (200 MiB; a row is a few hundred bytes, so far beyond any real ledger).
+         * The export has no size the app could check first, so a response without an end must not fill the storage.
+         */
+        const val MAX_EXPORT_BYTES: Long = 200L * 1024 * 1024
 
         /** Safety stop for paging loops. */
         private const val MAX_PAGES = 200

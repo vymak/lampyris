@@ -403,7 +403,8 @@ fun TransactionEditorScreen(
 
     // Content shared from another app, handled once as soon as the form and the AI settings are ready. A file is
     // attached first; with the AI set up an image or a PDF (a receipt, an invoice from an e-shop) is then read like
-    // "Vytěžit" on it, after the receipt consent when it is missing (declining keeps the attachment).
+    // "Vytěžit" on it, after the receipt consent when it is missing (declining keeps the attachment). The user can
+    // turn the reading off (AiSettings.autoExtractShared): the file is then only attached, with "Vytěžit" on its row.
     var sharedPending by rememberSaveable { mutableStateOf(shared != null) }
     LaunchedEffect(sharedPending, loadedAi != null, state.isLoaded) {
         if (!sharedPending || loadedAi == null || !state.isLoaded) return@LaunchedEffect
@@ -415,7 +416,7 @@ fun TransactionEditorScreen(
         when {
             // Gone with the cache (stored the next day, or cleared by the system).
             file != null && !file.exists() -> showMessage(R.string.editor_shared_missing)
-            file != null && aiReady && scannableKind(input.mime) != null ->
+            file != null && aiReady && loadedAi.autoExtractShared && scannableKind(input.mime) != null ->
                 viewModel.onSharedFileAttached(file, input.name ?: file.name, input.mime, extract = true)
             file != null -> {
                 viewModel.onSharedFileAttached(file, input.name ?: file.name, input.mime)

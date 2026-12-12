@@ -292,6 +292,20 @@ class TextFeaturesLogicTest {
     }
 
     @Test
+    fun `maskAccounts hides only IBANs and account numbers`() {
+        assertEquals("Na účet [účet]", PrivacyMask.maskAccounts("Na účet 123-1234567890/0800"))
+        assertEquals("Na účet [účet]", PrivacyMask.maskAccounts("Na účet 2000145399/0800"))
+        assertEquals("IBAN [IBAN] konec", PrivacyMask.maskAccounts("IBAN CZ65 0800 0000 1920 0014 5399 konec"))
+        // What the chat may still be asked about stays.
+        assertEquals("VS 1234567890", PrivacyMask.maskAccounts("VS 1234567890"))
+        assertEquals("Tel. 777 123 456", PrivacyMask.maskAccounts("Tel. 777 123 456"))
+        assertEquals("Pro jan.novak@example.cz", PrivacyMask.maskAccounts("Pro jan.novak@example.cz"))
+        assertEquals("PLATBA KARTOU 516844******1234 ALBERT", PrivacyMask.maskAccounts("PLATBA KARTOU 516844******1234 ALBERT"))
+        assertEquals("Nájem 11/2026", PrivacyMask.maskAccounts("Nájem 11/2026"))
+        assertEquals("CZ12 ALBERT VYSOCANY PRAHA", PrivacyMask.maskAccounts("CZ12 ALBERT VYSOCANY PRAHA"))
+    }
+
+    @Test
     fun `account triggers compare like PHP strtolower, only ASCII letters fold`() {
         val batch = RuleBatch(
             listOf(

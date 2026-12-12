@@ -68,6 +68,9 @@ interface NotificationSettingsRepository {
 
     suspend fun updateSource(sourceKey: String, transform: (SourceNotificationState) -> SourceNotificationState)
 
+    /** Forgets everything stored for [sourceKey] (signing out: the key is the server URL). */
+    suspend fun removeSource(sourceKey: String)
+
     suspend fun setLastEntryDate(date: LocalDate)
 
     suspend fun setLastReminderDate(date: LocalDate)

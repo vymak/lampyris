@@ -35,6 +35,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
@@ -122,12 +123,26 @@ class MainActivity : FragmentActivity() {
      * Content shared from another app: copied into the cache now (the read grant may not last), then a new expense
      * opens with it once the app is connected and unlocked. Failures are a toast: no screen of the app is shown yet.
      * The copy runs in the ViewModel's scope, so a rotation meanwhile (which skips [handleIntent]) does not lose it.
+     * Nothing is copied while the app is not set up: the onboarding drops the request, so the file would only fill the
+     * cache (any app can send a share straight to this exported activity).
      */
     private fun receiveShare(intent: Intent) {
         val context = applicationContext
         val res = resources // in the chosen language (attachBaseContext), unlike the application's on Android 8–12
         val viewModel = appViewModel
+        val settingsRepository = (application as LampyrisApp).container.settingsRepository
         viewModel.viewModelScope.launch {
+            val connected = try {
+                settingsRepository.settings.first().connectionMode != ConnectionMode.NONE
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                false
+            }
+            if (!connected) {
+                toast(context, res.getString(R.string.shell_share_not_connected))
+                return@launch
+            }
             val shared = try {
                 SharedContent.read(context, intent)
             } catch (e: CancellationException) {

@@ -40,6 +40,8 @@ data class SettingsUiState(
 class SettingsViewModel(
     private val settingsRepository: SettingsRepository,
     private val repository: FireflyRepository,
+    /** Signs out and cleans up after the data source (AppContainer.signOut). */
+    private val signOutSession: suspend () -> Unit,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(SettingsUiState())
@@ -121,7 +123,10 @@ class SettingsViewModel(
 
     fun setDefaultAccount(accountId: String?) = persist { settingsRepository.setDefaultAccountId(accountId) }
 
-    /** Forgets the server and token (or leaves demo mode) and returns to onboarding. */
+    /**
+     * Forgets the server and token (or leaves demo mode), removes what that data source left on the device and
+     * returns to onboarding.
+     */
     fun signOut() {
         if (_state.value.signingOut) return
         _state.update { it.copy(signingOut = true) }
@@ -129,7 +134,7 @@ class SettingsViewModel(
         serverInfoJob?.cancel()
         viewModelScope.launch {
             try {
-                settingsRepository.signOut()
+                signOutSession()
                 _state.update { it.copy(signingOut = false, signedOut = true) }
             } catch (e: CancellationException) {
                 throw e

@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.security.MessageDigest
 
 private val Context.paymentsDataStore: DataStore<Preferences> by preferencesDataStore(name = "payments")
 
@@ -101,11 +102,16 @@ class PaymentCapture(
         postedAt: Long,
     ) {
         if (packageName == context.packageName) return
+        // A payment notification is a line or two. A chat app the user allowed can post pages of text: only its
+        // start is parsed, and nothing longer is kept in memory.
+        val shortTitle = title?.take(MAX_TITLE_CHARS)
+        val shortText = text?.take(MAX_TEXT_CHARS)
         scope.launch {
             try {
                 val prefs = settings.first()
                 if (!prefs.enabled || packageName !in prefs.packages) return@launch
-                offer(packageName, title, text, postedAt, dedupeKey = "$notificationKey|$shownAt|$title|$text")
+                val dedupeKey = paymentDedupeKey(notificationKey, shownAt, shortTitle, shortText)
+                offer(packageName, shortTitle, shortText, postedAt, dedupeKey)
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -176,4 +182,18 @@ class PaymentCapture(
         const val SAMPLE_TEXT_CS = "Platba kartou 349,90 CZK, Kavárna U Lampy, dne 12.12."
         const val SAMPLE_TEXT_EN = "Card payment CZK 349.90 at Lamp Café on 12/12"
     }
+}
+
+/** How much of a notification is read: a payment notification is a line or two, a chat message can be pages. */
+internal const val MAX_TITLE_CHARS = 200
+internal const val MAX_TEXT_CHARS = 1000
+
+/**
+ * Identity of one notification for the duplicate check: a SHA-256 of its key, its own time and its text, so the
+ * check does not keep the text of the notification in memory.
+ */
+internal fun paymentDedupeKey(notificationKey: String, shownAt: Long, title: String?, text: String?): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+        .digest("$notificationKey|$shownAt|$title|$text".toByteArray(Charsets.UTF_8))
+    return digest.joinToString(separator = "") { byte -> "%02x".format(byte) }
 }

@@ -1,0 +1,53 @@
+package cz.vymak.lampyris.files
+
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+
+class MediaFilesSafetyTest {
+
+    @Test
+    fun documentsAndImagesFromTheServerAreViewable() {
+        assertTrue(MediaFiles.isViewableAttachment("application/pdf", "12-faktura.pdf"))
+        assertTrue(MediaFiles.isViewableAttachment("image/jpeg", "12-uctenka.jpg"))
+        assertTrue(MediaFiles.isViewableAttachment("text/plain", "12-poznamky.txt"))
+        assertTrue(MediaFiles.isViewableAttachment("application/zip", "12-podklady.zip"))
+        // Firefly III downloads are always octet-stream; the extension then decides.
+        assertTrue(MediaFiles.isViewableAttachment("application/octet-stream", "12-vypis.xlsx"))
+        assertTrue(MediaFiles.isViewableAttachment(null, "12-bez-pripony"))
+    }
+
+    @Test
+    fun appPackagesAndWebPagesAreNotHandedToAnotherApp() {
+        // The server names both the type and the file name, so either is enough.
+        assertFalse(MediaFiles.isViewableAttachment("application/vnd.android.package-archive", "12-faktura.pdf"))
+        assertFalse(MediaFiles.isViewableAttachment("application/pdf", "12-update.apk"))
+        assertFalse(MediaFiles.isViewableAttachment("application/octet-stream", "12-update.APK"))
+        assertFalse(MediaFiles.isViewableAttachment("Text/HTML; charset=utf-8", "12-faktura"))
+        assertFalse(MediaFiles.isViewableAttachment(null, "12-stranka.html"))
+        assertFalse(MediaFiles.isViewableAttachment(null, "12-stranka.xhtml"))
+        assertFalse(MediaFiles.isViewableAttachment("application/javascript", "12-a.txt"))
+        assertFalse(MediaFiles.isViewableAttachment(null, "12-skript.js"))
+        assertFalse(MediaFiles.isViewableAttachment(null, "12-bundle.xapk"))
+    }
+
+    @Test
+    fun signingOutEmptiesTheCacheDirsWhateverTheAge(@TempDir cacheDir: File) {
+        val fresh = File(cacheDir, "attachments/12-faktura.pdf").apply { parentFile!!.mkdirs(); writeText("pdf") }
+        val export = File(cacheDir, "attachments/lampyris-transakce-2026-01-01-2026-12-31.csv").apply { writeText("csv") }
+        val receipt = File(cacheDir, "receipts/scan/uctenka.jpg").apply { parentFile!!.mkdirs(); writeText("jpg") }
+        val photo = File(cacheDir, "camera/photo.jpg").apply { parentFile!!.mkdirs(); writeText("jpg") }
+        // Not one of the app's shared cache dirs (e.g. the HTTP or image cache): left alone.
+        val other = File(cacheDir, "other/keep.bin").apply { parentFile!!.mkdirs(); writeText("x") }
+
+        MediaFiles.clearCache(cacheDir)
+
+        listOf(fresh, export, receipt, photo).forEach { assertFalse(it.exists(), it.path) }
+        assertFalse(receipt.parentFile!!.exists(), "an emptied sub-directory goes too")
+        assertTrue(other.exists())
+        assertEquals(0, File(cacheDir, "attachments").list().orEmpty().size)
+    }
+}

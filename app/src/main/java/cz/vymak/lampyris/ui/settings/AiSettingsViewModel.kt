@@ -335,6 +335,18 @@ class AiSettingsViewModel(private val ai: AiRepository) : ViewModel() {
         }
     }
 
+    fun setAutoExtractShared(enabled: Boolean) {
+        viewModelScope.launch {
+            try {
+                ai.setAutoExtractShared(enabled)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e) }
+            }
+        }
+    }
+
     fun eventShown() {
         _state.update { it.copy(event = null) }
     }

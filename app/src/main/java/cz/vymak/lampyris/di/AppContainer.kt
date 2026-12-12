@@ -33,6 +33,7 @@ import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
+import cz.vymak.lampyris.files.MediaFiles
 import cz.vymak.lampyris.notifications.AndroidNotificationSink
 import cz.vymak.lampyris.notifications.NotificationCheck
 import cz.vymak.lampyris.notifications.NotificationScheduler
@@ -40,6 +41,7 @@ import cz.vymak.lampyris.payments.PaymentCapture
 import cz.vymak.lampyris.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.LocalDate
 
 /** Manual dependency container, created once in [cz.vymak.lampyris.LampyrisApp]. */
@@ -153,6 +156,26 @@ class AppContainer(context: Context) {
             sink = notificationSink,
             scope = backgroundScope,
         )
+    }
+
+    /**
+     * Signs out of the server (or leaves the demo) and removes what that data source left on the device: cached
+     * attachments, receipt photos and CSV exports, the widget's figures, the notification thresholds and shown keys
+     * stored under the source (the server URL) and the notifications still in the shade. The AI setup stays (it is
+     * independent of the connection), and so do the app's own preferences.
+     *
+     * The clean-up is best effort: once the connection is forgotten the user is signed out, whatever fails after.
+     */
+    suspend fun signOut() {
+        val sourceKey = runCatching { settingsRepository.settings.first().dataSourceKey }.getOrNull()
+        settingsRepository.signOut()
+        withContext(NonCancellable) {
+            withContext(Dispatchers.IO) { MediaFiles.clearCache(appContext) }
+            runCatching { widgets.clearSnapshot() }
+            runCatching { widgets.redraw() }
+            if (sourceKey != null) runCatching { notifications.removeSource(sourceKey) }
+            notificationSink.cancelAll()
+        }
     }
 
     /**

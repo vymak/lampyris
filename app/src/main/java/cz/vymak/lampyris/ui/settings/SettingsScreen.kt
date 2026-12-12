@@ -115,6 +115,7 @@ import cz.vymak.lampyris.ui.components.MoneyText
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.errorTitle
 import cz.vymak.lampyris.ui.lock.isDeviceLockAvailable
+import cz.vymak.lampyris.ui.lock.rememberDeviceConfirmation
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountSmall
 import java.math.BigDecimal
@@ -133,7 +134,7 @@ fun SettingsScreen(
 ) {
     val container = LocalAppContainer.current
     val viewModel: SettingsViewModel = viewModel {
-        SettingsViewModel(container.settingsRepository, container.repository)
+        SettingsViewModel(container.settingsRepository, container.repository, container::signOut)
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -154,6 +155,13 @@ fun SettingsScreen(
         onPauseOrDispose { }
     }
 
+    // Turning the lock off needs the same verification as unlocking: an unlocked phone in another hand is not enough.
+    val confirmAppLockOff = rememberDeviceConfirmation(
+        title = stringResource(R.string.settings_app_lock_off_prompt),
+        subtitle = stringResource(R.string.lock_prompt_subtitle),
+        onConfirmed = { viewModel.setAppLock(false) },
+    )
+
     val currentOnSignedOut by rememberUpdatedState(onSignedOut)
     LaunchedEffect(state.signedOut) {
         if (state.signedOut) {
@@ -172,7 +180,7 @@ fun SettingsScreen(
         onBack = onBack,
         onThemeModeChange = viewModel::setThemeMode,
         onDynamicColorChange = viewModel::setDynamicColor,
-        onAppLockChange = viewModel::setAppLock,
+        onAppLockChange = { enabled -> if (enabled) viewModel.setAppLock(true) else confirmAppLockOff() },
         onHideAmountsChange = viewModel::setHideAmounts,
         onDefaultAccountChange = viewModel::setDefaultAccount,
         onRetryAccounts = viewModel::loadAccounts,
@@ -332,6 +340,7 @@ internal fun SettingsContent(
                                 onChatConsentChange = { given ->
                                     if (given) showChatConsentDialog = true else aiActions.onChatConsentChange(false)
                                 },
+                                onAutoExtractSharedChange = aiActions.onAutoExtractSharedChange,
                                 onOpenInBrowser = openInBrowser,
                             )
                         },
@@ -496,7 +505,12 @@ private fun SettingsList(
                     title = stringResource(R.string.settings_app_lock),
                     icon = Icons.Rounded.Fingerprint,
                     supporting = stringResource(
-                        if (appLockAvailable) R.string.settings_app_lock_supporting else R.string.settings_app_lock_unavailable,
+                        when {
+                            !appLockAvailable -> R.string.settings_app_lock_unavailable
+                            // Android 8–12 can hide the app from Recents only with FLAG_SECURE (see HideFromRecents).
+                            Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU -> R.string.settings_app_lock_supporting_secure
+                            else -> R.string.settings_app_lock_supporting
+                        },
                     ),
                     checked = settings.appLock,
                     onCheckedChange = onAppLockChange,

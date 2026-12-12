@@ -85,12 +85,18 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 
 **Soukromí a zabezpečení**
 - Personal Access Token je zašifrovaný klíčem z Android Keystore. Nikdy se nevypisuje ani nezálohuje.
-- Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek.
+- Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek. Vypnutí zámku vyžaduje
+  stejné ověření a se zapnutým zámkem se aplikace neukazuje v přehledu nedávných aplikací (na Androidu 8–12 to
+  zároveň blokuje snímky obrazovky aplikace).
+- Odhlášení odstraní adresu serveru a token, přílohy, fotky účtenek a exporty v mezipaměti, údaje widgetu a prahy
+  upozornění daného serveru. Nastavení AI zůstává, dokud neodstraníte klíč.
 - Oznámení se ptají jen vašeho serveru. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý
   obsah, a se skrytými částkami neobsahují částky.
 - Widget se také ptá jen vašeho serveru; se skrytými částkami nebo zámkem aplikace částky neukazuje.
 - Sdílené soubory se zkopírují do aplikace. S nastavenou AI se sdílená fotka účtenky nebo PDF hned odešle ke čtení do
-  Google Gemini API (až po vašem souhlasu); ostatní soubory nikam nejdou, dokud transakci neuložíte.
+  Google Gemini API (až po vašem souhlasu); ostatní soubory nikam nejdou, dokud transakci neuložíte. Automatické
+  čtení jde vypnout v Nastavení; soubor se pak odešle, až klepnete na „Vytěžit“.
+- AI chat nedostává čísla bankovních účtů ani IBANy: v popisech a názvech účtů se maskují.
 - Platby z oznámení čtou jen oznámení vybraných aplikací, platbu rozpoznají v telefonu a nic neodešlou, dokud
   transakci neuložíte.
 - Server v domácí síti funguje i přes `http://` a s vlastním certifikátem. Na Androidu 17 si aplikace řekne

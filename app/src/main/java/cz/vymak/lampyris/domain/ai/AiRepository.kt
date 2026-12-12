@@ -44,6 +44,12 @@ data class AiSettings(
      * the first chat message).
      */
     val chatConsentGiven: Boolean = false,
+    /**
+     * A receipt photo or PDF shared to the app from another app is read by the AI at once (with [consentGiven], else
+     * after asking for it). Off: the shared file is only attached and the user taps "Vytěžit" to send it, so no other
+     * app can make the app send a file to Google by sharing it.
+     */
+    val autoExtractShared: Boolean = true,
 ) {
     val isReady: Boolean get() = hasKey && modelId != null
 }
@@ -187,7 +193,7 @@ interface AiRepository {
     /** Switches the model for the saved key (smoke test first). */
     suspend fun setModel(model: AiModel)
 
-    /** Forgets the key, the model and both consents. */
+    /** Forgets the key, the model and the consents; [AiSettings.autoExtractShared] stays as the user set it. */
     suspend fun removeKey()
 
     /** Consent for receipt photos ([AiSettings.consentGiven]). */
@@ -198,6 +204,9 @@ interface AiRepository {
 
     /** Consent for the chat ([AiSettings.chatConsentGiven]); independent of the other consents. */
     suspend fun setChatConsent(given: Boolean)
+
+    /** Whether a shared receipt or PDF is read at once ([AiSettings.autoExtractShared]). */
+    suspend fun setAutoExtractShared(enabled: Boolean)
 
     /**
      * Reads a receipt or an invoice: a photo (JPEG bytes, already downscaled to ~1600 px) or a PDF, as [mimeType]

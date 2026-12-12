@@ -22,6 +22,9 @@
     <string name="ai_consent">Consent to sending receipts to Google</string>
     <string name="ai_consent_on">Receipt photos are sent to the Google Gemini API when scanning.</string>
     <string name="ai_consent_off">The app will ask before the first scan.</string>
+    <string name="ai_auto_extract_shared">Read shared receipts right away</string>
+    <string name="ai_auto_extract_shared_on">A receipt photo or PDF shared to Lampyris from another app is sent to the Google Gemini API at once.</string>
+    <string name="ai_auto_extract_shared_off">A shared file is only attached. It is sent after you tap Extract.</string>
     <string name="ai_text_consent">Consent to sending entered text to Google</string>
     <string name="ai_text_consent_on">A sentence typed or dictated in the transaction editor is sent to the Google Gemini API to fill in the form.</string>
     <string name="ai_text_consent_off">The app will ask before the first sentence or voice entry.</string>

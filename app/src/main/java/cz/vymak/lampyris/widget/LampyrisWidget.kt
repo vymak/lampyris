@@ -66,6 +66,7 @@ import cz.vymak.lampyris.ui.theme.lightFinanceColors
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -140,7 +141,10 @@ class LampyrisWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onDisabled(context: Context) {
         super.onDisabled(context)
-        (context.applicationContext as LampyrisApp).container.widgets.cancelAll()
+        val container = (context.applicationContext as LampyrisApp).container
+        container.widgets.cancelAll()
+        // Nothing shows the figures any more, so they do not stay on the device either.
+        container.backgroundScope.launch { runCatching { container.widgets.clearSnapshot() } }
     }
 }
 

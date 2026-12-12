@@ -28,6 +28,7 @@ import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
@@ -285,8 +286,12 @@ object MediaFiles {
      * Opens [file] in another app (ACTION_VIEW + read grant); returns false when no app can open it. [mime] is the
      * type the server detected (Firefly III downloads are always octet-stream); without a useful one the type comes
      * from the file extension. [file] must be in one of the shared cache directories (see [uriFor]).
+     *
+     * Both the type and the file name come from the server, so a file that another app would install or run
+     * ([isViewableAttachment]) is not handed over at all; the caller reports it like a file no app can open.
      */
     fun openWithViewer(context: Context, file: File, mime: String?): Boolean {
+        if (!isViewableAttachment(mime, file.name)) return false
         val uri = uriFor(context, file)
         val fromName = mimeFromName(file.name)
         val given = normalizedMime(mime)?.takeIf { it != OCTET_STREAM }
@@ -310,6 +315,34 @@ object MediaFiles {
     }
 
     /**
+     * False for what must not be opened straight from an attachment: an app package (the viewer would be the system
+     * installer) and web pages or scripts (a browser would run them). Judged by the MIME type the server names and
+     * by the extension of [fileName], whichever is worse. A deny list on purpose: Firefly III stores any file type
+     * through its web UI, and documents, images, archives or plain text stay viewable.
+     */
+    internal fun isViewableAttachment(mime: String?, fileName: String): Boolean {
+        val type = mime?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT).orEmpty()
+        val extension = fileName.substringAfterLast('.', "").trim().lowercase(Locale.ROOT)
+        return type !in BLOCKED_VIEW_TYPES && extension !in BLOCKED_VIEW_EXTENSIONS
+    }
+
+    private val BLOCKED_VIEW_TYPES = setOf(
+        "application/vnd.android.package-archive",
+        "text/html",
+        "application/xhtml+xml",
+        "text/javascript",
+        "application/javascript",
+        "application/x-javascript",
+        "application/ecmascript",
+    )
+
+    private val BLOCKED_VIEW_EXTENSIONS = setOf(
+        "apk", "apks", "apkm", "xapk", "apex",
+        "html", "htm", "shtml", "xhtml", "xht", "mht", "mhtml",
+        "js", "mjs",
+    )
+
+    /**
      * Deletes stale files (older than 1 day) in the cache dirs, except [keep] (a kept directory keeps everything in
      * it). Also removes stale empty sub-directories. Blocking file IO; never throws. Run it off the main thread,
      * e.g. once at start-up, and keep the pending camera file (its path from saved state): after process death the
@@ -317,10 +350,22 @@ object MediaFiles {
      */
     fun cleanCache(context: Context, keep: Set<File> = emptySet()) {
         val keepPaths = keep.mapNotNull { canonicalPath(it) }.toSet()
-        val cutoff = System.currentTimeMillis() - STALE_AFTER_MS
+        cleanCacheDirs(context.cacheDir, System.currentTimeMillis() - STALE_AFTER_MS, keepPaths)
+    }
+
+    /**
+     * Deletes everything in the cache dirs whatever its age: after signing out no downloaded attachment, receipt
+     * photo or CSV export of the left data source stays on the device (and none can be mistaken for a file of the
+     * next one). Blocking file IO; never throws.
+     */
+    fun clearCache(context: Context) = clearCache(context.cacheDir)
+
+    internal fun clearCache(cacheDir: File) = cleanCacheDirs(cacheDir, Long.MAX_VALUE, emptySet())
+
+    private fun cleanCacheDirs(cacheDir: File, cutoff: Long, keepPaths: Set<String>) {
         for (name in listOf(DIR_CAMERA, DIR_RECEIPTS, DIR_ATTACHMENTS)) {
             try {
-                val root = File(context.cacheDir, name)
+                val root = File(cacheDir, name)
                 if (root.isDirectory) cleanDirectory(root, cutoff, keepPaths)
             } catch (e: Exception) {
                 // Best effort: a file that cannot be removed now is tried again next time.
