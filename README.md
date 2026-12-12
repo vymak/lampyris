@@ -31,11 +31,16 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Insights: expenses by merchant and tag and income by source, always for a chosen period.
 - Cash flow: a river chart of a chosen period. Income from its sources flows into what you saved, what you spent (by
   budget or by category), the subscriptions still due and what is left in your budgets. Tap a stream for details.
+- Spending pace: this month's spending day by day against last month's, with or without subscription payments.
+- Spending calendar: a month of daily spending coloured by amount; tap a day for its expenses.
 - Each account shows its balance history over time.
 
 **Transactions**
 - Withdrawals, deposits and transfers, including split transactions and foreign currency. You can create, edit,
   duplicate and delete them.
+- Amount fields count for you: type "120+85,50" or use the + − × ÷ keys under the field.
+- Templates: save a transaction you enter often as a template, fill a new one from it in one tap or add it to the
+  home screen. Templates are kept only on the phone and are not backed up.
 - Search, filters by type and period, and daily totals.
 - Attachments: take a photo or pick a file, open it in another app, and delete it.
 - Transaction links, for example a refund or a reimbursement.
@@ -106,6 +111,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   and send nothing until you save the transaction.
 - A server on your home network works over `http://` and with a self-signed certificate. On Android 17 the app asks
   for the local network permission.
+- A server behind a gateway such as Cloudflare Access can get custom HTTP headers (service tokens). They are stored
+  encrypted like the token and sent only to your server.
 
 ## Installation
 
@@ -128,6 +135,11 @@ The debug build has the `applicationId` `cz.vymak.lampyris.debug`, so it can run
 2. Under **Personal Access Tokens**, create a new token, for example "Lampyris", and copy it.
 3. In Lampyris, enter the server address (such as `http://192.168.0.10:8080`) and paste the token.
    The app checks the connection and stores the token encrypted.
+
+A server behind a gateway that lets apps in by HTTP headers (a Cloudflare Access service token:
+`CF-Access-Client-Id` and `CF-Access-Client-Secret`) needs them under **Advanced: custom headers** when connecting, or
+later in **Settings → Custom headers**. A gateway that signs in through the `Authorization` header cannot be used: the
+app sends its token there; let the `/api/` path through instead.
 
 For the AI features, create a key in [Google AI Studio](https://aistudio.google.com/app/apikey) and paste it in
 **Settings → Artificial intelligence**. The app checks the key and offers the models

@@ -5,6 +5,7 @@ import cz.vymak.lampyris.data.api.Fixtures
 import cz.vymak.lampyris.data.api.FireflyJson
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.Credentials
+import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.ThemeMode
@@ -166,6 +167,29 @@ class RemoteFireflyRepositoryTest {
         val second = take()
         assertEquals("Bearer another-token", second.getHeader("Authorization"))
         assertEquals("accounts/1", second.endpoint())
+    }
+
+    @Test
+    fun `custom headers go with every request and a change rebuilds the client`() = runTest {
+        server.enqueue(fixture("account_single.json"))
+        server.enqueue(fixture("account_single.json"))
+        val repository = repository()
+        settings.current = settings.current!!.copy(headers = listOf(HttpHeader("CF-Access-Client-Id", "abc.access")))
+        repository.account("1")
+        settings.current = settings.current!!.copy(headers = emptyList())
+        repository.account("1")
+        val first = take()
+        assertEquals("abc.access", first.getHeader("CF-Access-Client-Id"))
+        assertEquals("Bearer test-token", first.getHeader("Authorization"))
+        assertNull(take().getHeader("CF-Access-Client-Id"))
+    }
+
+    @Test
+    fun `credentials never print the token or header values`() {
+        val text = Credentials("https://f.example", "secret-token", listOf(HttpHeader("CF-Access-Client-Secret", "s3cret"))).toString()
+        assertFalse(text.contains("secret-token"))
+        assertFalse(text.contains("s3cret"))
+        assertTrue(text.contains("CF-Access-Client-Secret"))
     }
 
     // ---- Errors ----

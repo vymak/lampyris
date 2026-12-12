@@ -11,7 +11,7 @@ import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.ui.common.Period
-import cz.vymak.lampyris.ui.format.parseAmount
+import cz.vymak.lampyris.ui.format.evaluateAmount
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -98,7 +98,7 @@ sealed interface AmountInput {
 internal fun parseAmountInput(text: String, decimals: Int): AmountInput {
     if (text.isBlank()) return AmountInput.Blank
     val maxDecimals = decimals.coerceIn(0, 12)
-    val amount = parseAmount(text, maxFractionDigits = maxDecimals.coerceAtLeast(2)) ?: return AmountInput.Invalid
+    val amount = evaluateAmount(text, maxFractionDigits = maxDecimals) ?: return AmountInput.Invalid
     return when {
         amount.signum() < 0 -> AmountInput.Negative
         amount.signum() == 0 -> AmountInput.Zero

@@ -11,6 +11,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.Credentials
+import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.ThemeMode
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +44,20 @@ class DataStoreSettingsRepository(
         val url = prefs[SERVER_URL] ?: return null
         val stored = prefs[TOKEN] ?: return null
         val token = withContext(Dispatchers.IO) { cipher.decrypt(stored) } ?: return null
-        return Credentials(url, token)
+        // Headers that cannot be decrypted any more are left out: the server then says what is missing.
+        val headers = prefs[HEADERS]?.let { encrypted ->
+            CustomHeaders.decode(withContext(Dispatchers.IO) { cipher.decrypt(encrypted) })
+        }.orEmpty()
+        return Credentials(url, token, headers)
+    }
+
+    override suspend fun saveHeaders(headers: List<HttpHeader>) {
+        if (headers.isEmpty()) {
+            dataStore.edit { it.remove(HEADERS) }
+            return
+        }
+        val encrypted = withContext(Dispatchers.IO) { cipher.encrypt(CustomHeaders.encode(headers)) }
+        dataStore.edit { it[HEADERS] = encrypted }
     }
 
     override suspend fun saveCredentials(baseUrl: String, token: String) {
@@ -62,6 +76,7 @@ class DataStoreSettingsRepository(
     override suspend fun signOut() {
         dataStore.edit {
             it.remove(TOKEN)
+            it.remove(HEADERS)
             it.remove(SERVER_URL)
             it.remove(DEFAULT_ACCOUNT)
             it.remove(LOCAL_NETWORK_DECLINED)
@@ -94,6 +109,10 @@ class DataStoreSettingsRepository(
         dataStore.edit { it[AI_TIP_DISMISSED] = dismissed }
     }
 
+    override suspend fun setPaceExcludesSubscriptions(enabled: Boolean) {
+        dataStore.edit { it[PACE_EXCLUDES_SUBSCRIPTIONS] = enabled }
+    }
+
     override suspend fun setLocalNetworkDeclinedFor(serverUrl: String?) {
         dataStore.edit {
             if (serverUrl == null) it.remove(LOCAL_NETWORK_DECLINED) else it[LOCAL_NETWORK_DECLINED] = serverUrl
@@ -113,6 +132,7 @@ class DataStoreSettingsRepository(
         defaultAccountId = this[DEFAULT_ACCOUNT],
         hideAmounts = this[HIDE_AMOUNTS] ?: false,
         aiTipDismissed = this[AI_TIP_DISMISSED] ?: false,
+        paceExcludesSubscriptions = this[PACE_EXCLUDES_SUBSCRIPTIONS] ?: false,
         localNetworkDeclinedFor = this[LOCAL_NETWORK_DECLINED],
     )
 
@@ -120,12 +140,14 @@ class DataStoreSettingsRepository(
         val MODE = stringPreferencesKey("connection_mode")
         val SERVER_URL = stringPreferencesKey("server_url")
         val TOKEN = stringPreferencesKey("token_encrypted")
+        val HEADERS = stringPreferencesKey("headers_encrypted")
         val THEME = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val DEFAULT_ACCOUNT = stringPreferencesKey("default_account_id")
         val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
         val AI_TIP_DISMISSED = booleanPreferencesKey("ai_tip_dismissed")
+        val PACE_EXCLUDES_SUBSCRIPTIONS = booleanPreferencesKey("pace_excludes_subscriptions")
         val LOCAL_NETWORK_DECLINED = stringPreferencesKey("local_network_declined_for")
     }
 }

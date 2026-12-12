@@ -12,6 +12,9 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.spending.SpendingPaceData
+import cz.vymak.lampyris.ui.spending.loadWithdrawals
+import cz.vymak.lampyris.ui.spending.spendingPaceData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Job
@@ -45,6 +48,12 @@ class DashboardViewModel(
     private var loadJob: Job? = null
     private val sectionJobs = mutableMapOf<DashboardSection, Job>()
 
+    /**
+     * The spending pace card pages through two months of withdrawals: it is loaded only once the card has been shown
+     * ([onPaceShown]) and from then on with every reload.
+     */
+    private var paceRequested = false
+
     private enum class LoadMode { INITIAL, PULL, SILENT }
 
     /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
@@ -56,6 +65,12 @@ class DashboardViewModel(
                 .map { it.hideAmounts }
                 .distinctUntilChanged()
                 .collect { hide -> mutableState.update { it.copy(hideAmounts = hide) } }
+        }
+        viewModelScope.launch {
+            settingsRepository.settings
+                .map { it.paceExcludesSubscriptions }
+                .distinctUntilChanged()
+                .collect { exclude -> mutableState.update { it.copy(paceExcludesSubscriptions = exclude) } }
         }
         changeGate = ChangeGate(viewModelScope, repository.changes) { load(LoadMode.SILENT) }
         load(LoadMode.INITIAL)
@@ -94,6 +109,27 @@ class DashboardViewModel(
         }
     }
 
+    /** The spending pace card came into view: load it once (later reloads include it). */
+    fun onPaceShown() {
+        if (paceRequested) return
+        paceRequested = true
+        retry(DashboardSection.SPENDING_PACE)
+    }
+
+    /** "Bez předplatného" on the pace card; the data has both variants, so nothing is reloaded. */
+    fun setPaceExcludesSubscriptions(exclude: Boolean) {
+        mutableState.update { it.copy(paceExcludesSubscriptions = exclude) } // optimistic; the settings flow confirms it
+        viewModelScope.launch {
+            try {
+                settingsRepository.setPaceExcludesSubscriptions(exclude)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // Not stored: the switch still applies until the app is restarted.
+            }
+        }
+    }
+
     /** The snackbar showed [DashboardUiState.refreshError]. */
     fun consumeRefreshError() {
         mutableState.update { it.copy(refreshError = null) }
@@ -110,7 +146,8 @@ class DashboardViewModel(
         }
         loadJob = viewModelScope.launch {
             val primary = async { primaryCurrencyOrNull() }
-            val hiddenErrors = DashboardSection.entries.map { section ->
+            val sections = DashboardSection.entries.filter { it != DashboardSection.SPENDING_PACE || paceRequested }
+            val hiddenErrors = sections.map { section ->
                 async { loadSection(section, date, primary, keepDataOnError = mode != LoadMode.INITIAL) }
             }.awaitAll()
             val error = hiddenErrors.firstOrNull { it != null }
@@ -155,6 +192,11 @@ class DashboardViewModel(
                 runSection<CashFlowData?>(keep, { it.cashFlow }, { copy(cashFlow = it) }) {
                     val first = month.minusMonths((CASH_FLOW_MONTHS - 1).toLong()).atDay(1)
                     cashFlowData(repository.incomeExpenseHistory(first, date, ChartPeriod.MONTH), month)
+                }
+            DashboardSection.SPENDING_PACE ->
+                runSection<SpendingPaceData?>(keep, { it.spendingPace }, { copy(spendingPace = it) }) {
+                    val loaded = loadWithdrawals(repository, month.minusMonths(1).atDay(1), date)
+                    spendingPaceData(loaded.groups, date, primary.await(), loaded.complete).takeIf { !it.all.isEmpty }
                 }
             DashboardSection.CATEGORIES ->
                 runSection<CategoryBreakdown?>(keep, { it.categories }, { copy(categories = it) }) {
@@ -223,6 +265,7 @@ private fun DashboardUiState.withAllLoading(): DashboardUiState = copy(
     balanceTrend = LoadState.Loading,
     accounts = LoadState.Loading,
     cashFlow = LoadState.Loading,
+    spendingPace = LoadState.Loading,
     categories = LoadState.Loading,
     topMerchants = LoadState.Loading,
     budgets = LoadState.Loading,
@@ -235,6 +278,7 @@ private fun DashboardUiState.withLoading(section: DashboardSection): DashboardUi
     DashboardSection.BALANCE_TREND -> copy(balanceTrend = LoadState.Loading)
     DashboardSection.ACCOUNTS -> copy(accounts = LoadState.Loading)
     DashboardSection.CASH_FLOW -> copy(cashFlow = LoadState.Loading)
+    DashboardSection.SPENDING_PACE -> copy(spendingPace = LoadState.Loading)
     DashboardSection.CATEGORIES -> copy(categories = LoadState.Loading)
     DashboardSection.TOP_MERCHANTS -> copy(topMerchants = LoadState.Loading)
     DashboardSection.BUDGETS -> copy(budgets = LoadState.Loading)

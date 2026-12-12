@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.ui.budgets
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -49,6 +50,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.pluralStringResource
@@ -69,6 +71,7 @@ import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.components.AmountOperatorKeys
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.ConfirmDialog
@@ -76,9 +79,14 @@ import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.MoneyText
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.moneyString
+import cz.vymak.lampyris.ui.components.rememberAmountFieldState
+import cz.vymak.lampyris.ui.format.MAX_AMOUNT_EXPRESSION_LENGTH
+import cz.vymak.lampyris.ui.format.amountExpressionPreview
+import cz.vymak.lampyris.ui.format.amountInputFilter
 import cz.vymak.lampyris.ui.format.currencySymbol
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import cz.vymak.lampyris.ui.format.formatPeriod
+import cz.vymak.lampyris.ui.format.isAmountExpression
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.tabular
 import kotlinx.coroutines.launch
@@ -172,7 +180,10 @@ fun BudgetLimitDialog(
     val serverFieldError = (serverError as? FireflyException.Validation)?.fieldErrors
         ?.filterKeys { it == "amount" || it == "currency_code" || it == "currency_id" }
         ?.values?.flatten()?.firstOrNull { it.isNotBlank() }
-    val localError = localAmountError(input, hasLimit = exact != null, show = attempted || text.isNotBlank())
+    // A calculation being typed ("5000+", "5000-6000") is not an error until the user tries to save it.
+    val showLocal = attempted || (text.isNotBlank() && !isAmountExpression(text))
+    val localError = localAmountError(input, hasLimit = exact != null, show = showLocal)
+    val preview = amountExpressionPreview(text, (input as? AmountInput.Valid)?.amount, currency)
     val previous = state.previousLimits
         ?.let { limits -> limits.firstOrNull { it.currency.code == currency?.code } ?: limits.takeIf { currency == null }?.firstOrNull() }
         ?.amount
@@ -190,12 +201,13 @@ fun BudgetLimitDialog(
             previousIsMonth = periodValid?.isWholeMonth == true,
             text = text,
             onTextChange = { value ->
-                if (value.length <= MAX_AMOUNT_INPUT && value.all { it.isDigit() || it in ",. " }) {
+                if (value.length <= MAX_AMOUNT_EXPRESSION_LENGTH && value == amountInputFilter(value)) {
                     text = value
                     viewModel.clearError(session)
                 }
             },
             fieldError = serverFieldError ?: localError,
+            amountPreview = preview,
             error = serverError?.takeIf { serverFieldError == null },
             saving = busy,
             canSave = validPeriod && ready,
@@ -226,9 +238,6 @@ fun BudgetLimitDialog(
         )
     }
 }
-
-/** Longest text the amount field takes (the largest valid amount with decimals and grouping fits). */
-private const val MAX_AMOUNT_INPUT = 20
 
 /** Overlapping limits named in the warning. */
 private const val MAX_LISTED_OTHERS = 3
@@ -298,6 +307,7 @@ internal fun BudgetLimitForm(
     onCancel: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    amountPreview: String? = null,
 ) {
     val currency = info.currency
     val decimals = currency?.decimals ?: 2
@@ -384,23 +394,38 @@ internal fun BudgetLimitForm(
         }
 
         Spacer(Modifier.height(20.dp))
+        val fieldState = rememberAmountFieldState(text)
+        var focused by remember { mutableStateOf(false) }
         OutlinedTextField(
-            value = text,
-            onValueChange = onTextChange,
+            value = fieldState.valueFor(text),
+            onValueChange = { fieldState.onEdit(it, text, onTextChange) },
             label = { Text(stringResource(R.string.budgets_limit_amount_label)) },
             suffix = currency?.let { { Text(currencySymbol(it)) } },
             singleLine = true,
             enabled = !saving,
             isError = fieldError != null,
             supportingText = {
-                val hint = fieldError ?: if (info.exact != null) stringResource(R.string.budgets_limit_amount_hint_remove) else null
+                val hint = fieldError ?: amountPreview
+                    ?: if (info.exact != null) stringResource(R.string.budgets_limit_amount_hint_remove) else null
                 if (hint != null) Text(hint)
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
             keyboardActions = KeyboardActions(onDone = { onSave() }),
             textStyle = MaterialTheme.typography.titleLarge.tabular,
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier
+                .fillMaxWidth()
+                .onFocusChanged { focused = it.isFocused },
         )
+        AnimatedVisibility(visible = focused && !saving) {
+            AmountOperatorKeys(
+                state = fieldState,
+                text = text,
+                onValueChange = onTextChange,
+                currency = currency,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
 
         val spentCurrency = currency?.takeIf { info.spent.signum() > 0 }
         if (previousAmount != null || spentCurrency != null || info.exact != null) {

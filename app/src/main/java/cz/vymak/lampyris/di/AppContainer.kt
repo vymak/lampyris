@@ -22,6 +22,7 @@ import cz.vymak.lampyris.data.repository.RemoteManagementRepository
 import cz.vymak.lampyris.data.repository.RoutingFireflyRepository
 import cz.vymak.lampyris.data.repository.RoutingManagementRepository
 import cz.vymak.lampyris.data.settings.DataStoreSettingsRepository
+import cz.vymak.lampyris.data.templates.DataStoreTemplateRepository
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.AttachmentRepository
 import cz.vymak.lampyris.domain.ConnectionTester
@@ -31,6 +32,8 @@ import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.TemplateRepository
+import cz.vymak.lampyris.ui.shell.TemplateShortcuts
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
 import cz.vymak.lampyris.files.MediaFiles
@@ -136,6 +139,9 @@ class AppContainer(context: Context) {
     /** What the user wants to be notified about, and per data source the thresholds and shown notifications. */
     val notifications: NotificationSettingsRepository = DataStoreNotificationSettings(appContext)
 
+    /** Transaction templates ("Šablony"), per data source, on the device only. */
+    val templates: TemplateRepository = DataStoreTemplateRepository(appContext, settingsRepository)
+
     val notificationSink: AndroidNotificationSink = AndroidNotificationSink(appContext)
 
     val notificationScheduler: NotificationScheduler = NotificationScheduler(appContext)
@@ -174,6 +180,10 @@ class AppContainer(context: Context) {
             runCatching { widgets.clearSnapshot() }
             runCatching { widgets.redraw() }
             if (sourceKey != null) runCatching { notifications.removeSource(sourceKey) }
+            if (sourceKey != null) {
+                runCatching { templates.removeSource(sourceKey) }.getOrNull()
+                    ?.let { ids -> TemplateShortcuts.disable(appContext, ids) }
+            }
             notificationSink.cancelAll()
         }
     }

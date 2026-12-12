@@ -42,4 +42,21 @@
     <!-- Error hints -->
     <string name="onboarding_error_show_help">Show instructions</string>
     <string name="onboarding_error_not_firefly_hint">Tip: your login gateway must let the /api/ path through without sign-in (in Authelia, use a rule with the bypass policy). The app authenticates with the token.</string>
+    <!-- Custom HTTP headers (also used by Settings → Custom headers) -->
+    <string name="onboarding_headers_title">Advanced: custom headers</string>
+    <string name="onboarding_headers_text">Only for a server behind a gateway that lets apps in by HTTP headers, such as a Cloudflare Access service token (CF-Access-Client-Id and CF-Access-Client-Secret). They are stored encrypted and sent only to your server.</string>
+    <string name="onboarding_headers_name">Name</string>
+    <string name="onboarding_headers_value">Value</string>
+    <string name="onboarding_headers_add">Add header</string>
+    <string name="onboarding_headers_remove">Remove header</string>
+    <string name="onboarding_headers_value_show">Show value</string>
+    <string name="onboarding_headers_value_hide">Hide value</string>
+    <string name="onboarding_headers_error_name_missing">Enter the name.</string>
+    <string name="onboarding_headers_error_name_invalid">Letters, digits and hyphens only.</string>
+    <string name="onboarding_headers_error_name_reserved">Lampyris sets this header itself.</string>
+    <string name="onboarding_headers_error_name_duplicate">This header is already there.</string>
+    <string name="onboarding_headers_error_value_missing">Enter the value.</string>
+    <string name="onboarding_headers_error_value_invalid">The value must be a single line.</string>
+    <string name="onboarding_headers_error_too_many">At most %1$d headers.</string>
+    <string name="onboarding_error_headers_hint">If the gateway lets apps in by headers (a Cloudflare Access service token), add them under Advanced: custom headers.</string>
 </resources>

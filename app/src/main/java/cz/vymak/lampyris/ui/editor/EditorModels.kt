@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.LoadState
 import java.io.File
@@ -215,6 +216,10 @@ data class EditorUiState(
     val primaryCurrency: Currency? = null,
     /** Active budgets for the budget dropdown. */
     val budgets: List<Suggestion> = emptyList(),
+    /** Transaction templates of the current data source ("Šablony"). */
+    val templates: List<TransactionTemplate> = emptyList(),
+    /** A template is being applied (its accounts, category and budget are looked up). */
+    val applyingTemplate: Boolean = false,
     val suggestions: Suggestions? = null,
     val picker: AccountPickerState? = null,
     val saving: Boolean = false,
@@ -292,4 +297,7 @@ sealed interface EditorEvent {
 
     /** A shared file ([id]) was attached to be read, but the receipt consent is missing: the screen asks for it. */
     data class AskExtractConsent(val id: Long) : EditorEvent
+
+    /** The form was filled from the template [name]; [missing]: some of what it names no longer exists. Undo is offered. */
+    data class TemplateApplied(val name: String, val missing: Boolean) : EditorEvent
 }

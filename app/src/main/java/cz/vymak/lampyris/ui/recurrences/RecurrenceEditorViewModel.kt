@@ -13,6 +13,7 @@ import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.format.amountInputFilter
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -304,7 +305,7 @@ class RecurrenceEditorViewModel(
     }
 
     override fun onAmountChange(text: String) {
-        val clean = text.filter { it in '0'..'9' || it == ',' || it == '.' || it == ' ' }.take(MAX_AMOUNT_LENGTH)
+        val clean = amountInputFilter(text)
         updateForm(RecurrenceField.AMOUNT) { it.copy(amount = clean) }
     }
 
@@ -614,7 +615,6 @@ class RecurrenceEditorViewModel(
 
     private companion object {
         const val SEARCH_DEBOUNCE_MS = 250L
-        const val MAX_AMOUNT_LENGTH = 20
         const val MAX_TAG_SUGGESTIONS = 6
     }
 }

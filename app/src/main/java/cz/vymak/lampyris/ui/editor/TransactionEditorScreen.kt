@@ -62,6 +62,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -158,6 +159,7 @@ fun TransactionEditorScreen(
     autoStart: String? = null,   // EditorAutoStart name
     shared: SharedInput? = null, // content shared from another app
     prefill: TransactionPrefill? = null, // a payment read from a bank or wallet notification
+    templateId: String? = null,  // fill from this transaction template (a shortcut pinned to the home screen)
 ) {
     val container = LocalAppContainer.current
     val viewModel: TransactionEditorViewModel = viewModel(
@@ -173,6 +175,7 @@ fun TransactionEditorScreen(
             initialType = initialType,
             initialAccountId = initialAccountId,
             duplicateOf = duplicateOf,
+            templates = container.templates,
             savedState = createSavedStateHandle(),
         )
     }
@@ -216,6 +219,19 @@ fun TransactionEditorScreen(
                     )
                 }
                 is EditorEvent.AskExtractConsent -> extractConsentFor = event.id
+                is EditorEvent.TemplateApplied -> launch {
+                    snackbarHostState.currentSnackbarData?.dismiss()
+                    val text = resources.getString(
+                        if (event.missing) R.string.templates_applied_missing else R.string.templates_applied,
+                        event.name,
+                    )
+                    val result = snackbarHostState.showSnackbar(
+                        message = text,
+                        actionLabel = resources.getString(R.string.common_undo),
+                        duration = if (event.missing) SnackbarDuration.Long else SnackbarDuration.Short,
+                    )
+                    if (result == SnackbarResult.ActionPerformed) viewModel.onReceiptUndo()
+                }
             }
         }
     }
@@ -399,6 +415,14 @@ fun TransactionEditorScreen(
         if (!prefillPending || !state.isLoaded) return@LaunchedEffect
         prefillPending = false
         prefill?.let(viewModel::onPrefill)
+    }
+
+    // A template pinned to the home screen fills the form once it is loaded (after the default account).
+    var templatePending by rememberSaveable { mutableStateOf(templateId != null) }
+    LaunchedEffect(templatePending, state.isLoaded) {
+        if (!templatePending || !state.isLoaded) return@LaunchedEffect
+        templatePending = false
+        templateId?.let(viewModel::onTemplateRequest)
     }
 
     // Content shared from another app, handled once as soon as the form and the AI settings are ready. A file is
@@ -764,6 +788,8 @@ private fun EditorFormContent(
                     error = state.error(EditorField.AMOUNT, first.key).text(),
                 )
             }
+
+            TemplateRow(state = state, onPick = actions::onTemplatePick)
 
             AiBlock(state = state, actions = actions, media = media)
 

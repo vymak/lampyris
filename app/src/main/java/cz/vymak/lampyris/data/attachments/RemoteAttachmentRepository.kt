@@ -207,7 +207,7 @@ class RemoteAttachmentRepository internal constructor(
         fun createApi(credentials: Credentials, enableHttpLogging: Boolean): AttachmentApi =
             ApiClientFactory.createRetrofit(
                 ServerUrl.apiBase(credentials.baseUrl),
-                ApiClientFactory.createClient(credentials.token, enableHttpLogging),
+                ApiClientFactory.createClient(credentials.token, enableHttpLogging, credentials.headers),
             ).create(AttachmentApi::class.java)
     }
 }

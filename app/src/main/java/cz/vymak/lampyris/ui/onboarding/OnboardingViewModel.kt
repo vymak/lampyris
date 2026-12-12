@@ -2,8 +2,10 @@ package cz.vymak.lampyris.ui.onboarding
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.data.settings.CustomHeaders
 import cz.vymak.lampyris.data.settings.ServerUrl
 import cz.vymak.lampyris.domain.ConnectionTester
+import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.domain.SettingsRepository
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,8 +41,13 @@ data class OnboardingUiState(
     val awaitingLocalNetworkPermission: Boolean = false,
     /** The user denied the local network permission for a local server: the screen explains it and offers settings. */
     val localNetworkDenied: Boolean = false,
+    /** Extra HTTP headers for a proxy in front of the server, as typed (blank rows are ignored). Memory only. */
+    val headers: List<HttpHeader> = emptyList(),
 ) {
     val busy: Boolean get() = connecting || enablingDemo || finished
+
+    /** Problems of the header rows by index ([CustomHeaders.problems]). */
+    val headerProblems: Map<Int, CustomHeaders.Problem> get() = CustomHeaders.problems(headers)
 
     /** Normalized server URL, or null while the input is not a usable http(s) address. */
     val normalizedUrl: String? get() = ServerUrl.normalize(url)
@@ -52,7 +59,7 @@ data class OnboardingUiState(
         "OnboardingUiState(url=$url, token=<${if (token.isEmpty()) "empty" else "redacted"}>, submitted=$submitted, " +
             "connecting=$connecting, enablingDemo=$enablingDemo, error=${error?.javaClass?.simpleName}, " +
             "finished=$finished, awaitingLocalNetworkPermission=$awaitingLocalNetworkPermission, " +
-            "localNetworkDenied=$localNetworkDenied)"
+            "localNetworkDenied=$localNetworkDenied, headers=${headers.size})"
 }
 
 /**
@@ -85,6 +92,27 @@ class OnboardingViewModel(
         _state.update { it.copy(error = null) }
     }
 
+    /** Adds an empty header row (at most [CustomHeaders.MAX_HEADERS]). */
+    fun onAddHeader() {
+        _state.update {
+            if (it.headers.size >= CustomHeaders.MAX_HEADERS) it else it.copy(headers = it.headers + HttpHeader("", ""))
+        }
+    }
+
+    fun onHeaderChange(index: Int, header: HttpHeader) {
+        _state.update { state ->
+            if (index !in state.headers.indices) return@update state
+            state.copy(headers = state.headers.toMutableList().also { it[index] = header }, error = null)
+        }
+    }
+
+    fun onRemoveHeader(index: Int) {
+        _state.update { state ->
+            if (index !in state.headers.indices) return@update state
+            state.copy(headers = state.headers.filterIndexed { i, _ -> i != index }, error = null)
+        }
+    }
+
     /**
      * Tests the URL and token with the server and, when they work, saves them (switches the app to SERVER mode).
      * For a server in the local network on Android 17+ it first asks for the local network permission (see
@@ -103,7 +131,7 @@ class OnboardingViewModel(
         if (current.busy) return
         val baseUrl = current.normalizedUrl
         val token = sanitizeToken(current.token)
-        if (baseUrl == null || token.isEmpty()) {
+        if (baseUrl == null || token.isEmpty() || current.headerProblems.isNotEmpty()) {
             _state.update { it.copy(submitted = true) }
             return
         }
@@ -164,7 +192,8 @@ class OnboardingViewModel(
      */
     private suspend fun testAndSave(baseUrl: String, token: String, declinedLocalNetwork: Boolean = false) {
         try {
-            connectionTester.test(baseUrl, token)
+            val headers = CustomHeaders.clean(_state.value.headers)
+            connectionTester.test(baseUrl, token, headers)
             if (declinedLocalNetwork) {
                 try {
                     settingsRepository.setLocalNetworkDeclinedFor(baseUrl)
@@ -174,6 +203,8 @@ class OnboardingViewModel(
                     // Only spares the dialog; the connection itself works.
                 }
             }
+            // The headers first: saving the credentials switches the app to the server, which then needs them.
+            settingsRepository.saveHeaders(headers)
             settingsRepository.saveCredentials(baseUrl, token)
             _state.update { it.copy(connecting = false, finished = true, navigateNext = true) }
         } catch (e: CancellationException) {

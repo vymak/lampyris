@@ -245,4 +245,10 @@
         <item quantity="one">%d payment</item>
         <item quantity="other">%d payments</item>
     </plurals>
+    <!-- Calculator keys under an amount field (accessibility names of + − × ÷ =) -->
+    <string name="common_calc_plus">Plus</string>
+    <string name="common_calc_minus">Minus</string>
+    <string name="common_calc_times">Times</string>
+    <string name="common_calc_divide">Divided by</string>
+    <string name="common_calc_equals">Calculate</string>
 </resources>

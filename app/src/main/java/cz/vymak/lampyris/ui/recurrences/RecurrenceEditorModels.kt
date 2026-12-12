@@ -12,7 +12,8 @@ import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.ui.common.LoadState
-import cz.vymak.lampyris.ui.format.parseAmount
+import cz.vymak.lampyris.ui.format.evaluateAmount
+import cz.vymak.lampyris.ui.format.isAmountExpression
 import java.math.BigDecimal
 import java.time.DayOfWeek
 import java.time.LocalDate
@@ -267,11 +268,13 @@ internal fun RecurrenceForm.validate(
         title.trim().length > MAX_TEXT_LENGTH ->
             errors[RecurrenceField.TITLE] = LocalError(R.string.recur_error_too_long, eager = true)
     }
-    val parsed = parseAmount(amount, maxFractionDigits = amountDecimals.coerceAtLeast(2))
+    val parsed = evaluateAmount(amount, maxFractionDigits = amountDecimals.coerceAtLeast(2))
     when {
         amount.isBlank() -> errors[RecurrenceField.AMOUNT] = LocalError(R.string.recur_error_amount_required, eager = false)
-        parsed == null -> errors[RecurrenceField.AMOUNT] = LocalError(R.string.recur_error_amount_invalid, eager = true)
-        parsed.signum() <= 0 -> errors[RecurrenceField.AMOUNT] = LocalError(R.string.recur_error_amount_positive, eager = true)
+        parsed == null -> errors[RecurrenceField.AMOUNT] =
+            LocalError(R.string.recur_error_amount_invalid, eager = !isAmountExpression(amount))
+        parsed.signum() <= 0 -> errors[RecurrenceField.AMOUNT] =
+            LocalError(R.string.recur_error_amount_positive, eager = !isAmountExpression(amount))
     }
     when {
         transactionDescription.isBlank() ->
@@ -333,7 +336,7 @@ data class RecurrenceOriginal(
 internal fun RecurrenceForm.toDraft(original: RecurrenceOriginal?, amountDecimals: Int): RecurrenceDraft? {
     val src = source ?: return null
     val dst = destination ?: return null
-    val parsedAmount: BigDecimal = parseAmount(amount, maxFractionDigits = amountDecimals.coerceAtLeast(2)) ?: return null
+    val parsedAmount: BigDecimal = evaluateAmount(amount, maxFractionDigits = amountDecimals.coerceAtLeast(2)) ?: return null
     val ownId = if (type == TransactionType.DEPOSIT) dst.id else src.id
     val originalOwnId = if (type == TransactionType.DEPOSIT) original?.destinationId else original?.sourceId
     val currencyCode = if (original != null && ownId == originalOwnId) {

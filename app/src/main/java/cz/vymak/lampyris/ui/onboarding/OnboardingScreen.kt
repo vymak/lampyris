@@ -37,6 +37,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Key
@@ -106,8 +107,10 @@ import cz.vymak.lampyris.ui.settings.LanguageChip
 import cz.vymak.lampyris.data.settings.ServerUrl
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.CircleIcon
+import cz.vymak.lampyris.ui.components.CustomHeadersEditor
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.errorIcon
 import cz.vymak.lampyris.ui.components.errorMessage
@@ -191,6 +194,11 @@ fun OnboardingScreen(onConnected: () -> Unit) {
         onOpenAppSettings = localNetwork::openAppSettings,
         onConnectAnyway = viewModel::connectAnyway,
         onDismissLocalNetwork = viewModel::dismissLocalNetworkDenied,
+        headerActions = OnboardingHeaderActions(
+            onAdd = viewModel::onAddHeader,
+            onChange = viewModel::onHeaderChange,
+            onRemove = viewModel::onRemoveHeader,
+        ),
     )
 }
 
@@ -201,6 +209,14 @@ internal data class OnboardingLocalNetwork(
     val permissionMissingForUrl: Boolean = false,
     /** Android no longer shows the permission dialog; only the app settings can grant it. */
     val permanentlyDenied: Boolean = false,
+)
+
+/** Actions of the custom header rows (no-ops in previews). */
+@Immutable
+internal class OnboardingHeaderActions(
+    val onAdd: () -> Unit = {},
+    val onChange: (Int, HttpHeader) -> Unit = { _, _ -> },
+    val onRemove: (Int) -> Unit = {},
 )
 
 /** Kind of the http:// warning under the URL field. */
@@ -221,6 +237,7 @@ internal fun OnboardingContent(
     onConnectAnyway: () -> Unit,
     onDismissLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
+    headerActions: OnboardingHeaderActions = OnboardingHeaderActions(),
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollState = rememberScrollState()
@@ -266,6 +283,7 @@ internal fun OnboardingContent(
                     onTokenPasted = onTokenPasted,
                     onConnect = onConnect,
                     snackbarHostState = snackbarHostState,
+                    headerActions = headerActions,
                 )
 
                 TokenHelpCard(
@@ -383,6 +401,7 @@ private fun ConnectionForm(
     onTokenPasted: (String) -> Unit,
     onConnect: () -> Unit,
     snackbarHostState: SnackbarHostState,
+    headerActions: OnboardingHeaderActions,
 ) {
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
@@ -550,6 +569,43 @@ private fun ConnectionForm(
                     },
                 ),
             )
+
+            // Rarely needed: collapsed until opened (open while any header is typed, so an error is never hidden).
+            var headersOpen by rememberSaveable { mutableStateOf(false) }
+            val headersShown = headersOpen || state.headers.isNotEmpty()
+            TextButton(
+                onClick = {
+                    if (headersShown && state.headers.isEmpty()) {
+                        headersOpen = false
+                    } else if (!headersShown) {
+                        headersOpen = true
+                        headerActions.onAdd()
+                    }
+                },
+                enabled = !state.busy,
+            ) {
+                Icon(
+                    imageVector = if (headersShown) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.onboarding_headers_title))
+            }
+            AnimatedVisibility(
+                visible = headersShown,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                CustomHeadersEditor(
+                    headers = state.headers,
+                    showErrors = state.submitted,
+                    enabled = !state.busy,
+                    onAdd = headerActions.onAdd,
+                    onChange = headerActions.onChange,
+                    onRemove = headerActions.onRemove,
+                )
+            }
         }
     }
 }
@@ -728,6 +784,10 @@ private fun ConnectionErrorCardContent(
                     if (error is FireflyException.NotFireflyApi) {
                         Text(
                             text = stringResource(R.string.onboarding_error_not_firefly_hint),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            text = stringResource(R.string.onboarding_error_headers_hint),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                     }

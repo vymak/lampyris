@@ -10,7 +10,7 @@ import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.PiggyBankAccount
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
-import cz.vymak.lampyris.ui.format.parseAmount
+import cz.vymak.lampyris.ui.format.evaluateAmount
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -402,7 +402,7 @@ internal fun validateAmount(
 ): AmountValidation {
     if (text.isBlank()) return AmountValidation.Empty
     val decimals = piggyBank.currency.decimals.coerceIn(0, 12)
-    val amount = parseAmount(text, maxFractionDigits = decimals) ?: return AmountValidation.Invalid
+    val amount = evaluateAmount(text, maxFractionDigits = decimals) ?: return AmountValidation.Invalid
     if (amount.signum() <= 0) return AmountValidation.NotPositive
     if (amount.stripTrailingZeros().scale() > decimals) return AmountValidation.TooManyDecimals(decimals)
     return when (mode) {

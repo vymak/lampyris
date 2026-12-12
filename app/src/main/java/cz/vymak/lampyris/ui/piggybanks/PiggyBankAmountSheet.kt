@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.piggybanks
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -50,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -65,10 +67,16 @@ import cz.vymak.lampyris.domain.model.PiggyBankAccount
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.InfoBanner
+import cz.vymak.lampyris.ui.components.AmountOperatorKeys
 import cz.vymak.lampyris.ui.components.errorMessage
+import cz.vymak.lampyris.ui.components.rememberAmountFieldState
 import cz.vymak.lampyris.ui.components.moneyString
+import cz.vymak.lampyris.ui.format.amountExpressionPreview
+import cz.vymak.lampyris.ui.format.amountInputFilter
 import cz.vymak.lampyris.ui.format.currencySymbol
+import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.formatAmountPlain
+import cz.vymak.lampyris.ui.format.isAmountExpression
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import java.math.BigDecimal
 
@@ -135,8 +143,10 @@ private fun PiggyBankAmountForm(
     var attempted by rememberSaveable(session) { mutableStateOf(false) }
     val account = accounts.firstOrNull { it.accountId == selectedAccountId } ?: accounts.firstOrNull()
     val validation = validateAmount(text, mode, piggyBank, account)
-    val showError = attempted || text.isNotBlank()
+    // A calculation being typed ("100+", "100-200") is not an error until the user tries to save it.
+    val showError = attempted || (text.isNotBlank() && !isAmountExpression(text))
     val errorText = if (showError) validationMessage(validation, piggyBank) else null
+    val preview = amountExpressionPreview(text, evaluateAmount(text, currency.decimals), currency)
     val focusRequester = remember { FocusRequester() }
 
     if (autoFocus) {
@@ -211,21 +221,24 @@ private fun PiggyBankAmountForm(
         }
 
         Spacer(Modifier.height(20.dp))
+        val setText: (String) -> Unit = { value ->
+            if (value == amountInputFilter(value)) {
+                text = value
+                onInputChange()
+            }
+        }
+        val fieldState = rememberAmountFieldState(text)
+        var focused by remember { mutableStateOf(false) }
         OutlinedTextField(
-            value = text,
-            onValueChange = { value ->
-                if (value.all { it.isDigit() || it == ',' || it == '.' || it == ' ' }) {
-                    text = value
-                    onInputChange()
-                }
-            },
+            value = fieldState.valueFor(text),
+            onValueChange = { fieldState.onEdit(it, text, setText) },
             label = { Text(stringResource(R.string.common_amount)) },
             suffix = { Text(currencySymbol(currency)) },
             singleLine = true,
             enabled = !saving,
             isError = errorText != null,
             supportingText = {
-                val hint = errorText ?: hintText(mode, piggyBank, account)
+                val hint = errorText ?: preview ?: hintText(mode, piggyBank, account)
                 if (hint != null) Text(hint)
             },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
@@ -233,8 +246,19 @@ private fun PiggyBankAmountForm(
             textStyle = MaterialTheme.typography.titleLarge,
             modifier = Modifier
                 .fillMaxWidth()
-                .focusRequester(focusRequester),
+                .focusRequester(focusRequester)
+                .onFocusChanged { focused = it.isFocused },
         )
+        AnimatedVisibility(visible = focused && !saving) {
+            AmountOperatorKeys(
+                state = fieldState,
+                text = text,
+                onValueChange = setText,
+                currency = currency,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
 
         val quickFill = quickFillAmount(mode, piggyBank, account)
         if (quickFill != null) {

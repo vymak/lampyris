@@ -29,7 +29,7 @@
     <string name="about_privacy_server_title">Data only on your server</string>
     <string name="about_privacy_server_text">The app talks only to your Firefly III server. The one exception is the optional AI features via Google AI. No analytics, ads or tracking.</string>
     <string name="about_privacy_token_title">Encrypted token</string>
-    <string name="about_privacy_token_text">The access token is stored on your phone encrypted with a key from the Android Keystore and is not backed up.</string>
+    <string name="about_privacy_token_text">The access token, and any custom headers for a gateway in front of your server, are stored on your phone encrypted with a key from the Android Keystore and are not backed up. The headers are sent only to your server, never to Google. Transaction templates stay on your phone too.</string>
     <string name="about_privacy_notifications_title">Notifications</string>
     <string name="about_privacy_notifications_text">Notifications are off until you turn them on. Alerts about payments, budgets and balances come from a background check that talks only to your server, about every 6 hours and shortly after you save something; the daily reminder needs no network. On the lock screen they show only the kind of alert when the system hides sensitive content, and with Hide amounts on they contain no amounts.</string>
     <string name="about_privacy_widget_title">Widget and sharing</string>

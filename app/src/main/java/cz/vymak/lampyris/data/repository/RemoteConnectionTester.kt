@@ -5,6 +5,7 @@ import cz.vymak.lampyris.data.api.ApiErrors
 import cz.vymak.lampyris.data.api.FireflyJson
 import cz.vymak.lampyris.data.settings.ServerUrl
 import cz.vymak.lampyris.domain.ConnectionTester
+import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.ServerInfo
@@ -22,9 +23,9 @@ import okhttp3.ResponseBody
  */
 class RemoteConnectionTester(private val enableHttpLogging: Boolean) : ConnectionTester {
 
-    override suspend fun test(baseUrl: String, token: String): ServerInfo = withContext(Dispatchers.IO) {
+    override suspend fun test(baseUrl: String, token: String, headers: List<HttpHeader>): ServerInfo = withContext(Dispatchers.IO) {
         ApiErrors.call {
-            val client = ApiClientFactory.createClient(token, enableHttpLogging)
+            val client = ApiClientFactory.createClient(token, enableHttpLogging, headers)
             val api = ServerUrl.apiBase(baseUrl)
             // about/user needs a valid token, so it is the real authentication check.
             val user = get(client, api + "about/user", UserEnvelope.serializer())

@@ -102,6 +102,12 @@ notifications/             channels and sink, NotificationRules + NotificationCh
   `ErrorState`/snackbar and the localized text from `errorMessage(throwable)` (ui/components).
 - Money: `BigDecimal` everywhere; format only through `ui/format` (`formatMoney`). Never use Double for amounts
   except to feed chart geometry.
+- Amount input: user-typed amounts that may hold a calculation go through `evaluateAmount` (`ui/format/AmountExpression.kt`;
+  a plain number gives exactly `parseAmount`), the field text through `amountInputFilter`. Fields with the calculator
+  (transaction editor amount, split and foreign amount, recurrence amount, piggy bank sheet, budget limit dialog) show
+  `amountExpressionPreview` under the field; the editors also show `AmountOperatorKeys` (`ui/components/AmountCalculator.kt`)
+  while focused, with `AmountFieldState` keeping the caret of a ViewModel-held String. An unfinished calculation is
+  never an eager error. Other amount fields (account balances, subscription min/max, thresholds) take plain numbers.
 - Dates: `java.time`. Transaction dates from the API are `OffsetDateTime`; periods are `LocalDate` (inclusive).
 - Lists: `LazyColumn` with stable `key`s; pull-to-refresh with Material 3 `PullToRefreshBox`.
 - Each top-level screen (Dashboard, Transactions, Accounts, Budgets, More) has its own `Scaffold` with a
@@ -650,3 +656,60 @@ Více right after Statistiky): a vertical river (Sankey) of one period, inspired
   action. Hidden amounts: chart values become shares of the river. The list under the chart repeats every stream
   (with the folded members) for screen readers.
 
+
+## Templates, spending pace and calendar, custom headers (after 0.6.0)
+
+Screen contracts (CHANGED and new):
+```kotlin
+// ui/dashboard — CHANGED: Calendar on the Spending pace card
+@Composable fun DashboardScreen(/* … as before … */, onOpenCashFlow: () -> Unit, onOpenSpendingCalendar: () -> Unit)
+// ui/editor — CHANGED: a template id from a pinned shortcut fills the new transaction (like prefill, once)
+@Composable fun TransactionEditorScreen(/* … as before … */, prefill: TransactionPrefill? = null, templateId: String? = null)
+// ui/templates
+@Composable fun TemplatesScreen(onBack: () -> Unit, onUseTemplate: (TransactionTemplate) -> Unit)
+// ui/spending — initialMonth ISO "2026-12", null = this month
+@Composable fun SpendingCalendarScreen(initialMonth: String?, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
+// ui/more — CHANGED: two entries
+@Composable fun MoreScreen(/* … as before … */, onOpenCashFlow: () -> Unit, onOpenTemplates: () -> Unit = {}, onOpenSpendingCalendar: () -> Unit = {})
+```
+Routes: `TemplatesRoute`, `SpendingCalendarRoute(month: String?)`, `TransactionEditorRoute.templateId`. More lists
+Spending calendar (after Cash flow) and Templates (planning, after Subscriptions).
+
+**Transaction templates.** `domain/model/TransactionTemplate` (one split; `TransactionTemplate.of(group, name, id)`
+refuses split transactions and other types), `domain/TemplateRepository`, `data/templates/DataStoreTemplateRepository`
+(own DataStore "templates", one JSON document keyed by `AppSettings.dataSourceKey`, `TemplateCodec` drops damaged
+entries, at most 30 per source). `AppContainer.templates`; `signOut()` removes the source's templates and disables
+their pinned shortcuts (`ui/shell/TemplateShortcuts`: pinned, never dynamic, id `template_<id>`, the intent carries
+`EXTRA_TEMPLATE_ID` and `EXTRA_DATA_SOURCE`). Saved from the transaction detail menu ("Uložit jako šablonu",
+`TemplateNameDialog`); not editable, only renamed or deleted. In the editor `TemplateRow` (NEW/DUPLICATE, single split,
+fully editable) opens a sheet; `TransactionEditorViewModel.onTemplatePick/onTemplateRequest` resolve the template
+(`resolveTemplate`: own accounts must be active asset/liability accounts, a gone counterparty is kept by name (the
+server creates it again), the category, the active budget (looked up by id: it may have been renamed) and the tags must
+still exist — saving by name would create them again — else they are left out; either way
+`EditorEvent.TemplateApplied(missing = true)` says so; offline the stored values are kept) and apply the pure `EditorForm.withTemplate`
+(`ui/editor/TemplateLogic.kt`): the amount only into an empty field and only in the template's currency; date and
+time stay. Undo reuses `beforeScan` (`onReceiptUndo`) from the snackbar.
+
+**Spending pace and calendar** (`ui/spending`). `loadWithdrawals` pages `transactions(type = WITHDRAWAL)` with
+`mergePage` (at most `MAX_SPENDING_PAGES` = 20, else `complete = false`, shown as a note). `dailyExpenses` sums
+withdrawal splits per `group.date.toLocalDate()` (the same day as the transaction list) in the primary currency (else
+the one with the most spending), other currencies in `omittedCurrencies`, optionally without subscription-linked
+splits. `chart/balance/balance` is not used: it is the net flow of the account set, transfers included. The dashboard
+section `SPENDING_PACE` is loaded only after the card was composed (`onPaceShown`), then with every reload; its data
+holds both variants (`SpendingPaceData.all` / `withoutSubscriptions`), the chip "Bez předplatného" (shown only when a
+payment is linked to a subscription) switches without a request and is stored in
+`AppSettings.paceExcludesSubscriptions` (default off, so the totals match the Overview). The previous month is mapped
+by day of month; a shorter month keeps its last value. The calendar (`SpendingCalendarViewModel`, cache per month,
+cleared on `changes`) has weeks from Monday, a colour scale at the 90th percentile of the spending days, amounts in the
+cells only with amounts shown and font scale ≤ 1.3, and lists the tapped day's withdrawals.
+
+**Custom headers.** `Credentials(baseUrl, token, headers)` and `HttpHeader` redact their `toString`. Stored encrypted
+with the token's `TokenCipher` key under `headers_encrypted` (`SettingsRepository.saveHeaders`, saved BEFORE
+`saveCredentials`; `signOut` removes it). `data/settings/CustomHeaders` validates (at most 5, RFC 9110 token names,
+no control characters in values, reserved: Authorization, Host, Accept, Content-Type, Content-Length, User-Agent,
+Connection, Cookie and other hop-by-hop headers; `Proxy-Authorization` is allowed). `ApiClientFactory.createClient`
+adds them before its own headers and redacts them in the debug log; every remote repository and
+`ConnectionTester.test(baseUrl, token, headers)` pass them. Gemini builds its own client and never gets them.
+Onboarding: "Pokročilé: vlastní hlavičky" under the token (`CustomHeadersEditor`, values hidden), a hint on
+`NotFireflyApi`. Settings → Vlastní hlavičky (`CustomHeadersSheet` + `CustomHeadersViewModel`) tests the stored server
+and token with the new headers before saving.

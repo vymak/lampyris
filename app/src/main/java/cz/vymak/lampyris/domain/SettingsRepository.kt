@@ -23,6 +23,8 @@ data class AppSettings(
     val hideAmounts: Boolean = false,
     /** The AI setup tips ("Účtenky může číst AI" in the editor, the AI tip under Pravidla) were closed for good. */
     val aiTipDismissed: Boolean = false,
+    /** The spending pace card on the Overview leaves out payments linked to a subscription ("Bez předplatného"). */
+    val paceExcludesSubscriptions: Boolean = false,
     /**
      * Server URL ([serverUrl] form) for which the user went on without the Android 17 local network permission
      * ("Přesto připojit" in onboarding, "Později" in the permission dialog, e.g. a server reached through a VPN): the
@@ -47,7 +49,18 @@ data class AppSettings(
     }
 }
 
-data class Credentials(val baseUrl: String, val token: String)
+/**
+ * A server connection: the address, the Personal Access Token and the extra HTTP [headers] a proxy in front of the
+ * server needs (Cloudflare Access service tokens and the like). [toString] never shows the token or header values.
+ */
+data class Credentials(val baseUrl: String, val token: String, val headers: List<HttpHeader> = emptyList()) {
+    override fun toString(): String = "Credentials(baseUrl=$baseUrl, token=<redacted>, headers=$headers)"
+}
+
+/** An extra HTTP header sent with every request to the own server (never to Google). [toString] hides the value. */
+data class HttpHeader(val name: String, val value: String) {
+    override fun toString(): String = "$name: <redacted>"
+}
 
 /**
  * Persistent app settings (DataStore). The Personal Access Token is stored encrypted with an Android Keystore key
@@ -74,4 +87,13 @@ interface SettingsRepository {
     suspend fun setHideAmounts(enabled: Boolean)
     suspend fun setAiTipDismissed(dismissed: Boolean)
     suspend fun setLocalNetworkDeclinedFor(serverUrl: String?)
+
+    /**
+     * Replaces the extra HTTP headers of the server connection (stored encrypted like the token, removed by [signOut]).
+     * Saved before [saveCredentials] when connecting. A no-op where they are not stored (test doubles).
+     */
+    suspend fun saveHeaders(headers: List<HttpHeader>) {}
+
+    /** [AppSettings.paceExcludesSubscriptions]; a no-op where it is not stored (test doubles). */
+    suspend fun setPaceExcludesSubscriptions(enabled: Boolean) {}
 }

@@ -12,6 +12,7 @@ import cz.vymak.lampyris.domain.AttachmentRepository
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.TemplateRepository
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.ParsedTransaction
 import cz.vymak.lampyris.domain.ai.ReceiptScan
@@ -22,9 +23,11 @@ import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.format.amountInputFilter
 import cz.vymak.lampyris.ui.format.decimalSeparator
 import cz.vymak.lampyris.ui.shell.TransactionPrefill
 import kotlinx.coroutines.CancellationException
@@ -67,6 +70,8 @@ import java.time.temporal.ChronoUnit
 @Stable
 interface TransactionEditorActions {
     fun onRetryLoad()
+    /** A transaction template picked in the editor. */
+    fun onTemplatePick(id: String) {}
     fun onSave()
     fun onTypeChange(type: TransactionType)
     fun onGroupTitleChange(text: String)
@@ -140,6 +145,8 @@ class TransactionEditorViewModel(
     initialType: String?,
     private val initialAccountId: String?,
     private val duplicateOf: String?,
+    /** Transaction templates of the current data source ("Šablony"). */
+    private val templates: TemplateRepository? = null,
     /** Keeps the typed form and the pending files across a process death (see EditorSnapshot.kt). */
     private val savedState: SavedStateHandle? = null,
 ) : ViewModel(), TransactionEditorActions {
@@ -252,6 +259,13 @@ class TransactionEditorViewModel(
                 .distinctUntilChanged()
                 .catch { /* Unreadable settings: the tip stays hidden. */ }
                 .collect { dismissed -> setState { it.copy(aiTipDismissed = dismissed) } }
+        }
+        templates?.let { repo ->
+            viewModelScope.launch {
+                repo.templates
+                    .catch { /* Unreadable templates: the row stays hidden. */ }
+                    .collect { list -> setState { it.copy(templates = list) } }
+            }
         }
         loadBudgets()
         observeSuggestionQueries()
@@ -531,7 +545,7 @@ class TransactionEditorViewModel(
     override fun onTimeChange(time: LocalTime?) = updateForm(FieldKey(EditorField.DATE)) { it.copy(time = time) }
 
     override fun onAmountChange(splitKey: Long, text: String) {
-        val clean = text.filter { it in '0'..'9' || it == ',' || it == '.' || it == ' ' }.take(MAX_AMOUNT_LENGTH)
+        val clean = amountInputFilter(text)
         updateSplit(splitKey, FieldKey(EditorField.AMOUNT, splitKey)) { it.copy(amount = clean) }
     }
 
@@ -677,7 +691,7 @@ class TransactionEditorViewModel(
         updateSplit(splitKey, FieldKey(EditorField.NOTES, splitKey)) { it.copy(notes = text) }
 
     override fun onForeignAmountChange(splitKey: Long, text: String) {
-        val clean = text.filter { it in '0'..'9' || it == ',' || it == '.' || it == ' ' }.take(MAX_AMOUNT_LENGTH)
+        val clean = amountInputFilter(text)
         updateSplit(
             splitKey,
             FieldKey(EditorField.FOREIGN_AMOUNT, splitKey),
@@ -1518,6 +1532,146 @@ class TransactionEditorViewModel(
         }
     }
 
+    // ---- Transaction templates ----
+
+    /** A template picked in the editor ("Šablony"): fills the form; "Vrátit" restores it. */
+    override fun onTemplatePick(id: String) {
+        val template = _state.value.templates.firstOrNull { it.id == id } ?: return
+        applyTemplate(template)
+    }
+
+    /**
+     * A template requested from outside (a shortcut pinned to the home screen): applied once the default account has
+     * been preselected; a template that no longer exists leaves an empty form with a message.
+     */
+    fun onTemplateRequest(id: String) {
+        viewModelScope.launch {
+            withTimeoutOrNull(PREFILL_WAIT_MS) {
+                accountSettled.await()
+                primaryCurrencySettled.await()
+            }
+            val template = try {
+                templates?.template(id)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                null
+            }
+            if (template == null) {
+                _events.send(EditorEvent.Message(R.string.templates_missing, long = true))
+            } else {
+                applyTemplate(template)
+            }
+        }
+    }
+
+    private fun applyTemplate(template: TransactionTemplate) {
+        val current = _state.value
+        if (!current.isLoaded || current.saving || current.applyingTemplate || current.form.isSplit) return
+        if (!current.form.isFullyEditable || current.mode == EditorMode.EDIT) return
+        clearSuggestions()
+        setState { it.copy(applyingTemplate = true) }
+        viewModelScope.launch {
+            try {
+                val resolved = resolveTemplate(template)
+                val state = _state.value
+                if (!state.isLoaded || state.saving || state.form.isSplit) return@launch
+                val before = state.form
+                setState {
+                    val cleared = templateFilledFields(it.form.splits.first().key)
+                    it.copy(
+                        form = it.form.withTemplate(resolved, it.primaryCurrency),
+                        serverErrors = it.serverErrors.filterKeys { key -> key !in cleared },
+                        receiptResult = null,
+                    )
+                }
+                beforeScan = before
+                _events.send(EditorEvent.TemplateApplied(template.name, resolved.missing))
+            } finally {
+                setState { it.copy(applyingTemplate = false) }
+            }
+        }
+    }
+
+    /**
+     * What [template]'s ids and names still point to. Saving by name makes the server create what does not exist, so
+     * everything is checked: the own accounts (active asset or liability accounts), the counterparty (a gone one is
+     * kept by name, which creates a new account on save, and the user is told), the category, the active budget (by
+     * id: it may have been renamed) and the tags; what no longer exists is left out and [ResolvedTemplate.missing]
+     * says so. When the server cannot be asked, the stored values are kept (saving then fails anyway).
+     */
+    private suspend fun resolveTemplate(template: TransactionTemplate): ResolvedTemplate {
+        var missing = false
+        val asset = template.assetAccountId?.let { id ->
+            ownAccount(id, template.assetAccountName) ?: null.also { missing = true }
+        }
+        val other = if (template.type == TransactionType.TRANSFER) {
+            template.otherAccountId?.let { id -> ownAccount(id, template.otherAccountName) ?: null.also { missing = true } }
+        } else {
+            counterpartyOf(template)?.also { (_, gone) -> if (gone) missing = true }?.first
+        }
+        val category = template.categoryName?.let { name ->
+            lookup(fallback = name) {
+                repository.autocompleteCategories(name).firstOrNull { it.name.equals(name, ignoreCase = true) }?.name
+            } ?: null.also { missing = true }
+        }
+        val budget = template.budgetId?.takeIf { template.type == TransactionType.WITHDRAWAL }?.let { id ->
+            lookup(fallback = Suggestion(id, template.budgetName.orEmpty())) {
+                val today = LocalDate.now()
+                repository.budgets(today, today).firstOrNull { it.id == id && it.active }?.let { Suggestion(it.id, it.name) }
+            } ?: null.also { missing = true }
+        }
+        val tags = if (template.tags.isEmpty()) {
+            emptyList()
+        } else {
+            lookup(fallback = template.tags) {
+                val existing = repository.tags().map { it.name }
+                template.tags.mapNotNull { tag -> existing.firstOrNull { it.equals(tag, ignoreCase = true) } }
+            }.orEmpty().also { if (it.size < template.tags.size) missing = true }
+        }
+        return ResolvedTemplate(template, asset, other, category, budget, tags, missing)
+    }
+
+    /** [find]'s answer; [fallback] when the server cannot be asked (offline, an error). */
+    private suspend fun <T> lookup(fallback: T, find: suspend () -> T?): T? = try {
+        find()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        fallback
+    }
+
+    /**
+     * The active asset or liability account [id]; null when it was deleted or is inactive. When the server cannot be
+     * asked, the stored account ([name]) is kept.
+     */
+    private suspend fun ownAccount(id: String, name: String?): AccountField? = try {
+        repository.account(id).takeIf { it.active && (it.type == AccountType.ASSET || it.type == AccountType.LIABILITY) }
+            ?.toAccountField()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: FireflyException.NotFound) {
+        null
+    } catch (_: Exception) {
+        name?.let { AccountField(text = it, id = id, type = API_TYPE_ASSET) }
+    }
+
+    /** The counterparty and whether it is gone (kept by name only: the server will create it again). */
+    private suspend fun counterpartyOf(template: TransactionTemplate): Pair<AccountField, Boolean>? {
+        val name = template.otherAccountName?.takeIf { it.isNotBlank() }
+        val id = template.otherAccountId ?: return name?.let { AccountField(text = it) to false }
+        return try {
+            val account = repository.account(id).takeIf { it.active }
+            account?.toAccountField()?.let { it to false } ?: name?.let { AccountField(text = it) to true }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: FireflyException.NotFound) {
+            name?.let { AccountField(text = it) to true }
+        } catch (_: Exception) {
+            name?.let { AccountField(text = it, id = id) to false }
+        }
+    }
+
     // ---- A payment read from a notification ----
 
     /**
@@ -1696,7 +1850,6 @@ class TransactionEditorViewModel(
     private companion object {
         const val AUTOCOMPLETE_DEBOUNCE_MS = 300L
         const val MAX_SUGGESTIONS = 8
-        const val MAX_AMOUNT_LENGTH = 16
         const val MAX_CURRENCY_CODE_LENGTH = 10
         const val MAX_SPLITS = 50
 

@@ -88,6 +88,7 @@ fun DashboardScreen(
     onOpenInsights: () -> Unit,
     onOpenChat: () -> Unit,
     onOpenCashFlow: () -> Unit,
+    onOpenSpendingCalendar: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     // The chat icon shows only while an AI key and model are set (hidden until the settings are read).
@@ -148,6 +149,9 @@ fun DashboardScreen(
             onOpenInsights = onOpenInsights,
             onOpenChat = onOpenChat.takeIf { aiReady },
             onOpenCashFlow = onOpenCashFlow,
+            onOpenSpendingCalendar = onOpenSpendingCalendar,
+            onPaceShown = viewModel::onPaceShown,
+            onPaceExcludeSubscriptionsChange = viewModel::setPaceExcludesSubscriptions,
             onEditBudgetLimit = { limitBudgetId = it },
             snackbarHostState = snackbarHostState,
         )
@@ -195,6 +199,9 @@ internal fun DashboardContent(
     modifier: Modifier = Modifier,
     onOpenChat: (() -> Unit)? = null,
     onOpenCashFlow: (() -> Unit)? = null,
+    onOpenSpendingCalendar: (() -> Unit)? = null,
+    onPaceShown: () -> Unit = {},
+    onPaceExcludeSubscriptionsChange: (Boolean) -> Unit = {},
     onEditBudgetLimit: ((budgetId: String) -> Unit)? = null,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
@@ -281,6 +288,18 @@ internal fun DashboardContent(
                         onRetry = { onRetry(DashboardSection.CASH_FLOW) },
                         modifier = Modifier.padding(top = SectionSpacing),
                         onOpenCashFlow = onOpenCashFlow,
+                    )
+                }
+                item(key = "spending_pace", contentType = "spending_pace") {
+                    // Loaded only once the card is composed: it pages through two months of expenses.
+                    LaunchedEffect(Unit) { onPaceShown() }
+                    SpendingPaceSection(
+                        state = state.spendingPace,
+                        excludeSubscriptions = state.paceExcludesSubscriptions,
+                        onExcludeSubscriptionsChange = onPaceExcludeSubscriptionsChange,
+                        onRetry = { onRetry(DashboardSection.SPENDING_PACE) },
+                        modifier = Modifier.padding(top = SectionSpacing),
+                        onOpenCalendar = onOpenSpendingCalendar,
                     )
                 }
                 item(key = "categories", contentType = "categories") {

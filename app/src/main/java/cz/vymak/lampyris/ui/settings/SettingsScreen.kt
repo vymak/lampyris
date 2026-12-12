@@ -49,6 +49,7 @@ import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -170,6 +171,7 @@ fun SettingsScreen(
         }
     }
 
+    var headersOpen by rememberSaveable { mutableStateOf(false) }
     SettingsContent(
         state = state,
         aiState = aiState,
@@ -192,7 +194,11 @@ fun SettingsScreen(
         paymentSettings = paymentSettings,
         paymentsBlocked = paymentsBlocked,
         onOpenPayments = onOpenPayments,
+        onOpenCustomHeaders = { headersOpen = true },
     )
+    if (headersOpen) {
+        CustomHeadersSheet(onDismiss = { headersOpen = false })
+    }
 }
 
 /** Payments from notifications cannot work: no notification access or Lampyris notifications off. */
@@ -230,6 +236,7 @@ internal fun SettingsContent(
     paymentSettings: PaymentCaptureSettings? = null,
     paymentsBlocked: Boolean = false,
     onOpenPayments: () -> Unit = {},
+    onOpenCustomHeaders: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -323,6 +330,7 @@ internal fun SettingsContent(
                         paymentSettings = paymentSettings,
                         paymentsBlocked = paymentsBlocked,
                         onOpenPayments = onOpenPayments,
+                        onOpenCustomHeaders = onOpenCustomHeaders,
                         aiSection = {
                             AiSettingsSection(
                                 settings = aiState.settings,
@@ -463,6 +471,7 @@ private fun SettingsList(
     onOpenPayments: () -> Unit,
     aiSection: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenCustomHeaders: () -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
     LazyColumn(
@@ -580,6 +589,7 @@ private fun SettingsList(
                         onRetryServerInfo = onRetryServerInfo,
                         onOpenInBrowser = onOpenInBrowser,
                         onSignOutClick = onSignOutClick,
+                        onOpenCustomHeaders = onOpenCustomHeaders,
                     )
                     ConnectionMode.DEMO -> {
                         SettingsItem(
@@ -623,6 +633,7 @@ private fun ServerConnectionItems(
     onRetryServerInfo: () -> Unit,
     onOpenInBrowser: (url: String) -> Unit,
     onSignOutClick: () -> Unit,
+    onOpenCustomHeaders: () -> Unit,
 ) {
     if (serverUrl != null) {
         SettingsItem(
@@ -667,6 +678,13 @@ private fun ServerConnectionItems(
             }
         }
     }
+    SettingsItem(
+        title = stringResource(R.string.settings_headers_title),
+        icon = Icons.Rounded.VpnKey,
+        supporting = stringResource(R.string.settings_headers_supporting),
+        onClick = onOpenCustomHeaders,
+        enabled = !signingOut,
+    )
     if (serverUrl != null) {
         // Informational: tokens are created and revoked in the web UI; the app only stores one. Replacing it means
         // signing out below and pasting the new token in onboarding.

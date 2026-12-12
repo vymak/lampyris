@@ -71,6 +71,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -92,16 +93,21 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.components.AmountOperatorKeys
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
 import cz.vymak.lampyris.ui.components.accountIcon
 import cz.vymak.lampyris.ui.components.accountTypeLabel
+import cz.vymak.lampyris.ui.components.calculatorDecimals
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.liabilityTypeLabel
+import cz.vymak.lampyris.ui.components.rememberAmountFieldState
 import cz.vymak.lampyris.ui.components.transactionTypeIcon
 import cz.vymak.lampyris.ui.components.transactionTypeLabel
 import cz.vymak.lampyris.ui.format.NBSP
+import cz.vymak.lampyris.ui.format.amountExpressionPreview
 import cz.vymak.lampyris.ui.format.currencySymbol
+import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.formatMaskedMoney
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.financeColors
@@ -197,6 +203,9 @@ internal fun AmountHero(
     val symbol = currency?.let(::currencySymbol).orEmpty()
     val style = MaterialTheme.typography.amountHero.copy(textAlign = TextAlign.Center, color = content)
     val amountLabel = stringResource(R.string.common_amount)
+    val fieldState = rememberAmountFieldState(value)
+    var focused by remember { mutableStateOf(false) }
+    val preview = amountExpressionPreview(value, evaluateAmount(value, calculatorDecimals(currency)), currency)
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -215,11 +224,12 @@ internal fun AmountHero(
             Spacer(Modifier.height(8.dp))
             Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.Center) {
                 BasicTextField(
-                    value = value,
-                    onValueChange = onValueChange,
+                    value = fieldState.valueFor(value),
+                    onValueChange = { fieldState.onEdit(it, value, onValueChange) },
                     enabled = enabled,
                     modifier = Modifier
                         .weight(1f, fill = false)
+                        .onFocusChanged { focused = it.isFocused }
                         .semantics { contentDescription = amountLabel },
                     textStyle = style,
                     singleLine = true,
@@ -247,6 +257,24 @@ internal fun AmountHero(
                         modifier = Modifier.padding(bottom = 6.dp),
                     )
                 }
+            }
+            AnimatedVisibility(visible = preview != null && error == null) {
+                Text(
+                    text = preview.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            AnimatedVisibility(visible = focused && enabled) {
+                AmountOperatorKeys(
+                    state = fieldState,
+                    text = value,
+                    onValueChange = onValueChange,
+                    currency = currency,
+                    contentColor = content,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
             }
             AnimatedVisibility(visible = error != null) {
                 Row(modifier = Modifier.padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -30,11 +30,16 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Peněžní tok: říční graf zvoleného období. Příjmy ze svých zdrojů tečou do toho, co jste ušetřili, utratili (podle
   rozpočtů nebo kategorií), co ještě čeká na pravidelné platby a co zbývá v rozpočtech. Klepnutím na proud zobrazíte
   podrobnosti.
+- Tempo výdajů: výdaje tohoto měsíce den po dni proti minulému měsíci, s platbami předplatného i bez nich.
+- Kalendář výdajů: měsíc denních výdajů obarvený podle částky; klepnutím na den zobrazíte jeho výdaje.
 - U účtu je vývoj zůstatku v čase.
 
 **Transakce**
 - Výdaje, příjmy a převody, včetně rozdělených transakcí (splitů) a cizí měny. Lze je zakládat, upravovat, duplikovat
   i mazat.
+- Pole částky umí počítat: napište „120+85,50“ nebo použijte tlačítka + − × ÷ pod polem.
+- Šablony: transakci, kterou zadáváte často, uložíte jako šablonu, novou z ní vyplníte jedním klepnutím nebo ji
+  přidáte na plochu. Šablony jsou uložené jen v telefonu a nezálohují se.
 - Vyhledávání, filtry podle typu a období a denní bilance.
 - Přílohy: vyfocení nebo výběr souboru, otevření v jiné aplikaci a smazání.
 - Propojení transakcí, například vrácení peněz nebo náhrada.
@@ -104,6 +109,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   transakci neuložíte.
 - Server v domácí síti funguje i přes `http://` a s vlastním certifikátem. Na Androidu 17 si aplikace řekne
   o oprávnění k místní síti.
+- Server za bránou typu Cloudflare Access může dostat vlastní HTTP hlavičky (service tokeny). Ukládají se šifrovaně
+  stejně jako token a posílají se jen na váš server.
 
 ## Instalace
 
@@ -126,6 +133,11 @@ Debug build má `applicationId` `cz.vymak.lampyris.debug`, takže může běžet
 2. V části **Personal Access Tokens** vytvořte nový token, například „Lampyris“, a zkopírujte ho.
 3. V Lampyris zadejte adresu serveru (třeba `http://192.168.0.10:8080`) a vložte token.
    Aplikace spojení ověří a token uloží zašifrovaný.
+
+Server za bránou, která pouští aplikace podle HTTP hlaviček (service token Cloudflare Access: `CF-Access-Client-Id`
+a `CF-Access-Client-Secret`), je potřebuje při připojení v sekci **Pokročilé: vlastní hlavičky**, nebo později
+v **Nastavení → Vlastní hlavičky**. Bránu, která přihlašuje přes hlavičku `Authorization`, použít nejde: tam aplikace
+posílá svůj token; nechte místo toho cestu `/api/` projít.
 
 Pro AI funkce vytvořte klíč v [Google AI Studio](https://aistudio.google.com/app/apikey) a vložte ho v
 **Nastavení → Umělá inteligence**. Aplikace klíč ověří a nabídne modely, ze kterých si vyberete.

@@ -8,6 +8,7 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.insights.InsightRow
+import cz.vymak.lampyris.ui.spending.SpendingPaceData
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -21,6 +22,9 @@ enum class DashboardSection {
     BALANCE_TREND,
     ACCOUNTS,
     CASH_FLOW,
+
+    /** This month's cumulative spending against the previous month's; loaded only once the card is shown. */
+    SPENDING_PACE,
     CATEGORIES,
 
     /** Expenses per expense account this month (insight/expense/expense through ExtrasRepository). */
@@ -47,6 +51,10 @@ data class DashboardUiState(
     val accounts: LoadState<List<Account>> = LoadState.Loading,
     /** Success(null) = the server returned no series. */
     val cashFlow: LoadState<CashFlowData?> = LoadState.Loading,
+    /** Success(null) = nothing to compare (no spending in either month). */
+    val spendingPace: LoadState<SpendingPaceData?> = LoadState.Loading,
+    /** The pace card leaves out subscription payments (AppSettings.paceExcludesSubscriptions). */
+    val paceExcludesSubscriptions: Boolean = false,
     /** Success(null) = no expenses this month. */
     val categories: LoadState<CategoryBreakdown?> = LoadState.Loading,
     /** Success(null) = no expenses at merchants this month. */

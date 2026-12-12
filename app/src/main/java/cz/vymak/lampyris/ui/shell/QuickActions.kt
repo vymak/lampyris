@@ -27,6 +27,8 @@ sealed interface LaunchRequest {
         val shared: SharedInput? = null,
         /** Filled from a payment notification of a bank or wallet app (payments/). */
         val prefill: TransactionPrefill? = null,
+        /** Filled from this transaction template (a shortcut pinned to the home screen). */
+        val templateId: String? = null,
     ) : LaunchRequest
 
     /** The AI chat tab (only while the AI is set up). */
@@ -163,6 +165,7 @@ object LaunchIntents {
     const val EXTRA_PREFILL_CURRENCY: String = "cz.vymak.lampyris.extra.PREFILL_CURRENCY"
     const val EXTRA_PREFILL_PAYEE: String = "cz.vymak.lampyris.extra.PREFILL_PAYEE"
     const val EXTRA_PREFILL_AT: String = "cz.vymak.lampyris.extra.PREFILL_AT"
+    const val EXTRA_TEMPLATE_ID: String = "cz.vymak.lampyris.extra.TEMPLATE_ID"
 
     const val DESTINATION_CHAT: String = "chat"
     const val DESTINATION_SUBSCRIPTIONS: String = "subscriptions"
@@ -183,6 +186,7 @@ object LaunchIntents {
                 prefill.payee?.let { put(EXTRA_PREFILL_PAYEE, it) }
                 prefill.at?.let { put(EXTRA_PREFILL_AT, it.toString()) }
             }
+            request.templateId?.let { put(EXTRA_TEMPLATE_ID, it) }
         }
         LaunchRequest.Chat -> ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_CHAT)
         LaunchRequest.Subscriptions -> ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_SUBSCRIPTIONS)
@@ -203,6 +207,7 @@ object LaunchIntents {
                 type = extra(EXTRA_TYPE)?.let { name -> EDITOR_TYPES.firstOrNull { it.name == name } },
                 autoStart = extra(EXTRA_AUTO_START)?.let { name -> EditorAutoStart.entries.firstOrNull { it.name == name } },
                 prefill = prefillOf(extra),
+                templateId = extra(EXTRA_TEMPLATE_ID)?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_TEMPLATE_ID },
             )
             ACTION_OPEN -> {
                 val id = extra(EXTRA_ID)?.takeIf { it.isNotBlank() }
@@ -239,6 +244,7 @@ object LaunchIntents {
     private val MAX_PREFILL_AMOUNT = java.math.BigDecimal("1000000000000")
     private const val MAX_PREFILL_PAYEE = 80
     private const val MAX_PREFILL_DECIMALS = 4
+    private const val MAX_TEMPLATE_ID = 64
 
     /** Types a new transaction can be opened with. */
     private val EDITOR_TYPES = listOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)

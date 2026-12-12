@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transaction templates (prefix templates_): saving from the transaction detail, the row and sheet in the editor, the
+     Templates screen and the shortcuts pinned to the home screen. Shared words come from strings_common.xml. -->
+<resources>
+    <string name="templates_title">Templates</string>
+    <string name="templates_more_description">Transactions you enter often, in one tap</string>
+    <string name="templates_local_note">Templates are kept only on this device and are not backed up.</string>
+
+    <!-- Saving from the transaction detail -->
+    <string name="templates_save">Save as template</string>
+    <string name="templates_save_title">Save as template</string>
+    <string name="templates_save_text">The template keeps the type, accounts, amount, description, category, budget, tags and notes. The date is always today\'s.</string>
+    <string name="templates_name_label">Template name</string>
+    <string name="templates_saved">Template “%1$s” saved</string>
+    <string name="templates_limit">You already have %1$d templates. Delete one first.</string>
+
+    <!-- Editor -->
+    <string name="templates_row">Templates</string>
+    <string name="templates_sheet_title">Fill from a template</string>
+    <string name="templates_applied">Filled from “%1$s”</string>
+    <string name="templates_applied_missing">Filled from “%1$s”. Some of its accounts, category, budget or tags no longer exist; check the form.</string>
+    <string name="templates_missing">This template no longer exists.</string>
+    <string name="templates_no_amount">No amount</string>
+
+    <!-- Templates screen -->
+    <string name="templates_empty_title">No templates yet</string>
+    <string name="templates_empty_text">Open a transaction you enter often and choose Save as template in its menu.</string>
+    <string name="templates_rename">Rename</string>
+    <string name="templates_rename_title">Rename template</string>
+    <string name="templates_delete_title">Delete template?</string>
+    <string name="templates_delete_text">“%1$s” will be deleted. Transactions entered from it stay.</string>
+    <string name="templates_pin">Add to home screen</string>
+    <string name="templates_pin_unsupported">Your home screen app cannot add shortcuts.</string>
+
+    <!-- A pinned shortcut whose template was deleted -->
+    <string name="templates_shortcut_disabled">This template was deleted.</string>
+</resources>

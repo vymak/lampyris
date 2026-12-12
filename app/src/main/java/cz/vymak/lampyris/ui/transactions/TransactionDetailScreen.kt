@@ -38,6 +38,7 @@ import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.automirrored.rounded.Notes
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.DeleteOutline
@@ -75,6 +76,7 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -107,10 +109,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.TemplateRepository
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
+import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.files.MediaFiles
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
@@ -130,12 +134,15 @@ import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.rememberShimmerProgress
 import cz.vymak.lampyris.ui.format.formatDateLongWithWeekday
 import cz.vymak.lampyris.ui.format.formatTime
+import cz.vymak.lampyris.ui.templates.TemplateNameDialog
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.amountMedium
 import cz.vymak.lampyris.ui.theme.financeColors
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import java.util.UUID
 import java.io.File
 import java.math.BigDecimal
 
@@ -206,6 +213,7 @@ fun TransactionDetailScreen(
     val context = LocalContext.current
     val resources = LocalResources.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
     LaunchedEffect(viewModel, lifecycleOwner, context) {
         lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
             viewModel.events.collect { event ->
@@ -250,6 +258,29 @@ fun TransactionDetailScreen(
         attachmentActions = attachmentActions,
         linkActions = linkActions,
         snackbarHostState = snackbarHostState,
+        onSaveTemplate = { name ->
+            val template = state.content.dataOrNull?.let { group ->
+                TransactionTemplate.of(group, name, UUID.randomUUID().toString())
+            }
+            if (template != null) {
+                scope.launch {
+                    val message = try {
+                        when (container.templates.add(template)) {
+                            TemplateRepository.AddResult.ADDED -> resources.getString(R.string.templates_saved, template.name)
+                            TemplateRepository.AddResult.FULL ->
+                                resources.getString(R.string.templates_limit, TransactionTemplate.MAX_PER_SOURCE)
+                            TemplateRepository.AddResult.NOT_CONNECTED ->
+                                resources.getString(R.string.common_error_not_configured)
+                        }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        errorMessage(resources, e)
+                    }
+                    snackbarHostState.showSnackbar(message)
+                }
+            }
+        },
     )
 
     // Over the whole screen; kept in the ViewModel, so it survives a rotation.
@@ -292,6 +323,7 @@ internal fun TransactionDetailContent(
     attachmentActions: AttachmentActions = AttachmentActions.None,
     linkActions: LinkActions = LinkActions.None,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    onSaveTemplate: ((name: String) -> Unit)? = null,
 ) {
     val group = state.content.dataOrNull
     // Keeps the last transaction while the content cross-fades to an error or "not found".
@@ -303,6 +335,7 @@ internal fun TransactionDetailContent(
     val currentOnMessageShown by rememberUpdatedState(onMessageShown)
     var menuExpanded by rememberSaveable { mutableStateOf(false) }
     var confirmDelete by rememberSaveable { mutableStateOf(false) }
+    var saveTemplateOpen by rememberSaveable { mutableStateOf(false) }
 
     // The title moves into the app bar once the header has scrolled away.
     val showTitleInBar by remember(density) {
@@ -382,6 +415,18 @@ internal fun TransactionDetailContent(
                                                 Icon(imageVector = Icons.Rounded.ContentCopy, contentDescription = null)
                                             },
                                         )
+                                        if (onSaveTemplate != null && !group.isSplit) {
+                                            DropdownMenuItem(
+                                                text = { Text(stringResource(R.string.templates_save)) },
+                                                onClick = {
+                                                    menuExpanded = false
+                                                    saveTemplateOpen = true
+                                                },
+                                                leadingIcon = {
+                                                    Icon(imageVector = Icons.Rounded.BookmarkAdd, contentDescription = null)
+                                                },
+                                            )
+                                        }
                                     }
                                     DropdownMenuItem(
                                         text = { Text(stringResource(R.string.common_delete)) },
@@ -484,6 +529,19 @@ internal fun TransactionDetailContent(
             onDismiss = { confirmDelete = false },
             destructive = true,
             icon = Icons.Rounded.DeleteOutline,
+        )
+    }
+
+    if (saveTemplateOpen && group != null && onSaveTemplate != null) {
+        TemplateNameDialog(
+            title = stringResource(R.string.templates_save_title),
+            text = stringResource(R.string.templates_save_text),
+            initial = group.first.description,
+            onConfirm = { name ->
+                saveTemplateOpen = false
+                onSaveTemplate(name)
+            },
+            onDismiss = { saveTemplateOpen = false },
         )
     }
 

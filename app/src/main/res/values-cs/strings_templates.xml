@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Transaction templates (prefix templates_): saving from the transaction detail, the row and sheet in the editor, the
+     Templates screen and the shortcuts pinned to the home screen. Shared words come from strings_common.xml. -->
+<resources>
+    <string name="templates_title">Šablony</string>
+    <string name="templates_more_description">Transakce, které zadáváte často, na jedno klepnutí</string>
+    <string name="templates_local_note">Šablony jsou uložené jen v tomto zařízení a nezálohují se.</string>
+
+    <!-- Saving from the transaction detail -->
+    <string name="templates_save">Uložit jako šablonu</string>
+    <string name="templates_save_title">Uložit jako šablonu</string>
+    <string name="templates_save_text">Šablona si pamatuje typ, účty, částku, popis, kategorii, rozpočet, štítky a poznámku. Datum bude vždy dnešní.</string>
+    <string name="templates_name_label">Název šablony</string>
+    <string name="templates_saved">Šablona „%1$s“ uložena</string>
+    <string name="templates_limit">Šablon máte už %1$d. Nejdřív některou smažte.</string>
+
+    <!-- Editor -->
+    <string name="templates_row">Šablony</string>
+    <string name="templates_sheet_title">Vyplnit ze šablony</string>
+    <string name="templates_applied">Vyplněno ze šablony „%1$s“</string>
+    <string name="templates_applied_missing">Vyplněno ze šablony „%1$s“. Některý její účet, kategorie, rozpočet nebo štítek už neexistuje; zkontrolujte formulář.</string>
+    <string name="templates_missing">Tato šablona už neexistuje.</string>
+    <string name="templates_no_amount">Bez částky</string>
+
+    <!-- Templates screen -->
+    <string name="templates_empty_title">Zatím žádné šablony</string>
+    <string name="templates_empty_text">Otevřete transakci, kterou zadáváte často, a v její nabídce zvolte Uložit jako šablonu.</string>
+    <string name="templates_rename">Přejmenovat</string>
+    <string name="templates_rename_title">Přejmenovat šablonu</string>
+    <string name="templates_delete_title">Smazat šablonu?</string>
+    <string name="templates_delete_text">Šablona „%1$s“ se smaže. Transakce zadané z ní zůstanou.</string>
+    <string name="templates_pin">Přidat na plochu</string>
+    <string name="templates_pin_unsupported">Vaše domovská obrazovka neumí přidávat zkratky.</string>
+
+    <!-- A pinned shortcut whose template was deleted -->
+    <string name="templates_shortcut_disabled">Tato šablona byla smazána.</string>
+</resources>

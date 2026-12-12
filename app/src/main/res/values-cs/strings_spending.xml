@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spending pace card on the Overview and the spending calendar (prefix spending_). Shared words come from
+     strings_common.xml. -->
+<resources>
+    <!-- Pace card -->
+    <string name="spending_pace_title">Tempo výdajů</string>
+    <string name="spending_pace_calendar">Kalendář</string>
+    <string name="spending_pace_more">O %1$s víc než ke stejnému dni minulý měsíc</string>
+    <string name="spending_pace_less">O %1$s míň než ke stejnému dni minulý měsíc</string>
+    <string name="spending_pace_same">Stejně jako ke stejnému dni minulý měsíc</string>
+    <string name="spending_pace_this_month">Tento měsíc</string>
+    <string name="spending_pace_last_month">Minulý měsíc</string>
+    <string name="spending_pace_without_subscriptions">Bez předplatného</string>
+    <string name="spending_pace_empty">Tento ani minulý měsíc žádné výdaje.</string>
+    <string name="spending_pace_note">Jen výdaje; vrácené peníze se neodečítají.</string>
+    <string name="spending_incomplete">Načetla se jen část transakcí, čísla proto mohou být nižší.</string>
+
+    <!-- Calendar -->
+    <string name="spending_calendar_title">Kalendář výdajů</string>
+    <string name="spending_calendar_more_description">Výdaje den po dni</string>
+    <string name="spending_calendar_average">Průměr na den</string>
+    <string name="spending_calendar_pick_day">Klepněte na den a uvidíte jeho výdaje.</string>
+    <string name="spending_calendar_day_empty">V tento den žádné výdaje.</string>
+    <string name="spending_calendar_day_description">%1$s, utraceno %2$s</string>
+</resources>

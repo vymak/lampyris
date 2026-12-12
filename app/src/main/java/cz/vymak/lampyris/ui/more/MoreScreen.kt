@@ -20,6 +20,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoFixHigh
+import androidx.compose.material.icons.rounded.Bookmarks
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.Dns
@@ -84,6 +86,8 @@ fun MoreScreen(
     onOpenAbout: () -> Unit,
     onOpenInsights: () -> Unit,
     onOpenCashFlow: () -> Unit,
+    onOpenTemplates: () -> Unit = {},
+    onOpenSpendingCalendar: () -> Unit = {},
 ) {
     val container = LocalAppContainer.current
     val viewModel: MoreViewModel = viewModel {
@@ -103,6 +107,8 @@ fun MoreScreen(
         onOpenAbout = onOpenAbout,
         onOpenInsights = onOpenInsights,
         onOpenCashFlow = onOpenCashFlow,
+        onOpenTemplates = onOpenTemplates,
+        onOpenSpendingCalendar = onOpenSpendingCalendar,
     )
 }
 
@@ -135,10 +141,13 @@ internal fun MoreContent(
     onOpenInsights: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenCashFlow: () -> Unit = {},
+    onOpenTemplates: () -> Unit = {},
+    onOpenSpendingCalendar: () -> Unit = {},
 ) {
     val classification = listOf(
         MoreEntry("insights", Icons.Rounded.QueryStats, R.string.more_insights, R.string.more_insights_description, onOpenInsights),
         MoreEntry("cash_flow", Icons.Rounded.Waves, R.string.common_cash_flow, R.string.more_cash_flow_description, onOpenCashFlow),
+        MoreEntry("spending_calendar", Icons.Rounded.CalendarMonth, R.string.spending_calendar_title, R.string.spending_calendar_more_description, onOpenSpendingCalendar),
         MoreEntry("categories", Icons.Rounded.Category, R.string.common_categories, R.string.more_categories_description, onOpenCategories),
         MoreEntry("tags", Icons.Rounded.Sell, R.string.common_tags, R.string.more_tags_description, onOpenTags),
         MoreEntry("groups", Icons.Rounded.Workspaces, R.string.more_object_groups, R.string.more_object_groups_description, onOpenObjectGroups),
@@ -146,6 +155,7 @@ internal fun MoreContent(
     val planning = listOf(
         MoreEntry("piggy", Icons.Rounded.Savings, R.string.common_piggy_banks, R.string.more_piggy_banks_description, onOpenPiggyBanks),
         MoreEntry("subscriptions", Icons.Rounded.EventRepeat, R.string.more_subscriptions, R.string.more_subscriptions_description, onOpenSubscriptions),
+        MoreEntry("templates", Icons.Rounded.Bookmarks, R.string.templates_title, R.string.templates_more_description, onOpenTemplates),
         MoreEntry("recurrences", Icons.Rounded.Autorenew, R.string.more_recurrences, R.string.more_recurrences_description, onOpenRecurrences),
         MoreEntry("rules", Icons.Rounded.AutoFixHigh, R.string.more_rules, R.string.more_rules_description, onOpenRules),
     )

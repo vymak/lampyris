@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Spending pace card on the Overview and the spending calendar (prefix spending_). Shared words come from
+     strings_common.xml. -->
+<resources>
+    <!-- Pace card -->
+    <string name="spending_pace_title">Spending pace</string>
+    <string name="spending_pace_calendar">Calendar</string>
+    <string name="spending_pace_more">%1$s more than by this day last month</string>
+    <string name="spending_pace_less">%1$s less than by this day last month</string>
+    <string name="spending_pace_same">The same as by this day last month</string>
+    <string name="spending_pace_this_month">This month</string>
+    <string name="spending_pace_last_month">Last month</string>
+    <string name="spending_pace_without_subscriptions">Without subscriptions</string>
+    <string name="spending_pace_empty">No spending this month or last month.</string>
+    <string name="spending_pace_note">Expenses only; refunds are not deducted.</string>
+    <string name="spending_incomplete">Only part of the transactions could be read, so the figures may be too low.</string>
+
+    <!-- Calendar -->
+    <string name="spending_calendar_title">Spending calendar</string>
+    <string name="spending_calendar_more_description">Your spending day by day</string>
+    <string name="spending_calendar_average">Daily average</string>
+    <string name="spending_calendar_pick_day">Tap a day to see its expenses.</string>
+    <string name="spending_calendar_day_empty">No expenses on this day.</string>
+    <string name="spending_calendar_day_description">%1$s, spent %2$s</string>
+</resources>

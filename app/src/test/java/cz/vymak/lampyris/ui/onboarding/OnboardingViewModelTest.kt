@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.onboarding
 
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionTester
+import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.domain.Credentials
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.SettingsRepository
@@ -26,10 +27,12 @@ import java.net.SocketTimeoutException
 /** Records the tested URLs; fails with [error] when set. */
 private class FakeConnectionTester : ConnectionTester {
     val tested = mutableListOf<String>()
+    val testedHeaders = mutableListOf<List<HttpHeader>>()
     var error: Exception? = null
 
-    override suspend fun test(baseUrl: String, token: String): ServerInfo {
+    override suspend fun test(baseUrl: String, token: String, headers: List<HttpHeader>): ServerInfo {
         tested += baseUrl
+        testedHeaders += headers
         error?.let { throw it }
         return ServerInfo(version = "6.7.15", apiVersion = "6.7.15", userEmail = null, primaryCurrency = null)
     }
@@ -95,6 +98,23 @@ class OnboardingViewModelTest {
         assertEquals(listOf("http://192.168.0.107:30105"), settings.saved)
         assertTrue(vm.state.value.navigateNext)
         assertFalse(vm.state.value.requestLocalNetworkPermission)
+    }
+
+    @Test
+    fun `custom headers are tested trimmed and invalid ones stop the connection`() {
+        val vm = viewModel()
+        vm.onAddHeader()
+        vm.onAddHeader()
+        vm.onHeaderChange(0, HttpHeader(" CF-Access-Client-Id ", " abc "))
+        vm.onHeaderChange(1, HttpHeader("Authorization", "Basic x"))
+        vm.connect()
+        assertTrue(tester.tested.isEmpty()) // Authorization is reserved
+        assertTrue(vm.state.value.headerProblems.isNotEmpty())
+
+        vm.onRemoveHeader(1)
+        vm.connect()
+        assertEquals(listOf(listOf(HttpHeader("CF-Access-Client-Id", "abc"))), tester.testedHeaders)
+        assertFalse(vm.state.value.toString().contains("abc"))
     }
 
     @Test

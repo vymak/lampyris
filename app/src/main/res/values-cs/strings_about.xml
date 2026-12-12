@@ -25,7 +25,7 @@
     <string name="about_privacy_server_title">Data jen na vašem serveru</string>
     <string name="about_privacy_server_text">Aplikace komunikuje jen s vaším serverem Firefly III. Výjimkou jsou volitelné AI funkce přes Google AI. Žádná analytika, reklamy ani sledování.</string>
     <string name="about_privacy_token_title">Šifrovaný token</string>
-    <string name="about_privacy_token_text">Přístupový token je v telefonu uložen šifrovaně klíčem z Android Keystore a nezálohuje se.</string>
+    <string name="about_privacy_token_text">Přístupový token i případné vlastní hlavičky pro bránu před vaším serverem jsou v telefonu uložené šifrovaně klíčem z Android Keystore a nezálohují se. Hlavičky se posílají jen na váš server, nikdy Googlu. Šablony transakcí zůstávají také jen v telefonu.</string>
     <string name="about_privacy_notifications_title">Oznámení</string>
     <string name="about_privacy_notifications_text">Oznámení jsou vypnutá, dokud je nezapnete. Upozornění na platby, rozpočty a zůstatky vznikají při kontrole na pozadí, která se ptá jen vašeho serveru, zhruba každých 6 hodin a krátce po zápisu v aplikaci; denní připomínka síť nepotřebuje. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý obsah, a se zapnutým Skrýt částky neobsahují částky.</string>
     <string name="about_privacy_widget_title">Widget a sdílení</string>

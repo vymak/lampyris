@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+### New
+
+- **Calculator in amount fields:** type a calculation such as "120+85,50" or "3×49,90" into the amount of a
+  transaction, a split, a foreign amount, a recurring transaction, a piggy bank or a budget limit. The result shows
+  under the field and is saved; while the field has focus, a row of keys adds + − × ÷ (most number keyboards have no
+  plus) and = replaces the calculation with its result.
+- **Transaction templates:** in a transaction's menu, Save as template keeps its type, accounts, amount, description,
+  category, budget, tags and notes. A new transaction offers Templates under the amount; More → Templates lists them,
+  renames or deletes them and adds one to the home screen as a shortcut. An account, category or budget that no longer
+  exists is left out with a note instead of being created again. Templates stay on the phone and are not backed up.
+- **Spending pace** on the Overview: this month's spending day by day against last month's, with how much more or less
+  you have spent by the same day. Without subscriptions leaves out payments linked to a subscription.
+- **Spending calendar** (Calendar on the Spending pace card, or More → Spending calendar): a month of daily spending
+  coloured by amount, the month's total and daily average; tap a day for its expenses.
+- **Custom headers** for a server behind a gateway such as Cloudflare Access (service tokens): Advanced: custom
+  headers when connecting, or Settings → Custom headers, which tests the connection before saving. The headers are
+  stored encrypted like the token and sent only to your server.
+
 ### Changes
 
 - **Overview:** the note "CZK only; other currencies omitted" on the Spending by category card sits under the chart

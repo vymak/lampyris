@@ -791,7 +791,7 @@ class RemoteManagementRepository internal constructor(
 
         /** The Retrofit service of one server and token; [slow] = long read timeout for rule runs. */
         fun createApi(credentials: Credentials, enableHttpLogging: Boolean, slow: Boolean): ManagementApi {
-            val client = ApiClientFactory.createClient(credentials.token, enableHttpLogging).let { base ->
+            val client = ApiClientFactory.createClient(credentials.token, enableHttpLogging, credentials.headers).let { base ->
                 if (slow) base.newBuilder().readTimeout(SLOW_READ_TIMEOUT_MINUTES, TimeUnit.MINUTES).build() else base
             }
             return ApiClientFactory.createRetrofit(ServerUrl.apiBase(credentials.baseUrl), client)

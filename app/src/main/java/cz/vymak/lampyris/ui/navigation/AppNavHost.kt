@@ -65,8 +65,10 @@ import cz.vymak.lampyris.ui.settings.SettingsScreen
 import cz.vymak.lampyris.ui.shell.topLevelDestination
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorScreen
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionsScreen
+import cz.vymak.lampyris.ui.spending.SpendingCalendarScreen
 import cz.vymak.lampyris.ui.tags.TagDetailScreen
 import cz.vymak.lampyris.ui.tags.TagsScreen
+import cz.vymak.lampyris.ui.templates.TemplatesScreen
 import cz.vymak.lampyris.ui.transactions.TransactionDetailScreen
 import cz.vymak.lampyris.ui.transactions.TransactionsScreen
 import java.time.LocalDate
@@ -129,6 +131,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
                 onOpenChat = { navController.navigateFrom(entry, ChatRoute) },
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
+                onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
             )
         }
 
@@ -166,6 +169,8 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenAbout = { navController.navigateFrom(entry, AboutRoute) },
                 onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
+                onOpenTemplates = { navController.navigateFrom(entry, TemplatesRoute) },
+                onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
             )
         }
 
@@ -245,6 +250,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 autoStart = route.autoStart,
                 shared = route.sharedInput(),
                 prefill = route.prefill(),
+                templateId = route.templateId,
                 onClose = { navController.popFrom(entry) },
                 // A new (or duplicated) transaction opens its detail; an edit returns to the detail, which reloads
                 // through FireflyRepository.changes.
@@ -354,6 +360,27 @@ private fun AppNavGraph(navController: NavHostController) {
             InsightsScreen(
                 onBack = { navController.popFrom(entry) },
                 onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+            )
+        }
+
+        composable<SpendingCalendarRoute> { entry ->
+            val route = entry.toRoute<SpendingCalendarRoute>()
+            SpendingCalendarScreen(
+                initialMonth = route.month,
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+            )
+        }
+
+        composable<TemplatesRoute> { entry ->
+            TemplatesScreen(
+                onBack = { navController.popFrom(entry) },
+                onUseTemplate = { template ->
+                    navController.navigateFrom(
+                        entry,
+                        TransactionEditorRoute(type = template.type.name, templateId = template.id),
+                    )
+                },
             )
         }
 

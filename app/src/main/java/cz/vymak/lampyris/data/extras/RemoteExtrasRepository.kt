@@ -344,7 +344,7 @@ class RemoteExtrasRepository internal constructor(
          */
         fun createApis(credentials: Credentials, enableHttpLogging: Boolean): ExtrasApis {
             val baseUrl = ServerUrl.apiBase(credentials.baseUrl)
-            val client = ApiClientFactory.createClient(credentials.token, enableHttpLogging)
+            val client = ApiClientFactory.createClient(credentials.token, enableHttpLogging, credentials.headers)
             return ExtrasApis(
                 api = ApiClientFactory.createRetrofit(baseUrl, client).create(ExtrasApi::class.java),
                 export = ApiClientFactory.createRetrofit(baseUrl, exportClient(client)).create(ExtrasApi::class.java),

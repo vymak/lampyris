@@ -265,4 +265,10 @@
         <item quantity="many">%d platby</item>
         <item quantity="other">%d plateb</item>
     </plurals>
+    <!-- Calculator keys under an amount field (accessibility names of + − × ÷ =) -->
+    <string name="common_calc_plus">Plus</string>
+    <string name="common_calc_minus">Mínus</string>
+    <string name="common_calc_times">Krát</string>
+    <string name="common_calc_divide">Děleno</string>
+    <string name="common_calc_equals">Spočítat</string>
 </resources>

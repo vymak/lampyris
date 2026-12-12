@@ -11,7 +11,8 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.format.formatAmountPlain
-import cz.vymak.lampyris.ui.format.parseAmount
+import cz.vymak.lampyris.ui.format.evaluateAmount
+import cz.vymak.lampyris.ui.format.isAmountExpression
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -26,9 +27,9 @@ import java.time.ZoneId
 
 // ---- Parsing ----
 
-/** Amount typed in a field of [currency] (more than 2 decimals allowed for currencies that have them). */
+/** Amount or calculation ("120+85,50") typed in a field of [currency] (more decimals for currencies that have them). */
 internal fun parseAmountFor(text: String, currency: Currency?): BigDecimal? =
-    parseAmount(text, maxFractionDigits = currency?.decimals ?: 2)
+    evaluateAmount(text, maxFractionDigits = currency?.decimals ?: 2)
 
 /** Tags typed into the tag input, split on commas. */
 internal fun parseTagInput(text: String): List<String> =
@@ -375,8 +376,10 @@ internal fun EditorForm.validate(assetCurrency: Currency?): Map<FieldKey, LocalE
         } else {
             val amount = parseAmountFor(split.amount, assetCurrency)
             when {
-                amount == null -> errors[amountKey] = LocalError(R.string.editor_error_amount_invalid, eager = true)
-                amount.signum() <= 0 -> errors[amountKey] = LocalError(R.string.editor_error_amount_positive, eager = true)
+                amount == null -> errors[amountKey] =
+                    LocalError(R.string.editor_error_amount_invalid, eager = !isAmountExpression(split.amount))
+                amount.signum() <= 0 -> errors[amountKey] =
+                    LocalError(R.string.editor_error_amount_positive, eager = !isAmountExpression(split.amount))
             }
         }
         if (split.description.isBlank()) {
@@ -391,8 +394,10 @@ internal fun EditorForm.validate(assetCurrency: Currency?): Map<FieldKey, LocalE
         } else {
             val foreign = parseAmountFor(split.foreignAmount, foreignCurrencyOf(split))
             when {
-                foreign == null -> errors[foreignKey] = LocalError(R.string.editor_error_amount_invalid, eager = true)
-                foreign.signum() <= 0 -> errors[foreignKey] = LocalError(R.string.editor_error_amount_positive, eager = true)
+                foreign == null -> errors[foreignKey] =
+                    LocalError(R.string.editor_error_amount_invalid, eager = !isAmountExpression(split.foreignAmount))
+                foreign.signum() <= 0 -> errors[foreignKey] =
+                    LocalError(R.string.editor_error_amount_positive, eager = !isAmountExpression(split.foreignAmount))
                 !foreignRequired && split.foreignCurrencyCode.isBlank() ->
                     errors[FieldKey(EditorField.FOREIGN_CURRENCY, split.key)] =
                         LocalError(R.string.editor_error_currency_required, eager = false)

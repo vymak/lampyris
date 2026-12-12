@@ -50,4 +50,8 @@
     <!-- About -->
     <string name="settings_section_about">O aplikaci</string>
     <string name="settings_app_version">Verze aplikace</string>
+    <!-- Custom HTTP headers -->
+    <string name="settings_headers_title">Vlastní hlavičky</string>
+    <string name="settings_headers_supporting">Pro server za bránou, například Cloudflare Access</string>
+    <string name="settings_headers_save">Otestovat a uložit</string>
 </resources>

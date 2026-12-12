@@ -97,10 +97,15 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.components.AmountOperatorKeys
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.SingleDatePickerDialog
+import cz.vymak.lampyris.ui.components.calculatorDecimals
+import cz.vymak.lampyris.ui.components.rememberAmountFieldState
 import cz.vymak.lampyris.ui.format.NBSP
+import cz.vymak.lampyris.ui.format.amountExpressionPreview
 import cz.vymak.lampyris.ui.format.currencySymbol
+import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatTime
 import cz.vymak.lampyris.ui.theme.amountHero
@@ -243,6 +248,9 @@ internal fun AmountHeroField(
     }
     val amountLabel = stringResource(R.string.common_amount)
     val focusReporter = rememberFocusReporter(onFocusChange)
+    val fieldState = rememberAmountFieldState(value)
+    var focused by remember { mutableStateOf(false) }
+    val preview = amountExpressionPreview(value, evaluateAmount(value, calculatorDecimals(currency)), currency)
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.extraLarge,
@@ -255,12 +263,13 @@ internal fun AmountHeroField(
         ) {
             // No type label here: the type selector right above names it and the colour repeats it.
             BasicTextField(
-                value = value,
-                onValueChange = onValueChange,
+                value = fieldState.valueFor(value),
+                onValueChange = { fieldState.onEdit(it, value, onValueChange) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .focusRequester(focusRequester)
                     .then(focusReporter)
+                    .onFocusChanged { focused = it.isFocused }
                     .semantics { contentDescription = amountLabel },
                 textStyle = style,
                 singleLine = true,
@@ -290,6 +299,24 @@ internal fun AmountHeroField(
                     }
                 },
             )
+            AnimatedVisibility(visible = preview != null && error == null) {
+                Text(
+                    text = preview.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = content.copy(alpha = 0.8f),
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            AnimatedVisibility(visible = focused) {
+                AmountOperatorKeys(
+                    state = fieldState,
+                    text = value,
+                    onValueChange = onValueChange,
+                    currency = currency,
+                    contentColor = content,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
             AnimatedVisibility(visible = error != null) {
                 Row(
                     modifier = Modifier.padding(top = 8.dp),
@@ -325,22 +352,38 @@ internal fun SplitAmountField(
     error: String? = null,
 ) {
     val symbol = currency?.let(::currencySymbol)
-    OutlinedTextField(
-        value = value,
-        onValueChange = onValueChange,
-        modifier = modifier
-            .fillMaxWidth()
-            .focusRequester(focusRequester)
-            .then(rememberFocusReporter(onFocusChange)),
-        label = { Text(stringResource(R.string.common_amount)) },
-        placeholder = { Text("0") },
-        textStyle = MaterialTheme.typography.amountMedium,
-        suffix = symbol?.let { { Text(text = it, style = MaterialTheme.typography.titleMedium) } },
-        isError = error != null,
-        supportingText = error?.let { { Text(it) } },
-        singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-    )
+    val fieldState = rememberAmountFieldState(value)
+    var focused by remember { mutableStateOf(false) }
+    val supporting = error ?: amountExpressionPreview(value, evaluateAmount(value, calculatorDecimals(currency)), currency)
+    Column(modifier = modifier.fillMaxWidth()) {
+        OutlinedTextField(
+            value = fieldState.valueFor(value),
+            onValueChange = { fieldState.onEdit(it, value, onValueChange) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .focusRequester(focusRequester)
+                .then(rememberFocusReporter(onFocusChange))
+                .onFocusChanged { focused = it.isFocused },
+            label = { Text(stringResource(R.string.common_amount)) },
+            placeholder = { Text("0") },
+            textStyle = MaterialTheme.typography.amountMedium,
+            suffix = symbol?.let { { Text(text = it, style = MaterialTheme.typography.titleMedium) } },
+            isError = error != null,
+            supportingText = supporting?.let { { Text(it) } },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+        )
+        AnimatedVisibility(visible = focused) {
+            AmountOperatorKeys(
+                state = fieldState,
+                text = value,
+                onValueChange = onValueChange,
+                currency = currency,
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+    }
 }
 
 // ---- Text fields ----
@@ -727,18 +770,26 @@ internal fun ForeignAmountSection(
                         icon = Icons.Rounded.CurrencyExchange,
                     )
                 }
+                val fieldState = rememberAmountFieldState(amount)
+                var amountFocused by remember { mutableStateOf(false) }
+                val amountSupporting = amountError ?: amountExpressionPreview(
+                    amount,
+                    evaluateAmount(amount, calculatorDecimals(lockedCurrency)),
+                    lockedCurrency,
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
-                        value = amount,
-                        onValueChange = onAmountChange,
+                        value = fieldState.valueFor(amount),
+                        onValueChange = { fieldState.onEdit(it, amount, onAmountChange) },
                         modifier = Modifier
                             .weight(1f)
-                            .then(rememberFocusReporter(onAmountFocusChange)),
+                            .then(rememberFocusReporter(onAmountFocusChange))
+                            .onFocusChanged { amountFocused = it.isFocused },
                         label = { Text(stringResource(R.string.common_foreign_amount)) },
                         textStyle = MaterialTheme.typography.amountMedium,
                         suffix = lockedCurrency?.let { currency -> { Text(currencySymbol(currency)) } },
                         isError = amountError != null,
-                        supportingText = amountError?.let { { Text(it) } },
+                        supportingText = amountSupporting?.let { { Text(it) } },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(
                             keyboardType = KeyboardType.Decimal,
@@ -762,6 +813,15 @@ internal fun ForeignAmountSection(
                             ),
                         )
                     }
+                }
+                AnimatedVisibility(visible = amountFocused) {
+                    AmountOperatorKeys(
+                        state = fieldState,
+                        text = amount,
+                        onValueChange = onAmountChange,
+                        currency = lockedCurrency,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
             }
         }

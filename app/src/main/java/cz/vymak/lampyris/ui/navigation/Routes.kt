@@ -45,6 +45,8 @@ import kotlinx.serialization.Serializable
     val prefillPayee: String? = null,
     /** Epoch millis as a string (a nullable Long is no route argument type). */
     val prefillAt: String? = null,
+    /** A transaction template to fill the new transaction from (a shortcut pinned to the home screen). */
+    val templateId: String? = null,
 ) {
     /** The shared content of this editor, or null. */
     fun sharedInput(): SharedInput? =
@@ -77,6 +79,7 @@ import kotlinx.serialization.Serializable
             prefillCurrency = request.prefill?.currency,
             prefillPayee = request.prefill?.payee,
             prefillAt = request.prefill?.at?.toString(),
+            templateId = request.templateId,
         )
     }
 }
@@ -121,3 +124,7 @@ import kotlinx.serialization.Serializable
 @Serializable data object RuleSuggestionsRoute
 /** "Peněžní tok": the river of income, savings and spending. */
 @Serializable data object CashFlowRoute
+/** Transaction templates: list, rename, delete, pin to the home screen. */
+@Serializable data object TemplatesRoute
+/** "Kalendář výdajů"; [month] is an ISO year-month ("2026-12"), null = this month. */
+@Serializable data class SpendingCalendarRoute(val month: String? = null)

@@ -2,6 +2,7 @@ package cz.vymak.lampyris.data.api
 
 import cz.vymak.lampyris.data.settings.ServerUrl
 import cz.vymak.lampyris.domain.Credentials
+import cz.vymak.lampyris.domain.HttpHeader
 import okhttp3.Interceptor
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
@@ -19,10 +20,21 @@ import java.util.concurrent.TimeUnit
 object ApiClientFactory {
 
     fun create(credentials: Credentials, enableHttpLogging: Boolean): FireflyApi =
-        createRetrofit(ServerUrl.apiBase(credentials.baseUrl), createClient(credentials.token, enableHttpLogging))
+        createRetrofit(
+            ServerUrl.apiBase(credentials.baseUrl),
+            createClient(credentials.token, enableHttpLogging, credentials.headers),
+        )
             .create(FireflyApi::class.java)
 
-    fun createClient(token: String, enableHttpLogging: Boolean): OkHttpClient = OkHttpClient.Builder()
+    /**
+     * [headers]: the extra headers of the connection (a proxy in front of the server); sent with every request and
+     * redacted in the log like the token.
+     */
+    fun createClient(
+        token: String,
+        enableHttpLogging: Boolean,
+        headers: List<HttpHeader> = emptyList(),
+    ): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
@@ -32,7 +44,7 @@ object ApiClientFactory {
         // retryOnConnectionFailure stays on (default) for reads and failed connects; writes are made one-shot so
         // OkHttp never re-sends them on its own (see OneShotWritesInterceptor).
         .addInterceptor(OneShotWritesInterceptor())
-        .addInterceptor(HeadersInterceptor(token))
+        .addInterceptor(HeadersInterceptor(token, headers))
         .addInterceptor(NotApiResponseInterceptor())
         .apply {
             if (enableHttpLogging) {
@@ -40,6 +52,7 @@ object ApiClientFactory {
                     HttpLoggingInterceptor().apply {
                         level = HttpLoggingInterceptor.Level.BASIC
                         redactHeader("Authorization")
+                        headers.forEach { redactHeader(it.name) }
                     },
                 )
             }
@@ -56,10 +69,13 @@ object ApiClientFactory {
      * Firefly III needs a JSON Accept header (otherwise errors become HTML/redirects) and a Content-Type header on
      * every POST/PUT/DELETE, even without a body (otherwise 415).
      */
-    private class HeadersInterceptor(private val token: String) : Interceptor {
+    private class HeadersInterceptor(private val token: String, private val extra: List<HttpHeader>) : Interceptor {
         override fun intercept(chain: Interceptor.Chain): Response {
             val original = chain.request()
             val builder = original.newBuilder()
+            // First, so the app's own headers below always win (the reserved names are refused when typed anyway).
+            extra.forEach { builder.header(it.name, it.value) }
+            builder
                 .header("Authorization", "Bearer $token")
                 .header("Accept", "application/json")
                 .header("User-Agent", "Lampyris-Android")
