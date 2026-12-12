@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.5.0 – 2026-12-12
+
+Lampyris can now offer to add the card payments your bank or wallet apps announce, take receipts and PDF invoices
+shared from other apps, extract a transaction from an attachment and show this month's figures in a home screen widget.
 
 ### New
 
@@ -29,12 +32,15 @@
   you switch the type, save or need to fix a field; hiding amounts on the Overview does too.
 - **Faster start:** the app ships a Baseline Profile, so the start and the common screens run compiled from the first
   launch.
-- **About:** the privacy section describes the widget and sharing.
+- **About:** the privacy section describes the widget, sharing and payments from notifications.
 
 ### Upgrading
 
+- Nothing else to do. Your server, token and settings are kept.
 - The AI asks for its receipt consent once more: it now covers PDFs and attachments read with Extract, not only
   receipt photos.
+- Payments from notifications need the system's notification access. For an app installed from an APK, Android may
+  first ask you to allow restricted settings in App info (the settings screen explains how).
 
 ## 0.4.1 – 2026-12-12
 
