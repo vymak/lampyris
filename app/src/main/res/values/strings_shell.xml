@@ -19,4 +19,7 @@
     <string name="shell_shortcut_dictate_long">Dictate a transaction</string>
     <string name="shell_shortcut_chat">Ask AI</string>
     <string name="shell_shortcut_chat_long">Ask the AI</string>
+    <string name="shell_share_label">Add to Lampyris</string>
+    <string name="shell_share_unsupported">Lampyris can add only an image, a PDF or a text.</string>
+    <string name="shell_share_failed">The shared content could not be read. Try sharing it again.</string>
 </resources>

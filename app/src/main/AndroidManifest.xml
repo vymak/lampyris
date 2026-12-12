@@ -44,7 +44,41 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- "Sdílet" → Lampyris: a receipt photo, a PDF or a payment text opens a new expense with it
+                 (files/SharedContent; only content Uris of other apps are read). -->
+            <intent-filter android:label="@string/shell_share_label">
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="application/pdf" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
         </activity>
+
+        <!-- Home screen widget "Přehled měsíce" (widget/LampyrisWidget, Jetpack Glance). -->
+        <receiver
+            android:name=".widget.LampyrisWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/widget_overview" />
+        </receiver>
+
+        <!-- Quick Settings tile "Nový výdaj" (tile/NewExpenseTileService). -->
+        <service
+            android:name=".tile.NewExpenseTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_new_expense"
+            android:label="@string/shell_shortcut_expense"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
 
         <!-- Camera targets, receipt images and downloaded attachments (cache/camera, cache/receipts,
              cache/attachments; see res/xml/file_paths.xml). -->

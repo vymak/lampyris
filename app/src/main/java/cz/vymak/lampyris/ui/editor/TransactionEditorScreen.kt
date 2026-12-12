@@ -78,6 +78,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
@@ -126,6 +128,7 @@ import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.financeColors
 import kotlinx.coroutines.launch
+import cz.vymak.lampyris.ui.shell.SharedInput
 import java.io.File
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -137,7 +140,9 @@ import java.time.LocalTime
  * new transaction (withdrawal by default); [initialAccountId] preselects its own account (or, for an expense or
  * revenue account, the counterparty). Unsaved changes are confirmed before [onClose]; [onSaved] gets the id of the
  * stored transaction group. [autoStart] (an [EditorAutoStart] name, from a launcher shortcut) starts the receipt
- * camera or dictation once the form is ready; without the AI set up a message says so.
+ * camera or dictation once the form is ready; without the AI set up a message says so. [shared] is content another
+ * app shared with Lampyris: with the AI set up an image is read as a receipt and a text goes into "Zadat větou" (sent
+ * only after "Vyplnit"); without it the file becomes an attachment and the text a note.
  */
 @Composable
 fun TransactionEditorScreen(
@@ -148,6 +153,7 @@ fun TransactionEditorScreen(
     onClose: () -> Unit,
     onSaved: (transactionId: String) -> Unit,
     autoStart: String? = null,   // EditorAutoStart name
+    shared: SharedInput? = null, // content shared from another app
 ) {
     val container = LocalAppContainer.current
     val viewModel: TransactionEditorViewModel = viewModel(
@@ -174,8 +180,16 @@ fun TransactionEditorScreen(
     val currentOnSaved by rememberUpdatedState(onSaved)
     val currentOnClose by rememberUpdatedState(onClose)
 
+    val haptics = LocalHapticFeedback.current
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
+            // Saved: a confirming tick; refused by the server or by the form's checks: a rejecting one.
+            when {
+                event is EditorEvent.Saved -> haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                event is EditorEvent.Failure ||
+                    (event is EditorEvent.Message && event.res == R.string.editor_fix_errors) ->
+                    haptics.performHapticFeedback(HapticFeedbackType.Reject)
+            }
             when (event) {
                 is EditorEvent.Saved -> currentOnSaved(event.transactionId)
                 is EditorEvent.Failure -> launch {
@@ -365,6 +379,38 @@ fun TransactionEditorScreen(
         }
     }
 
+    // Content shared from another app, handled once as soon as the form and the AI settings are ready. A shared image
+    // waiting for the receipt consent: agreeing reads it, declining keeps it as an attachment.
+    var sharedPending by rememberSaveable { mutableStateOf(shared != null) }
+    var sharedReceiptConsent by rememberSaveable { mutableStateOf(false) }
+    fun attachShared(input: SharedInput, file: File) {
+        viewModel.onSharedFileAttached(file, input.name ?: file.name, input.mime)
+        showMessage(R.string.editor_shared_attached)
+    }
+    LaunchedEffect(sharedPending, loadedAi != null, state.isLoaded) {
+        if (!sharedPending || loadedAi == null || !state.isLoaded) return@LaunchedEffect
+        sharedPending = false
+        val input = shared ?: return@LaunchedEffect
+        val aiReady = loadedAi.isReady && state.form.isFullyEditable
+        val file = input.file?.let(::File)
+        val text = input.text?.trim()?.ifEmpty { null }
+        when {
+            // Gone with the cache (stored the next day, or cleared by the system).
+            file != null && !file.exists() -> showMessage(R.string.editor_shared_missing)
+            file != null && input.isImage && aiReady ->
+                if (loadedAi.consentGiven) viewModel.onSharedImageForReceipt(file) else sharedReceiptConsent = true
+            file != null -> attachShared(input, file)
+            text != null && aiReady -> {
+                viewModel.onSentenceChange(text)
+                sentenceSheetOpen = true
+            }
+            text != null -> {
+                viewModel.onSharedTextToNotes(text)
+                showMessage(R.string.editor_shared_text_in_notes)
+            }
+        }
+    }
+
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val requestClose: () -> Unit = {
         when {
@@ -394,6 +440,21 @@ fun TransactionEditorScreen(
                 launchReceipt(consentSource)
             },
             onDismiss = { consentFor = null },
+        )
+    }
+
+    val sharedFile = shared?.file?.let(::File)
+    if (sharedReceiptConsent && shared != null && sharedFile != null) {
+        AiConsentDialog(
+            onAgree = {
+                sharedReceiptConsent = false
+                viewModel.onAiConsentGiven()
+                viewModel.onSharedImageForReceipt(sharedFile)
+            },
+            onDismiss = {
+                sharedReceiptConsent = false
+                attachShared(shared, sharedFile)
+            },
         )
     }
 
@@ -827,11 +888,15 @@ private fun TypeSelector(
     enabled: Boolean,
 ) {
     val finance = MaterialTheme.financeColors
+    val haptics = LocalHapticFeedback.current
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
         EDITABLE_TYPES.forEachIndexed { index, type ->
             SegmentedButton(
                 selected = type == selected,
-                onClick = { onSelect(type) },
+                onClick = {
+                    if (type != selected) haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    onSelect(type)
+                },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = EDITABLE_TYPES.size),
                 enabled = enabled,
                 colors = SegmentedButtonDefaults.colors(

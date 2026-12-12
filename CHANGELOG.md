@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Home screen widget "Month overview":** left to spend from your budgets (or spending without budget limits), this
+  month's spending and income, and New expense (with AI set up also Scan receipt). It refreshes about every hour,
+  after you save something and when you leave the app, and follows the app's theme; with Hide amounts or the app lock
+  on it shows no amounts.
+- **Share to Lampyris:** a receipt photo shared from another app is read by the AI (without the AI, if you decline its
+  consent or if the reading fails, it is attached), a PDF is attached, and a payment text goes into Describe it, sent
+  only when you tap Fill in (without the AI it goes into the notes).
+- **Quick Settings tile** "New expense".
+
+### Changes
+
+- **Smoother:** a transaction's icon grows from the list into its detail, and the editor gives haptic feedback when
+  you switch the type, save or need to fix a field; hiding amounts on the Overview does too.
+- **Faster start:** the app ships a Baseline Profile, so the start and the common screens run compiled from the first
+  launch.
+- **About:** the privacy section describes the widget and sharing.
+
 ## 0.4.1 – 2026-12-12
 
 Lampyris now links a transaction's payee to its account and has a tidier transaction detail, editor, Overview and AI

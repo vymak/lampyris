@@ -45,7 +45,13 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Piggy banks, subscriptions and recurring transactions, including a "Create now" button.
 - Rules and rule groups: triggers, actions, a test against past transactions and manual runs.
 
-**Notifications and quick actions**
+**Widget, sharing, notifications and quick actions**
+- A home screen widget "Month overview": left to spend from your budgets (or spending without budget limits), this
+  month's spending and income, and a New expense button (with AI set up also Scan receipt). It refreshes about every
+  hour, after you save something and when you leave the app; with Hide amounts or the app lock on it shows no amounts.
+- Share to Lampyris from another app: a receipt photo is read by the AI (or attached without it), a PDF is attached,
+  and a payment text goes into "Enter as a sentence" (or into the notes without AI).
+- A Quick Settings tile "New expense".
 - Long press on the app icon: new expense, new income, transfer and, with AI set up, scan a receipt, dictate a
   transaction and the chat.
 - Optional notifications (all off until you turn them on):
@@ -81,6 +87,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Optional app lock (fingerprint, face or device lock) and hiding of amounts.
 - Notifications ask only your own server. On the lock screen they show only the kind of alert when the system hides
   sensitive content, and with hidden amounts they contain no amounts.
+- The widget also asks only your own server; with hidden amounts or the app lock on it shows no amounts. Shared files
+  are copied into the app and go nowhere until you save the transaction.
 - A server on your home network works over `http://` and with a self-signed certificate. On Android 17 the app asks
   for the local network permission.
 

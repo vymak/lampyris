@@ -19,4 +19,7 @@
     <string name="shell_shortcut_dictate_long">Nadiktovat transakci</string>
     <string name="shell_shortcut_chat">Zeptat se AI</string>
     <string name="shell_shortcut_chat_long">Zeptat se AI</string>
+    <string name="shell_share_label">Přidat do Lampyris</string>
+    <string name="shell_share_unsupported">Lampyris umí přidat jen obrázek, PDF nebo text.</string>
+    <string name="shell_share_failed">Sdílený obsah se nepodařilo načíst. Zkuste ho sdílet znovu.</string>
 </resources>

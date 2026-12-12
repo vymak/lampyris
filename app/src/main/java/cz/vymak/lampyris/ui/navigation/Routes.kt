@@ -1,5 +1,7 @@
 package cz.vymak.lampyris.ui.navigation
 
+import cz.vymak.lampyris.ui.shell.LaunchRequest
+import cz.vymak.lampyris.ui.shell.SharedInput
 import kotlinx.serialization.Serializable
 
 /*
@@ -24,6 +26,8 @@ import kotlinx.serialization.Serializable
  * (WITHDRAWAL default); [accountId] preselects the asset account (source of a withdrawal or transfer, destination
  * of a deposit). [duplicateOf] copies an existing transaction into a new one. [autoStart] is an EditorAutoStart name
  * (launcher shortcuts): the editor of a new transaction starts the receipt camera or dictation once it is shown.
+ * [sharedText] or [sharedFile] (with [sharedName] and [sharedMime]) is content another app shared with Lampyris
+ * (SharedInput; the file is already a copy in the app cache).
  */
 @Serializable data class TransactionEditorRoute(
     val transactionId: String? = null,
@@ -31,7 +35,31 @@ import kotlinx.serialization.Serializable
     val accountId: String? = null,
     val duplicateOf: String? = null,
     val autoStart: String? = null,
-)
+    val sharedText: String? = null,
+    val sharedFile: String? = null,
+    val sharedName: String? = null,
+    val sharedMime: String? = null,
+) {
+    /** The shared content of this editor, or null. */
+    fun sharedInput(): SharedInput? =
+        if (sharedText == null && sharedFile == null) {
+            null
+        } else {
+            SharedInput(text = sharedText, file = sharedFile, name = sharedName, mime = sharedMime)
+        }
+
+    companion object {
+        /** The editor of a new transaction for [request]. */
+        fun forNew(request: LaunchRequest.NewTransaction): TransactionEditorRoute = TransactionEditorRoute(
+            type = request.type?.name,
+            autoStart = request.autoStart?.name,
+            sharedText = request.shared?.text,
+            sharedFile = request.shared?.file,
+            sharedName = request.shared?.name,
+            sharedMime = request.shared?.mime,
+        )
+    }
+}
 
 @Serializable data class BudgetDetailRoute(val budgetId: String)
 @Serializable data object CategoriesRoute

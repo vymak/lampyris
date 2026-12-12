@@ -1077,8 +1077,12 @@ class TransactionEditorViewModel(
     /** A receipt image from the photo picker (read at once: the picker's grant does not outlive the process). */
     fun onReceiptImagePicked(uri: Uri) = startScan(original = null) { uri }
 
-    /** Downscales the image from [source], reads it with the AI and fills the form. [original] is deleted. */
-    private fun startScan(original: File?, source: () -> Uri) {
+    /**
+     * Downscales the image from [source], reads it with the AI and fills the form. [original] is deleted. With
+     * [keepOnFailure] (a shared image, which cannot simply be picked again) a failed reading still keeps the photo as
+     * the receipt attachment.
+     */
+    private fun startScan(original: File?, keepOnFailure: Boolean = false, source: () -> Uri) {
         val state = _state.value
         // One AI fill at a time: the undo keeps only the form before the last one.
         if (state.saving || state.scanningReceipt || state.parsingSentence) {
@@ -1117,6 +1121,8 @@ class TransactionEditorViewModel(
                 throw e
             } catch (e: Exception) {
                 _events.send(receiptErrorMessage(e))
+                val image = jpeg
+                if (keepOnFailure && image != null) applied = keepReceiptPhoto(image)
             } finally {
                 if (!applied) jpeg?.let(::discardFile)
                 original?.let(::discardFile)
@@ -1183,6 +1189,27 @@ class TransactionEditorViewModel(
             )
         }
         beforeScan = before
+        replaced.forEach { discardFile(it.file) }
+        return true
+    }
+
+    /** [jpeg] as the receipt attachment without a reading (replacing an earlier receipt photo). False when too late. */
+    private suspend fun keepReceiptPhoto(jpeg: File): Boolean {
+        val current = _state.value
+        if (!current.isLoaded || current.saving) return false
+        val size = withContext(Dispatchers.IO) { jpeg.length() }
+        val replaced = current.pendingAttachments.filter { it.isReceipt }
+        val photo = PendingAttachment(
+            id = ++attachmentCounter,
+            file = jpeg,
+            name = receiptAttachmentName(current.form.date),
+            mime = JPEG_MIME,
+            size = size,
+            isReceipt = true,
+        )
+        setState { state ->
+            state.copy(pendingAttachments = state.pendingAttachments.filterNot { it.isReceipt } + photo, attachReceipt = true)
+        }
         replaced.forEach { discardFile(it.file) }
         return true
     }
@@ -1435,6 +1462,65 @@ class TransactionEditorViewModel(
                 discardFile(photo)
             }
         }
+    }
+
+    // ---- Content shared from another app ----
+
+    /**
+     * A shared image read like a receipt from the gallery ([file] is MainActivity's cache copy; deleted after use).
+     * If the reading fails (offline, no answer), the photo stays as the receipt attachment.
+     */
+    fun onSharedImageForReceipt(file: File) {
+        sessionFiles += file
+        startScan(original = file, keepOnFailure = true) { files.uriFor(file) }
+    }
+
+    /**
+     * A shared file kept as an attachment ([file] is MainActivity's cache copy). An image of a type Firefly III does not
+     * take (HEIC) becomes a JPEG; other types it does not take are refused with a message.
+     */
+    fun onSharedFileAttached(file: File, name: String, mime: String?) {
+        if (_state.value.saving) {
+            file.delete()
+            return
+        }
+        sessionFiles += file
+        prepareAttachment {
+            when {
+                isAllowedAttachmentMime(mime, files.attachmentMimeTypes) -> PendingAttachment(
+                    id = ++attachmentCounter,
+                    file = file,
+                    name = name,
+                    mime = mime,
+                    size = withContext(Dispatchers.IO) { file.length() },
+                )
+                mime?.startsWith("image/") == true -> try {
+                    val jpeg = files.downscaledJpeg(files.uriFor(file), maxEdge = ATTACHMENT_PHOTO_MAX_EDGE)
+                    sessionFiles += jpeg
+                    PendingAttachment(
+                        id = ++attachmentCounter,
+                        file = jpeg,
+                        name = jpegNameOf(name),
+                        mime = JPEG_MIME,
+                        size = withContext(Dispatchers.IO) { jpeg.length() },
+                    )
+                } finally {
+                    discardFile(file)
+                }
+                else -> {
+                    discardFile(file)
+                    _events.send(EditorEvent.Message(R.string.editor_attachment_type_not_allowed, long = true))
+                    null
+                }
+            }
+        }
+    }
+
+    /** Shared text without the AI: kept in the notes of the first split (appended to what is already there). */
+    fun onSharedTextToNotes(text: String) {
+        val split = _state.value.form.splits.firstOrNull() ?: return
+        val notes = listOf(split.notes.trim(), text.trim()).filter { it.isNotEmpty() }.joinToString("\n\n")
+        onNotesChange(split.key, notes)
     }
 
     private fun prepareAttachment(block: suspend () -> PendingAttachment?) {

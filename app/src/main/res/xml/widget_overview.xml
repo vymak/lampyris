@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home screen widget "Přehled měsíce" (widget/LampyrisWidget, Jetpack Glance). No updatePeriodMillis: WidgetUpdater
+     refreshes it through WorkManager while a widget exists. 2 × 1 cells at least, 3 × 2 by default.
+     tools:targetApi: previewLayout and targetCell* (API 31) are simply ignored on older versions. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:targetApi="31"
+    android:description="@string/widget_description"
+    android:initialLayout="@layout/glance_default_loading_layout"
+    android:minWidth="110dp"
+    android:minHeight="72dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="72dp"
+    android:previewLayout="@layout/widget_preview"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="3"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

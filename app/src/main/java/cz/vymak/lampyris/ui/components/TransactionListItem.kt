@@ -95,7 +95,10 @@ fun TransactionListItem(
             onClick = onClick,
         ),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { TransactionTypeIcon(type = type) },
+        // Grows into the detail's big icon when the row is opened (shared element).
+        leadingContent = {
+            TransactionTypeIcon(type = type, modifier = Modifier.sharedElementOrSelf(transactionIconKey(group.id)))
+        },
         headlineContent = {
             Text(
                 text = group.displayTitle,

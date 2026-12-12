@@ -122,6 +122,8 @@ import cz.vymak.lampyris.ui.components.ErrorState
 import cz.vymak.lampyris.ui.components.MoneyText
 import cz.vymak.lampyris.ui.components.SkeletonBlock
 import cz.vymak.lampyris.ui.components.TransactionTypeIcon
+import cz.vymak.lampyris.ui.components.sharedElementOrSelf
+import cz.vymak.lampyris.ui.components.transactionIconKey
 import cz.vymak.lampyris.ui.components.accountIcon
 import cz.vymak.lampyris.ui.components.accountTypeLabel
 import cz.vymak.lampyris.ui.components.errorMessage
@@ -586,7 +588,12 @@ private fun DetailHeader(group: TransactionGroup) {
     ) {
         // The icon, the amount's colour and its sign already say the type, so there is no type pill; the icon names
         // the type for screen readers.
-        TransactionTypeIcon(type = group.type, size = 72.dp)
+        TransactionTypeIcon(
+            type = group.type,
+            size = 72.dp,
+            // The list row's icon grows into this one (shared element).
+            modifier = Modifier.sharedElementOrSelf(transactionIconKey(group.id)),
+        )
         Spacer(Modifier.height(16.dp))
         Text(
             text = titleOf(group),

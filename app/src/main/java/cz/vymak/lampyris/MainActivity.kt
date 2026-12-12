@@ -3,6 +3,7 @@ package cz.vymak.lampyris
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -18,11 +19,18 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import cz.vymak.lampyris.di.AppContainer
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ConnectionMode
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.files.FileTooLargeException
+import cz.vymak.lampyris.files.SharedContent
 import cz.vymak.lampyris.i18n.AppLanguage
 import cz.vymak.lampyris.ui.AppRoot
 import cz.vymak.lampyris.ui.AppViewModel
+import cz.vymak.lampyris.ui.editor.formatFileSize
 import cz.vymak.lampyris.ui.lock.AppLockController
 import cz.vymak.lampyris.ui.shell.AppShortcuts
+import cz.vymak.lampyris.ui.shell.LaunchRequest
+import cz.vymak.lampyris.ui.shell.PendingLaunch
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -100,9 +108,43 @@ class MainActivity : FragmentActivity() {
         if (intent == null) return
         // Re-launching the task from Recents re-delivers the original intent: do not open the screen again.
         if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        if (SharedContent.isShare(intent)) {
+            receiveShare(intent)
+            return
+        }
         val launch = AppShortcuts.parse(intent) ?: return
         appViewModel.requestLaunch(launch)
         AppShortcuts.reportUsed(this, launch.request)
+    }
+
+    /**
+     * Content shared from another app: copied into the cache now (the read grant may not last), then a new expense
+     * opens with it once the app is connected and unlocked. Failures are a toast: no screen of the app is shown yet.
+     */
+    private fun receiveShare(intent: Intent) {
+        lifecycleScope.launch {
+            val shared = try {
+                SharedContent.read(applicationContext, intent)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: FileTooLargeException) {
+                toast(getString(R.string.editor_attachment_too_large, formatFileSize(e.maxBytes)))
+                return@launch
+            } catch (_: Exception) {
+                toast(getString(R.string.shell_share_failed))
+                return@launch
+            }
+            if (shared == null) {
+                toast(getString(R.string.shell_share_unsupported))
+                return@launch
+            }
+            val request = LaunchRequest.NewTransaction(TransactionType.WITHDRAWAL, shared = shared)
+            appViewModel.requestLaunch(PendingLaunch(request))
+        }
+    }
+
+    private fun toast(text: String) {
+        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
     }
 
     /**

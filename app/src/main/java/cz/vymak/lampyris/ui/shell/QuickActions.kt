@@ -12,12 +12,19 @@ import cz.vymak.lampyris.ui.editor.EditorAutoStart
  * Android part.
  */
 
-/** A screen the app should open once it is connected and unlocked (a launcher shortcut or a notification tap). */
+/**
+ * A screen the app should open once it is connected and unlocked (a launcher shortcut, the Quick Settings tile, a
+ * notification tap, the home screen widget or content shared from another app).
+ */
 sealed interface LaunchRequest {
-    /** A new transaction of [type] (null = withdrawal), optionally starting an AI entry right away. */
+    /**
+     * A new transaction of [type] (null = withdrawal), optionally starting an AI entry right away, or filled from
+     * content another app [shared] with Lampyris.
+     */
     data class NewTransaction(
         val type: TransactionType? = null,
         val autoStart: EditorAutoStart? = null,
+        val shared: SharedInput? = null,
     ) : LaunchRequest
 
     /** The AI chat tab (only while the AI is set up). */
@@ -28,6 +35,22 @@ sealed interface LaunchRequest {
     data class BudgetDetail(val budgetId: String) : LaunchRequest
 
     data class AccountDetail(val accountId: String) : LaunchRequest
+}
+
+/**
+ * Content another app shared with Lampyris ("Sdílet" → Lampyris): a [text], or a [file] that MainActivity has already
+ * copied into the app cache (an image or a PDF; [name] and [mime] as the sender's provider reported them). Never read
+ * from intent extras of the app's own actions: only an ACTION_SEND creates it, so no other app can make Lampyris
+ * attach one of its private files.
+ */
+data class SharedInput(
+    val text: String? = null,
+    val file: String? = null,
+    val name: String? = null,
+    val mime: String? = null,
+) {
+    /** An image that the AI can read as a receipt. */
+    val isImage: Boolean get() = file != null && mime?.startsWith("image/") == true
 }
 
 /**
@@ -129,7 +152,10 @@ object LaunchIntents {
     const val DESTINATION_BUDGET: String = "budget"
     const val DESTINATION_ACCOUNT: String = "account"
 
-    /** The action and string extras that describe [request] (the inverse of [launchRequestOf]). */
+    /**
+     * The action and string extras that describe [request] (the inverse of [launchRequestOf]). Shared content is never
+     * put into an intent: it only comes from ACTION_SEND.
+     */
     fun extrasOf(request: LaunchRequest): Pair<String, Map<String, String>> = when (request) {
         is LaunchRequest.NewTransaction -> ACTION_NEW_TRANSACTION to buildMap {
             request.type?.let { put(EXTRA_TYPE, it.name) }

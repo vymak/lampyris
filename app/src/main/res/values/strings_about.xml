@@ -29,13 +29,15 @@
     <string name="about_privacy_token_text">The access token is stored on your phone encrypted with a key from the Android Keystore and is not backed up.</string>
     <string name="about_privacy_notifications_title">Notifications</string>
     <string name="about_privacy_notifications_text">Notifications are off until you turn them on. Alerts about payments, budgets and balances come from a background check that talks only to your server, about every 6 hours and shortly after you save something; the daily reminder needs no network. On the lock screen they show only the kind of alert when the system hides sensitive content, and with Hide amounts on they contain no amounts.</string>
+    <string name="about_privacy_widget_title">Widget and sharing</string>
+    <string name="about_privacy_widget_text">The home screen widget loads this month\'s figures only from your server, about every hour, after you save something and when you leave the app, and only while a widget is placed. With Hide amounts or the app lock on it shows no amounts. Files shared to Lampyris are copied into the app and leave it only when you save the transaction.</string>
     <string name="about_privacy_ai_title">AI features and Google AI</string>
     <string name="about_privacy_ai_text">Data goes to the Google Gemini API under your own key only when you use an AI feature, and each feature asks for your consent first: the receipt photo when scanning, the sentence when entering a transaction as a sentence, the selected uncategorized transactions for rule suggestions, and in the chat your questions along with the Firefly III data the AI reads to answer them. The names of your accounts, categories and budgets may be sent too. Without a Google AI Studio key, the app sends nothing to Google. The key is stored on your phone encrypted.</string>
 
     <string name="about_section_libraries">Open-source libraries</string>
     <string name="about_license_apache" translatable="false">Apache License 2.0</string>
-    <string name="about_lib_compose_name" translatable="false">Jetpack Compose, Material 3</string>
-    <string name="about_lib_compose_text">User interface</string>
+    <string name="about_lib_compose_name" translatable="false">Jetpack Compose, Material 3, Glance</string>
+    <string name="about_lib_compose_text">User interface and the home screen widget</string>
     <string name="about_lib_androidx_name" translatable="false">AndroidX Lifecycle, Navigation, DataStore, Biometric, WorkManager</string>
     <string name="about_lib_androidx_text">Architecture, navigation, settings, lock and background checks</string>
     <string name="about_lib_kotlin_name" translatable="false">Kotlin, kotlinx.coroutines, kotlinx.serialization</string>

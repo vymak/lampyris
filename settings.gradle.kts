@@ -16,3 +16,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "Lampyris"
 include(":app")
+include(":baselineprofile")

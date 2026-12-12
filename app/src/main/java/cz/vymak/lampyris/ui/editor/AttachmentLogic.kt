@@ -31,6 +31,12 @@ internal fun receiptAttachmentName(date: LocalDate): String = "uctenka-${date.fo
 /** Name of a photo taken as an attachment, e.g. "foto-20261210-140512.jpg". */
 internal fun attachmentPhotoName(time: LocalDateTime): String = "foto-${time.format(FILE_DATE_TIME)}.jpg"
 
+/** [name] of an image converted to JPEG: its extension replaced by ".jpg" ("IMG_0042.HEIC" → "IMG_0042.jpg"). */
+internal fun jpegNameOf(name: String): String {
+    val base = name.trim().substringBeforeLast('.', missingDelimiterValue = name.trim()).ifBlank { "foto" }
+    return "$base.jpg"
+}
+
 private const val KIB = 1024L
 private const val MIB = 1024L * 1024L
 

@@ -2,6 +2,9 @@ package cz.vymak.lampyris.di
 
 import android.content.Context
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
 import cz.vymak.lampyris.BuildConfig
 import cz.vymak.lampyris.data.ai.GeminiAiRepository
 import cz.vymak.lampyris.data.attachments.DemoAttachmentRepository
@@ -19,6 +22,7 @@ import cz.vymak.lampyris.data.repository.RemoteManagementRepository
 import cz.vymak.lampyris.data.repository.RoutingFireflyRepository
 import cz.vymak.lampyris.data.repository.RoutingManagementRepository
 import cz.vymak.lampyris.data.settings.DataStoreSettingsRepository
+import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.AttachmentRepository
 import cz.vymak.lampyris.domain.ConnectionTester
 import cz.vymak.lampyris.domain.ExtrasRepository
@@ -27,19 +31,23 @@ import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
 import cz.vymak.lampyris.notifications.AndroidNotificationSink
 import cz.vymak.lampyris.notifications.NotificationCheck
 import cz.vymak.lampyris.notifications.NotificationScheduler
+import cz.vymak.lampyris.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -106,6 +114,14 @@ class AppContainer(context: Context) {
     fun onLanguageChanged() {
         demoRepository.resetDemoData().invokeOnCompletion { languageChanges.tryEmit(Unit) }
         notificationSink.ensureChannels()
+        backgroundScope.launch { widgets.redraw() }
+    }
+
+    // ---- Home screen widget ----
+
+    /** Fills and redraws the "Přehled měsíce" widget (only while one is placed). */
+    val widgets: WidgetUpdater by lazy {
+        WidgetUpdater(context = appContext, repository = repository, settings = settingsRepository)
     }
 
     // ---- Notifications ----
@@ -156,8 +172,63 @@ class AppContainer(context: Context) {
                         val server = settingsRepository.settings.first().connectionMode == ConnectionMode.SERVER
                         if (server && (prefs.budgets || prefs.lowBalance)) notificationScheduler.checkSoon()
                     }
+                    runCatching { if (widgets.hasWidgets()) widgets.refreshSoon() }
                 }
         }
+        startWidgetUpdates()
+    }
+
+    /**
+     * Keeps the widget in step: its hourly refresh scheduled while one exists, new figures for another data source,
+     * a redraw when only the look changes (Hide amounts, app lock, theme, Material You, the AI for "Účtenka"), and
+     * fresh figures when the app goes to the background (what the user just saw or saved).
+     */
+    private fun startWidgetUpdates() {
+        backgroundScope.launch {
+            runCatching { if (widgets.hasWidgets()) widgets.schedulePeriodic() }
+        }
+        backgroundScope.launch {
+            val aiReady = ai.settings.map { it.isReady }.catch { emit(false) }
+            combine(settingsRepository.settings, aiReady) { app, ready -> WidgetLook(app, ready) }
+                .distinctUntilChanged()
+                .catch { /* Unreadable settings: the widget keeps what it shows. */ }
+                .collect(object : FlowCollector<WidgetLook> {
+                    private var previous: WidgetLook? = null
+
+                    override suspend fun emit(value: WidgetLook) {
+                        val before = previous
+                        previous = value
+                        if (before == null) return // the first value is what the widget already shows
+                        runCatching {
+                            if (before.dataSourceKey != value.dataSourceKey) widgets.refresh() else widgets.redraw()
+                        }
+                    }
+                })
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                backgroundScope.launch { runCatching { if (widgets.hasWidgets()) widgets.refreshSoon(delaySeconds = 0) } }
+            }
+        })
+    }
+
+    /** What the widget's look depends on, besides its figures. */
+    private data class WidgetLook(
+        val dataSourceKey: String?,
+        val hideAmounts: Boolean,
+        val appLock: Boolean,
+        val themeMode: ThemeMode,
+        val dynamicColor: Boolean,
+        val aiReady: Boolean,
+    ) {
+        constructor(app: AppSettings, aiReady: Boolean) : this(
+            dataSourceKey = app.dataSourceKey,
+            hideAmounts = app.hideAmounts,
+            appLock = app.appLock,
+            themeMode = app.themeMode,
+            dynamicColor = app.dynamicColor,
+            aiReady = aiReady,
+        )
     }
 
     /** Checks a URL and token before onboarding saves them. */

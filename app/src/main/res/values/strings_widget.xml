@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Home screen widget "Month overview" (widget/LampyrisWidget). -->
+    <string name="widget_label">Month overview</string>
+    <string name="widget_description">Left to spend from your budgets, this month\'s spending and income, and a quick new expense.</string>
+    <!-- Headline without budget limits. -->
+    <string name="widget_spent_this_month">Spent this month</string>
+    <!-- %1$s = a time (14:05) today, else a date. -->
+    <string name="widget_updated">Updated %1$s</string>
+    <string name="widget_not_connected">Connect Lampyris to your server or try the demo.</string>
+    <string name="widget_no_data">No figures yet. Tap to open Lampyris.</string>
+    <string name="widget_demo">Demo</string>
+    <!-- Sample amount of the widget picker preview (the same in both languages). -->
+    <string name="widget_preview_amount" translatable="false">8 344 Kč</string>
+</resources>

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The "Nový výdaj" pill of the widget picker preview: Amber Gold like the add-transaction FAB. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="#FFFFD000" />
+    <corners android:radius="20dp" />
+</shape>

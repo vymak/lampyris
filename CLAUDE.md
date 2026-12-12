@@ -25,6 +25,8 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"   # JBR, nutné p
 ./gradlew :app:lintDebug
 # Volitelně: parsování skutečných odpovědí API (soukromá data, mimo git):
 FIREFLY_SAMPLES_DIR=/cesta/k/json ./gradlew :app:testDebugUnitTest --tests '*SampleResponses*'
+# Baseline Profile znovu vygenerovat JEN na emulátoru (na telefonu by přepsal nainstalovanou aplikaci):
+ANDROID_SERIAL=emulator-5554 ./gradlew :app:generateBaselineProfile
 # Integrační testy ZÁPISU proti TESTOVACÍMU uživateli (test-server.env v kořeni, mimo git):
 FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '*LiveServerWriteTest*'
 ```

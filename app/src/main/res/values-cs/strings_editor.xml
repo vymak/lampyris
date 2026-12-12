@@ -87,6 +87,9 @@
     <string name="editor_ai_tip">Účtenky může číst AI – nastavte klíč v Nastavení.</string>
     <string name="editor_ai_tip_dismiss">Skrýt tip</string>
     <string name="editor_quick_action_ai_unavailable">AI není nastavená. Pro čtení účtenek a diktování nastavte klíč a model v Nastavení.</string>
+    <string name="editor_shared_attached">Sdílený soubor je přiložený k transakci.</string>
+    <string name="editor_shared_text_in_notes">Sdílený text je v poznámce.</string>
+    <string name="editor_shared_missing">Sdílený soubor už není k dispozici. Sdílejte ho znovu.</string>
     <string name="editor_receipt_error_not_configured">Čtení účtenek není nastavené. Nastavte klíč pro AI v Nastavení.</string>
     <string name="editor_receipt_error_invalid_key">Klíč pro AI je neplatný. Změňte ho v Nastavení.</string>
     <string name="editor_receipt_error_permission">Klíč pro AI nemá oprávnění nebo je zablokovaný. Zkontrolujte ho v Google AI Studiu.</string>

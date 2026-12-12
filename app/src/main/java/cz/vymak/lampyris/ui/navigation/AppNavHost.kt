@@ -1,6 +1,8 @@
 package cz.vymak.lampyris.ui.navigation
 
 import androidx.compose.animation.AnimatedContentScope
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterTransition
@@ -12,7 +14,9 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
@@ -33,6 +37,8 @@ import cz.vymak.lampyris.ui.budgets.BudgetEditorScreen
 import cz.vymak.lampyris.ui.budgets.BudgetsScreen
 import cz.vymak.lampyris.ui.categories.CategoriesScreen
 import cz.vymak.lampyris.ui.chat.ChatScreen
+import cz.vymak.lampyris.ui.components.LocalSharedTransitionScope
+import cz.vymak.lampyris.ui.components.ProvideNavAnimatedScope
 import cz.vymak.lampyris.ui.categories.CategoryDetailScreen
 import cz.vymak.lampyris.ui.dashboard.DashboardScreen
 import cz.vymak.lampyris.ui.editor.TransactionEditorScreen
@@ -74,15 +80,26 @@ import cz.vymak.lampyris.ui.transactions.TransactionsScreen
  * After deleting, the editor closes together with the deleted object's detail screen right below it, so the user
  * lands on the list instead of a detail that no longer exists.
  */
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun AppNavHost(
     navController: NavHostController,
     modifier: Modifier = Modifier,
 ) {
+    // Shared elements (a transaction row's icon growing into the detail) morph within this layout.
+    SharedTransitionLayout(modifier = modifier) {
+        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            AppNavGraph(navController = navController)
+        }
+    }
+}
+
+@Composable
+private fun AppNavGraph(navController: NavHostController) {
     NavHost(
         navController = navController,
         startDestination = DashboardRoute,
-        modifier = modifier,
+        modifier = Modifier.fillMaxSize(),
         enterTransition = { forwardEnter() },
         exitTransition = { forwardExit() },
         popEnterTransition = { backwardEnter() },
@@ -90,7 +107,7 @@ fun AppNavHost(
     ) {
         // ---- Top-level destinations (bottom bar / navigation rail) ----
 
-        composable<DashboardRoute> { entry ->
+        sharedComposable<DashboardRoute> { entry ->
             DashboardScreen(
                 onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
@@ -110,7 +127,7 @@ fun AppNavHost(
             )
         }
 
-        composable<TransactionsRoute> { entry ->
+        sharedComposable<TransactionsRoute> { entry ->
             TransactionsScreen(
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
                 onAddTransaction = { navController.navigateFrom(entry, TransactionEditorRoute()) },
@@ -148,7 +165,7 @@ fun AppNavHost(
 
         // ---- Accounts ----
 
-        composable<AccountDetailRoute> { entry ->
+        sharedComposable<AccountDetailRoute> { entry ->
             val route = entry.toRoute<AccountDetailRoute>()
             AccountDetailScreen(
                 accountId = route.accountId,
@@ -195,7 +212,7 @@ fun AppNavHost(
 
         // ---- Transactions ----
 
-        composable<TransactionDetailRoute> { entry ->
+        sharedComposable<TransactionDetailRoute> { entry ->
             val route = entry.toRoute<TransactionDetailRoute>()
             TransactionDetailScreen(
                 transactionId = route.transactionId,
@@ -220,6 +237,7 @@ fun AppNavHost(
                 initialAccountId = route.accountId,
                 duplicateOf = route.duplicateOf,
                 autoStart = route.autoStart,
+                shared = route.sharedInput(),
                 onClose = { navController.popFrom(entry) },
                 // A new (or duplicated) transaction opens its detail; an edit returns to the detail, which reloads
                 // through FireflyRepository.changes.
@@ -234,7 +252,7 @@ fun AppNavHost(
 
         // ---- Budgets, categories, piggy banks, subscriptions ----
 
-        composable<BudgetDetailRoute> { entry ->
+        sharedComposable<BudgetDetailRoute> { entry ->
             val route = entry.toRoute<BudgetDetailRoute>()
             BudgetDetailScreen(
                 budgetId = route.budgetId,
@@ -271,7 +289,7 @@ fun AppNavHost(
             )
         }
 
-        composable<CategoryDetailRoute> { entry ->
+        sharedComposable<CategoryDetailRoute> { entry ->
             val route = entry.toRoute<CategoryDetailRoute>()
             CategoryDetailScreen(
                 categoryId = route.categoryId,
@@ -339,7 +357,7 @@ fun AppNavHost(
             )
         }
 
-        composable<TagDetailRoute> { entry ->
+        sharedComposable<TagDetailRoute> { entry ->
             val route = entry.toRoute<TagDetailRoute>()
             // Editing and deleting happen in a sheet inside the screen; after a delete it calls onBack itself.
             TagDetailScreen(
@@ -419,7 +437,7 @@ fun AppNavHost(
             )
         }
 
-        composable<RecurrenceDetailRoute> { entry ->
+        sharedComposable<RecurrenceDetailRoute> { entry ->
             val route = entry.toRoute<RecurrenceDetailRoute>()
             RecurrenceDetailScreen(
                 recurrenceId = route.recurrenceId,
@@ -537,6 +555,16 @@ private fun NavController.closeEditorAfterDelete(
     } else {
         popBackStack()
     }
+}
+
+/**
+ * A destination that lists transactions or shows one: its content gets the destination's animation, so a transaction
+ * row's icon grows into the detail's ([sharedElementOrSelf]).
+ */
+private inline fun <reified T : Any> NavGraphBuilder.sharedComposable(
+    noinline content: @Composable AnimatedContentScope.(NavBackStackEntry) -> Unit,
+) {
+    composable<T> { entry -> ProvideNavAnimatedScope(this) { content(entry) } }
 }
 
 /** An editor destination: rises like a sheet over the screen it was opened from, which stays in place underneath. */

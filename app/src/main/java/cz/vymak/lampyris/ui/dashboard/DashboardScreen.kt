@@ -43,6 +43,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
@@ -367,7 +369,15 @@ private fun DashboardTopBar(
                     )
                 }
             }
-            IconButton(onClick = onToggleHideAmounts) {
+            val haptics = LocalHapticFeedback.current
+            IconButton(
+                onClick = {
+                    haptics.performHapticFeedback(
+                        if (hideAmounts) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn,
+                    )
+                    onToggleHideAmounts()
+                },
+            ) {
                 Icon(
                     imageVector = if (hideAmounts) Icons.Rounded.VisibilityOff else Icons.Rounded.Visibility,
                     contentDescription = stringResource(

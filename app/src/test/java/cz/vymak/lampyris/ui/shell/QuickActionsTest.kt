@@ -3,7 +3,9 @@ package cz.vymak.lampyris.ui.shell
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.editor.EditorAutoStart
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class QuickActionsTest {
@@ -100,5 +102,23 @@ class QuickActionsTest {
         assertNull(parse(LaunchIntents.ACTION_OPEN, mapOf(LaunchIntents.EXTRA_DESTINATION to "nowhere")))
         // A detail without an id cannot be opened.
         assertNull(parse(LaunchIntents.ACTION_OPEN, mapOf(LaunchIntents.EXTRA_DESTINATION to "budget")))
+    }
+
+    @Test
+    fun sharedContentNeverTravelsInAnIntent() {
+        val shared = SharedInput(file = "/data/user/0/x/cache/attachments/a.jpg", name = "a.jpg", mime = "image/jpeg")
+        val (action, extras) = LaunchIntents.extrasOf(LaunchRequest.NewTransaction(TransactionType.WITHDRAWAL, shared = shared))
+        assertEquals(LaunchIntents.ACTION_NEW_TRANSACTION, action)
+        assertEquals(mapOf(LaunchIntents.EXTRA_TYPE to "WITHDRAWAL"), extras)
+        // An intent with made-up extras gives a plain new transaction, never one with a file.
+        val parsed = parse(LaunchIntents.ACTION_NEW_TRANSACTION, extras + ("file" to shared.file!!))
+        assertEquals(LaunchRequest.NewTransaction(TransactionType.WITHDRAWAL), parsed?.request)
+    }
+
+    @Test
+    fun onlySharedImagesCanBeReadAsReceipts() {
+        assertTrue(SharedInput(file = "/c/a.jpg", mime = "image/jpeg").isImage)
+        assertFalse(SharedInput(file = "/c/a.pdf", mime = "application/pdf").isImage)
+        assertFalse(SharedInput(text = "Platba 349,90 Kč", mime = "image/jpeg").isImage)
     }
 }

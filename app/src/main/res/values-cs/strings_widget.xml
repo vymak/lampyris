@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Widget na ploše „Přehled měsíce“ (widget/LampyrisWidget). -->
+    <string name="widget_label">Přehled měsíce</string>
+    <string name="widget_description">Kolik zbývá utratit z rozpočtů, výdaje a příjmy tohoto měsíce a rychlé přidání výdaje.</string>
+    <!-- Nadpis bez limitů rozpočtů. -->
+    <string name="widget_spent_this_month">Utraceno tento měsíc</string>
+    <!-- %1$s = čas (14:05) dnes, jinak datum. -->
+    <string name="widget_updated">Aktualizováno %1$s</string>
+    <string name="widget_not_connected">Připojte Lampyris k serveru nebo vyzkoušejte demo.</string>
+    <string name="widget_no_data">Zatím bez čísel. Klepnutím otevřete Lampyris.</string>
+    <string name="widget_demo">Demo</string>
+</resources>

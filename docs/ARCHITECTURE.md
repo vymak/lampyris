@@ -12,7 +12,8 @@ API details are in `docs/API_NOTES.md`.
 - compileSdk/targetSdk 37, minSdk 26, Java 17 bytecode.
 - Jetpack Compose (BOM 2026.09.00: material3 1.4.0, ui 1.12.x), material-icons-extended, Navigation Compose 2.10.2
   (type-safe routes with `@Serializable`), Lifecycle 2.11 (ViewModel + `collectAsStateWithLifecycle`), DataStore
-  Preferences 1.2.1, WorkManager 2.12.0 (background checks for notifications), Core SplashScreen, Biometric 1.4.0,
+  Preferences 1.2.1, WorkManager 2.12.0 (background checks for notifications and the widget), Glance 1.2.0 (widget),
+  Profile Installer 1.4.1 (Baseline Profile), Core SplashScreen, Biometric 1.4.0,
   Fragment 1.9.1 (`MainActivity` is a `FragmentActivity` because `BiometricPrompt` needs one).
 - Networking: Retrofit 3.0.0 + `converter-kotlinx-serialization`, OkHttp 4.12.0 (+ logging-interceptor, debug only,
   **never log the Authorization header**: use `redactHeader("Authorization")`).
@@ -57,7 +58,10 @@ ui/lock/                   biometric app lock
 ui/onboarding/  ui/dashboard/  ui/accounts/  ui/transactions/  ui/editor/  ui/budgets/  ui/categories/
 ui/piggybanks/  ui/subscriptions/  ui/more/  ui/settings/
 ui/tags/  ui/groups/  ui/rules/  ui/recurrences/   (phase 2: management)
-ui/shell/QuickActions.kt   launcher shortcuts (QuickAction), LaunchRequest, LaunchIntents; AppShortcuts publishes them
+ui/shell/QuickActions.kt   launcher shortcuts (QuickAction), LaunchRequest, SharedInput, LaunchIntents; AppShortcuts publishes them
+widget/                    home screen widget (Glance): WidgetModel (pure), WidgetUpdater + worker, LampyrisWidget
+tile/                      Quick Settings tile "Nový výdaj"
+files/SharedContent.kt     content shared to Lampyris (ACTION_SEND), copied into the cache
 domain/notifications/      NotificationPrefs, SourceNotificationState, NotificationSettingsRepository
 data/notifications/        DataStoreNotificationSettings (own DataStore "notifications", one JSON document)
 notifications/             channels and sink, NotificationRules + NotificationCheck (pure, tested), the periodic
@@ -155,6 +159,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onClose: () -> Unit,
     onSaved: (transactionId: String) -> Unit,
     autoStart: String? = null,   // EditorAutoStart name (launcher shortcut): RECEIPT_CAMERA or VOICE
+    shared: SharedInput? = null, // content shared from another app (ui/shell)
 )
 // ui/budgets
 @Composable fun BudgetsScreen(onOpenBudget: (budgetId: String) -> Unit)
@@ -452,3 +457,47 @@ the "Zadat větou" sheet, so the transcript lands in it.
   a public version naming only the kind, no amounts with `hideAmounts`, each notification `tag = key` and a distinct
   PendingIntent (data URI), so taps never mix up extras.
 - Texts: `strings_notifications.xml` (`notif_`), shortcuts `shell_shortcut_*`.
+
+## Widget, sharing, Quick Settings tile, Baseline Profile (after 0.4.1)
+
+**Widget** "Přehled měsíce" (`widget/`, Jetpack Glance 1.2 + glance-material3): `LampyrisWidgetReceiver` (manifest,
+`xml/widget_overview.xml`, picker preview `layout/widget_preview.xml`) shows `LampyrisWidget`, responsive in two sizes
+(`COMPACT` 110 × 72 dp: headline, amount, add button; `WIDE` 220 × 140 dp: also spent and income, New expense and, with
+the AI, Scan receipt). `WidgetModel.kt` is pure (tested): `WidgetSnapshot` (this month's `summaryData` of one data
+source; amounts as plain decimal strings) and `widgetView(settings, snapshot, now)` (not connected, no data for this
+source and month, or the figures; masked with `hideAmounts` or `appLock`). `WidgetUpdater` (`AppContainer.widgets`)
+stores the snapshot in its own DataStore "widget" and redraws (`updateAll`); it loads only while a widget exists:
+hourly WorkManager work with a network (scheduled in `onEnabled`, cancelled in `onDisabled`, KEEP), 10 s after a write
+(REPLACE), when the process goes to the background (`ProcessLifecycleOwner` ON_STOP) and for another data source. A
+look-only change (Hide amounts, app lock, theme, Material You, AI readiness, language) just redraws. `LampyrisWidget`
+collects the settings, the AI readiness and `WidgetUpdater.snapshots` inside `provideContent`: while a Glance session
+lives, `updateAll` only recomposes it, so anything read before `provideContent` would stay stale. Colours: the brand
+schemes of the app's `themeMode` (or the dynamic ones with Material You), money in `FinanceColors`; the add button is
+`secondary` (Amber Gold, like the FAB). Texts `strings_widget.xml` (`widget_`), the rest reused.
+
+**Sharing** to Lampyris (`ACTION_SEND` filter on `MainActivity`: `image/*`, `application/pdf`, `text/plain`):
+`files/SharedContent` copies `EXTRA_STREAM` into `cache/attachments` (`MediaFiles.copyToCache`, 20 MB limit) at once,
+or takes `EXTRA_TEXT` (with a new `EXTRA_SUBJECT` first, at most 2000 characters). Only `content://` Uris of other apps
+are read (no `file://`, no authority of the app's own package: no other app can make Lampyris upload its private
+files). The result is `LaunchRequest.NewTransaction(shared = SharedInput)`; `SharedInput` is never put into or read from
+an intent extra of the app's own actions. `TransactionEditorRoute.forNew` carries it (`sharedText`, `sharedFile`,
+`sharedName`, `sharedMime`) and the editor handles it once: with the AI ready an image is read like a gallery receipt
+(after the receipt consent; declining or a failed reading keeps it as the receipt attachment) and a text goes into the
+"Zadat větou" sheet (sent only on "Vyplnit"); otherwise the file becomes a pending attachment (HEIC converted to JPEG)
+and the text a note. Failures before the UI exists are toasts (`shell_share_*`).
+
+**Quick Settings tile** `tile/NewExpenseTileService`: the launcher shortcut's intent (`AppShortcuts.intentFor`), label
+in the app language, `unlockAndRun` on the lock screen, `startActivityAndCollapse(PendingIntent)` on API 34+.
+
+**Motion and haptics:** `AppNavHost` wraps the graph in `SharedTransitionLayout`; destinations registered with
+`sharedComposable` (lists of transactions and the details) provide their animation (`ui/components/SharedElements.kt`),
+so `Modifier.sharedElementOrSelf(transactionIconKey(id))` morphs a row's icon into the detail's. The transaction editor
+gives `SegmentTick` on a type switch, `Confirm` on save and `Reject` on errors; the Overview's hide toggle
+`ToggleOn`/`ToggleOff`. (material3 1.4.0 keeps `MotionScheme` internal, so there is no app-wide expressive motion yet.)
+
+**Baseline Profile:** module `:baselineprofile` (`com.android.test`, androidx.baselineprofile 1.5.0, macrobenchmark,
+UiAutomator) with `BaselineProfileGenerator` (demo: onboarding → Overview scrolled → Transactions → a detail). The
+generated profile lives in `app/src/release/generated/baselineProfiles` and `profileinstaller` installs it. Regenerate
+on an emulator only (it installs the `nonMinifiedRelease` build under the release package name and signature, so on a
+phone it would replace the installed app):
+`ANDROID_SERIAL=emulator-5554 ./gradlew :app:generateBaselineProfile`.
