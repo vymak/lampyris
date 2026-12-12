@@ -9,6 +9,8 @@
     <!-- Receipt scan -->
     <string name="aimsg_receipt_photo_empty">Fotografie je prázdná.</string>
     <string name="aimsg_receipt_photo_too_large">Fotografie je pro zpracování příliš velká.</string>
+    <string name="aimsg_receipt_file_empty">Soubor je prázdný.</string>
+    <string name="aimsg_receipt_file_too_large">Soubor je pro AI příliš velký (nejvýš 12 MB).</string>
     <string name="aimsg_receipt_not_receipt">Na fotografii se nepodařilo najít účtenku.</string>
     <string name="aimsg_receipt_nothing">Z účtenky se nepodařilo nic přečíst.</string>
     <string name="aimsg_receipt_warning_total">Celkovou částku se nepodařilo přečíst, doplňte ji prosím.</string>

@@ -129,6 +129,7 @@ import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.financeColors
 import kotlinx.coroutines.launch
 import cz.vymak.lampyris.ui.shell.SharedInput
+import cz.vymak.lampyris.ui.shell.TransactionPrefill
 import java.io.File
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -142,7 +143,9 @@ import java.time.LocalTime
  * stored transaction group. [autoStart] (an [EditorAutoStart] name, from a launcher shortcut) starts the receipt
  * camera or dictation once the form is ready; without the AI set up a message says so. [shared] is content another
  * app shared with Lampyris: with the AI set up an image is read as a receipt and a text goes into "Zadat větou" (sent
- * only after "Vyplnit"); without it the file becomes an attachment and the text a note.
+ * only after "Vyplnit"); without it the file becomes an attachment and the text a note. [prefill] is a payment read
+ * from a bank or wallet notification: amount (or the foreign amount in another currency), payee, description, date
+ * and time are filled in, nothing is saved.
  */
 @Composable
 fun TransactionEditorScreen(
@@ -154,6 +157,7 @@ fun TransactionEditorScreen(
     onSaved: (transactionId: String) -> Unit,
     autoStart: String? = null,   // EditorAutoStart name
     shared: SharedInput? = null, // content shared from another app
+    prefill: TransactionPrefill? = null, // a payment read from a bank or wallet notification
 ) {
     val container = LocalAppContainer.current
     val viewModel: TransactionEditorViewModel = viewModel(
@@ -179,6 +183,9 @@ fun TransactionEditorScreen(
     val scope = rememberCoroutineScope()
     val currentOnSaved by rememberUpdatedState(onSaved)
     val currentOnClose by rememberUpdatedState(onClose)
+
+    /** The attachment "Vytěžit" was tapped for (or a shared file was attached for) while the receipt consent is open. */
+    var extractConsentFor by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val haptics = LocalHapticFeedback.current
     LaunchedEffect(viewModel) {
@@ -208,6 +215,7 @@ fun TransactionEditorScreen(
                         duration = if (event.long) SnackbarDuration.Long else SnackbarDuration.Short,
                     )
                 }
+                is EditorEvent.AskExtractConsent -> extractConsentFor = event.id
             }
         }
     }
@@ -314,6 +322,11 @@ fun TransactionEditorScreen(
     /** The source the user chose while the consent dialog is open (consent is asked before the first scan). */
     var consentFor by rememberSaveable { mutableStateOf<ReceiptSource?>(null) }
 
+    val aiCanExtract = state.ai?.isReady == true && state.form.isFullyEditable
+    val extractAttachment: (Long) -> Unit = { id ->
+        if (state.ai?.consentGiven == true) viewModel.onScanAttachment(id) else extractConsentFor = id
+    }
+
     /**
      * "Vyplnit" or the microphone was tapped before the text-entry consent was given (its own consent, not the
      * receipt one); the consent dialog is open for that action.
@@ -359,6 +372,7 @@ fun TransactionEditorScreen(
         },
         sentenceSheetOpen = sentenceSheetOpen,
         onSentenceSheetChange = { sentenceSheetOpen = it },
+        onExtractAttachment = extractAttachment.takeIf { aiCanExtract },
     )
 
     // A launcher shortcut ("Načíst účtenku", "Nadiktovat") starts the camera or dictation once, as soon as the form and
@@ -379,14 +393,18 @@ fun TransactionEditorScreen(
         }
     }
 
-    // Content shared from another app, handled once as soon as the form and the AI settings are ready. A shared image
-    // waiting for the receipt consent: agreeing reads it, declining keeps it as an attachment.
-    var sharedPending by rememberSaveable { mutableStateOf(shared != null) }
-    var sharedReceiptConsent by rememberSaveable { mutableStateOf(false) }
-    fun attachShared(input: SharedInput, file: File) {
-        viewModel.onSharedFileAttached(file, input.name ?: file.name, input.mime)
-        showMessage(R.string.editor_shared_attached)
+    // A payment from a notification fills the form once it is loaded (the default account's currency is known then).
+    var prefillPending by rememberSaveable { mutableStateOf(prefill != null) }
+    LaunchedEffect(prefillPending, state.isLoaded) {
+        if (!prefillPending || !state.isLoaded) return@LaunchedEffect
+        prefillPending = false
+        prefill?.let(viewModel::onPrefill)
     }
+
+    // Content shared from another app, handled once as soon as the form and the AI settings are ready. A file is
+    // attached first; with the AI set up an image or a PDF (a receipt, an invoice from an e-shop) is then read like
+    // "Vytěžit" on it, after the receipt consent when it is missing (declining keeps the attachment).
+    var sharedPending by rememberSaveable { mutableStateOf(shared != null) }
     LaunchedEffect(sharedPending, loadedAi != null, state.isLoaded) {
         if (!sharedPending || loadedAi == null || !state.isLoaded) return@LaunchedEffect
         sharedPending = false
@@ -397,9 +415,12 @@ fun TransactionEditorScreen(
         when {
             // Gone with the cache (stored the next day, or cleared by the system).
             file != null && !file.exists() -> showMessage(R.string.editor_shared_missing)
-            file != null && input.isImage && aiReady ->
-                if (loadedAi.consentGiven) viewModel.onSharedImageForReceipt(file) else sharedReceiptConsent = true
-            file != null -> attachShared(input, file)
+            file != null && aiReady && scannableKind(input.mime) != null ->
+                viewModel.onSharedFileAttached(file, input.name ?: file.name, input.mime, extract = true)
+            file != null -> {
+                viewModel.onSharedFileAttached(file, input.name ?: file.name, input.mime)
+                showMessage(R.string.editor_shared_attached)
+            }
             text != null && aiReady -> {
                 viewModel.onSentenceChange(text)
                 sentenceSheetOpen = true
@@ -443,18 +464,16 @@ fun TransactionEditorScreen(
         )
     }
 
-    val sharedFile = shared?.file?.let(::File)
-    if (sharedReceiptConsent && shared != null && sharedFile != null) {
+    val extractId = extractConsentFor
+    if (extractId != null) {
+        // The receipt consent covers attachments read with "Vytěžit" too (the notice names photos and PDFs).
         AiConsentDialog(
             onAgree = {
-                sharedReceiptConsent = false
+                extractConsentFor = null
                 viewModel.onAiConsentGiven()
-                viewModel.onSharedImageForReceipt(sharedFile)
+                viewModel.onScanAttachment(extractId)
             },
-            onDismiss = {
-                sharedReceiptConsent = false
-                attachShared(shared, sharedFile)
-            },
+            onDismiss = { extractConsentFor = null },
         )
     }
 
@@ -811,6 +830,9 @@ private fun EditorFormContent(
                 onRemove = actions::onRemoveAttachment,
                 onAddFile = media.onAddFile,
                 onTakePhoto = media.onTakeAttachmentPhoto,
+                onExtract = media.onExtractAttachment,
+                scanningId = state.scanningAttachmentId,
+                scanBusy = state.scanningReceipt || state.parsingSentence,
             )
         }
     }

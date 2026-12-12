@@ -26,8 +26,11 @@ import java.util.Locale
  * ([withParsedSentence] never changes the form it is called on), exactly as for receipts.
  */
 
-/** Longest sentence sent to the AI (a transaction fits in one short sentence; longer text is usually a mistake). */
-internal const val MAX_SENTENCE_LENGTH = 300
+/**
+ * Longest sentence sent to the AI: a typed one is short, but a text message or an e-mail shared from another app
+ * (up to [cz.vymak.lampyris.files.SharedContent.MAX_TEXT_LENGTH] characters) must fit too.
+ */
+internal const val MAX_SENTENCE_LENGTH = 2000
 
 /**
  * Language of the speech recognizer (IETF BCP 47): the UI language, for English the phone's own English variant

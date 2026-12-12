@@ -348,13 +348,16 @@ class GeminiTextFeaturesTest {
             expect<AiException.Unreadable> { repository().parseTransaction(" \n\t ", context) }.message,
         )
         assertEquals(
-            TransactionTextParser.unreadableTooLong(500),
-            expect<AiException.Unreadable> { repository().parseTransaction("a".repeat(501), context) }.message,
+            TransactionTextParser.unreadableTooLong(TransactionTextRequests.MAX_TEXT_LENGTH),
+            expect<AiException.Unreadable> {
+                repository().parseTransaction("a".repeat(TransactionTextRequests.MAX_TEXT_LENGTH + 1), context)
+            }.message,
         )
         assertEquals(0, server.requestCount)
 
         enqueue("gemini_parse_ok.json")
-        repository().parseTransaction("a".repeat(500), context.copy(accounts = emptyList()))
+        val longest = "a".repeat(TransactionTextRequests.MAX_TEXT_LENGTH)
+        repository().parseTransaction(longest, context.copy(accounts = emptyList()))
         val body = GeminiJson.parseToJsonElement(take().body.readUtf8()).jsonObject
         assertFalse("account" in body.properties())
         assertFalse("to_account" in body.required())

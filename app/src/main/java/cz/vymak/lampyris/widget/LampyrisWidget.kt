@@ -6,6 +6,7 @@ import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -103,9 +104,12 @@ class LampyrisWidget : GlanceAppWidget() {
             val settings by settingsFlow.collectAsState(initialSettings)
             val aiReady by aiReadyFlow.collectAsState(initialAiReady)
             val snapshot by container.widgets.snapshots.collectAsState(initialSnapshot)
-            val view = widgetView(settings, snapshot, LocalDateTime.now())
+            // A redraw (hourly, a language switch) works out again what no state holds: the month and the texts.
+            val redraw by container.widgets.redraws.collectAsState()
+            val now = remember(redraw, snapshot, settings) { LocalDateTime.now() }
+            val view = widgetView(settings, snapshot, now)
             // Texts in the app's language (Android 8–12 need the wrapped context; 13+ apply it themselves).
-            val texts = WidgetTexts.of(AppLanguage.wrap(context))
+            val texts = remember(redraw) { WidgetTexts.of(AppLanguage.wrap(context)) }
             val actions = WidgetActions(openApp = openApp, newExpense = newExpense, receipt = receipt.takeIf { aiReady })
             val dynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
             GlanceTheme(colors = if (dynamic) GlanceTheme.colors else brandColors(settings.themeMode)) {

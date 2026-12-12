@@ -3,6 +3,7 @@ package cz.vymak.lampyris.data.ai
 import cz.vymak.lampyris.data.api.Fixtures
 import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiModel
+import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -337,6 +338,32 @@ class GeminiAiRepositoryTest {
     // ---- scanReceipt ----
 
     @Test
+    fun `scanReceipt sends a PDF as it is with the invoice rule`() = runTest {
+        configured()
+        enqueue("gemini_receipt_ok.json")
+
+        repository().scanReceipt(PDF, emptyList(), "CZK", mimeType = AiRepository.RECEIPT_PDF)
+
+        val body = take().json()
+        val system = body["systemInstruction"]!!.jsonObject["parts"]!!.jsonArray.single().jsonObject["text"]!!.jsonPrimitive.content
+        assertTrue(system.contains("U faktury je total částka k úhradě"), system)
+        val inline = body["contents"]!!.jsonArray.single().jsonObject["parts"]!!.jsonArray[0].jsonObject["inlineData"]!!.jsonObject
+        assertEquals("application/pdf", inline["mimeType"]!!.jsonPrimitive.content)
+        assertEquals(Base64.getEncoder().encodeToString(PDF), inline["data"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `an empty PDF is refused with a file message, a photo keeps its own`() = runTest {
+        configured()
+        val pdf = expect<AiException.Unreadable> {
+            repository().scanReceipt(ByteArray(0), emptyList(), "CZK", mimeType = AiRepository.RECEIPT_PDF)
+        }
+        assertEquals("Soubor je prázdný.", pdf.message)
+        val photo = expect<AiException.Unreadable> { repository().scanReceipt(ByteArray(0), emptyList(), "CZK") }
+        assertEquals("Fotografie je prázdná.", photo.message)
+    }
+
+    @Test
     fun `scanReceipt sends image, prompt and schema and parses amounts as BigDecimal with Czech notes`() = runTest {
         configured()
         enqueue("gemini_receipt_ok.json")
@@ -592,5 +619,6 @@ class GeminiAiRepositoryTest {
 
         /** Bytes whose Base64 contains '+' and '/' and would be wrapped by a MIME encoder. */
         val JPEG = ByteArray(200) { (it * 37 + 251).toByte() }
+        val PDF = "%PDF-1.4 sample".toByteArray()
     }
 }

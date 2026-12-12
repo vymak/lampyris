@@ -87,6 +87,7 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         setOrRemove(MODEL_ID, settings.modelId)
         setOrRemove(MODEL_NAME, settings.modelDisplayName)
         if (settings.consentGiven) this[CONSENT] = true else remove(CONSENT)
+        remove(CONSENT_V1)
         if (settings.textEntryConsentGiven) this[TEXT_ENTRY_CONSENT] = true else remove(TEXT_ENTRY_CONSENT)
         if (settings.chatConsentGiven) this[CHAT_CONSENT] = true else remove(CHAT_CONSENT)
     }
@@ -99,7 +100,13 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         val KEY_ENCRYPTED = stringPreferencesKey("api_key_encrypted")
         val MODEL_ID = stringPreferencesKey("model_id")
         val MODEL_NAME = stringPreferencesKey("model_display_name")
-        val CONSENT = booleanPreferencesKey("consent_given")
+        /**
+         * The receipt consent, version 2: its notice names PDFs and attachments read with "Vytěžit" too. The first
+         * version (photos only, [CONSENT_V1]) no longer counts, so the user is asked again; it is removed on the next
+         * write.
+         */
+        val CONSENT = booleanPreferencesKey("receipt_consent_v2")
+        val CONSENT_V1 = booleanPreferencesKey("consent_given")
         val TEXT_ENTRY_CONSENT = booleanPreferencesKey("text_entry_consent_given")
         val CHAT_CONSENT = booleanPreferencesKey("chat_consent_given")
     }

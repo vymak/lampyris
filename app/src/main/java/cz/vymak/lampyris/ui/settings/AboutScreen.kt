@@ -25,6 +25,7 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EnhancedEncryption
@@ -221,6 +222,11 @@ internal fun AboutContent(
                             title = stringResource(R.string.about_privacy_widget_title),
                             icon = Icons.Rounded.Widgets,
                             supporting = stringResource(R.string.about_privacy_widget_text),
+                        )
+                        SettingsItem(
+                            title = stringResource(R.string.about_privacy_payments_title),
+                            icon = Icons.Rounded.CreditCard,
+                            supporting = stringResource(R.string.about_privacy_payments_text),
                         )
                         SettingsItem(
                             title = stringResource(R.string.about_privacy_ai_title),

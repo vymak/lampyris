@@ -47,9 +47,13 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Widget na ploše „Přehled měsíce“: kolik zbývá utratit z rozpočtů (bez limitů rozpočtů utracená částka), výdaje
   a příjmy tohoto měsíce a tlačítko Nový výdaj (s nastavenou AI i Účtenka). Obnovuje se zhruba každou hodinu, po
   uložení změny a při odchodu z aplikace; se Skrýt částky nebo zámkem aplikace částky neukazuje.
-- Sdílení do Lampyris z jiné aplikace: fotku účtenky přečte AI (bez ní se přiloží), PDF se přiloží a text platby se
-  vloží do „Zadat větou“ (bez AI do poznámky).
+- Sdílení do Lampyris z jiné aplikace: fotku účtenky nebo PDF fakturu přečte AI a přiloží ji (bez AI se jen
+  přiloží), ostatní dokumenty se přiloží a text platby se vloží do „Zadat větou“ (bez AI do poznámky). Přiložený
+  obrázek nebo PDF má tlačítko „Vytěžit“, které z něj transakci vyplní.
 - Dlaždice „Nový výdaj“ v rychlém nastavení.
+- Platby z oznámení (volitelně): když vybraná aplikace banky nebo peněženky ohlásí platbu kartou, Lampyris nabídne
+  její zápis a klepnutí otevře předvyplněnou transakci (částka, obchodník, datum a čas). Potřebuje přístup
+  k oznámením v nastavení systému.
 - Podržení ikony aplikace: nový výdaj, nový příjem, převod a s nastavenou AI načtení účtenky, nadiktování transakce
   a chat.
 - Volitelná oznámení (všechna vypnutá, dokud je nezapnete):
@@ -84,8 +88,11 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek.
 - Oznámení se ptají jen vašeho serveru. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý
   obsah, a se skrytými částkami neobsahují částky.
-- Widget se také ptá jen vašeho serveru; se skrytými částkami nebo zámkem aplikace částky neukazuje. Sdílené soubory
-  se zkopírují do aplikace a nikam nejdou, dokud transakci neuložíte.
+- Widget se také ptá jen vašeho serveru; se skrytými částkami nebo zámkem aplikace částky neukazuje.
+- Sdílené soubory se zkopírují do aplikace. S nastavenou AI se sdílená fotka účtenky nebo PDF hned odešle ke čtení do
+  Google Gemini API (až po vašem souhlasu); ostatní soubory nikam nejdou, dokud transakci neuložíte.
+- Platby z oznámení čtou jen oznámení vybraných aplikací, platbu rozpoznají v telefonu a nic neodešlou, dokud
+  transakci neuložíte.
 - Server v domácí síti funguje i přes `http://` a s vlastním certifikátem. Na Androidu 17 si aplikace řekne
   o oprávnění k místní síti.
 

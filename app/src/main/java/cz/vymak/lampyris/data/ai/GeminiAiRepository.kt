@@ -156,26 +156,38 @@ class GeminiAiRepository internal constructor(
     }
 
     override suspend fun scanReceipt(
-        jpeg: ByteArray,
+        document: ByteArray,
         categories: List<String>,
         preferredCurrency: String?,
+        mimeType: String,
     ): ReceiptScan = withContext(ioDispatcher) {
         val saved = storage { savedConfig() }
         val modelId = saved.modelId ?: throw AiException.NotConfigured()
-        if (jpeg.isEmpty()) throw AiException.Unreadable(AppTexts.string(R.string.aimsg_receipt_photo_empty))
-        if (jpeg.size > MAX_IMAGE_BYTES) {
-            throw AiException.Unreadable(AppTexts.string(R.string.aimsg_receipt_photo_too_large))
+        val pdf = mimeType == AiRepository.RECEIPT_PDF
+        if (document.isEmpty()) {
+            throw AiException.Unreadable(
+                AppTexts.string(if (pdf) R.string.aimsg_receipt_file_empty else R.string.aimsg_receipt_photo_empty),
+            )
+        }
+        if (document.size > MAX_IMAGE_BYTES) {
+            throw AiException.Unreadable(
+                AppTexts.string(if (pdf) R.string.aimsg_receipt_file_too_large else R.string.aimsg_receipt_photo_too_large),
+            )
         }
         val today = LocalDate.now(clock)
         val currency = ReceiptParser.normalizeCurrency(preferredCurrency)
         val options = ReceiptCategories(categories)
         val thinking = GeminiRequests.receiptThinkingLevel(modelId)
         val body = try {
-            generateContent(saved.key, modelId, GeminiRequests.receipt(jpeg, options, currency, today, thinking))
+            generateContent(
+                saved.key,
+                modelId,
+                GeminiRequests.receipt(document, options, currency, today, thinking, mimeType = mimeType),
+            )
         } catch (e: AiException.Server) {
             // A model that rejects the thinking level (400 naming "thinking") gets one retry with its default (§4.1).
             if (thinking == null || e.code != 400 || e.message?.contains("thinking", ignoreCase = true) != true) throw e
-            generateContent(saved.key, modelId, GeminiRequests.receipt(jpeg, options, currency, today))
+            generateContent(saved.key, modelId, GeminiRequests.receipt(document, options, currency, today, mimeType = mimeType))
         }
         ReceiptParser.parse(body, options, currency, today)
     }

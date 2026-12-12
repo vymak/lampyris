@@ -69,6 +69,16 @@ class AttachmentLogicTest {
     }
 
     @Test
+    fun `a shared file needs a known allowed type`() {
+        assertTrue(isAllowedSharedMime("application/pdf", allowed))
+        assertTrue(isAllowedSharedMime("Image/JPEG", allowed))
+        assertFalse(isAllowedSharedMime(null, allowed))
+        assertFalse(isAllowedSharedMime(" ", allowed))
+        assertFalse(isAllowedSharedMime("application/octet-stream", allowed))
+        assertFalse(isAllowedSharedMime("application/zip", allowed))
+    }
+
+    @Test
     fun `an unknown type is left to the server`() {
         assertTrue(isAllowedAttachmentMime(null, allowed))
         assertTrue(isAllowedAttachmentMime(" ", allowed))
@@ -189,5 +199,16 @@ class AttachmentLogicTest {
         )
         assertEquals(listOf("uctenka-20261210.jpg", "faktura.pdf"), state.attachmentsToUpload.map { it.name })
         assertEquals(listOf("faktura.pdf"), state.copy(attachReceipt = false).attachmentsToUpload.map { it.name })
+    }
+
+    @Test
+    fun onlyImagesAndPdfsCanBeExtracted() {
+        assertEquals(ScannableKind.IMAGE, scannableKind("image/heic"))
+        assertEquals(ScannableKind.IMAGE, scannableKind("IMAGE/JPEG"))
+        assertEquals(ScannableKind.PDF, scannableKind("application/pdf; charset=binary"))
+        assertEquals(ScannableKind.PDF, scannableKind("application/x-pdf"))
+        assertEquals(null, scannableKind("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
+        assertEquals(null, scannableKind("application/octet-stream"))
+        assertEquals(null, scannableKind(null))
     }
 }

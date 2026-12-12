@@ -8,10 +8,20 @@
   month's spending and income, and New expense (with AI set up also Scan receipt). It refreshes about every hour,
   after you save something and when you leave the app, and follows the app's theme; with Hide amounts or the app lock
   on it shows no amounts.
-- **Share to Lampyris:** a receipt photo shared from another app is read by the AI (without the AI, if you decline its
-  consent or if the reading fails, it is attached), a PDF is attached, and a payment text goes into Describe it, sent
-  only when you tap Fill in (without the AI it goes into the notes).
+- **Share to Lampyris:** a receipt photo or a PDF (an invoice, an e-shop receipt) shared from another app is read by
+  the AI and kept as an attachment (without the AI, if you decline its consent or if the reading fails, it is just
+  attached); Word, Excel and other documents Firefly III takes are attached, and a payment text goes into Describe
+  it, sent only when you tap Fill in (without the AI it goes into the notes). Lampyris also shows up for apps that
+  share several files at once or send a PDF as a generic file without an extension (recognized by its content, as
+  when you add a file in the editor); a file of a type it cannot tell is refused right away instead of after saving.
+- **Extract an attachment:** an image or PDF attached in the editor has an Extract button that fills the transaction
+  from it with the AI, like a scanned receipt (Undo restores the form).
 - **Quick Settings tile** "New expense".
+- **Payments from notifications** (Settings → Payments from notifications, off until you turn it on): when the bank or
+  wallet apps you pick announce a card payment, for example in a text message or Google Wallet, Lampyris offers "Add
+  this expense?". A tap opens a new transaction with the amount (another currency as the foreign amount), the shop,
+  the date and the time filled in; you pick the account and save. The payment is recognized on the phone and nothing
+  is sent until you save. It needs the system's notification access; a sample offer shows how it works.
 
 ### Changes
 
@@ -20,6 +30,11 @@
 - **Faster start:** the app ships a Baseline Profile, so the start and the common screens run compiled from the first
   launch.
 - **About:** the privacy section describes the widget and sharing.
+
+### Upgrading
+
+- The AI asks for its receipt consent once more: it now covers PDFs and attachments read with Extract, not only
+  receipt photos.
 
 ## 0.4.1 – 2026-12-12
 

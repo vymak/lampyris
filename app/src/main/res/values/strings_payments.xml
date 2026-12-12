@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Payments from bank and wallet notifications (prefix payments_): Settings → Payments from notifications and the
+     offer notification (payments/). -->
+<resources>
+    <!-- The offer notification. -->
+    <string name="payments_offer_title">Add this expense?</string>
+    <string name="payments_offer_title_income">Add this income?</string>
+
+    <!-- Settings. -->
+    <string name="payments_title">Payments from notifications</string>
+    <string name="payments_summary_off">Off</string>
+    <plurals name="payments_summary_on">
+        <item quantity="one">On · %d app</item>
+        <item quantity="other">On · %d apps</item>
+    </plurals>
+    <string name="payments_summary_blocked">On, but it cannot work: allow notification access and Lampyris notifications</string>
+    <string name="payments_intro">When your bank or wallet app announces a card payment, Lampyris offers to add it. It reads only the notifications of the apps you choose, recognizes the payment on your phone and sends nothing until you save the transaction yourself.</string>
+    <string name="payments_section_access">Access</string>
+    <string name="payments_access_title">Notification access</string>
+    <string name="payments_access_granted">Allowed</string>
+    <string name="payments_access_missing">Not allowed. Tap to open the system settings and allow Lampyris.</string>
+    <string name="payments_restricted_title">Android won\'t allow it?</string>
+    <string name="payments_restricted_text">For an app installed from an APK file, Android may block this as a restricted setting. Open App info, choose Allow restricted settings in the ⋮ menu, then allow the access again.</string>
+    <string name="payments_app_info">App info</string>
+    <string name="payments_section_offers">Offers</string>
+    <string name="payments_enabled">Offer to add payments</string>
+    <string name="payments_enabled_supporting">After a payment, a Lampyris notification opens a filled-in transaction</string>
+    <string name="payments_notifications_blocked">Lampyris notifications are off, so no offer would show. Tap to open their settings.</string>
+    <string name="payments_section_apps">Apps</string>
+    <string name="payments_apps_empty">None yet. Choose your bank or wallet app, for example Google Wallet.</string>
+    <string name="payments_add_app">Add an app</string>
+    <string name="payments_remove_app">Remove %1$s</string>
+    <string name="payments_picker_title">Apps that announce payments</string>
+    <string name="payments_picker_search">Search apps</string>
+    <string name="payments_picker_empty">No app matches</string>
+    <string name="payments_section_test">Try it</string>
+    <string name="payments_sample">Show a sample offer</string>
+    <string name="payments_sample_supporting">Sends an offer for a sample card payment</string>
+    <string name="payments_sample_failed">The offer can\'t be shown: allow Lampyris notifications first.</string>
+    <!-- %1$s = app name, %2$s = date and time. -->
+    <string name="payments_last_match">Last recognized: %1$s, %2$s</string>
+    <string name="payments_last_none">No payment recognized yet</string>
+    <string name="payments_duplicates_note">If you also import bank statements into Firefly III, check that a payment isn\'t added twice.</string>
+</resources>

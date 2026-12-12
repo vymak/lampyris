@@ -58,6 +58,7 @@ import cz.vymak.lampyris.ui.rules.RuleTestScreen
 import cz.vymak.lampyris.ui.rules.RulesScreen
 import cz.vymak.lampyris.ui.settings.AboutScreen
 import cz.vymak.lampyris.ui.settings.NotificationSettingsScreen
+import cz.vymak.lampyris.ui.settings.PaymentCaptureScreen
 import cz.vymak.lampyris.ui.settings.SettingsScreen
 import cz.vymak.lampyris.ui.shell.topLevelDestination
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorScreen
@@ -238,6 +239,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 duplicateOf = route.duplicateOf,
                 autoStart = route.autoStart,
                 shared = route.sharedInput(),
+                prefill = route.prefill(),
                 onClose = { navController.popFrom(entry) },
                 // A new (or duplicated) transaction opens its detail; an edit returns to the detail, which reloads
                 // through FireflyRepository.changes.
@@ -476,11 +478,16 @@ private fun AppNavGraph(navController: NavHostController) {
                 // Signing out switches AppSettings.connectionMode to NONE and AppRoot shows onboarding by itself.
                 onSignedOut = {},
                 onOpenNotifications = { navController.navigateFrom(entry, NotificationSettingsRoute) },
+                onOpenPayments = { navController.navigateFrom(entry, PaymentCaptureRoute) },
             )
         }
 
         composable<NotificationSettingsRoute> { entry ->
             NotificationSettingsScreen(onBack = { navController.popFrom(entry) })
+        }
+
+        composable<PaymentCaptureRoute> { entry ->
+            PaymentCaptureScreen(onBack = { navController.popFrom(entry) })
         }
 
         composable<AboutRoute> { entry ->

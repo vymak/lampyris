@@ -36,6 +36,7 @@ import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
 import cz.vymak.lampyris.notifications.AndroidNotificationSink
 import cz.vymak.lampyris.notifications.NotificationCheck
 import cz.vymak.lampyris.notifications.NotificationScheduler
+import cz.vymak.lampyris.payments.PaymentCapture
 import cz.vymak.lampyris.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -144,6 +145,16 @@ class AppContainer(context: Context) {
         sink = notificationSink,
     )
 
+    /** Payments from bank and wallet notifications, offered for saving (Settings → Platby z oznámení). */
+    val payments: PaymentCapture by lazy {
+        PaymentCapture(
+            context = appContext,
+            settingsRepository = settingsRepository,
+            sink = notificationSink,
+            scope = backgroundScope,
+        )
+    }
+
     /**
      * Called once per process (LampyrisApp): creates the notification channels, keeps the schedule in step with the
      * settings (also after signing out or switching to demo) and after a write in the app remembers its day (for the
@@ -181,7 +192,7 @@ class AppContainer(context: Context) {
     /**
      * Keeps the widget in step: its hourly refresh scheduled while one exists, new figures for another data source,
      * a redraw when only the look changes (Hide amounts, app lock, theme, Material You, the AI for "Účtenka"), and
-     * fresh figures when the app goes to the background (what the user just saw or saved).
+     * fresh figures when the app goes to the background (what the user just saw or saved; not again within minutes).
      */
     private fun startWidgetUpdates() {
         backgroundScope.launch {
@@ -207,7 +218,7 @@ class AppContainer(context: Context) {
         }
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStop(owner: LifecycleOwner) {
-                backgroundScope.launch { runCatching { if (widgets.hasWidgets()) widgets.refreshSoon(delaySeconds = 0) } }
+                backgroundScope.launch { runCatching { widgets.refreshUnlessFresh() } }
             }
         })
     }

@@ -144,6 +144,10 @@
     <string name="editor_attachments_hint_pending">Files are uploaded after you save the transaction.</string>
     <string name="editor_attachments_preparing">Preparing file…</string>
     <string name="editor_attachment_remove">Remove attachment %1$s</string>
+    <!-- Reads an image or PDF attachment with the AI into the form. -->
+    <string name="editor_attachment_extract">Extract</string>
+    <string name="editor_attachment_extract_label">Fill in from attachment %1$s with the AI</string>
+    <string name="editor_attachment_extracting">Reading attachment %1$s</string>
     <string name="editor_attachment_receipt_switch">Attach a photo of the receipt</string>
     <string name="editor_attachment_error">Couldn\'t add the file.</string>
     <string name="editor_attachment_too_large">The file is too large. You can attach files up to %1$s.</string>

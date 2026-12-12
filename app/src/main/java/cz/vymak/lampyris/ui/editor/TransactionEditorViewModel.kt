@@ -25,7 +25,10 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.format.decimalSeparator
+import cz.vymak.lampyris.ui.shell.TransactionPrefill
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.Job
@@ -50,11 +53,14 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
+import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
 /** Everything the editor UI can ask for. The ViewModel implements it; previews use a no-op object. */
@@ -199,6 +205,11 @@ class TransactionEditorViewModel(
 
     /** Cache files created for this editor (photos, copies); deleted after the upload or when the editor closes. */
     private val sessionFiles = LinkedHashSet<File>()
+
+    // A prefill from a payment notification waits for these: its currency decides between the amount and the foreign
+    // amount, and the own account (with its currency) is preselected only after the screen opened.
+    private val accountSettled = CompletableDeferred<Unit>()
+    private val primaryCurrencySettled = CompletableDeferred<Unit>()
     private var attachmentCounter = 0L
 
     /** Input of an editor that the system killed (e.g. while the camera was open); applied once the form is loaded. */
@@ -226,6 +237,8 @@ class TransactionEditorViewModel(
                 throw e
             } catch (_: Exception) {
                 // Only a fallback for showing a currency symbol before an account is chosen.
+            } finally {
+                primaryCurrencySettled.complete(Unit)
             }
         }
         viewModelScope.launch {
@@ -269,17 +282,21 @@ class TransactionEditorViewModel(
     private fun load() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
-            when (mode) {
-                // A restored form already has the user's accounts; the preselection would only fill blanked ones.
-                EditorMode.NEW -> if (pendingRestore != null) {
-                    setState { state ->
-                        val form = restoredFormOr(state.form)
-                        state.copy(form = form, focusRequest = form.splits.first().key)
+            try {
+                when (mode) {
+                    // A restored form already has the user's accounts; the preselection would only fill blanked ones.
+                    EditorMode.NEW -> if (pendingRestore != null) {
+                        setState { state ->
+                            val form = restoredFormOr(state.form)
+                            state.copy(form = form, focusRequest = form.splits.first().key)
+                        }
+                    } else {
+                        preselectAccount()
                     }
-                } else {
-                    preselectAccount()
+                    EditorMode.EDIT, EditorMode.DUPLICATE -> loadExisting()
                 }
-                EditorMode.EDIT, EditorMode.DUPLICATE -> loadExisting()
+            } finally {
+                accountSettled.complete(Unit)
             }
         }
     }
@@ -1077,12 +1094,8 @@ class TransactionEditorViewModel(
     /** A receipt image from the photo picker (read at once: the picker's grant does not outlive the process). */
     fun onReceiptImagePicked(uri: Uri) = startScan(original = null) { uri }
 
-    /**
-     * Downscales the image from [source], reads it with the AI and fills the form. [original] is deleted. With
-     * [keepOnFailure] (a shared image, which cannot simply be picked again) a failed reading still keeps the photo as
-     * the receipt attachment.
-     */
-    private fun startScan(original: File?, keepOnFailure: Boolean = false, source: () -> Uri) {
+    /** Downscales the image from [source], reads it with the AI and fills the form. [original] is deleted. */
+    private fun startScan(original: File?, source: () -> Uri) {
         val state = _state.value
         // One AI fill at a time: the undo keeps only the form before the last one.
         if (state.saving || state.scanningReceipt || state.parsingSentence) {
@@ -1105,7 +1118,7 @@ class TransactionEditorViewModel(
                 val loaded = _state.first { it.load !is LoadState.Loading }
                 if (!loaded.isLoaded || loaded.saving) return@launch
                 val scan = ai.scanReceipt(
-                    jpeg = bytes,
+                    document = bytes,
                     categories = categoryNames(),
                     preferredCurrency = loaded.assetCurrency?.code,
                 )
@@ -1121,8 +1134,6 @@ class TransactionEditorViewModel(
                 throw e
             } catch (e: Exception) {
                 _events.send(receiptErrorMessage(e))
-                val image = jpeg
-                if (keepOnFailure && image != null) applied = keepReceiptPhoto(image)
             } finally {
                 if (!applied) jpeg?.let(::discardFile)
                 original?.let(::discardFile)
@@ -1193,32 +1204,75 @@ class TransactionEditorViewModel(
         return true
     }
 
-    /** [jpeg] as the receipt attachment without a reading (replacing an earlier receipt photo). False when too late. */
-    private suspend fun keepReceiptPhoto(jpeg: File): Boolean {
-        val current = _state.value
-        if (!current.isLoaded || current.saving) return false
-        val size = withContext(Dispatchers.IO) { jpeg.length() }
-        val replaced = current.pendingAttachments.filter { it.isReceipt }
-        val photo = PendingAttachment(
-            id = ++attachmentCounter,
-            file = jpeg,
-            name = receiptAttachmentName(current.form.date),
-            mime = JPEG_MIME,
-            size = size,
-            isReceipt = true,
-        )
-        setState { state ->
-            state.copy(pendingAttachments = state.pendingAttachments.filterNot { it.isReceipt } + photo, attachReceipt = true)
+    // ---- "Vytěžit": reading an attachment with the AI ----
+
+    /**
+     * "Vytěžit" on a pending attachment (an image or a PDF; the screen asked for the receipt consent first): sends it
+     * to the AI (an image downscaled to a JPEG, a PDF as it is) and fills the form like a receipt; "Vrátit" undoes it.
+     * The attachment itself stays as it is.
+     */
+    fun onScanAttachment(id: Long) {
+        val state = _state.value
+        if (state.saving || state.scanningReceipt || state.parsingSentence) return
+        val item = state.pendingAttachments.firstOrNull { it.id == id } ?: return
+        val kind = scannableKind(item.mime) ?: return
+        clearSuggestions()
+        val token = ++scanToken
+        setState { it.copy(scanningReceipt = true, scanningAttachmentId = id, receiptResult = null) }
+        scanJob = viewModelScope.launch {
+            var jpeg: File? = null
+            try {
+                val (bytes, mime) = when (kind) {
+                    ScannableKind.IMAGE -> {
+                        val image = files.downscaledJpeg(files.uriFor(item.file), maxEdge = RECEIPT_MAX_EDGE)
+                        jpeg = image
+                        withContext(Dispatchers.IO) { image.readBytes() } to AiRepository.RECEIPT_JPEG
+                    }
+                    ScannableKind.PDF -> withContext(Dispatchers.IO) { item.file.readBytes() } to AiRepository.RECEIPT_PDF
+                }
+                val loaded = _state.first { it.load !is LoadState.Loading }
+                if (!loaded.isLoaded || loaded.saving) return@launch
+                val scan = ai.scanReceipt(
+                    document = bytes,
+                    categories = categoryNames(),
+                    preferredCurrency = loaded.assetCurrency?.code,
+                    mimeType = mime,
+                )
+                val counterpartyType = receiptCounterpartyType(_state.value.form.type)
+                val suggestions = counterpartyType?.let { accountSuggestions(scan.merchant, it) }.orEmpty()
+                fillFromScan(scan, receiptCounterparty(scan.merchant, suggestions))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.send(receiptErrorMessage(e))
+            } finally {
+                jpeg?.delete()
+                if (token == scanToken) setState { it.copy(scanningReceipt = false, scanningAttachmentId = null) }
+            }
         }
-        replaced.forEach { discardFile(it.file) }
-        return true
+    }
+
+    /** Fills the form from [scan] (remembering the form before it for undo) without touching the attachments. */
+    private fun fillFromScan(scan: ReceiptScan, counterparty: AccountField?) {
+        val current = _state.value
+        if (!current.isLoaded || current.saving) return
+        val before = current.form
+        setState { state ->
+            val cleared = receiptFilledFields(state.form.splits.first().key)
+            state.copy(
+                form = state.form.withReceipt(scan, counterparty, state.assetCurrency?.decimals ?: 2),
+                serverErrors = state.serverErrors.filterKeys { it !in cleared },
+                receiptResult = receiptResultOf(scan, state.assetCurrency?.code),
+            )
+        }
+        beforeScan = before
     }
 
     override fun onReceiptScanCancel() {
         scanToken++
         scanJob?.cancel()
         scanJob = null
-        setState { it.copy(scanningReceipt = false) }
+        setState { it.copy(scanningReceipt = false, scanningAttachmentId = null) }
     }
 
     override fun onReceiptUndo() {
@@ -1464,30 +1518,78 @@ class TransactionEditorViewModel(
         }
     }
 
+    // ---- A payment read from a notification ----
+
+    /**
+     * Fills a new transaction from a payment notification: the amount (in another currency than the account's, the
+     * foreign amount and its currency instead), the payee and the description, the date and the time. Nothing is
+     * saved; the user picks the account and category and saves.
+     */
+    fun onPrefill(prefill: TransactionPrefill) {
+        viewModelScope.launch {
+            // Its currency decides between the amount and the foreign amount: wait for the own account (the default one
+            // is preselected from the server) and the primary currency, a few seconds at most.
+            withTimeoutOrNull(PREFILL_WAIT_MS) {
+                accountSettled.await()
+                primaryCurrencySettled.await()
+            }
+            applyPrefill(prefill)
+        }
+    }
+
+    private fun applyPrefill(prefill: TransactionPrefill) {
+        val state = _state.value
+        if (!state.isLoaded || state.saving) return
+        val split = state.form.splits.firstOrNull() ?: return
+        val amount = prefill.amount.toBigDecimalOrNull()?.takeIf { it.signum() > 0 } ?: return
+        val text = prefillAmountText(amount, decimalSeparator())
+        if (isForeignPrefill(prefill.currency, state.assetCurrency?.code)) {
+            onForeignAmountChange(split.key, text)
+            prefill.currency?.let { onForeignCurrencyChange(split.key, it) }
+        } else {
+            onAmountChange(split.key, text)
+        }
+        prefill.payee?.takeIf { it.isNotBlank() }?.let { payee ->
+            onCounterpartyChange(split.key, payee)
+            onDescriptionChange(split.key, payee)
+        }
+        prefill.at?.let { millis ->
+            val at = Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault())
+            onDateChange(at.toLocalDate())
+            onTimeChange(at.toLocalTime().truncatedTo(ChronoUnit.MINUTES))
+        }
+        // Filled, not typed: no autocomplete list pops up over the form.
+        clearSuggestions()
+    }
+
     // ---- Content shared from another app ----
 
     /**
-     * A shared image read like a receipt from the gallery ([file] is MainActivity's cache copy; deleted after use).
-     * If the reading fails (offline, no answer), the photo stays as the receipt attachment.
-     */
-    fun onSharedImageForReceipt(file: File) {
-        sessionFiles += file
-        startScan(original = file, keepOnFailure = true) { files.uriFor(file) }
-    }
-
-    /**
      * A shared file kept as an attachment ([file] is MainActivity's cache copy). An image of a type Firefly III does not
-     * take (HEIC) becomes a JPEG; other types it does not take are refused with a message.
+     * take (HEIC) becomes a JPEG; other types it does not take, and unknown ones, are refused with a message.
+     *
+     * With [extract] (the AI is set up) an image or a PDF is then read like "Vytěžit" on it: at once with the receipt
+     * consent, otherwise the screen asks for it ([EditorEvent.AskExtractConsent]). Attached first, the file stays
+     * when the reading is declined, cancelled or fails, and across a process death.
      */
-    fun onSharedFileAttached(file: File, name: String, mime: String?) {
+    fun onSharedFileAttached(file: File, name: String, mime: String?, extract: Boolean = false) {
         if (_state.value.saving) {
             file.delete()
             return
         }
         sessionFiles += file
-        prepareAttachment {
+        val onAdded: suspend (PendingAttachment) -> Unit = { item ->
+            if (extract && scannableKind(item.mime) != null) {
+                if (_state.value.ai?.consentGiven == true) {
+                    onScanAttachment(item.id)
+                } else {
+                    _events.send(EditorEvent.AskExtractConsent(item.id))
+                }
+            }
+        }
+        prepareAttachment(onAdded) {
             when {
-                isAllowedAttachmentMime(mime, files.attachmentMimeTypes) -> PendingAttachment(
+                isAllowedSharedMime(mime, files.attachmentMimeTypes) -> PendingAttachment(
                     id = ++attachmentCounter,
                     file = file,
                     name = name,
@@ -1523,7 +1625,10 @@ class TransactionEditorViewModel(
         onNotesChange(split.key, notes)
     }
 
-    private fun prepareAttachment(block: suspend () -> PendingAttachment?) {
+    private fun prepareAttachment(
+        onAdded: suspend (PendingAttachment) -> Unit = {},
+        block: suspend () -> PendingAttachment?,
+    ) {
         if (_state.value.saving) return
         setState { it.copy(preparingAttachments = it.preparingAttachments + 1) }
         viewModelScope.launch {
@@ -1534,6 +1639,7 @@ class TransactionEditorViewModel(
                         discardFile(item.file)
                     } else {
                         setState { it.copy(pendingAttachments = it.pendingAttachments + item) }
+                        onAdded(item)
                     }
                 }
             } catch (e: CancellationException) {
@@ -1593,6 +1699,9 @@ class TransactionEditorViewModel(
         const val MAX_AMOUNT_LENGTH = 16
         const val MAX_CURRENCY_CODE_LENGTH = 10
         const val MAX_SPLITS = 50
+
+        /** How long a prefill waits for the own account and the primary currency (offline the server never answers). */
+        const val PREFILL_WAIT_MS = 5_000L
         const val JPEG_MIME = "image/jpeg"
 
         /** SavedStateHandle key of the snapshot provider and the key of the JSON inside its bundle. */

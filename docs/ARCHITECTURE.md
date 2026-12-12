@@ -62,6 +62,7 @@ ui/shell/QuickActions.kt   launcher shortcuts (QuickAction), LaunchRequest, Shar
 widget/                    home screen widget (Glance): WidgetModel (pure), WidgetUpdater + worker, LampyrisWidget
 tile/                      Quick Settings tile "Nový výdaj"
 files/SharedContent.kt     content shared to Lampyris (ACTION_SEND), copied into the cache
+payments/                  payments from bank and wallet notifications: parser and offer (pure), PaymentCapture, listener
 domain/notifications/      NotificationPrefs, SourceNotificationState, NotificationSettingsRepository
 data/notifications/        DataStoreNotificationSettings (own DataStore "notifications", one JSON document)
 notifications/             channels and sink, NotificationRules + NotificationCheck (pure, tested), the periodic
@@ -160,6 +161,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onSaved: (transactionId: String) -> Unit,
     autoStart: String? = null,   // EditorAutoStart name (launcher shortcut): RECEIPT_CAMERA or VOICE
     shared: SharedInput? = null, // content shared from another app (ui/shell)
+    prefill: TransactionPrefill? = null, // a payment read from a notification (ui/shell)
 )
 // ui/budgets
 @Composable fun BudgetsScreen(onOpenBudget: (budgetId: String) -> Unit)
@@ -184,8 +186,14 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onOpenAbout: () -> Unit,
 )
 // ui/settings
-@Composable fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, onOpenNotifications: () -> Unit)
+@Composable fun SettingsScreen(
+    onBack: () -> Unit,
+    onSignedOut: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenPayments: () -> Unit,   // Settings → Platby z oznámení
+)
 @Composable fun NotificationSettingsScreen(onBack: () -> Unit)   // NotificationSettingsRoute
+@Composable fun PaymentCaptureScreen(onBack: () -> Unit)        // PaymentCaptureRoute
 @Composable fun AboutScreen(onBack: () -> Unit)
 ```
 
@@ -467,24 +475,41 @@ the AI, Scan receipt). `WidgetModel.kt` is pure (tested): `WidgetSnapshot` (this
 source; amounts as plain decimal strings) and `widgetView(settings, snapshot, now)` (not connected, no data for this
 source and month, or the figures; masked with `hideAmounts` or `appLock`). `WidgetUpdater` (`AppContainer.widgets`)
 stores the snapshot in its own DataStore "widget" and redraws (`updateAll`); it loads only while a widget exists:
-hourly WorkManager work with a network (scheduled in `onEnabled`, cancelled in `onDisabled`, KEEP), 10 s after a write
-(REPLACE), when the process goes to the background (`ProcessLifecycleOwner` ON_STOP) and for another data source. A
-look-only change (Hide amounts, app lock, theme, Material You, AI readiness, language) just redraws. `LampyrisWidget`
-collects the settings, the AI readiness and `WidgetUpdater.snapshots` inside `provideContent`: while a Glance session
-lives, `updateAll` only recomposes it, so anything read before `provideContent` would stay stale. Colours: the brand
+hourly WorkManager work, also offline (scheduled in `onEnabled` and at start, cancelled in `onDisabled`, UPDATE; a failed
+request still redraws, which hides last month's figures in a new month), 10 s after a write (REPLACE), when the process
+goes to the background (`ProcessLifecycleOwner` ON_STOP, `refreshUnlessFresh`: not when the figures are under five
+minutes old) and for another data source. A look-only change (Hide amounts, app lock, theme, Material You, AI
+readiness, language) just redraws. `LampyrisWidget` collects the settings, the AI readiness, `WidgetUpdater.snapshots`
+and `WidgetUpdater.redraws` (a counter of redraws) inside `provideContent`: while a Glance session lives, `updateAll`
+only recomposes it when a state it reads changes, so anything read before `provideContent` would stay stale and what no
+state holds (now, the language's texts) is remembered per redraw. Colours: the brand
 schemes of the app's `themeMode` (or the dynamic ones with Material You), money in `FinanceColors`; the add button is
 `secondary` (Amber Gold, like the FAB). Texts `strings_widget.xml` (`widget_`), the rest reused.
 
-**Sharing** to Lampyris (`ACTION_SEND` filter on `MainActivity`: `image/*`, `application/pdf`, `text/plain`):
-`files/SharedContent` copies `EXTRA_STREAM` into `cache/attachments` (`MediaFiles.copyToCache`, 20 MB limit) at once,
-or takes `EXTRA_TEXT` (with a new `EXTRA_SUBJECT` first, at most 2000 characters). Only `content://` Uris of other apps
-are read (no `file://`, no authority of the app's own package: no other app can make Lampyris upload its private
-files). The result is `LaunchRequest.NewTransaction(shared = SharedInput)`; `SharedInput` is never put into or read from
+**Sharing** to Lampyris (`ACTION_SEND` and `ACTION_SEND_MULTIPLE` on `MainActivity`: `image/*`, `application/pdf`,
+`application/x-pdf`, `application/octet-stream` (many apps send PDFs so), `text/plain`, CSV and the Word, Excel and
+OpenDocument types Firefly III takes; Samsung My Files uses SEND_MULTIPLE even for one file, the first file is used):
+`files/SharedContent` copies `EXTRA_STREAM` into `cache/attachments` (`MediaFiles.copyToCache`, 20 MB limit) at once
+(in `AppViewModel`'s scope, so a rotation meanwhile does not lose it), or takes `EXTRA_TEXT` (with a new `EXTRA_SUBJECT`
+first, at most 2000 characters, which "Zadat větou" and its AI request take whole). Only `content://` Uris of other
+apps are read: no `file://`, no authority of the app's own package, also with a user before it (`0@…`, which Android
+ignores), and no provider `resolveContentProvider` names as the app's own; no other app can make Lampyris upload or send
+to the AI its private files. `MediaFiles.normalizedMime` turns aliases into the usual type (`application/x-pdf` is
+`application/pdf`), and a shared file of an unknown type (octet-stream the content did not tell) is refused
+(`isAllowedSharedMime`; a picked one is left to the server). The result is `LaunchRequest.NewTransaction(shared = SharedInput)`; `SharedInput` is never put into or read from
 an intent extra of the app's own actions. `TransactionEditorRoute.forNew` carries it (`sharedText`, `sharedFile`,
-`sharedName`, `sharedMime`) and the editor handles it once: with the AI ready an image is read like a gallery receipt
-(after the receipt consent; declining or a failed reading keeps it as the receipt attachment) and a text goes into the
-"Zadat větou" sheet (sent only on "Vyplnit"); otherwise the file becomes a pending attachment (HEIC converted to JPEG)
-and the text a note. Failures before the UI exists are toasts (`shell_share_*`).
+`sharedName`, `sharedMime`) and the editor handles it once: a file becomes a pending attachment first
+(`onSharedFileAttached`, HEIC converted to JPEG); with the AI ready an image or a PDF is then read like "Vytěžit"
+(`onScanAttachment` at once with the receipt consent, else `EditorEvent.AskExtractConsent` opens it), so declining,
+cancelling, a failed reading or a process death keeps the file. A text goes into the "Zadat větou" sheet (sent only on
+"Vyplnit") with the AI, else into a note. Failures before the UI exists are toasts (`shell_share_*`).
+
+**"Vytěžit"** on a pending image or PDF attachment (`scannableKind`; with the AI ready, after the receipt consent):
+`onScanAttachment` sends an image as a downscaled JPEG and a PDF as it is (`AiRepository.scanReceipt(document,
+categories, currency, mimeType)`, `inlineData` of `generateContent`, at most 12 MB; for a PDF the prompt adds the
+invoice rule: amount due, issue date, supplier) and fills the form like a receipt (`fillFromScan`, "Vrátit" undoes it)
+without touching the attachments. The receipt consent and the privacy texts name photos and PDFs; the consent is
+stored as version 2 (`receipt_consent_v2`), so a consent given before (photos only, `consent_given`) is asked again.
 
 **Quick Settings tile** `tile/NewExpenseTileService`: the launcher shortcut's intent (`AppShortcuts.intentFor`), label
 in the app language, `unlockAndRun` on the lock screen, `startActivityAndCollapse(PendingIntent)` on API 34+.
@@ -501,3 +526,34 @@ generated profile lives in `app/src/release/generated/baselineProfiles` and `pro
 on an emulator only (it installs the `nonMinifiedRelease` build under the release package name and signature, so on a
 phone it would replace the installed app):
 `ANDROID_SERIAL=emulator-5554 ./gradlew :app:generateBaselineProfile`.
+
+## Payments from notifications (after 0.4.1)
+
+Settings → Platby z oznámení (`PaymentCaptureRoute`, `ui/settings/PaymentCaptureScreen.kt`), off by default.
+- `payments/PaymentNotificationListener` (`NotificationListenerService`, active once the user allows Notification
+  access) hands every notification (title, big text or text, or the last message of a messaging-style one; no group
+  summaries, nothing ongoing) to `PaymentCapture` (`AppContainer.payments`), which drops all but the packages the user
+  picked (own DataStore "payments": `enabled`, `packages`, the time and app of the last match; no amounts).
+- `parsePaymentNotification` (pure, tested): a text that speaks of a payment (card, payment, purchase, …; not just
+  "Pošli mi 500 Kč"), not an approval, a code, a declined or a future payment or an advert (words with and without
+  diacritics); an amount with a currency (`349,90 Kč`, `CZK 2.499,00`, `€4.50`) that does not start inside another
+  number or word (`••1234 349 Kč`, `14:32 349,90`, `Microsoft 365`) and is not a balance (a balance word in the same
+  sentence since the previous amount); the merchant from "Obchodník:", else after the amount (filler words, the
+  preposition and card words skipped; not an account number), else the title only when the text starts with the amount
+  (Google Wallet puts the shop there; a text message's title is the sender); incoming words ("Příjem", "Přišla",
+  "Vratka", …) or a "+" make a deposit.
+- `paymentOffer` (pure) posts channel `PAYMENTS` ("Zapsat výdaj?", amount left out with `hideAmounts`, the lock screen
+  shows only the kind). Its tap is `LaunchRequest.NewTransaction(type, prefill = TransactionPrefill)`; the prefill
+  travels as intent extras (`EXTRA_PREFILL_*`, validated: positive amount below 10^12, three-letter currency, payee up
+  to 80 characters) and `TransactionEditorRoute.prefill*`. The editor applies it once after loading
+  (`onPrefill`, after the own account and the primary currency are known, at most 5 s): amount (or the foreign amount
+  and currency when it differs from the account's, `isForeignPrefill`), payee and description, date and time. Nothing
+  is saved automatically.
+- Duplicates: the same notification key, `Notification.when` and text within 30 minutes is offered once (apps
+  repost); two payments are two notifications, or two messages of one conversation with their own times. Statement imports into Firefly III can still duplicate a payment: the settings say so.
+- The screen: access state (re-read on resume; `ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS` on Android 11+), a hint
+  for Android's "restricted settings" of apps installed from an APK (App info), the switch (POST_NOTIFICATIONS first),
+  the apps (launcher apps through the `<queries>` launcher intent, no QUERY_ALL_PACKAGES) and a sample offer.
+- After an app update Android rebinds the listener by itself after a while (`requestRebind` does not speed it up, so
+  the app does not call it). The Settings summary warns when access or Lampyris notifications are missing; a denied
+  POST_NOTIFICATIONS still turns the switch on and the screen shows why no offer appears.

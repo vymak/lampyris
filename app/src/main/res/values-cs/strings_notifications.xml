@@ -96,4 +96,6 @@
     <string name="notif_channel_low_balance_text">Účet klesl pod nastavenou částku</string>
     <string name="notif_channel_reminder">Denní připomínka</string>
     <string name="notif_channel_reminder_text">Připomínka zapsat dnešní výdaje</string>
+    <string name="notif_channel_payments">Platby z oznámení</string>
+    <string name="notif_channel_payments_text">Nabídka zapsat platbu, kterou ohlásila banka nebo peněženka</string>
 </resources>

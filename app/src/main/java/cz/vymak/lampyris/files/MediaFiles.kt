@@ -65,6 +65,9 @@ object MediaFiles {
 
     private const val COPY_BUFFER_SIZE = 64 * 1024
 
+    /** How much of a file [sniffMime] looks at (a PDF header may come after up to a kilobyte of junk). */
+    private const val SNIFF_BYTES = 1024
+
     /**
      * Types Firefly III accepts (`config/firefly.php` allowedMimes, checked by the server on the CONTENT): JPEG, PNG,
      * WebP and GIF images, PDF, plain text and CSV, MS Office and OpenDocument files. HEIC is left out on purpose
@@ -176,8 +179,65 @@ object MediaFiles {
                 target.delete()
                 throw t
             }
+            // No type, or only "a file" (application/octet-stream) and a name without an extension, e.g. an invoice
+            // from a shopping app: the content tells an image or a PDF, and the name gets the extension it lacked.
+            if (mime == null || mime == OCTET_STREAM) {
+                val sniffed = sniffMime(readHeader(target))
+                if (sniffed != null) {
+                    return@withContext CachedFile(
+                        file = target,
+                        displayName = withExtension(displayName, sniffed),
+                        mime = sniffed,
+                        size = target.length(),
+                    )
+                }
+            }
             CachedFile(file = target, displayName = displayName, mime = mime, size = target.length())
         }
+
+    private fun readHeader(file: File): ByteArray = try {
+        file.inputStream().use { input ->
+            val buffer = ByteArray(SNIFF_BYTES)
+            val read = input.read(buffer)
+            if (read <= 0) ByteArray(0) else buffer.copyOf(read)
+        }
+    } catch (e: IOException) {
+        ByteArray(0)
+    }
+
+    /**
+     * The type of a file from its first bytes: a PDF ("%PDF-" within the first kilobyte, as the format allows), JPEG,
+     * PNG, GIF, WebP or HEIC; null for anything else.
+     */
+    internal fun sniffMime(header: ByteArray): String? {
+        fun startsWith(vararg bytes: Int, at: Int = 0): Boolean =
+            header.size >= at + bytes.size && bytes.indices.all { header[at + it] == bytes[it].toByte() }
+        fun ascii(text: String, at: Int = 0): Boolean = startsWith(*text.map { it.code }.toIntArray(), at = at)
+        return when {
+            String(header, Charsets.ISO_8859_1).contains("%PDF-") -> "application/pdf"
+            startsWith(0xFF, 0xD8, 0xFF) -> "image/jpeg"
+            startsWith(0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A) -> "image/png"
+            ascii("GIF87a") || ascii("GIF89a") -> "image/gif"
+            ascii("RIFF") && ascii("WEBP", at = 8) -> "image/webp"
+            ascii("ftyp", at = 4) && (ascii("heic", at = 8) || ascii("heix", at = 8) || ascii("mif1", at = 8)) -> "image/heic"
+            else -> null
+        }
+    }
+
+    /** [name] with the extension of [mime] when it has none ("faktura" → "faktura.pdf"). */
+    internal fun withExtension(name: String, mime: String): String {
+        if (name.substringAfterLast('.', "").isNotEmpty()) return name
+        val extension = when (mime) {
+            "application/pdf" -> "pdf"
+            "image/jpeg" -> "jpg"
+            "image/png" -> "png"
+            "image/gif" -> "gif"
+            "image/webp" -> "webp"
+            "image/heic" -> "heic"
+            else -> return name
+        }
+        return "$name.$extension"
+    }
 
     /**
      * Decodes [source] (respecting EXIF orientation), downscales to [maxEdge] px and writes a JPEG into
@@ -423,9 +483,19 @@ object MediaFiles {
         return normalizedMime(MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension))
     }
 
-    /** Lower-case MIME type without parameters; null when blank. MIME matching in intents is case-sensitive. */
-    private fun normalizedMime(mime: String?): String? =
+    /**
+     * Lower-case MIME type without parameters, an alias as its usual name ("application/x-pdf" is a PDF); null when
+     * blank. MIME matching in intents is case-sensitive.
+     */
+    fun normalizedMime(mime: String?): String? =
         mime?.takeIf { it.isNotBlank() }?.let { Intent.normalizeMimeType(it.trim()) }?.takeIf { it.isNotBlank() }
+            ?.let { MIME_ALIASES[it] ?: it }
+
+    private val MIME_ALIASES = mapOf(
+        "application/x-pdf" to "application/pdf",
+        "image/jpg" to "image/jpeg",
+        "image/pjpeg" to "image/jpeg",
+    )
 
     private fun Context.findActivity(): Activity? {
         var current: Context? = this

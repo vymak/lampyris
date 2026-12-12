@@ -94,4 +94,6 @@
     <string name="notif_channel_low_balance_text">An account fell below the amount you set</string>
     <string name="notif_channel_reminder">Daily reminder</string>
     <string name="notif_channel_reminder_text">A reminder to add today\'s expenses</string>
+    <string name="notif_channel_payments">Payments from notifications</string>
+    <string name="notif_channel_payments_text">An offer to add a payment your bank or wallet app announced</string>
 </resources>

@@ -31,6 +31,19 @@ internal fun receiptAttachmentName(date: LocalDate): String = "uctenka-${date.fo
 /** Name of a photo taken as an attachment, e.g. "foto-20261210-140512.jpg". */
 internal fun attachmentPhotoName(time: LocalDateTime): String = "foto-${time.format(FILE_DATE_TIME)}.jpg"
 
+/** What the AI can read of an attachment ("Vytěžit"). */
+internal enum class ScannableKind { IMAGE, PDF }
+
+/** An image (sent as a downscaled JPEG) or a PDF; null for anything else (Word, Excel, text). */
+internal fun scannableKind(mime: String?): ScannableKind? {
+    val type = mime?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT) ?: return null
+    return when {
+        type.startsWith("image/") -> ScannableKind.IMAGE
+        type == "application/pdf" || type == "application/x-pdf" -> ScannableKind.PDF
+        else -> null
+    }
+}
+
 /** [name] of an image converted to JPEG: its extension replaced by ".jpg" ("IMG_0042.HEIC" → "IMG_0042.jpg"). */
 internal fun jpegNameOf(name: String): String {
     val base = name.trim().substringBeforeLast('.', missingDelimiterValue = name.trim()).ifBlank { "foto" }
@@ -72,6 +85,17 @@ internal fun isAllowedAttachmentMime(mime: String?, allowed: Array<String>): Boo
             else -> wanted == type
         }
     }
+}
+
+/**
+ * Whether a file shared from another app is kept: unlike a picked file, an unknown type (null, blank or
+ * application/octet-stream, which the content did not tell either) is refused. The share sheet offers Lampyris for
+ * such files too, and the server would refuse a zip or an APK only after the transaction was saved.
+ */
+internal fun isAllowedSharedMime(mime: String?, allowed: Array<String>): Boolean {
+    val type = mime?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT)
+    if (type.isNullOrEmpty() || type == "application/octet-stream") return false
+    return isAllowedAttachmentMime(type, allowed)
 }
 
 /** The Czech message for a file that could not be added as an attachment. */

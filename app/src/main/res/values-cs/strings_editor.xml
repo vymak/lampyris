@@ -146,6 +146,10 @@
     <string name="editor_attachments_hint_pending">Soubory se nahrají po uložení transakce.</string>
     <string name="editor_attachments_preparing">Připravuji soubor…</string>
     <string name="editor_attachment_remove">Odebrat přílohu %1$s</string>
+    <!-- Přečte obrázek nebo PDF v příloze pomocí AI a vyplní formulář. -->
+    <string name="editor_attachment_extract">Vytěžit</string>
+    <string name="editor_attachment_extract_label">Vyplnit z přílohy %1$s pomocí AI</string>
+    <string name="editor_attachment_extracting">Čtu přílohu %1$s</string>
     <string name="editor_attachment_receipt_switch">Přiložit fotku účtenky</string>
     <string name="editor_attachment_error">Soubor se nepodařilo přidat.</string>
     <string name="editor_attachment_too_large">Soubor je příliš velký. Připojit lze soubory do %1$s.</string>

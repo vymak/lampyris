@@ -25,6 +25,8 @@ sealed interface LaunchRequest {
         val type: TransactionType? = null,
         val autoStart: EditorAutoStart? = null,
         val shared: SharedInput? = null,
+        /** Filled from a payment notification of a bank or wallet app (payments/). */
+        val prefill: TransactionPrefill? = null,
     ) : LaunchRequest
 
     /** The AI chat tab (only while the AI is set up). */
@@ -52,6 +54,17 @@ data class SharedInput(
     /** An image that the AI can read as a receipt. */
     val isImage: Boolean get() = file != null && mime?.startsWith("image/") == true
 }
+
+/**
+ * What a payment notification filled in: [amount] as a plain positive decimal ("349.90"), its [currency] ISO code,
+ * the [payee] (shop) and when it was paid ([at], epoch millis). Nothing is saved: the editor shows it for checking.
+ */
+data class TransactionPrefill(
+    val amount: String,
+    val currency: String? = null,
+    val payee: String? = null,
+    val at: Long? = null,
+)
 
 /**
  * A [LaunchRequest] read from an intent. [dataSourceKey] (AppSettings.dataSourceKey) is set by notifications: their
@@ -146,6 +159,10 @@ object LaunchIntents {
     const val EXTRA_DESTINATION: String = "cz.vymak.lampyris.extra.DESTINATION"
     const val EXTRA_ID: String = "cz.vymak.lampyris.extra.ID"
     const val EXTRA_DATA_SOURCE: String = "cz.vymak.lampyris.extra.DATA_SOURCE"
+    const val EXTRA_PREFILL_AMOUNT: String = "cz.vymak.lampyris.extra.PREFILL_AMOUNT"
+    const val EXTRA_PREFILL_CURRENCY: String = "cz.vymak.lampyris.extra.PREFILL_CURRENCY"
+    const val EXTRA_PREFILL_PAYEE: String = "cz.vymak.lampyris.extra.PREFILL_PAYEE"
+    const val EXTRA_PREFILL_AT: String = "cz.vymak.lampyris.extra.PREFILL_AT"
 
     const val DESTINATION_CHAT: String = "chat"
     const val DESTINATION_SUBSCRIPTIONS: String = "subscriptions"
@@ -160,6 +177,12 @@ object LaunchIntents {
         is LaunchRequest.NewTransaction -> ACTION_NEW_TRANSACTION to buildMap {
             request.type?.let { put(EXTRA_TYPE, it.name) }
             request.autoStart?.let { put(EXTRA_AUTO_START, it.name) }
+            request.prefill?.let { prefill ->
+                put(EXTRA_PREFILL_AMOUNT, prefill.amount)
+                prefill.currency?.let { put(EXTRA_PREFILL_CURRENCY, it) }
+                prefill.payee?.let { put(EXTRA_PREFILL_PAYEE, it) }
+                prefill.at?.let { put(EXTRA_PREFILL_AT, it.toString()) }
+            }
         }
         LaunchRequest.Chat -> ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_CHAT)
         LaunchRequest.Subscriptions -> ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_SUBSCRIPTIONS)
@@ -179,6 +202,7 @@ object LaunchIntents {
             ACTION_NEW_TRANSACTION -> LaunchRequest.NewTransaction(
                 type = extra(EXTRA_TYPE)?.let { name -> EDITOR_TYPES.firstOrNull { it.name == name } },
                 autoStart = extra(EXTRA_AUTO_START)?.let { name -> EditorAutoStart.entries.firstOrNull { it.name == name } },
+                prefill = prefillOf(extra),
             )
             ACTION_OPEN -> {
                 val id = extra(EXTRA_ID)?.takeIf { it.isNotBlank() }
@@ -194,6 +218,27 @@ object LaunchIntents {
         }
         return PendingLaunch(request, dataSourceKey = extra(EXTRA_DATA_SOURCE)?.takeIf { it.isNotBlank() })
     }
+
+    /**
+     * The prefill of an intent: only a positive amount of sane size starts one; a currency that is not three letters
+     * and an over-long payee are dropped. Anything wrong just opens an empty editor.
+     */
+    private fun prefillOf(extra: (String) -> String?): TransactionPrefill? {
+        val amount = extra(EXTRA_PREFILL_AMOUNT)?.trim()?.toBigDecimalOrNull()
+            ?.takeIf { it.signum() > 0 && it < MAX_PREFILL_AMOUNT && it.scale() <= MAX_PREFILL_DECIMALS } ?: return null
+        return TransactionPrefill(
+            amount = amount.toPlainString(),
+            currency = extra(EXTRA_PREFILL_CURRENCY)?.trim()?.uppercase()?.takeIf { code ->
+                code.length == 3 && code.all { it in 'A'..'Z' }
+            },
+            payee = extra(EXTRA_PREFILL_PAYEE)?.trim()?.takeIf { it.isNotEmpty() && it.length <= MAX_PREFILL_PAYEE },
+            at = extra(EXTRA_PREFILL_AT)?.toLongOrNull()?.takeIf { it > 0 },
+        )
+    }
+
+    private val MAX_PREFILL_AMOUNT = java.math.BigDecimal("1000000000000")
+    private const val MAX_PREFILL_PAYEE = 80
+    private const val MAX_PREFILL_DECIMALS = 4
 
     /** Types a new transaction can be opened with. */
     private val EDITOR_TYPES = listOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)

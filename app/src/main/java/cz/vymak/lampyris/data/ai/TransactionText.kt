@@ -53,8 +53,11 @@ internal data class TextEntryLists(
 /** generateContent body for the sentence entry (same transport rules as [GeminiRequests.receipt], text only). */
 internal object TransactionTextRequests {
 
-    /** Longest sentence that is sent (characters after trimming and collapsing whitespace). */
-    const val MAX_TEXT_LENGTH = 500
+    /**
+     * Longest sentence that is sent (characters after trimming and collapsing whitespace): the editor's limit, which
+     * also fits a shared text message or e-mail.
+     */
+    const val MAX_TEXT_LENGTH = 2000
 
     const val TYPE_WITHDRAWAL = "withdrawal"
     const val TYPE_DEPOSIT = "deposit"

@@ -231,6 +231,8 @@ data class EditorUiState(
     val aiTipDismissed: Boolean = true,
     /** A receipt photo is being prepared or read by the AI. */
     val scanningReceipt: Boolean = false,
+    /** The pending attachment being read ("Vytěžit"), or null. */
+    val scanningAttachmentId: Long? = null,
     /** Shown after a successful scan or sentence fill until undone or dismissed. */
     val receiptResult: ReceiptResult? = null,
     /** The "Zadat větou" text, typed or dictated; it is sent only when the user taps "Vyplnit". */
@@ -287,4 +289,7 @@ sealed interface EditorEvent {
         val long: Boolean = false,
         val args: List<Any> = emptyList(),
     ) : EditorEvent
+
+    /** A shared file ([id]) was attached to be read, but the receipt consent is missing: the screen asks for it. */
+    data class AskExtractConsent(val id: Long) : EditorEvent
 }

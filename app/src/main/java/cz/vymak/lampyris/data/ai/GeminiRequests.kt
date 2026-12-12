@@ -100,15 +100,18 @@ internal object GeminiRequests {
      * `store: false` keeps receipts out of AI Studio request logs.
      */
     fun receipt(
-        jpeg: ByteArray,
+        document: ByteArray,
         categories: ReceiptCategories,
         currency: String?,
         today: LocalDate,
         thinkingLevel: String? = null,
+        mimeType: String = "image/jpeg",
     ): JsonObject =
         buildJsonObject {
             putJsonObject("systemInstruction") {
-                putJsonArray("parts") { addJsonObject { put("text", systemPrompt(categories)) } }
+                putJsonArray("parts") {
+                    addJsonObject { put("text", systemPrompt(categories, document = mimeType != "image/jpeg")) }
+                }
             }
             putJsonArray("contents") {
                 addJsonObject {
@@ -116,9 +119,9 @@ internal object GeminiRequests {
                     putJsonArray("parts") {
                         addJsonObject {
                             putJsonObject("inlineData") {
-                                put("mimeType", "image/jpeg")
+                                put("mimeType", mimeType)
                                 // Standard Base64 without line breaks (java.util works on the JVM in unit tests too).
-                                put("data", Base64.getEncoder().encodeToString(jpeg))
+                                put("data", Base64.getEncoder().encodeToString(document))
                             }
                         }
                         addJsonObject { put("text", userPrompt(categories, currency, today)) }
@@ -135,10 +138,21 @@ internal object GeminiRequests {
 
     /**
      * The rules for the model in the UI language ([AppTexts.language]); the description the user sees comes back in
-     * that language, while the receipt itself may be in any language.
+     * that language, while the receipt itself may be in any language. A [document] (a PDF rather than a photo) may
+     * be an invoice or a payment confirmation as well.
      */
-    fun systemPrompt(categories: ReceiptCategories): String {
+    fun systemPrompt(categories: ReceiptCategories, document: Boolean = false): String {
         val rules = buildList {
+            if (document) {
+                add(
+                    AppTexts.pick(
+                        "Dokument může být účtenka, faktura nebo potvrzení o platbě. U faktury je total částka k úhradě, " +
+                            "date datum vystavení (ne splatnosti) a merchant dodavatel.",
+                        "The document may be a receipt, an invoice or a payment confirmation. For an invoice, total is " +
+                            "the amount due, date the issue date (not the due date) and merchant the supplier.",
+                    ),
+                )
+            }
             add(
                 AppTexts.pick(
                     "Uváděj jen to, co je na účtence skutečně vidět. Nic si nedomýšlej. Co nelze spolehlivě přečíst, " +

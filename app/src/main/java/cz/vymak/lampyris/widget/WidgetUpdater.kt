@@ -23,9 +23,13 @@ import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.ui.dashboard.summaryData
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 import java.time.LocalDate
 import java.time.YearMonth
@@ -37,8 +41,9 @@ private val Context.widgetDataStore: DataStore<Preferences> by preferencesDataSt
  * Keeps the home screen widget filled: loads this month's figures from the current data source (one call, the same
  * summary as the Overview), stores them and redraws every widget. Does nothing while no widget is placed.
  *
- * Refreshes: when a widget is added, about every hour with a network, soon after a write in the app and when the app
- * goes to the background. Settings that change only the look (Hide amounts, app lock, theme, language) just redraw.
+ * Refreshes: when a widget is added, about every hour, soon after a write in the app and when the app goes to the
+ * background (unless the figures are only minutes old). Settings that change only the look (Hide amounts, app lock,
+ * theme, language) just redraw.
  */
 class WidgetUpdater(
     context: Context,
@@ -55,6 +60,14 @@ class WidgetUpdater(
 
     /** The stored figures now, or null. */
     suspend fun snapshot(): WidgetSnapshot? = snapshots.first()
+
+    private val _redraws = MutableStateFlow(0L)
+
+    /**
+     * Counts [redraw]s. A live widget session recomposes only when a state it reads changes, so the widget reads this
+     * to work out again what no state holds: the texts in the app's language and whether the figures are this month's.
+     */
+    val redraws: StateFlow<Long> = _redraws.asStateFlow()
 
     private fun decode(text: String): WidgetSnapshot? = try {
         json.decodeFromString(WidgetSnapshot.serializer(), text)
@@ -105,6 +118,7 @@ class WidgetUpdater(
     /** Draws every widget again from the stored figures (no network). */
     suspend fun redraw() {
         if (!hasWidgets()) return
+        _redraws.update { it + 1 }
         try {
             LampyrisWidget().updateAll(context)
         } catch (e: CancellationException) {
@@ -116,14 +130,26 @@ class WidgetUpdater(
 
     // ---- Scheduling (WorkManager) ----
 
-    /** The hourly refresh, while at least one widget is placed. */
+    /**
+     * The hourly refresh, while at least one widget is placed. It runs offline too: the request then fails, but the
+     * redraw still stops showing last month's figures once a new month began. UPDATE replaces a schedule of an older
+     * version (which waited for a network).
+     */
     fun schedulePeriodic() {
         runCatching {
-            val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(PERIOD_MINUTES, TimeUnit.MINUTES)
-                .setConstraints(networkConstraints())
-                .build()
-            WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.KEEP, request)
+            val request = PeriodicWorkRequestBuilder<WidgetRefreshWorker>(PERIOD_MINUTES, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(context).enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
+    }
+
+    /**
+     * A refresh when the app goes to the background, unless the figures were loaded only minutes ago: switching
+     * between apps does not ask the server every time.
+     */
+    suspend fun refreshUnlessFresh(now: Long = System.currentTimeMillis()) {
+        if (!hasWidgets()) return
+        if (isFresh(snapshot()?.updatedAt, now)) return
+        refreshSoon(delaySeconds = 0)
     }
 
     /** The last widget was removed. */
@@ -160,6 +186,12 @@ class WidgetUpdater(
         const val SOON_DELAY_SECONDS = 10L
     }
 }
+
+/** How long figures count as fresh for [WidgetUpdater.refreshUnlessFresh]. */
+internal const val WIDGET_FRESH_MILLIS: Long = 5L * 60 * 1000
+
+/** Figures loaded at [loadedAt] are fresh at [now] (a clock set back makes them stale, not fresh forever). */
+internal fun isFresh(loadedAt: Long?, now: Long): Boolean = loadedAt != null && now - loadedAt in 0 until WIDGET_FRESH_MILLIS
 
 /** Runs [WidgetUpdater.refresh]; always succeeds (an unreachable server is simply tried again next time). */
 class WidgetRefreshWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {

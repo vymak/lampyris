@@ -190,14 +190,16 @@ private fun NavHostController.open(request: LaunchRequest, current: NavBackStack
 
 /**
  * True for an editor of a brand-new transaction (not an edit or a duplicate) of the type [request] asks for, when the
- * request starts nothing by itself; a receipt or dictation request and shared content always open their own editor.
+ * request starts nothing by itself; a receipt or dictation request, shared content and a payment always open their own
+ * editor.
  */
 private fun NavBackStackEntry.isNewTransactionEditor(request: LaunchRequest.NewTransaction): Boolean {
-    if (request.autoStart != null || request.shared != null) return false
+    if (request.autoStart != null || request.shared != null || request.prefill != null) return false
     if (!destination.hasRoute<TransactionEditorRoute>()) return false
     val route = toRoute<TransactionEditorRoute>()
     return route.transactionId == null && route.duplicateOf == null && route.autoStart == null &&
-        route.sharedInput() == null && initialTypeOf(route.type) == (request.type ?: TransactionType.WITHDRAWAL)
+        route.sharedInput() == null && route.prefill() == null &&
+        initialTypeOf(route.type) == (request.type ?: TransactionType.WITHDRAWAL)
 }
 
 /** An already destroyed lifecycle: a NavController moved to it stops observing the activity (and gets no events). */

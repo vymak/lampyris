@@ -17,22 +17,29 @@ object SharedContent {
     /** The longest shared text kept (a payment SMS or confirmation is far shorter). */
     const val MAX_TEXT_LENGTH: Int = 2000
 
-    fun isShare(intent: Intent): Boolean = intent.action == Intent.ACTION_SEND
+    fun isShare(intent: Intent): Boolean =
+        intent.action == Intent.ACTION_SEND || intent.action == Intent.ACTION_SEND_MULTIPLE
 
     /**
      * The shared file as a cache copy, or else the shared text; null when there is nothing usable (no content, or a
-     * file Uri that is refused, see [isAcceptableStream]). Copying throws IOException ([FileTooLargeException] over
-     * the upload limit).
+     * file Uri that is refused, see [isAcceptableStream]). Of several files (SEND_MULTIPLE, which Samsung My Files
+     * uses even for one) the first is taken. Copying throws IOException ([FileTooLargeException] over the upload
+     * limit).
      */
     suspend fun read(context: Context, intent: Intent): SharedInput? {
-        val stream = IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        val stream = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
+            IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)?.firstOrNull()
+        } else {
+            IntentCompat.getParcelableExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+        }
         if (stream != null) {
             if (!isAcceptableStream(stream.scheme, stream.authority, context.packageName)) return null
+            if (isOwnProvider(context, stream.authority)) return null
             val cached = MediaFiles.copyToCache(context, stream)
             return SharedInput(
                 file = cached.file.absolutePath,
                 name = cached.displayName,
-                mime = cached.mime ?: intent.type,
+                mime = cached.mime ?: MediaFiles.normalizedMime(intent.type),
             )
         }
         val text = sharedText(
@@ -45,12 +52,28 @@ object SharedContent {
     /**
      * Only a content Uri of another app is read: never a file Uri and never one of the app's own providers (whose
      * authorities start with [ownPackage]). Otherwise another app could make Lampyris attach one of its private files
-     * and upload it to the server.
+     * and upload it to the server or send it to the AI. Android ignores a user before the authority
+     * ("content://0@cz.vymak.lampyris.fileprovider/…" opens the app's own provider), so the check does too.
      */
     internal fun isAcceptableStream(scheme: String?, authority: String?, ownPackage: String): Boolean {
         if (!scheme.equals("content", ignoreCase = true)) return false
-        val host = authority?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null } ?: return false
+        val host = providerAuthority(authority) ?: return false
         return !host.startsWith(ownPackage.lowercase(Locale.ROOT))
+    }
+
+    /** The provider's authority without the user before it ("0@"), lower-case; null when blank. */
+    internal fun providerAuthority(authority: String?): String? =
+        authority?.substringAfterLast('@')?.trim()?.lowercase(Locale.ROOT)?.ifEmpty { null }
+
+    /** The provider belongs to Lampyris whatever its name (a second check after [isAcceptableStream]). */
+    private fun isOwnProvider(context: Context, authority: String?): Boolean {
+        val host = providerAuthority(authority) ?: return true
+        val provider = try {
+            context.packageManager.resolveContentProvider(host, 0)
+        } catch (_: Exception) {
+            null
+        }
+        return provider?.packageName == context.packageName
     }
 
     /**

@@ -14,6 +14,7 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import cz.vymak.lampyris.di.AppContainer
@@ -120,31 +121,35 @@ class MainActivity : FragmentActivity() {
     /**
      * Content shared from another app: copied into the cache now (the read grant may not last), then a new expense
      * opens with it once the app is connected and unlocked. Failures are a toast: no screen of the app is shown yet.
+     * The copy runs in the ViewModel's scope, so a rotation meanwhile (which skips [handleIntent]) does not lose it.
      */
     private fun receiveShare(intent: Intent) {
-        lifecycleScope.launch {
+        val context = applicationContext
+        val res = resources // in the chosen language (attachBaseContext), unlike the application's on Android 8–12
+        val viewModel = appViewModel
+        viewModel.viewModelScope.launch {
             val shared = try {
-                SharedContent.read(applicationContext, intent)
+                SharedContent.read(context, intent)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: FileTooLargeException) {
-                toast(getString(R.string.editor_attachment_too_large, formatFileSize(e.maxBytes)))
+                toast(context, res.getString(R.string.editor_attachment_too_large, formatFileSize(e.maxBytes)))
                 return@launch
             } catch (_: Exception) {
-                toast(getString(R.string.shell_share_failed))
+                toast(context, res.getString(R.string.shell_share_failed))
                 return@launch
             }
             if (shared == null) {
-                toast(getString(R.string.shell_share_unsupported))
+                toast(context, res.getString(R.string.shell_share_unsupported))
                 return@launch
             }
             val request = LaunchRequest.NewTransaction(TransactionType.WITHDRAWAL, shared = shared)
-            appViewModel.requestLaunch(PendingLaunch(request))
+            viewModel.requestLaunch(PendingLaunch(request))
         }
     }
 
-    private fun toast(text: String) {
-        Toast.makeText(this, text, Toast.LENGTH_LONG).show()
+    private fun toast(context: Context, text: String) {
+        Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     }
 
     /**

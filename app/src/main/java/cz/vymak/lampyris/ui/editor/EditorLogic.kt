@@ -528,3 +528,19 @@ private fun EditorForm.fieldKeyOf(path: String): FieldKey? {
         else -> null
     }
 }
+
+// ---- A payment read from a notification ----
+
+/** A prefill amount as the user would type it: whole without decimals ("99"), others with two or more ("349,90"). */
+internal fun prefillAmountText(amount: BigDecimal, decimalSeparator: Char): String {
+    val stripped = amount.stripTrailingZeros()
+    val shown = if (stripped.scale() <= 0) stripped.setScale(0) else amount.setScale(maxOf(2, amount.scale()))
+    return shown.toPlainString().replace('.', decimalSeparator)
+}
+
+/**
+ * A payment in [currency] goes into the foreign amount when the own account is in another currency ([own]); with
+ * either unknown it is the amount.
+ */
+internal fun isForeignPrefill(currency: String?, own: String?): Boolean =
+    currency != null && own != null && !currency.equals(own, ignoreCase = true)

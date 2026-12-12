@@ -108,7 +108,12 @@ private class FakeAiRepository(initial: AiSettings = AiSettings()) : AiRepositor
         onToolCall: (name: String) -> Unit,
     ): ChatAnswer = throw UnsupportedOperationException()
 
-    override suspend fun scanReceipt(jpeg: ByteArray, categories: List<String>, preferredCurrency: String?): ReceiptScan =
+    override suspend fun scanReceipt(
+        document: ByteArray,
+        categories: List<String>,
+        preferredCurrency: String?,
+        mimeType: String,
+    ): ReceiptScan =
         throw UnsupportedOperationException()
 
     override suspend fun parseTransaction(text: String, context: TransactionParseContext): ParsedTransaction =

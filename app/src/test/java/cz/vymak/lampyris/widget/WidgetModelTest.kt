@@ -85,4 +85,14 @@ class WidgetModelTest {
         val view = widgetView(demo, snapshot(key = AppSettings.DEMO_SOURCE_KEY), now) as WidgetView.Figures
         assertTrue(view.demo)
     }
+
+    @Test
+    fun figuresLoadedMinutesAgoAreFresh() {
+        val now = 1_000_000_000L
+        assertTrue(isFresh(now - 60_000, now))
+        assertFalse(isFresh(now - WIDGET_FRESH_MILLIS, now))
+        assertFalse(isFresh(null, now))
+        // A clock set back: not fresh forever.
+        assertFalse(isFresh(now + 60_000, now))
+    }
 }

@@ -9,6 +9,8 @@
     <!-- Receipt scan -->
     <string name="aimsg_receipt_photo_empty">The photo is empty.</string>
     <string name="aimsg_receipt_photo_too_large">The photo is too large to process.</string>
+    <string name="aimsg_receipt_file_empty">The file is empty.</string>
+    <string name="aimsg_receipt_file_too_large">The file is too large for the AI (at most 12 MB).</string>
     <string name="aimsg_receipt_not_receipt">No receipt could be found in the photo.</string>
     <string name="aimsg_receipt_nothing">Nothing could be read from the receipt.</string>
     <string name="aimsg_receipt_warning_total">The total amount could not be read. Please fill it in.</string>

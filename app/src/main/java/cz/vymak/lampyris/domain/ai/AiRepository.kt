@@ -200,10 +200,21 @@ interface AiRepository {
     suspend fun setChatConsent(given: Boolean)
 
     /**
-     * Reads a receipt photo (JPEG bytes, already downscaled to ~1600 px). [categories] are the user's category
-     * names the model may choose from (may be empty). [preferredCurrency] is the account currency hint.
+     * Reads a receipt or an invoice: a photo (JPEG bytes, already downscaled to ~1600 px) or a PDF, as [mimeType]
+     * says ([RECEIPT_JPEG] or [RECEIPT_PDF]). [categories] are the user's category names the model may choose from
+     * (may be empty). [preferredCurrency] is the account currency hint.
      */
-    suspend fun scanReceipt(jpeg: ByteArray, categories: List<String>, preferredCurrency: String?): ReceiptScan
+    suspend fun scanReceipt(
+        document: ByteArray,
+        categories: List<String>,
+        preferredCurrency: String?,
+        mimeType: String = RECEIPT_JPEG,
+    ): ReceiptScan
+
+    companion object {
+        const val RECEIPT_JPEG: String = "image/jpeg"
+        const val RECEIPT_PDF: String = "application/pdf"
+    }
 
     /**
      * Turns a Czech sentence ("včera benzín 1 250 z karty") into a transaction draft (phase 4). Sends only the

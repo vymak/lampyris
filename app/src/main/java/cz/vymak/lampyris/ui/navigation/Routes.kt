@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.navigation
 
 import cz.vymak.lampyris.ui.shell.LaunchRequest
 import cz.vymak.lampyris.ui.shell.SharedInput
+import cz.vymak.lampyris.ui.shell.TransactionPrefill
 import kotlinx.serialization.Serializable
 
 /*
@@ -39,6 +40,11 @@ import kotlinx.serialization.Serializable
     val sharedFile: String? = null,
     val sharedName: String? = null,
     val sharedMime: String? = null,
+    val prefillAmount: String? = null,
+    val prefillCurrency: String? = null,
+    val prefillPayee: String? = null,
+    /** Epoch millis as a string (a nullable Long is no route argument type). */
+    val prefillAt: String? = null,
 ) {
     /** The shared content of this editor, or null. */
     fun sharedInput(): SharedInput? =
@@ -47,6 +53,16 @@ import kotlinx.serialization.Serializable
         } else {
             SharedInput(text = sharedText, file = sharedFile, name = sharedName, mime = sharedMime)
         }
+
+    /** What a payment notification filled in, or null. */
+    fun prefill(): TransactionPrefill? = prefillAmount?.let { amount ->
+        TransactionPrefill(
+            amount = amount,
+            currency = prefillCurrency,
+            payee = prefillPayee,
+            at = prefillAt?.toLongOrNull(),
+        )
+    }
 
     companion object {
         /** The editor of a new transaction for [request]. */
@@ -57,9 +73,16 @@ import kotlinx.serialization.Serializable
             sharedFile = request.shared?.file,
             sharedName = request.shared?.name,
             sharedMime = request.shared?.mime,
+            prefillAmount = request.prefill?.amount,
+            prefillCurrency = request.prefill?.currency,
+            prefillPayee = request.prefill?.payee,
+            prefillAt = request.prefill?.at?.toString(),
         )
     }
 }
+
+/** Settings → Platby z oznámení: which bank and wallet apps' payment notifications offer a new transaction. */
+@Serializable data object PaymentCaptureRoute
 
 @Serializable data class BudgetDetailRoute(val budgetId: String)
 @Serializable data object CategoriesRoute

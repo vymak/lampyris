@@ -19,6 +19,8 @@ enum class NotificationChannelKind(
     BUDGETS("budgets", R.string.notif_channel_budgets, R.string.notif_channel_budgets_text, 2),
     LOW_BALANCE("low_balance", R.string.notif_channel_low_balance, R.string.notif_channel_low_balance_text, 3),
     REMINDER("reminder", R.string.notif_channel_reminder, R.string.notif_channel_reminder_text, 4),
+    /** A payment read from a bank or wallet notification, offered for saving (payments/). */
+    PAYMENTS("payments", R.string.notif_channel_payments, R.string.notif_channel_payments_text, 5),
 }
 
 /**

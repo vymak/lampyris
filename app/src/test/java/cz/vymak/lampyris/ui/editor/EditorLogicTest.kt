@@ -531,4 +531,21 @@ class EditorLogicTest {
         )
         assertEquals(0, BigDecimal("450.50").compareTo(f.total(czk)))
     }
+
+    @Test
+    fun prefillAmountsReadLikeTyped() {
+        assertEquals("99", prefillAmountText(BigDecimal("99.00"), ','))
+        assertEquals("349,90", prefillAmountText(BigDecimal("349.9"), ','))
+        assertEquals("12.50", prefillAmountText(BigDecimal("12.5"), '.'))
+        assertEquals("0,125", prefillAmountText(BigDecimal("0.125"), ','))
+    }
+
+    @Test
+    fun aPrefillInAnotherCurrencyIsTheForeignAmount() {
+        assertTrue(isForeignPrefill("EUR", "CZK"))
+        assertFalse(isForeignPrefill("czk", "CZK"))
+        // Unknown on either side: the amount (nothing to compare with).
+        assertFalse(isForeignPrefill(null, "CZK"))
+        assertFalse(isForeignPrefill("EUR", null))
+    }
 }

@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Platby z oznámení banky a peněženky (prefix payments_): Nastavení → Platby z oznámení a nabídka zápisu (payments/). -->
+<resources>
+    <!-- Nabídka zápisu. -->
+    <string name="payments_offer_title">Zapsat výdaj?</string>
+    <string name="payments_offer_title_income">Zapsat příjem?</string>
+
+    <!-- Nastavení. -->
+    <string name="payments_title">Platby z oznámení</string>
+    <string name="payments_summary_off">Vypnuto</string>
+    <plurals name="payments_summary_on">
+        <item quantity="one">Zapnuto · %d aplikace</item>
+        <item quantity="few">Zapnuto · %d aplikace</item>
+        <item quantity="many">Zapnuto · %d aplikace</item>
+        <item quantity="other">Zapnuto · %d aplikací</item>
+    </plurals>
+    <string name="payments_summary_blocked">Zapnuto, ale nemůže fungovat: povolte přístup k oznámením a oznámení Lampyris</string>
+    <string name="payments_intro">Když banka nebo peněženka ohlásí platbu kartou, Lampyris nabídne její zápis. Čte jen oznámení aplikací, které vyberete, platbu rozpozná přímo v telefonu a nic neodešle, dokud transakci sami neuložíte.</string>
+    <string name="payments_section_access">Přístup</string>
+    <string name="payments_access_title">Přístup k oznámením</string>
+    <string name="payments_access_granted">Povolený</string>
+    <string name="payments_access_missing">Nepovolený. Klepnutím otevřete nastavení systému a povolte Lampyris.</string>
+    <string name="payments_restricted_title">Android přístup nepovolí?</string>
+    <string name="payments_restricted_text">U aplikace nainstalované ze souboru APK může Android tuto volbu zablokovat jako omezené nastavení. Otevřete Informace o aplikaci, v nabídce ⋮ zvolte Povolit omezená nastavení a pak přístup povolte znovu.</string>
+    <string name="payments_app_info">Informace o aplikaci</string>
+    <string name="payments_section_offers">Nabídky</string>
+    <string name="payments_enabled">Nabízet zápis plateb</string>
+    <string name="payments_enabled_supporting">Po platbě přijde oznámení Lampyris, které otevře předvyplněnou transakci</string>
+    <string name="payments_notifications_blocked">Oznámení Lampyris jsou vypnutá, nabídka by se neukázala. Klepnutím otevřete jejich nastavení.</string>
+    <string name="payments_section_apps">Aplikace</string>
+    <string name="payments_apps_empty">Zatím žádná. Vyberte aplikaci banky nebo peněženky, třeba Peněženku Google.</string>
+    <string name="payments_add_app">Přidat aplikaci</string>
+    <string name="payments_remove_app">Odebrat %1$s</string>
+    <string name="payments_picker_title">Aplikace, které hlásí platby</string>
+    <string name="payments_picker_search">Hledat aplikaci</string>
+    <string name="payments_picker_empty">Žádná aplikace neodpovídá</string>
+    <string name="payments_section_test">Vyzkoušet</string>
+    <string name="payments_sample">Ukázat ukázkovou nabídku</string>
+    <string name="payments_sample_supporting">Pošle nabídku ukázkové platby kartou</string>
+    <string name="payments_sample_failed">Nabídka se nedá ukázat: nejdřív povolte oznámení Lampyris.</string>
+    <!-- %1$s = název aplikace, %2$s = datum a čas. -->
+    <string name="payments_last_match">Naposledy rozpoznáno: %1$s, %2$s</string>
+    <string name="payments_last_none">Zatím žádná rozpoznaná platba</string>
+    <string name="payments_duplicates_note">Pokud do Firefly III importujete i výpisy z banky, zkontrolujte, že platbu nezapíšete dvakrát.</string>
+</resources>

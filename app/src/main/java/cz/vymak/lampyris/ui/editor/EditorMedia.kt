@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,8 @@ internal data class EditorMediaActions(
      */
     val sentenceSheetOpen: Boolean = false,
     val onSentenceSheetChange: (Boolean) -> Unit = {},
+    /** "Vytěžit" of an image or PDF attachment (the screen asks for the receipt consent first); null without the AI. */
+    val onExtractAttachment: ((id: Long) -> Unit)? = null,
 )
 
 // ---- Receipt ----
@@ -278,6 +281,9 @@ internal fun AttachmentsSection(
     onAddFile: () -> Unit,
     onTakePhoto: () -> Unit,
     modifier: Modifier = Modifier,
+    onExtract: ((id: Long) -> Unit)? = null,
+    scanningId: Long? = null,
+    scanBusy: Boolean = false,
 ) {
     EditorSection(modifier = modifier, title = stringResource(R.string.common_attachments)) {
         if (existingCount != null && existingCount > 0) {
@@ -305,7 +311,14 @@ internal fun AttachmentsSection(
                         onAttachChange = onAttachReceiptChange,
                     )
                 } else {
-                    PendingAttachmentRow(item = item, enabled = enabled, onRemove = { onRemove(item.id) })
+                    PendingAttachmentRow(
+                        item = item,
+                        enabled = enabled,
+                        onRemove = { onRemove(item.id) },
+                        onExtract = onExtract?.takeIf { scannableKind(item.mime) != null }?.let { extract -> { extract(item.id) } },
+                        scanning = scanningId == item.id,
+                        extractEnabled = enabled && !scanBusy,
+                    )
                 }
             }
         }
@@ -381,8 +394,19 @@ private fun attachmentIcon(mime: String?): ImageVector {
     }
 }
 
+/**
+ * A file to upload. [onExtract] ("Vytěžit", an image or PDF with the AI set up) reads it into the form; while
+ * [scanning] it shows progress instead.
+ */
 @Composable
-private fun PendingAttachmentRow(item: PendingAttachment, enabled: Boolean, onRemove: () -> Unit) {
+private fun PendingAttachmentRow(
+    item: PendingAttachment,
+    enabled: Boolean,
+    onRemove: () -> Unit,
+    onExtract: (() -> Unit)? = null,
+    scanning: Boolean = false,
+    extractEnabled: Boolean = true,
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -407,6 +431,31 @@ private fun PendingAttachmentRow(item: PendingAttachment, enabled: Boolean, onRe
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        }
+        val readingLabel = stringResource(R.string.editor_attachment_extracting, item.name)
+        val extractLabel = stringResource(R.string.editor_attachment_extract_label, item.name)
+        when {
+            scanning -> CircularProgressIndicator(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .size(20.dp)
+                    .semantics { contentDescription = readingLabel },
+                strokeWidth = 2.dp,
+            )
+            onExtract != null -> TextButton(
+                onClick = onExtract,
+                enabled = extractEnabled,
+                contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+                modifier = Modifier.semantics(mergeDescendants = true) { contentDescription = extractLabel },
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AutoAwesome,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.editor_attachment_extract))
+            }
         }
         IconButton(onClick = onRemove, enabled = enabled) {
             Icon(

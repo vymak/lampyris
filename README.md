@@ -49,9 +49,13 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - A home screen widget "Month overview": left to spend from your budgets (or spending without budget limits), this
   month's spending and income, and a New expense button (with AI set up also Scan receipt). It refreshes about every
   hour, after you save something and when you leave the app; with Hide amounts or the app lock on it shows no amounts.
-- Share to Lampyris from another app: a receipt photo is read by the AI (or attached without it), a PDF is attached,
-  and a payment text goes into "Enter as a sentence" (or into the notes without AI).
+- Share to Lampyris from another app: a receipt photo or a PDF invoice is read by the AI and attached (just attached
+  without it), other documents are attached, and a payment text goes into "Enter as a sentence" (or into the notes
+  without AI). An attached image or PDF has an "Extract" button that fills the transaction from it.
 - A Quick Settings tile "New expense".
+- Payments from notifications (optional): when the bank or wallet apps you choose announce a card payment, Lampyris
+  offers to add it, and a tap opens a filled-in transaction (amount, shop, date and time). It needs notification
+  access in the system settings.
 - Long press on the app icon: new expense, new income, transfer and, with AI set up, scan a receipt, dictate a
   transaction and the chat.
 - Optional notifications (all off until you turn them on):
@@ -87,8 +91,11 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Optional app lock (fingerprint, face or device lock) and hiding of amounts.
 - Notifications ask only your own server. On the lock screen they show only the kind of alert when the system hides
   sensitive content, and with hidden amounts they contain no amounts.
-- The widget also asks only your own server; with hidden amounts or the app lock on it shows no amounts. Shared files
-  are copied into the app and go nowhere until you save the transaction.
+- The widget also asks only your own server; with hidden amounts or the app lock on it shows no amounts.
+- Shared files are copied into the app. With AI set up, a shared receipt photo or PDF is sent to the Google Gemini API
+  right away to be read (once you have agreed); other files go nowhere until you save the transaction.
+- Payments from notifications read only the notifications of the apps you pick, recognize the payment on your phone
+  and send nothing until you save the transaction.
 - A server on your home network works over `http://` and with a self-signed certificate. On Android 17 the app asks
   for the local network permission.
 

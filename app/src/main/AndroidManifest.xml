@@ -15,6 +15,15 @@
     <!-- No CAMERA permission on purpose: photos are taken by the system camera app (ACTION_IMAGE_CAPTURE), which
          would throw a SecurityException if CAMERA were declared but not granted. -->
 
+    <!-- Android 11+: the launcher apps, so Settings → Platby z oznámení can offer them (bank and wallet apps). No
+         QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <!-- No backup and no device transfer: the API token is encrypted with a device-bound Keystore key and could not
          be decrypted after a restore anyway; settings are cheap to re-enter. allowBackup=false covers Android < 12
          (backup_rules.xml only restates it), dataExtractionRules also excludes everything from device-to-device
@@ -44,14 +53,27 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- "Sdílet" → Lampyris: a receipt photo, a PDF or a payment text opens a new expense with it
-                 (files/SharedContent; only content Uris of other apps are read). -->
+            <!-- "Sdílet" → Lampyris: a receipt photo, a PDF or another document Firefly III takes as an attachment,
+                 or a payment text, opens a new expense with it (files/SharedContent; only content Uris of other apps
+                 are read). Many apps send a PDF as application/octet-stream, and Samsung My Files shares even one
+                 file with SEND_MULTIPLE (the first file is used). -->
             <intent-filter android:label="@string/shell_share_label">
                 <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="image/*" />
                 <data android:mimeType="application/pdf" />
+                <data android:mimeType="application/x-pdf" />
+                <data android:mimeType="application/octet-stream" />
                 <data android:mimeType="text/plain" />
+                <data android:mimeType="text/csv" />
+                <data android:mimeType="text/comma-separated-values" />
+                <data android:mimeType="application/msword" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.wordprocessingml.document" />
+                <data android:mimeType="application/vnd.ms-excel" />
+                <data android:mimeType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                <data android:mimeType="application/vnd.oasis.opendocument.text" />
+                <data android:mimeType="application/vnd.oasis.opendocument.spreadsheet" />
             </intent-filter>
         </activity>
 
@@ -67,6 +89,18 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_overview" />
         </receiver>
+
+        <!-- Payments from bank and wallet notifications (payments/), active only once the user allows "Notification
+             access" in the system settings; only the apps picked in Settings → Platby z oznámení are read. -->
+        <service
+            android:name=".payments.PaymentNotificationListener"
+            android:exported="true"
+            android:label="@string/payments_title"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
 
         <!-- Quick Settings tile "Nový výdaj" (tile/NewExpenseTileService). -->
         <service

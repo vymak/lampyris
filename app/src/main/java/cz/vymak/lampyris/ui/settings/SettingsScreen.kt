@@ -34,6 +34,7 @@ import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.BrightnessAuto
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dns
 import androidx.compose.material.icons.rounded.Fingerprint
@@ -81,6 +82,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -96,6 +98,8 @@ import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.notifications.NotificationPrefs
+import cz.vymak.lampyris.payments.PaymentCapture
+import cz.vymak.lampyris.payments.PaymentCaptureSettings
 import cz.vymak.lampyris.ui.format.formatTime
 import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.domain.model.Account
@@ -121,7 +125,12 @@ import kotlinx.coroutines.launch
  * (sign out / leave demo) and app version.
  */
 @Composable
-fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, onOpenNotifications: () -> Unit) {
+fun SettingsScreen(
+    onBack: () -> Unit,
+    onSignedOut: () -> Unit,
+    onOpenNotifications: () -> Unit,
+    onOpenPayments: () -> Unit,
+) {
     val container = LocalAppContainer.current
     val viewModel: SettingsViewModel = viewModel {
         SettingsViewModel(container.settingsRepository, container.repository)
@@ -129,6 +138,7 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, onOpenNotificati
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notificationSettings by container.notifications.settings.collectAsStateWithLifecycle(initialValue = null)
+    val paymentSettings by container.payments.settings.collectAsStateWithLifecycle(initialValue = null)
     val aiViewModel: AiSettingsViewModel = viewModel { AiSettingsViewModel(container.ai) }
     val aiState by aiViewModel.state.collectAsStateWithLifecycle()
     val aiActions = remember(aiViewModel) { AiSettingsActions.from(aiViewModel) }
@@ -136,8 +146,11 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, onOpenNotificati
     // Screen lock can be set up in system settings while the app is in background: re-check on every resume.
     val context = LocalContext.current
     var appLockAvailable by remember { mutableStateOf(isAppLockAvailable(context)) }
+    // Notification access and Lampyris notifications can be changed there too.
+    var paymentsBlocked by remember { mutableStateOf(isPaymentCaptureBlocked(container.payments)) }
     LifecycleResumeEffect(context) {
         appLockAvailable = isAppLockAvailable(context)
+        paymentsBlocked = isPaymentCaptureBlocked(container.payments)
         onPauseOrDispose { }
     }
 
@@ -168,8 +181,14 @@ fun SettingsScreen(onBack: () -> Unit, onSignedOut: () -> Unit, onOpenNotificati
         onMessageShown = viewModel::messageShown,
         notificationPrefs = notificationSettings?.prefs,
         onOpenNotifications = onOpenNotifications,
+        paymentSettings = paymentSettings,
+        paymentsBlocked = paymentsBlocked,
+        onOpenPayments = onOpenPayments,
     )
 }
+
+/** Payments from notifications cannot work: no notification access or Lampyris notifications off. */
+private fun isPaymentCaptureBlocked(payments: PaymentCapture): Boolean = !payments.hasAccess() || !payments.canOffer()
 
 /**
  * Biometrics or a device credential (PIN, pattern, password) that the app lock can use. Same rule as the lock
@@ -200,6 +219,9 @@ internal fun SettingsContent(
     modifier: Modifier = Modifier,
     notificationPrefs: NotificationPrefs? = null,
     onOpenNotifications: () -> Unit = {},
+    paymentSettings: PaymentCaptureSettings? = null,
+    paymentsBlocked: Boolean = false,
+    onOpenPayments: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -290,6 +312,9 @@ internal fun SettingsContent(
                         onLeaveDemo = onSignOut,
                         notificationPrefs = notificationPrefs,
                         onOpenNotifications = onOpenNotifications,
+                        paymentSettings = paymentSettings,
+                        paymentsBlocked = paymentsBlocked,
+                        onOpenPayments = onOpenPayments,
                         aiSection = {
                             AiSettingsSection(
                                 settings = aiState.settings,
@@ -424,6 +449,9 @@ private fun SettingsList(
     onLeaveDemo: () -> Unit,
     notificationPrefs: NotificationPrefs?,
     onOpenNotifications: () -> Unit,
+    paymentSettings: PaymentCaptureSettings?,
+    paymentsBlocked: Boolean,
+    onOpenPayments: () -> Unit,
     aiSection: @Composable () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -502,6 +530,18 @@ private fun SettingsList(
                         icon = Icons.Rounded.Notifications,
                         supporting = notificationSummary(notificationPrefs),
                         onClick = onOpenNotifications,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                            )
+                        },
+                    )
+                    SettingsItem(
+                        title = stringResource(R.string.payments_title),
+                        icon = Icons.Rounded.CreditCard,
+                        supporting = paymentSummary(paymentSettings, paymentsBlocked),
+                        onClick = onOpenPayments,
                         trailing = {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
@@ -946,6 +986,15 @@ private fun SettingsDemoPreview() {
             onMessageShown = {},
         )
     }
+}
+
+/** "Zapnuto · 2 aplikace", "Vypnuto" or a warning when it cannot work; null until the settings are read. */
+@Composable
+private fun paymentSummary(settings: PaymentCaptureSettings?, blocked: Boolean): String? = when {
+    settings == null -> null
+    !settings.enabled -> stringResource(R.string.payments_summary_off)
+    blocked -> stringResource(R.string.payments_summary_blocked)
+    else -> pluralStringResource(R.plurals.payments_summary_on, settings.packages.size, settings.packages.size)
 }
 
 /** "Platby, připomínka 20:00" for the kinds turned on, "Vypnuto" for none; null until the settings are read. */
