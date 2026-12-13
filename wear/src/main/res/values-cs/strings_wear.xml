@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Lampyris watch app (prefix wear_). Figures come from the phone app; the watch never talks to the server. -->
+<resources>
+    <string name="wear_tile_label">Lampyris: měsíc</string>
+    <string name="wear_complication_label">Zbývá utratit</string>
+
+    <!-- Overview -->
+    <string name="wear_left_to_spend">Zbývá utratit</string>
+    <string name="wear_spent_this_month">Utraceno tento měsíc</string>
+    <string name="wear_expenses">Výdaje</string>
+    <string name="wear_income">Příjmy</string>
+    <string name="wear_transactions">Transakce</string>
+    <string name="wear_budgets">Rozpočty</string>
+    <string name="wear_demo">Demo</string>
+    <string name="wear_updated">Aktualizováno %1$s</string>
+    <string name="wear_refresh">Obnovit</string>
+
+    <!-- States -->
+    <string name="wear_waiting_title">Čekám na telefon</string>
+    <string name="wear_waiting_text">Otevřete Lampyris v telefonu. Ten do hodinek pošle čísla tohoto měsíce.</string>
+    <string name="wear_not_connected_title">Nepřipojeno</string>
+    <string name="wear_not_connected_text">V aplikaci Lampyris v telefonu připojte server Firefly III, nebo tam vyzkoušejte demo.</string>
+    <string name="wear_no_transactions">Žádné poslední transakce.</string>
+    <string name="wear_no_budgets">Tento měsíc žádné rozpočty s limitem.</string>
+    <string name="wear_budget_of">%1$s z %2$s</string>
+
+    <!-- Tile and complication -->
+    <string name="wear_tile_open">Otevřít</string>
+    <string name="wear_complication_title">Zbývá</string>
+    <string name="wear_complication_title_spent">Utraceno</string>
+    <string name="wear_complication_hidden">Lampyris: částky skryté</string>
+</resources>

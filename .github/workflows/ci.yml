@@ -42,12 +42,12 @@ jobs:
         run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;36.0.0"'
 
       - name: Unit tests
-        run: ./gradlew :app:testDebugUnitTest
+        run: ./gradlew :core:test :app:testDebugUnitTest :wear:testDebugUnitTest
 
       # Runs even when a test failed, so one push reports both.
       - name: Lint
         if: ${{ !cancelled() }}
-        run: ./gradlew :app:lintDebug
+        run: ./gradlew :app:lintDebug :wear:lintDebug
 
       - name: Upload test and lint reports
         if: ${{ failure() }}
@@ -57,4 +57,7 @@ jobs:
           path: |
             app/build/reports/tests/
             app/build/reports/lint-results-debug.*
+            core/build/reports/tests/
+            wear/build/reports/tests/
+            wear/build/reports/lint-results-debug.*
           retention-days: 7

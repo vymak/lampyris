@@ -86,6 +86,14 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - After you save the key, the app never shows it again; you can only change or delete it. Sending receipts, sending
   text, rule suggestions and the chat each require their own consent.
 
+**Watch app (Wear OS)**
+- A companion app for Wear OS watches (Wear OS 4 / API 33 or newer, for example the Galaxy Watch Ultra) shows this
+  month's figures (left to spend, spending, income), the recent transactions and the budgets, with a tile and a
+  complication for watch faces. It is read-only.
+- The watch gets its data from the phone app over the Wearable Data Layer and never talks to your server: the token,
+  the server address and the custom headers stay on the phone. With Hide amounts or the app lock on, the phone sends
+  no amounts at all. Settings → Watch on the phone turns the sending off.
+
 **Languages**
 - English and Czech. The app follows the phone's language (English for any other language); you can pick one in
   Settings, on the first screen or, on Android 13+, in the system settings of the app.
@@ -127,6 +135,26 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 The debug build has the `applicationId` `cz.vymak.lampyris.debug`, so it can run alongside the release version.
+
+### Watch app
+
+The watch app is `lampyris-wear-X.Y.Z.apk` in the same release; install the phone app of the same version first.
+Without Google Play it is installed over wireless debugging:
+
+1. On the watch, open **Settings → About watch → Software information** and tap **Software version** seven times
+   (the names differ slightly between watches).
+2. In **Settings → Developer options**, turn on **ADB debugging** and **Wireless debugging**, then choose
+   **Pair new device** there. The watch shows an address, a port and a pairing code.
+3. On a computer with the Android platform tools, on the same Wi-Fi:
+
+   ```bash
+   adb pair <address>:<pairing port>     # enter the pairing code
+   adb connect <address>:<port>          # the port shown under Wireless debugging
+   adb install lampyris-wear-X.Y.Z.apk
+   ```
+
+4. Open Lampyris on the phone once; the watch then shows this month's figures. Add the tile from the watch's tile
+   list and the complication from your watch face's settings.
 
 ## Connecting to your server
 

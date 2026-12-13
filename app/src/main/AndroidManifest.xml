@@ -114,6 +114,27 @@
             </intent-filter>
         </service>
 
+        <!-- The Lampyris watch app (wear/): its request for fresh figures and a watch that gets or loses the app. The
+             Data Layer delivers only between apps with this package name and signing key. -->
+        <service
+            android:name=".wear.PhoneWearListenerService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data
+                    android:host="*"
+                    android:path="/lampyris/refresh"
+                    android:scheme="wear" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CAPABILITY_CHANGED" />
+                <data
+                    android:host="*"
+                    android:path="/lampyris_wear"
+                    android:scheme="wear" />
+            </intent-filter>
+        </service>
+
         <!-- Camera targets, receipt images and downloaded attachments (cache/camera, cache/receipts,
              cache/attachments; see res/xml/file_paths.xml). -->
         <provider

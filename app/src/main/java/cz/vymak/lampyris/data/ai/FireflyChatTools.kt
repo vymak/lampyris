@@ -431,9 +431,11 @@ class FireflyChatTools(
                         if (group.isSplit) group.title?.takeIf { it.isNotBlank() }?.let { put("split_of", safe(it)) }
                         put("amount", split.amount.plain())
                         put("currency", split.currency.code)
-                        if (split.foreignAmount != null && split.foreignCurrency != null) {
-                            put("foreign_amount", split.foreignAmount.plain())
-                            put("foreign_currency", split.foreignCurrency.code)
+                        val foreignAmount = split.foreignAmount
+                        val foreignCurrency = split.foreignCurrency
+                        if (foreignAmount != null && foreignCurrency != null) {
+                            put("foreign_amount", foreignAmount.plain())
+                            put("foreign_currency", foreignCurrency.code)
                         }
                         split.sourceName?.let { put("from", safe(it)) }
                         split.destinationName?.let { put("to", safe(it)) }

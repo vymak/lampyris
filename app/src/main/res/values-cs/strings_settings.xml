@@ -54,4 +54,8 @@
     <string name="settings_headers_title">Vlastní hlavičky</string>
     <string name="settings_headers_supporting">Pro server za bránou, například Cloudflare Access</string>
     <string name="settings_headers_save">Otestovat a uložit</string>
+    <!-- The Lampyris watch app -->
+    <string name="settings_section_watch">Hodinky</string>
+    <string name="settings_watch_sync">Posílat data do hodinek</string>
+    <string name="settings_watch_sync_supporting">Čísla tohoto měsíce, poslední transakce a rozpočty pro aplikaci Lampyris v hodinkách. Částky se řídí skrytím částek a zámkem aplikace.</string>
 </resources>

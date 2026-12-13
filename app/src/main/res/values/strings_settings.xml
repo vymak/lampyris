@@ -54,4 +54,8 @@
     <string name="settings_headers_title">Custom headers</string>
     <string name="settings_headers_supporting">For a server behind a gateway such as Cloudflare Access</string>
     <string name="settings_headers_save">Test and save</string>
+    <!-- The Lampyris watch app -->
+    <string name="settings_section_watch">Watch</string>
+    <string name="settings_watch_sync">Send data to the watch</string>
+    <string name="settings_watch_sync_supporting">This month’s figures, recent transactions and budgets for the Lampyris watch app. Amounts follow Hide amounts and the app lock.</string>
 </resources>

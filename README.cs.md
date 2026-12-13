@@ -85,6 +85,14 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Klíč se po uložení už nikdy nezobrazí, jde jen změnit nebo smazat. Odeslání účtenek, odeslání textu, návrhy
   pravidel i chat vyžadují každý svůj vlastní souhlas.
 
+**Aplikace pro hodinky (Wear OS)**
+- Doprovodná aplikace pro hodinky s Wear OS (Wear OS 4 / API 33 nebo novější, například Galaxy Watch Ultra) ukazuje
+  čísla tohoto měsíce (zbývá utratit, výdaje, příjmy), poslední transakce a rozpočty, k tomu dlaždici a komplikaci
+  na ciferník. Data jen zobrazuje.
+- Hodinky dostávají data z aplikace v telefonu přes Wearable Data Layer a s vaším serverem nikdy nekomunikují: token,
+  adresa serveru i vlastní hlavičky zůstávají v telefonu. Se zapnutým skrytím částek nebo zámkem aplikace telefon
+  žádné částky neposílá. Posílání vypnete v telefonu v Nastavení → Hodinky.
+
 **Jazyky**
 - Čeština a angličtina. Aplikace se řídí jazykem telefonu (pro jiné jazyky použije angličtinu), jazyk lze zvolit
   v Nastavení, na první obrazovce nebo na Androidu 13+ v systémovém nastavení aplikace.
@@ -125,6 +133,26 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
 Debug build má `applicationId` `cz.vymak.lampyris.debug`, takže může běžet vedle release verze.
+
+### Aplikace pro hodinky
+
+Aplikace pro hodinky je ve stejném vydání jako `lampyris-wear-X.Y.Z.apk`; nejdřív nainstalujte aplikaci do telefonu
+ve stejné verzi. Bez Google Play se instaluje přes bezdrátové ladění:
+
+1. V hodinkách otevřete **Nastavení → O hodinkách → Informace o softwaru** a sedmkrát klepněte na **Verze softwaru**
+   (názvy se mezi hodinkami mírně liší).
+2. V **Nastavení → Možnosti vývojáře** zapněte **Ladění ADB** a **Bezdrátové ladění** a tam zvolte **Spárovat nové
+   zařízení**. Hodinky ukážou adresu, port a párovací kód.
+3. Na počítači s Android platform tools ve stejné Wi-Fi:
+
+   ```bash
+   adb pair <adresa>:<párovací port>     # zadejte párovací kód
+   adb connect <adresa>:<port>           # port uvedený u Bezdrátového ladění
+   adb install lampyris-wear-X.Y.Z.apk
+   ```
+
+4. Jednou otevřete Lampyris v telefonu; hodinky pak ukážou čísla tohoto měsíce. Dlaždici přidáte v seznamu dlaždic
+   hodinek a komplikaci v nastavení ciferníku.
 
 ## Připojení k serveru
 

@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Scaled to 85 % around the centre: the wing tips (38 units from it) stay inside the 33 dp safe zone. -->
+    <group
+        android:pivotX="54"
+        android:pivotY="54"
+        android:scaleX="0.85"
+        android:scaleY="0.85">
+        <!-- Antennae -->
+        <path
+            android:pathData="M51.5,31.5 L46.5,25.5 L43.0,24.5 M56.5,31.5 L61.5,25.5 L65.0,24.5"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.6"
+            android:strokeLineCap="round"
+            android:strokeLineJoin="round" />
+        <!-- Upper Wings -->
+        <path
+            android:pathData="M50,44 L30,32 L21,35 L23,44 L27,50 L49,50 Z M58,44 L78,32 L87,35 L85,44 L81,50 L59,50 Z"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.5"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M30,32 L37,45 L21,35 M37,45 L50,44 M37,45 L27,50 M78,32 L71,45 L87,35 M71,45 L58,44 M71,45 L81,50"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.1"
+            android:strokeLineJoin="round" />
+        <!-- Lower Wings -->
+        <path
+            android:pathData="M50,52 L31,53 L26,61 L34,68 L49,60 Z M58,52 L77,53 L82,61 L74,68 L59,60 Z"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.5"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M31,53 L42,60 L26,61 M42,60 L50,52 M42,60 L34,68 M77,53 L66,60 L82,61 M66,60 L58,52 M66,60 L74,68"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.1"
+            android:strokeLineJoin="round" />
+        <!-- Head & Thorax -->
+        <path
+            android:pathData="M54,30 L49.5,33 L50.5,39 L54,40 L57.5,39 L58.5,33 Z M54,40 L48.5,44 L49.5,56 L54,58 L58.5,56 L59.5,44 Z"
+            android:fillColor="#000000" />
+        <!-- Abdomen Crystal -->
+        <path
+            android:pathData="M54,58 L48.5,61 L47.5,70 L50.5,79 L54,83 L57.5,79 L60.5,70 L59.5,61 Z"
+            android:strokeColor="#000000"
+            android:strokeWidth="1.6"
+            android:strokeLineJoin="round" />
+        <path
+            android:pathData="M54,62 L50.5,70 L54,77 L57.5,70 Z"
+            android:fillColor="#000000" />
+    </group>
+</vector>

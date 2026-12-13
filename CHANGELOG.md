@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Watch app (Wear OS):** a companion app for Wear OS watches (Wear OS 4 / API 33 or newer, for example the Galaxy
+  Watch Ultra) shows this month's figures, the recent transactions and the budgets, with a tile and a complication
+  for watch faces. It is read-only and gets its data from the phone app over the Wearable Data Layer: the token and
+  the server address stay on the phone, and with Hide amounts or the app lock on no amounts are sent. Settings →
+  Watch (shown once a watch has the app) turns the sending off. The watch app is a separate APK in the release.
+
+### Upgrading
+
+- Nothing to do for the phone app. The watch app is installed separately (see the README).
+
 ## 0.7.0 – 2026-12-12
 
 Lampyris can now save **transaction templates**, compare this month's spending pace with last month's, show a

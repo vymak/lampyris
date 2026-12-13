@@ -205,11 +205,16 @@ internal fun topMerchants(items: List<NamedAmount>, primary: Currency?): TopMerc
 }
 
 /**
- * Active budgets with a limit this month, the most consumed first, at most [MAX_BUDGETS]. Per budget one currency
- * (primary if it has a limit in it, else the first limit's); several overlapping limits are added up. Spent is the
- * limits' own spent amount when the server reported it for all of them, else the budget's spent in the period.
+ * Active budgets with a limit this month, the most consumed first, at most [max] (the dashboard shows [MAX_BUDGETS]).
+ * Per budget one currency (primary if it has a limit in it, else the first limit's); several overlapping limits are
+ * added up. Spent is the limits' own spent amount when the server reported it for all of them, else the budget's spent
+ * in the period.
  */
-internal fun budgetProgress(budgets: List<Budget>, primary: Currency?): List<BudgetProgress> = budgets
+internal fun budgetProgress(
+    budgets: List<Budget>,
+    primary: Currency?,
+    max: Int = MAX_BUDGETS,
+): List<BudgetProgress> = budgets
     .filter { it.active && it.limits.isNotEmpty() }
     .map { budget ->
         val currency = budget.limits.firstOrNull { it.currency.sameAs(primary) }?.currency
@@ -231,7 +236,7 @@ internal fun budgetProgress(budgets: List<Budget>, primary: Currency?): List<Bud
         )
     }
     .sortedWith(compareByDescending<BudgetProgress> { it.ratio }.thenBy { it.name })
-    .take(MAX_BUDGETS)
+    .take(max)
 
 /**
  * The dashboard's budget section: [budgetProgress] for the budgets with a limit, plus up to [MAX_UNLIMITED_BUDGETS]

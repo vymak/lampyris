@@ -713,3 +713,54 @@ adds them before its own headers and redacts them in the debug log; every remote
 Onboarding: "Pokročilé: vlastní hlavičky" under the token (`CustomHeadersEditor`, values hidden), a hint on
 `NotFireflyApi`. Settings → Vlastní hlavičky (`CustomHeadersSheet` + `CustomHeadersViewModel`) tests the stored server
 and token with the new headers before saving.
+
+## Modules and the watch app (after 0.7.0)
+
+Modules: `:core` (Kotlin/JVM: `domain/**` without `domain/ai`, `ui/format/**`, `i18n/Texts.kt` and
+`wear/WearProtocol.kt`, packages unchanged), `:app` (the phone app, depends on `:core`), `:wear` (the Wear OS app,
+depends on `:core`), `:baselineprofile`. `domain/ai` stays in `:app` (its `ChatHistory` has internal members and the
+watch does not need it). Tests of the moved code stay in `:app` (`EnglishFormattersTest` needs `XmlTexts` with `R`).
+Cross-module code cannot smart-cast public properties of another module: copy them to a local `val` first.
+
+**Protocol** (`core/.../wear/WearProtocol.kt`, version 1): the phone writes a DataItem `/lampyris/snapshot`
+(`KEY_SNAPSHOT` = JSON of `WatchSnapshot`, urgent); the watch asks for a new one with a message `/lampyris/refresh`.
+Capabilities: `lampyris_phone` (`app/src/main/res/values/wear.xml`) and `lampyris_wear` (`wear/src/main/res/values/wear.xml`),
+both kept by `res/raw/keep.xml`. The Data Layer connects only apps with the same `applicationId` and signing key: `:wear`
+uses `applicationId "cz.vymak.lampyris"`, the same `.debug` suffix and the release key from `app/keystore.properties`;
+its `versionName` is read from `app/build.gradle.kts` and its `versionCode` is 1 000 000 + the phone's.
+
+`WatchSnapshot`: state (`NOT_CONNECTED`/`READY`), language (the phone's `AppTexts.language.tag`), demo, hidden
+(`hideAmounts || appLock`, as the widget), month, `leftToSpend`/`spent`/`earned` (`WatchMoney`, plain decimal
+strings), `hasBudgetLimits` (the headline is "Zbývá utratit" also while amounts are hidden), up to 8 recent transactions,
+up to 6 budgets with a limit (`budgetProgress(..., max = Int.MAX_VALUE)`, most consumed first, ratio capped at 9.99
+since JSON has no Infinity), `budgetRatio` over **all** limited budgets in the primary currency (the RANGED_VALUE
+complication), `updatedAt`.
+**Hidden sends no amount at all** (only names, dates and ratios), and the snapshot never contains the server address.
+
+**Phone** (`app/.../wear/`): `WearSync.publish()` sends only when `AppSettings.wearSync` (Settings → Watch, shown only
+when `CapabilityClient` finds `lampyris_wear`) is on and a watch has the app; with the switch off it deletes the item.
+Data as the widget plus `transactions(page = 1)` and `budgets(month)`; a failed summary sends nothing (the watch keeps
+the last figures; the worker retries up to 3 times) and, while hidden, `maskPublished()` rewrites the stored item
+without amounts (`WatchSnapshot.masked()`). Before `put` the settings are read again: a snapshot loaded before a
+sign-out, another server or Hide amounts is dropped. Only user-triggered sends are `setUrgent()`, the hourly one is not.
+Triggers in `AppContainer`: writes (`publishSoon`, 10 s, no network constraint), `WatchLook` changes (data source;
+hidden, which masks the watch at once without the server; sync switch, which also reschedules), `onLanguageChanged`,
+ON_STOP (`publishUnlessFresh`, 5 min), sign-out (sends `NOT_CONNECTED`), the hourly `wear-refresh` work while a watch
+has the app and the switch is on (`scheduleOrCancelPeriodic`, also on `CAPABILITY_CHANGED`; its result gates
+`publishSoon`, except for a request from the watch).
+`PhoneWearListenerService` handles `/lampyris/refresh` and capability changes. Every Play Services call is best effort.
+
+**Watch** (`wear/`, namespace `cz.vymak.lampyris.watch`, minSdk 33, targetSdk 36, standalone `false`, no INTERNET):
+- `data/WatchListenerService` stores the snapshot JSON in DataStore "watch" (`WatchStore`), follows the phone's language
+  (`WatchLanguage.apply`: `AppTexts.language` + `LocaleManager.applicationLocales`) and redraws the tile and the
+  complications (`WatchSurfaces.update`). A deleted item forgets the figures.
+- `WatchView.kt` (pure, tested): `Waiting` (none yet, another month), `NotConnected`, `Ready` (headline, amounts or
+  null, stale after an hour, rows, budget levels OK < 80 % ≤ WARNING ≤ 100 % < OVER).
+- `MainActivity`: Compose for Wear OS Material 3 (`AppScaffold`, `ScreenScaffold`, `TransformingLazyColumn`,
+  `SwipeDismissableNavHost`): overview → Transakce, Rozpočty; opening asks the phone for fresh figures, and so does `needsRefresh()` turning true (stale, new month); Lampyris Dark
+  colours in `ui/WatchScreens.kt`.
+- `tile/LampyrisTileService` (`Material3TileService`, ProtoLayout Material 3 `primaryLayout`): headline, amount,
+  spending, "Otevřít"; reads only the stored snapshot; freshness one hour.
+- `complication/LeftToSpendComplicationService`: SHORT_TEXT (compact amount without the symbol) and RANGED_VALUE (`budgetRatio`), push
+  updates (`UPDATE_PERIOD_SECONDS` 0), "•••" and no RANGED_VALUE gauge while hidden.
+- Texts in `wear/src/main/res/values{,-cs}/strings_wear.xml` (prefix `wear_`), checked by `WearTranslationsTest`.

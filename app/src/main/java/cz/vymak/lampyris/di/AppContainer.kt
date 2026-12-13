@@ -41,6 +41,7 @@ import cz.vymak.lampyris.notifications.AndroidNotificationSink
 import cz.vymak.lampyris.notifications.NotificationCheck
 import cz.vymak.lampyris.notifications.NotificationScheduler
 import cz.vymak.lampyris.payments.PaymentCapture
+import cz.vymak.lampyris.wear.WearSync
 import cz.vymak.lampyris.widget.WidgetUpdater
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -122,6 +123,22 @@ class AppContainer(context: Context) {
         demoRepository.resetDemoData().invokeOnCompletion { languageChanges.tryEmit(Unit) }
         notificationSink.ensureChannels()
         backgroundScope.launch { widgets.redraw() }
+        wearSync.publishSoon(delaySeconds = 0)
+    }
+
+    // ---- The Lampyris watch app ----
+
+    /** Sends this month's figures to a paired watch with the Lampyris app (Settings → Watch). */
+    val wearSync: WearSync by lazy {
+        WearSync(context = appContext, repository = repository, settings = settingsRepository)
+    }
+
+    /** A watch got or lost the Lampyris app: start or stop the hourly refresh and send the figures right away. */
+    fun onWatchChanged() {
+        backgroundScope.launch {
+            runCatching { wearSync.scheduleOrCancelPeriodic() }
+            wearSync.publishSoon(delaySeconds = 0)
+        }
     }
 
     // ---- Home screen widget ----
@@ -185,6 +202,8 @@ class AppContainer(context: Context) {
                     ?.let { ids -> TemplateShortcuts.disable(appContext, ids) }
             }
             notificationSink.cancelAll()
+            // The watch shows "connect a server in the phone" instead of the old figures.
+            runCatching { wearSync.publish() }
         }
     }
 
@@ -217,10 +236,52 @@ class AppContainer(context: Context) {
                         if (server && (prefs.budgets || prefs.lowBalance)) notificationScheduler.checkSoon()
                     }
                     runCatching { if (widgets.hasWidgets()) widgets.refreshSoon() }
+                    wearSync.publishSoon()
                 }
         }
         startWidgetUpdates()
+        startWearUpdates()
     }
+
+    /**
+     * Keeps the watch in step: the hourly refresh while a watch has the app, new figures when what the watch shows
+     * changes (another data source, Hide amounts, the app lock, the sync switch) and when the app goes to the
+     * background. Language changes come through [onLanguageChanged], writes through the merge above.
+     */
+    private fun startWearUpdates() {
+        backgroundScope.launch { runCatching { wearSync.scheduleOrCancelPeriodic() } }
+        backgroundScope.launch {
+            settingsRepository.settings
+                .map { WatchLook(it.dataSourceKey, it.hideAmounts || it.appLock, it.wearSync) }
+                .distinctUntilChanged()
+                .catch { /* Unreadable settings: the watch keeps what it shows. */ }
+                .collect(object : FlowCollector<WatchLook> {
+                    private var previous: WatchLook? = null
+
+                    override suspend fun emit(value: WatchLook) {
+                        val before = previous
+                        previous = value
+                        if (before == null) return // the watch already shows this
+                        if (value.sync != before.sync) runCatching { wearSync.scheduleOrCancelPeriodic() }
+                        if (!value.sync) {
+                            runCatching { wearSync.clear() }
+                            return
+                        }
+                        // Hidden now: take the amounts off the watch at once, even with the server out of reach.
+                        if (value.hidden && !before.hidden) runCatching { wearSync.maskPublished() }
+                        wearSync.publishSoon(delaySeconds = 0)
+                    }
+                })
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStop(owner: LifecycleOwner) {
+                wearSync.publishUnlessFresh()
+            }
+        })
+    }
+
+    /** What the watch's snapshot depends on, besides the figures. */
+    private data class WatchLook(val dataSourceKey: String?, val hidden: Boolean, val sync: Boolean)
 
     /**
      * Keeps the widget in step: its hourly refresh scheduled while one exists, new figures for another data source,

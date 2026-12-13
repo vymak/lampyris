@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The Lampyris watch app (prefix wear_). Figures come from the phone app; the watch never talks to the server. -->
+<resources>
+    <string name="wear_app_name" translatable="false">Lampyris</string>
+    <string name="wear_tile_label">Lampyris: month</string>
+    <string name="wear_complication_label">Left to spend</string>
+
+    <!-- Overview -->
+    <string name="wear_left_to_spend">Left to spend</string>
+    <string name="wear_spent_this_month">Spent this month</string>
+    <string name="wear_expenses">Expenses</string>
+    <string name="wear_income">Income</string>
+    <string name="wear_transactions">Transactions</string>
+    <string name="wear_budgets">Budgets</string>
+    <string name="wear_demo">Demo</string>
+    <string name="wear_updated">Updated %1$s</string>
+    <string name="wear_refresh">Refresh</string>
+
+    <!-- States -->
+    <string name="wear_waiting_title">Waiting for the phone</string>
+    <string name="wear_waiting_text">Open Lampyris on your phone. It sends this month’s figures to the watch.</string>
+    <string name="wear_not_connected_title">Not connected</string>
+    <string name="wear_not_connected_text">Connect your Firefly III server in Lampyris on your phone, or try the demo there.</string>
+    <string name="wear_no_transactions">No recent transactions.</string>
+    <string name="wear_no_budgets">No budgets with a limit this month.</string>
+    <string name="wear_budget_of">%1$s of %2$s</string>
+
+    <!-- Tile and complication -->
+    <string name="wear_tile_open">Open</string>
+    <string name="wear_complication_title">Left</string>
+    <string name="wear_complication_title_spent">Spent</string>
+    <string name="wear_complication_hidden">Lampyris: amounts hidden</string>
+</resources>

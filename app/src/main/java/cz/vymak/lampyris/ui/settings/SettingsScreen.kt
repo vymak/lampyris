@@ -50,6 +50,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VpnKey
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.Wallpaper
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
@@ -70,6 +71,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -172,6 +174,9 @@ fun SettingsScreen(
     }
 
     var headersOpen by rememberSaveable { mutableStateOf(false) }
+    // The Watch section shows only while a paired watch has the Lampyris app.
+    val watchAvailable by produceState(initialValue = false, container) { value = container.wearSync.hasWatch() }
+    val watchScope = rememberCoroutineScope()
     SettingsContent(
         state = state,
         aiState = aiState,
@@ -195,6 +200,8 @@ fun SettingsScreen(
         paymentsBlocked = paymentsBlocked,
         onOpenPayments = onOpenPayments,
         onOpenCustomHeaders = { headersOpen = true },
+        watchAvailable = watchAvailable,
+        onWearSyncChange = { enabled -> watchScope.launch { runCatching { container.settingsRepository.setWearSync(enabled) } } },
     )
     if (headersOpen) {
         CustomHeadersSheet(onDismiss = { headersOpen = false })
@@ -237,6 +244,8 @@ internal fun SettingsContent(
     paymentsBlocked: Boolean = false,
     onOpenPayments: () -> Unit = {},
     onOpenCustomHeaders: () -> Unit = {},
+    watchAvailable: Boolean = false,
+    onWearSyncChange: (Boolean) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -331,6 +340,8 @@ internal fun SettingsContent(
                         paymentsBlocked = paymentsBlocked,
                         onOpenPayments = onOpenPayments,
                         onOpenCustomHeaders = onOpenCustomHeaders,
+                        watchAvailable = watchAvailable,
+                        onWearSyncChange = onWearSyncChange,
                         aiSection = {
                             AiSettingsSection(
                                 settings = aiState.settings,
@@ -472,6 +483,8 @@ private fun SettingsList(
     aiSection: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onOpenCustomHeaders: () -> Unit = {},
+    watchAvailable: Boolean = false,
+    onWearSyncChange: (Boolean) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
     LazyColumn(
@@ -572,6 +585,20 @@ private fun SettingsList(
                             )
                         },
                     )
+                }
+            }
+            // Only while a paired watch has the Lampyris app (wear/).
+            if (watchAvailable) {
+                item(key = "watch") {
+                    SettingsSection(title = stringResource(R.string.settings_section_watch)) {
+                        SettingsSwitchItem(
+                            title = stringResource(R.string.settings_watch_sync),
+                            icon = Icons.Rounded.Watch,
+                            supporting = stringResource(R.string.settings_watch_sync_supporting),
+                            checked = settings.wearSync,
+                            onCheckedChange = onWearSyncChange,
+                        )
+                    }
                 }
             }
         }

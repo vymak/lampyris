@@ -113,6 +113,10 @@ class DataStoreSettingsRepository(
         dataStore.edit { it[PACE_EXCLUDES_SUBSCRIPTIONS] = enabled }
     }
 
+    override suspend fun setWearSync(enabled: Boolean) {
+        dataStore.edit { it[WEAR_SYNC] = enabled }
+    }
+
     override suspend fun setLocalNetworkDeclinedFor(serverUrl: String?) {
         dataStore.edit {
             if (serverUrl == null) it.remove(LOCAL_NETWORK_DECLINED) else it[LOCAL_NETWORK_DECLINED] = serverUrl
@@ -133,6 +137,7 @@ class DataStoreSettingsRepository(
         hideAmounts = this[HIDE_AMOUNTS] ?: false,
         aiTipDismissed = this[AI_TIP_DISMISSED] ?: false,
         paceExcludesSubscriptions = this[PACE_EXCLUDES_SUBSCRIPTIONS] ?: false,
+        wearSync = this[WEAR_SYNC] ?: true,
         localNetworkDeclinedFor = this[LOCAL_NETWORK_DECLINED],
     )
 
@@ -148,6 +153,7 @@ class DataStoreSettingsRepository(
         val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
         val AI_TIP_DISMISSED = booleanPreferencesKey("ai_tip_dismissed")
         val PACE_EXCLUDES_SUBSCRIPTIONS = booleanPreferencesKey("pace_excludes_subscriptions")
+        val WEAR_SYNC = booleanPreferencesKey("wear_sync")
         val LOCAL_NETWORK_DECLINED = stringPreferencesKey("local_network_declined_for")
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.VolunteerActivism
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -234,6 +235,11 @@ internal fun AboutContent(
                             title = stringResource(R.string.about_privacy_widget_title),
                             icon = Icons.Rounded.Widgets,
                             supporting = stringResource(R.string.about_privacy_widget_text),
+                        )
+                        SettingsItem(
+                            title = stringResource(R.string.about_privacy_watch_title),
+                            icon = Icons.Rounded.Watch,
+                            supporting = stringResource(R.string.about_privacy_watch_text),
                         )
                         SettingsItem(
                             title = stringResource(R.string.about_privacy_payments_title),

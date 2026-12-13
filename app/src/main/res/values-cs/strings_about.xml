@@ -23,13 +23,15 @@
 
     <string name="about_section_privacy">Soukromí</string>
     <string name="about_privacy_server_title">Data jen na vašem serveru</string>
-    <string name="about_privacy_server_text">Aplikace komunikuje jen s vaším serverem Firefly III. Výjimkou jsou volitelné AI funkce přes Google AI. Žádná analytika, reklamy ani sledování.</string>
+    <string name="about_privacy_server_text">Aplikace komunikuje jen s vaším serverem Firefly III. Výjimkou jsou volitelné AI funkce přes Google AI a, pokud používáte aplikaci pro hodinky, posílání dat do hodinek. Žádná analytika, reklamy ani sledování.</string>
     <string name="about_privacy_token_title">Šifrovaný token</string>
     <string name="about_privacy_token_text">Přístupový token i případné vlastní hlavičky pro bránu před vaším serverem jsou v telefonu uložené šifrovaně klíčem z Android Keystore a nezálohují se. Hlavičky se posílají jen na váš server, nikdy Googlu. Šablony transakcí zůstávají také jen v telefonu.</string>
     <string name="about_privacy_notifications_title">Oznámení</string>
     <string name="about_privacy_notifications_text">Oznámení jsou vypnutá, dokud je nezapnete. Upozornění na platby, rozpočty a zůstatky vznikají při kontrole na pozadí, která se ptá jen vašeho serveru, zhruba každých 6 hodin a krátce po zápisu v aplikaci; denní připomínka síť nepotřebuje. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý obsah, a se zapnutým Skrýt částky neobsahují částky.</string>
     <string name="about_privacy_widget_title">Widget a sdílení</string>
     <string name="about_privacy_widget_text">Widget na ploše načítá čísla tohoto měsíce jen z vašeho serveru, zhruba každou hodinu, po uložení změny a při odchodu z aplikace, a jen dokud je widget na ploše. Se zapnutým Skrýt částky nebo zámkem aplikace částky neukazuje. Soubory sdílené do Lampyris se zkopírují do aplikace. S nastavenou AI se sdílená fotka účtenky nebo PDF hned odešle ke čtení do Google Gemini API (až po vašem souhlasu); ostatní soubory opustí aplikaci, až když transakci uložíte.</string>
+    <string name="about_privacy_watch_title">Hodinky</string>
+    <string name="about_privacy_watch_text">Jen dokud mají hodinky aplikaci Lampyris, posílá jim telefon čísla tohoto měsíce, poslední transakce a rozpočty, zhruba každou hodinu, po uložení změny a při odchodu z aplikace; nikdy token, adresu serveru ani vlastní hlavičky. Se zapnutým Skrýt částky nebo zámkem aplikace se žádné částky neposílají, jen popisy transakcí, názvy rozpočtů a jejich čerpání; hodinky nemají vlastní zámek. Data jdou přes služby Google Play; bez Bluetooth je mohou přenést přes servery Googlu, šifrovaně end-to-end. Posílání vypnete v Nastavení → Hodinky.</string>
     <string name="about_privacy_payments_title">Platby z oznámení</string>
     <string name="about_privacy_payments_text">Vypnuté, dokud je nezapnete a nepovolíte přístup k oznámením. Android pak Lampyris předává všechna oznámení; čte jen ta z aplikací, které vyberete, platbu rozpozná v telefonu a uchová jen čas posledního rozpoznání a název aplikace, ze které platba byla. Nic se nikam neodešle, dokud transakci neuložíte.</string>
     <string name="about_privacy_ai_title">AI funkce a Google AI</string>

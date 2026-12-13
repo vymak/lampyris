@@ -25,6 +25,8 @@ data class AppSettings(
     val aiTipDismissed: Boolean = false,
     /** The spending pace card on the Overview leaves out payments linked to a subscription ("Bez předplatného"). */
     val paceExcludesSubscriptions: Boolean = false,
+    /** Send this month's figures to the Lampyris watch app (Settings → Watch); only matters while one is paired. */
+    val wearSync: Boolean = true,
     /**
      * Server URL ([serverUrl] form) for which the user went on without the Android 17 local network permission
      * ("Přesto připojit" in onboarding, "Později" in the permission dialog, e.g. a server reached through a VPN): the
@@ -96,4 +98,7 @@ interface SettingsRepository {
 
     /** [AppSettings.paceExcludesSubscriptions]; a no-op where it is not stored (test doubles). */
     suspend fun setPaceExcludesSubscriptions(enabled: Boolean) {}
+
+    /** [AppSettings.wearSync]; a no-op where it is not stored (test doubles). */
+    suspend fun setWearSync(enabled: Boolean) {}
 }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Debug builds only: sample snapshots for the emulator, which has no paired phone. Shell (adb) holds DUMP. -->
+        <receiver
+            android:name=".debug.DebugSnapshotReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="cz.vymak.lampyris.watch.DEBUG_SNAPSHOT" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>
