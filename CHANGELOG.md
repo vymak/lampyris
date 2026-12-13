@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.8.0 – 2026-12-13
+
+Lampyris now comes with a **watch app for Wear OS**: this month's figures, account balances, budgets, piggy
+banks and upcoming payments on your wrist, with tiles and complications.
 
 ### New
 
@@ -16,7 +19,8 @@
 
 ### Upgrading
 
-- Nothing to do for the phone app. The watch app is installed separately (see the README).
+- Nothing to do. Your server, token and settings are kept.
+- The watch app is a separate APK, installed on the watch with wireless debugging (see the README).
 
 ## 0.7.0 – 2026-12-12
 
