@@ -67,12 +67,7 @@ private fun complicationData(context: Context, type: ComplicationType, view: Wat
     } else {
         "$title $value"
     }
-    val tap = PendingIntent.getActivity(
-        context,
-        0,
-        Intent(context, MainActivity::class.java),
-        PendingIntent.FLAG_IMMUTABLE,
-    )
+    val tap = openAppIntent(context)
     return when (type) {
         ComplicationType.SHORT_TEXT -> ShortTextComplicationData.Builder(plain(value), plain(description))
             .setTitle(plain(title))
@@ -98,4 +93,12 @@ internal fun complicationText(money: Money?, hidden: Boolean): String = when {
     else -> cz.vymak.lampyris.ui.format.formatMoneyCompact(money.amount)
 }
 
-private fun plain(text: String) = PlainComplicationText.Builder(text).build()
+internal fun plain(text: String) = PlainComplicationText.Builder(text).build()
+
+/** Tapping a complication opens the app. */
+internal fun openAppIntent(context: Context): PendingIntent = PendingIntent.getActivity(
+    context,
+    0,
+    Intent(context, MainActivity::class.java),
+    PendingIntent.FLAG_IMMUTABLE,
+)

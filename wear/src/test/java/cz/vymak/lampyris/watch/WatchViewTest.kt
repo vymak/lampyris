@@ -1,9 +1,13 @@
 package cz.vymak.lampyris.watch
 
 import cz.vymak.lampyris.watch.complication.complicationText
+import cz.vymak.lampyris.watch.tile.TILE_ACCOUNTS
+import cz.vymak.lampyris.watch.tile.tileAccounts
 import cz.vymak.lampyris.wear.WatchAccount
 import cz.vymak.lampyris.wear.WatchBudget
 import cz.vymak.lampyris.wear.WatchMoney
+import cz.vymak.lampyris.wear.WatchPayment
+import cz.vymak.lampyris.wear.WatchPiggyBank
 import cz.vymak.lampyris.wear.WatchSnapshot
 import cz.vymak.lampyris.wear.WatchTransaction
 import cz.vymak.lampyris.domain.model.Currency
@@ -23,6 +27,7 @@ class WatchViewTest {
     private val zone: ZoneId = ZoneOffset.UTC
     private val now: Long = LocalDate.of(2026, 12, 12).atTime(10, 0).toInstant(ZoneOffset.UTC).toEpochMilli()
     private fun czk(amount: String) = WatchMoney(amount, "CZK", "Kč", 2)
+    private val czkCurrency = Currency(id = "", code = "CZK", symbol = "Kč", decimals = 2)
 
     private fun snapshot(
         hidden: Boolean = false,
@@ -121,5 +126,63 @@ class WatchViewTest {
         val hidden = watchView(snapshot(hidden = true), now, zone) as WatchView.Ready
         assertEquals(2, hidden.accounts.size)
         assertTrue(hidden.accounts.all { it.balance == null })
+    }
+    @Test
+    fun `even pace is the share of the month gone by the end of today`() {
+        assertEquals(1.0 / 31, monthProgress(LocalDate.of(2026, 12, 1)), 1e-9)
+        assertEquals(12.0 / 31, monthProgress(LocalDate.of(2026, 12, 12)), 1e-9)
+        assertEquals(1.0, monthProgress(LocalDate.of(2026, 2, 28)), 1e-9)
+        val ready = watchView(snapshot(), now, zone) as WatchView.Ready
+        assertEquals(12.0 / 31, ready.monthProgress, 1e-9)
+    }
+
+    @Test
+    fun `piggy banks, payments and today's spending`() {
+        val s = snapshot().copy(
+            piggyBanks = listOf(
+                WatchPiggyBank("Dovolená", 0.64, czk("32000"), czk("50000"), "2027-06-30"),
+                WatchPiggyBank("Telefon", 1.0, czk("18000"), czk("18000")),
+                WatchPiggyBank("Rezerva", null, czk("12500"), targetDate = "bad date"),
+            ),
+            payments = listOf(
+                WatchPayment("Nájem", "2026-12-13", czk("15500")),
+                WatchPayment("Rozbitá", "bad date", czk("1")),
+            ),
+            spentToday = czk("842.50"),
+        )
+        val ready = watchView(s, now, zone) as WatchView.Ready
+        val (holiday, phone, reserve) = ready.piggyBanks
+        assertEquals(LocalDate.of(2027, 6, 30), holiday.targetDate)
+        assertFalse(holiday.reached)
+        assertTrue(phone.reached)
+        assertNull(reserve.ratio)
+        assertNull(reserve.targetDate)
+        assertFalse(reserve.reached)
+        assertEquals(listOf(PaymentRow("Nájem", LocalDate.of(2026, 12, 13), Money(BigDecimal("15500"), czkCurrency))), ready.payments)
+        assertEquals(BigDecimal("842.50"), ready.spentToday?.amount)
+    }
+
+    @Test
+    fun `today's spending from yesterday's snapshot is not shown`() {
+        val yesterday = now - 12 * 60 * 60 * 1000L // 2026-12-11 22:00 UTC
+        val s = snapshot(updatedAt = yesterday).copy(spentToday = czk("842.50"))
+        assertNull((watchView(s, now, zone) as WatchView.Ready).spentToday)
+    }
+
+    @Test
+    fun `a complication shows the chosen item, the first without a choice, nothing when it is gone`() {
+        val names = listOf("Jídlo", "Doprava")
+        assertEquals("Jídlo", chosenByName(names, null) { it })
+        assertEquals("Doprava", chosenByName(names, "Doprava") { it })
+        assertNull(chosenByName(names, "Zrušený") { it })
+        assertNull(chosenByName(emptyList<String>(), null) { it })
+    }
+
+    @Test
+    fun `the accounts tile shows the first accounts in the phone's order`() {
+        val accounts = (1..5).map { WatchAccount("Účet $it", czk("$it")) }
+        val ready = watchView(snapshot().copy(accounts = accounts), now, zone) as WatchView.Ready
+        assertEquals(listOf("Účet 1", "Účet 2", "Účet 3"), tileAccounts(ready).map { it.name })
+        assertEquals(TILE_ACCOUNTS, tileAccounts(ready).size)
     }
 }

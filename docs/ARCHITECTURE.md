@@ -738,12 +738,16 @@ up to 8 active asset accounts (`WatchAccount`: name and balance only, in `dashbo
 number or IBAN; `accounts` defaults to empty, so a watch reads snapshots of older phones), up to 6 budgets with a
 limit (`budgetProgress(..., max = Int.MAX_VALUE)`, most consumed first, ratio capped at 9.99
 since JSON has no Infinity), `budgetRatio` over **all** limited budgets in the primary currency (the RANGED_VALUE
-complication), `updatedAt`.
+complication), up to 8 active piggy banks (`WatchPiggyBank`: ratio saved / target capped at 1, null without a target,
+target date), up to 8 unpaid subscription payments of the next 30 days (`WatchPayment`, `upcomingPayments` as the
+Overview), `spentToday` (`summary(today, today)`, the watch drops it when the snapshot is from another day),
+`updatedAt`. The lists added after 0.7.0 default to empty, so either side reads the other's older snapshots.
 **Hidden sends no amount at all** (only names, dates and ratios), and the snapshot never contains the server address.
 
 **Phone** (`app/.../wear/`): `WearSync.publish()` sends only when `AppSettings.wearSync` (Settings → Watch, shown only
 when `CapabilityClient` finds `lampyris_wear`) is on and a watch has the app; with the switch off it deletes the item.
-Data as the widget plus `transactions(page = 1)` and `budgets(month)`; a failed summary sends nothing (the watch keeps
+Data as the widget plus `transactions(page = 1)`, `budgets(month)`, asset accounts, `piggyBanks()` (active),
+`subscriptions(today, today + 30)` and `summary(today, today)`, each but the month's summary optional; a failed summary sends nothing (the watch keeps
 the last figures; the worker retries up to 3 times) and, while hidden, `maskPublished()` rewrites the stored item
 without amounts (`WatchSnapshot.masked()`). Before `put` the settings are read again: a snapshot loaded before a
 sign-out, another server or Hide amounts is dropped. Only user-triggered sends are `setUrgent()`, the hourly one is not.
@@ -761,15 +765,28 @@ has the app and the switch is on (`scheduleOrCancelPeriodic`, also on `CAPABILIT
 - `WatchView.kt` (pure, tested): `Waiting` (none yet, another month), `NotConnected`, `Ready` (headline, amounts or
   null, stale after an hour, rows, budget levels OK < 80 % ≤ WARNING ≤ 100 % < OVER).
 - `MainActivity`: Compose for Wear OS Material 3 (`AppScaffold`, `ScreenScaffold`, `TransformingLazyColumn`,
-  `SwipeDismissableNavHost`): overview → Účty, Transakce, Rozpočty → one budget (`budget/{index}`: a full-screen
-  `CircularProgressIndicator` along the edge with `allowProgressOverflow` for an overspent budget, the share, spent
-  of limit and what is left or over). Opening asks the phone for fresh figures, and so does `needsRefresh()` turning
+  `SwipeDismissableNavHost`): overview (with today's spending) → Účty, Transakce, Rozpočty, Pokladničky, Nadcházející
+  platby; a budget (`budget/{index}`) or a piggy bank (`piggy-bank/{index}`) opens in `EdgePager`, a Wear
+  `HorizontalPager` with `RotaryScrollableDefaults.snapBehavior` (the bezel pages; swiping right on the first page
+  goes back). Each page has `EdgeRing`: a full-screen `CircularProgressIndicator` along the edge (start and end 270°,
+  `allowProgressOverflow` for an overspent budget) and for budgets a tick where an even pace would be today
+  (`monthProgress`: day of month / days in month), also on the bars of the budget list. Opening asks the phone for fresh figures, and so does `needsRefresh()` turning
   true (stale, new month). The nav graph keeps its first destination lambdas, so they read the view through
   `rememberUpdatedState`. List items shrink at the round edge (`transformedHeight` + `SurfaceTransformation` or
   `applyContainerTransformation`). Lampyris Dark colours in `ui/WatchScreens.kt`; the tile uses them too
   (`Material3TileService(allowDynamicTheme = false, …)`).
 - `tile/LampyrisTileService` (`Material3TileService`, ProtoLayout Material 3 `primaryLayout`): headline, amount,
-  spending, "Otevřít"; reads only the stored snapshot; freshness one hour.
+  spending, "Otevřít"; reads only the stored snapshot; freshness one hour. `tile/AccountsTileService` ("Lampyris:
+  účty"): the first `TILE_ACCOUNTS` (3) accounts in the phone's order, name and balance (coral when negative, •••
+  while hidden); "Otevřít" passes `MainActivity.EXTRA_ROUTE` = accounts, which opens over the overview (also into a
+  running app: `launchMode` singleTop, `onNewIntent`). Both tiles share `tileAmount`, `openActivity` and
+  `LampyrisTileColors`.
 - `complication/LeftToSpendComplicationService`: SHORT_TEXT (compact amount without the symbol) and RANGED_VALUE (`budgetRatio`), push
   updates (`UPDATE_PERIOD_SECONDS` 0), "•••" and no RANGED_VALUE gauge while hidden.
+- `complication/ChoiceComplications.kt`: `BudgetComplicationService` (SHORT_TEXT share, RANGED_VALUE gauge),
+  `AccountBalanceComplicationService` (SHORT_TEXT compact, LONG_TEXT full) and `SpentTodayComplicationService`
+  (SHORT_TEXT), same push updates and hiding. The budget and the account are chosen in `ComplicationConfigActivity`
+  (`PROVIDER_CONFIG_ACTION` per service, `DEFAULT_CONFIG_SUPPORTED`): the name is kept per complication instance id
+  in `WatchStore` and forgotten on `onComplicationDeactivated`; without a choice the first one shows, a chosen one
+  that is no longer sent shows no data (`chosenByName`).
 - Texts in `wear/src/main/res/values{,-cs}/strings_wear.xml` (prefix `wear_`), checked by `WearTranslationsTest`.

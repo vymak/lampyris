@@ -22,16 +22,19 @@ import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.ui.dashboard.BudgetProgress
 import cz.vymak.lampyris.ui.dashboard.SummaryData
+import cz.vymak.lampyris.ui.dashboard.UpcomingPayment
 import cz.vymak.lampyris.ui.dashboard.budgetProgress
 import cz.vymak.lampyris.ui.dashboard.dashboardAccounts
 import cz.vymak.lampyris.ui.dashboard.recentTransactions
 import cz.vymak.lampyris.ui.dashboard.sameAs
 import cz.vymak.lampyris.ui.dashboard.summaryData
+import cz.vymak.lampyris.ui.dashboard.upcomingPayments
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -142,6 +145,15 @@ class WearSync(
             val accounts = async {
                 runCatchingNonCancel { dashboardAccounts(repository.accounts(AccountListType.ASSET)) }
             }
+            val today = LocalDate.now()
+            val paymentsEnd = today.plusDays(WearProtocol.PAYMENT_DAYS)
+            val piggyBanks = async { runCatchingNonCancel { repository.piggyBanks().filter { it.active } } }
+            val payments = async {
+                runCatchingNonCancel {
+                    upcomingPayments(repository.subscriptions(today, paymentsEnd), today, paymentsEnd)
+                }
+            }
+            val spentToday = async { runCatchingNonCancel { repository.summary(today, today) } }
             val currency = primary.await()
             watchSnapshotOf(
                 settings = app,
@@ -150,6 +162,9 @@ class WearSync(
                 recent = recent.await().orEmpty(),
                 budgets = budgets.await()?.let { budgetProgress(it, currency, max = Int.MAX_VALUE) }.orEmpty(),
                 accounts = accounts.await().orEmpty(),
+                piggyBanks = piggyBanks.await().orEmpty(),
+                payments = payments.await().orEmpty(),
+                spentToday = spentToday.await()?.let { summaryData(it, currency).spent },
                 primary = currency,
                 month = month,
                 updatedAt = System.currentTimeMillis(),
@@ -264,6 +279,9 @@ internal fun watchSnapshotOf(
     updatedAt: Long,
     primary: Currency? = null,
     accounts: List<Account> = emptyList(),
+    piggyBanks: List<PiggyBank> = emptyList(),
+    payments: List<UpcomingPayment> = emptyList(),
+    spentToday: Money? = null,
 ): WatchSnapshot {
     if (settings.dataSourceKey == null) {
         return WatchSnapshot(state = WatchSnapshot.State.NOT_CONNECTED, language = language, updatedAt = updatedAt)
@@ -297,6 +315,20 @@ internal fun watchSnapshotOf(
         accounts = accounts.take(WearProtocol.MAX_ACCOUNTS).map { account ->
             WatchAccount(name = account.name, balance = money(Money(account.balance, account.currency)))
         },
+        piggyBanks = piggyBanks.take(WearProtocol.MAX_PIGGY_BANKS).map { piggy ->
+            val target = piggy.targetAmount?.takeIf { it.signum() > 0 }
+            WatchPiggyBank(
+                name = piggy.name,
+                ratio = target?.let { (piggy.currentAmount.toDouble() / it.toDouble()).coerceIn(0.0, 1.0) },
+                saved = money(Money(piggy.currentAmount, piggy.currency)),
+                target = target?.let { money(Money(it, piggy.currency)) },
+                targetDate = piggy.targetDate?.toString(),
+            )
+        },
+        payments = payments.take(WearProtocol.MAX_PAYMENTS).map { payment ->
+            WatchPayment(payment.name, payment.date.toString(), money(Money(payment.amount, payment.currency)))
+        },
+        spentToday = money(spentToday),
         budgetRatio = budgetRatioOf(budgets, primary),
         budgets = budgets.take(WearProtocol.MAX_BUDGETS).map { budget ->
             WatchBudget(

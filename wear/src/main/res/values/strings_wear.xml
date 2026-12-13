@@ -3,6 +3,7 @@
 <resources>
     <string name="wear_app_name" translatable="false">Lampyris</string>
     <string name="wear_tile_label">Lampyris: month</string>
+    <string name="wear_tile_accounts_label">Lampyris: accounts</string>
     <string name="wear_complication_label">Left to spend</string>
 
     <!-- Overview -->
@@ -28,10 +29,30 @@
     <string name="wear_no_accounts">No active accounts.</string>
     <string name="wear_budget_left">%1$s left</string>
     <string name="wear_budget_over">%1$s over</string>
+    <string name="wear_piggy_banks">Piggy banks</string>
+    <string name="wear_no_piggy_banks">No active piggy banks.</string>
+    <string name="wear_piggy_saved">Saved</string>
+    <string name="wear_piggy_no_target">No target amount</string>
+    <string name="wear_piggy_left">%1$s left to reach the goal</string>
+    <string name="wear_piggy_reached">Goal reached</string>
+    <string name="wear_piggy_target_date">Goal by %1$s</string>
+    <string name="wear_payments">Upcoming payments</string>
+    <string name="wear_no_payments">No payments due in the next 30 days.</string>
+    <string name="wear_spent_today">Today</string>
+    <string name="wear_even_pace">Even pace %1$s</string>
+    <string name="wear_page">%1$d of %2$d</string>
 
     <!-- Tile and complication -->
     <string name="wear_tile_open">Open</string>
     <string name="wear_complication_title">Left</string>
     <string name="wear_complication_title_spent">Spent</string>
     <string name="wear_complication_hidden">Lampyris: amounts hidden</string>
+    <string name="wear_complication_budget_label">Budget</string>
+    <string name="wear_complication_account_label">Account balance</string>
+    <string name="wear_complication_today_label">Spent today</string>
+    <string name="wear_complication_title_today">Today</string>
+    <string name="wear_choose_budget">Choose a budget</string>
+    <string name="wear_choose_account">Choose an account</string>
+    <string name="wear_choose_empty">Open Lampyris on your phone first, so the watch gets your budgets and accounts.</string>
+    <string name="wear_continue">Continue</string>
 </resources>

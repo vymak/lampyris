@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.watch.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,7 +14,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -25,6 +29,9 @@ import androidx.compose.ui.unit.dp
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
 import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
+import androidx.wear.compose.foundation.pager.HorizontalPager
+import androidx.wear.compose.foundation.pager.rememberPagerState
+import androidx.wear.compose.foundation.rotary.RotaryScrollableDefaults
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.CircularProgressIndicator
@@ -42,16 +49,24 @@ import androidx.wear.compose.material3.lazy.rememberTransformationSpec
 import androidx.wear.compose.material3.lazy.transformedHeight
 import cz.vymak.lampyris.watch.R
 import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatDateShort
 import cz.vymak.lampyris.ui.format.formatMaskedMoney
 import cz.vymak.lampyris.ui.format.formatMoney
 import cz.vymak.lampyris.ui.format.formatPercent
+import cz.vymak.lampyris.ui.format.formatRelativeDays
 import cz.vymak.lampyris.ui.format.formatTime
 import cz.vymak.lampyris.watch.AccountRow
 import cz.vymak.lampyris.watch.BudgetLevel
 import cz.vymak.lampyris.watch.BudgetRow
+import cz.vymak.lampyris.watch.PaymentRow
+import cz.vymak.lampyris.watch.PiggyBankRow
 import cz.vymak.lampyris.watch.TransactionRow
 import cz.vymak.lampyris.watch.WatchView
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlinx.coroutines.launch
 
 /* Lampyris Dark on the watch (docs/UI_KIT.md): Deep Base, Glow Cyan, Amber Gold, Income Mint, Expense Coral. */
@@ -109,6 +124,8 @@ fun HomeScreen(
     onOpenAccounts: () -> Unit,
     onOpenTransactions: () -> Unit,
     onOpenBudgets: () -> Unit,
+    onOpenPiggyBanks: () -> Unit,
+    onOpenPayments: () -> Unit,
 ) {
     when (view) {
         WatchView.Waiting -> MessageScreen(
@@ -121,7 +138,14 @@ fun HomeScreen(
             text = stringResource(R.string.wear_not_connected_text),
             onRefresh = onRefresh,
         )
-        is WatchView.Ready -> Overview(view, onOpenAccounts, onOpenTransactions, onOpenBudgets)
+        is WatchView.Ready -> Overview(
+            view,
+            onOpenAccounts,
+            onOpenTransactions,
+            onOpenBudgets,
+            onOpenPiggyBanks,
+            onOpenPayments,
+        )
     }
 }
 
@@ -131,6 +155,8 @@ private fun Overview(
     onOpenAccounts: () -> Unit,
     onOpenTransactions: () -> Unit,
     onOpenBudgets: () -> Unit,
+    onOpenPiggyBanks: () -> Unit,
+    onOpenPayments: () -> Unit,
 ) {
     val state = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
@@ -185,6 +211,16 @@ private fun Overview(
                     Modifier.transforming(this, spec),
                 )
             }
+            if (view.spentToday != null || view.hidden) {
+                item {
+                    FigureRow(
+                        stringResource(R.string.wear_spent_today),
+                        amountText(view.spentToday, view.hidden),
+                        ExpenseCoral,
+                        Modifier.transforming(this, spec),
+                    )
+                }
+            }
             item {
                 Button(
                     onClick = onOpenAccounts,
@@ -207,6 +243,24 @@ private fun Overview(
                 Button(
                     onClick = onOpenBudgets,
                     label = { Text(stringResource(R.string.wear_budgets)) },
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    transformation = SurfaceTransformation(spec),
+                )
+            }
+            item {
+                Button(
+                    onClick = onOpenPiggyBanks,
+                    label = { Text(stringResource(R.string.wear_piggy_banks)) },
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    transformation = SurfaceTransformation(spec),
+                )
+            }
+            item {
+                Button(
+                    onClick = onOpenPayments,
+                    label = { Text(stringResource(R.string.wear_payments)) },
                     modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
                     colors = ButtonDefaults.filledTonalButtonColors(),
                     transformation = SurfaceTransformation(spec),
@@ -325,6 +379,7 @@ fun BudgetsScreen(view: WatchView, onOpenBudget: (Int) -> Unit) {
                     BudgetItem(
                         ready.budgets[index],
                         ready.hidden,
+                        ready.monthProgress,
                         Modifier
                             .transforming(this, spec)
                             .clickable(role = Role.Button) { onOpenBudget(index) },
@@ -336,7 +391,7 @@ fun BudgetsScreen(view: WatchView, onOpenBudget: (Int) -> Unit) {
 }
 
 @Composable
-private fun BudgetItem(row: BudgetRow, hidden: Boolean, modifier: Modifier = Modifier) {
+private fun BudgetItem(row: BudgetRow, hidden: Boolean, monthProgress: Double, modifier: Modifier = Modifier) {
     val color = levelColor(row.level)
     val spent = row.spent
     val limit = row.limit
@@ -355,7 +410,14 @@ private fun BudgetItem(row: BudgetRow, hidden: Boolean, modifier: Modifier = Mod
         Spacer(Modifier.height(4.dp))
         LinearProgressIndicator(
             progress = { row.ratio.coerceIn(0.0, 1.0).toFloat() },
-            modifier = Modifier.fillMaxWidth(),
+            // A tick where an evenly spent budget would be today.
+            modifier = Modifier
+                .fillMaxWidth()
+                .drawWithContent {
+                    drawContent()
+                    val x = size.width * monthProgress.coerceIn(0.0, 1.0).toFloat()
+                    drawLine(Color.White, Offset(x, 0f), Offset(x, size.height), strokeWidth = 2.dp.toPx())
+                },
             colors = ProgressIndicatorDefaults.colors(indicatorColor = color, trackColor = CardColor),
         )
         if (amounts != null) {
@@ -363,7 +425,7 @@ private fun BudgetItem(row: BudgetRow, hidden: Boolean, modifier: Modifier = Mod
                 text = amounts,
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
+                maxLines = 2,
             )
         }
     }
@@ -376,75 +438,373 @@ private fun levelColor(level: BudgetLevel): Color = when (level) {
     BudgetLevel.OVER -> ExpenseCoral
 }
 
+/** Inset of the edge ring from the round screen's edge, and its width. */
+private val RingInset = 3.dp
+private val RingWidth = 12.dp
+
 /**
- * One budget with its usage as a ring along the edge of the round screen (it goes on around for an overspent budget),
- * the share in the middle, and spent of limit with what is left or over.
+ * A progress ring along the edge of the round screen, from the top clockwise; past 1.0 it goes on around over
+ * [overflowTrack]. [marker] (0–1) draws a tick across the ring, e.g. where an evenly spent budget would be today.
+ */
+@Composable
+private fun EdgeRing(progress: Float, color: Color, overflowTrack: Color = OverflowTrack, marker: Float? = null) {
+    CircularProgressIndicator(
+        progress = { progress },
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(RingInset),
+        allowProgressOverflow = true,
+        startAngle = 270f,
+        endAngle = 270f,
+        colors = ProgressIndicatorDefaults.colors(
+            indicatorColor = color,
+            trackColor = CardColor,
+            overflowTrackColor = overflowTrack,
+        ),
+        strokeWidth = RingWidth,
+    )
+    if (marker != null) {
+        Canvas(
+            Modifier
+                .fillMaxSize()
+                .padding(RingInset),
+        ) {
+            val stroke = RingWidth.toPx()
+            val radius = (size.minDimension - stroke) / 2
+            val angle = Math.toRadians(270.0 + 360.0 * marker.coerceIn(0f, 1f))
+            val dx = cos(angle).toFloat()
+            val dy = sin(angle).toFloat()
+            val inner = radius - stroke / 2 - 3.dp.toPx()
+            val outer = radius + stroke / 2
+            val start = center + Offset(dx * inner, dy * inner)
+            val end = center + Offset(dx * outer, dy * outer)
+            drawLine(DeepBase, start, end, strokeWidth = 6.dp.toPx(), cap = StrokeCap.Round)
+            drawLine(Color.White, start, end, strokeWidth = 2.5.dp.toPx(), cap = StrokeCap.Round)
+        }
+    }
+}
+
+/**
+ * Pages through [count] items starting at [initial]: swipe sideways or turn the bezel (rotary input). A swipe to the
+ * right on the first page goes back, as on any other screen.
+ */
+@Composable
+private fun EdgePager(count: Int, initial: Int, page: @Composable (Int) -> Unit) {
+    val state = rememberPagerState(initialPage = initial.coerceIn(0, count - 1), pageCount = { count })
+    HorizontalPager(
+        state = state,
+        modifier = Modifier.fillMaxSize(),
+        rotaryScrollableBehavior = RotaryScrollableDefaults.snapBehavior(pagerState = state),
+    ) { index ->
+        ScreenScaffold { page(index) }
+    }
+}
+
+/** "2 z 4" under the page's content; nothing for a single page. */
+@Composable
+private fun PageLabel(index: Int, count: Int) {
+    if (count < 2) return
+    Text(
+        text = stringResource(R.string.wear_page, index + 1, count),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 2.dp),
+    )
+}
+
+@Composable
+private fun NothingScreen(text: String) {
+    ScreenScaffold {
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { EmptyText(text) }
+    }
+}
+
+/**
+ * The budgets one by one from [index], each with its usage as a ring along the edge of the round screen (it goes on
+ * around for an overspent budget) and a tick where an even pace would be today; the share in the middle, spent of
+ * limit and what is left or over.
  */
 @Composable
 fun BudgetDetailScreen(view: WatchView, index: Int) {
     val ready = view as? WatchView.Ready
-    val row = ready?.budgets?.getOrNull(index)
-    ScreenScaffold {
-        if (ready == null || row == null) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                EmptyText(stringResource(R.string.wear_no_budgets))
-            }
-            return@ScreenScaffold
-        }
-        val color = levelColor(row.level)
-        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            CircularProgressIndicator(
-                progress = { row.ratio.toFloat() },
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(3.dp),
-                allowProgressOverflow = true,
-                colors = ProgressIndicatorDefaults.colors(
-                    indicatorColor = color,
-                    trackColor = CardColor,
-                    overflowTrackColor = OverflowTrack,
-                ),
-                strokeWidth = 12.dp,
+    val budgets = ready?.budgets.orEmpty()
+    if (ready == null || budgets.isEmpty()) {
+        NothingScreen(stringResource(R.string.wear_no_budgets))
+        return
+    }
+    EdgePager(count = budgets.size, initial = index) { page ->
+        BudgetPage(budgets[page], ready.hidden, ready.monthProgress, page, budgets.size)
+    }
+}
+
+@Composable
+private fun BudgetPage(row: BudgetRow, hidden: Boolean, monthProgress: Double, index: Int, count: Int) {
+    val color = levelColor(row.level)
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        EdgeRing(progress = row.ratio.toFloat(), color = color, marker = monthProgress.toFloat())
+        Column(
+            modifier = Modifier.padding(horizontal = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = row.name,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
             )
-            Column(
-                modifier = Modifier.padding(horizontal = 28.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
+            Text(
+                text = formatPercent(row.ratio * 100),
+                style = MaterialTheme.typography.displayMedium,
+                color = color,
+                maxLines = 1,
+            )
+            val spent = row.spent
+            val limit = row.limit
+            if (!hidden && spent != null && limit != null) {
                 Text(
-                    text = row.name,
-                    style = MaterialTheme.typography.titleMedium,
+                    text = stringResource(R.string.wear_budget_of, formatMoney(spent), formatMoney(limit)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
                 )
+                val rest = limit.amount - spent.amount
                 Text(
-                    text = formatPercent(row.ratio * 100),
+                    text = if (rest.signum() >= 0) {
+                        stringResource(R.string.wear_budget_left, formatMoney(rest, limit.currency))
+                    } else {
+                        stringResource(R.string.wear_budget_over, formatMoney(rest.negate(), limit.currency))
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (rest.signum() >= 0) MaterialTheme.colorScheme.onSurface else ExpenseCoral,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            Text(
+                text = stringResource(R.string.wear_even_pace, formatPercent(monthProgress * 100)),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+            PageLabel(index, count)
+        }
+    }
+}
+
+/** Active piggy banks with how much is saved towards each target, in the phone's order. */
+@Composable
+fun PiggyBanksScreen(view: WatchView, onOpenPiggyBank: (Int) -> Unit) {
+    val state = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+    ScreenScaffold(scrollState = state) { padding ->
+        TransformingLazyColumn(state = state, contentPadding = padding) {
+            item {
+                ListHeader(modifier = Modifier.transforming(this, spec)) {
+                    Text(stringResource(R.string.wear_piggy_banks))
+                }
+            }
+            val ready = view as? WatchView.Ready
+            if (ready == null || ready.piggyBanks.isEmpty()) {
+                item { EmptyText(stringResource(R.string.wear_no_piggy_banks), Modifier.transforming(this, spec)) }
+            } else {
+                items(ready.piggyBanks.size) { index ->
+                    PiggyBankItem(
+                        ready.piggyBanks[index],
+                        ready.hidden,
+                        Modifier
+                            .transforming(this, spec)
+                            .clickable(role = Role.Button) { onOpenPiggyBank(index) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun piggyColor(row: PiggyBankRow): Color = if (row.reached) IncomeMint else GlowCyan
+
+@Composable
+private fun piggyAmounts(row: PiggyBankRow, hidden: Boolean): String? {
+    val saved = row.saved ?: return null
+    if (hidden) return null
+    val target = row.target ?: return formatMoney(saved)
+    return stringResource(R.string.wear_budget_of, formatMoney(saved), formatMoney(target))
+}
+
+@Composable
+private fun PiggyBankItem(row: PiggyBankRow, hidden: Boolean, modifier: Modifier = Modifier) {
+    val amounts = piggyAmounts(row, hidden)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .semantics { contentDescription = listOfNotNull(row.name, amounts).joinToString(", ") },
+    ) {
+        Text(text = row.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        val ratio = row.ratio
+        if (ratio != null) {
+            Spacer(Modifier.height(4.dp))
+            LinearProgressIndicator(
+                progress = { ratio.coerceIn(0.0, 1.0).toFloat() },
+                modifier = Modifier.fillMaxWidth(),
+                colors = ProgressIndicatorDefaults.colors(indicatorColor = piggyColor(row), trackColor = CardColor),
+            )
+        }
+        Text(
+            text = amounts ?: if (ratio == null) {
+                stringResource(R.string.wear_piggy_no_target)
+            } else {
+                formatPercent(ratio * 100)
+            },
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 2,
+        )
+    }
+}
+
+/** The piggy banks one by one from [index]: a ring of the saved share of the target, the amounts and the goal date. */
+@Composable
+fun PiggyBankDetailScreen(view: WatchView, index: Int) {
+    val ready = view as? WatchView.Ready
+    val piggyBanks = ready?.piggyBanks.orEmpty()
+    if (ready == null || piggyBanks.isEmpty()) {
+        NothingScreen(stringResource(R.string.wear_no_piggy_banks))
+        return
+    }
+    EdgePager(count = piggyBanks.size, initial = index) { page ->
+        PiggyBankPage(piggyBanks[page], ready.hidden, page, piggyBanks.size)
+    }
+}
+
+@Composable
+private fun PiggyBankPage(row: PiggyBankRow, hidden: Boolean, index: Int, count: Int) {
+    val color = piggyColor(row)
+    val ratio = row.ratio
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        if (ratio != null) EdgeRing(progress = ratio.coerceIn(0.0, 1.0).toFloat(), color = color)
+        Column(
+            modifier = Modifier.padding(horizontal = 30.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(
+                text = row.name,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val saved = row.saved
+            val target = row.target
+            if (ratio != null) {
+                Text(
+                    text = formatPercent(ratio * 100),
                     style = MaterialTheme.typography.displayMedium,
                     color = color,
                     maxLines = 1,
                 )
-                val spent = row.spent
-                val limit = row.limit
-                if (!ready.hidden && spent != null && limit != null) {
+                if (!hidden && saved != null && target != null) {
                     Text(
-                        text = stringResource(R.string.wear_budget_of, formatMoney(spent), formatMoney(limit)),
+                        text = stringResource(R.string.wear_budget_of, formatMoney(saved), formatMoney(target)),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
-                    val rest = limit.amount - spent.amount
-                    Text(
-                        text = if (rest.signum() >= 0) {
-                            stringResource(R.string.wear_budget_left, formatMoney(rest, limit.currency))
-                        } else {
-                            stringResource(R.string.wear_budget_over, formatMoney(rest.negate(), limit.currency))
-                        },
-                        style = MaterialTheme.typography.labelMedium,
-                        color = if (rest.signum() >= 0) MaterialTheme.colorScheme.onSurface else ExpenseCoral,
-                        textAlign = TextAlign.Center,
-                    )
+                }
+                val left = if (!hidden && saved != null && target != null) target.amount - saved.amount else null
+                Text(
+                    text = when {
+                        row.reached -> stringResource(R.string.wear_piggy_reached)
+                        left != null -> stringResource(R.string.wear_piggy_left, formatMoney(left, target!!.currency))
+                        else -> ""
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (row.reached) IncomeMint else MaterialTheme.colorScheme.onSurface,
+                    textAlign = TextAlign.Center,
+                )
+            } else {
+                Text(
+                    text = stringResource(R.string.wear_piggy_saved),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = amountText(saved, hidden),
+                    style = MaterialTheme.typography.titleLarge,
+                    color = GlowCyan,
+                    maxLines = 1,
+                )
+                Text(
+                    text = stringResource(R.string.wear_piggy_no_target),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            val date = row.targetDate
+            if (date != null && !row.reached) {
+                Text(
+                    text = stringResource(R.string.wear_piggy_target_date, formatDate(date)),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            PageLabel(index, count)
+        }
+    }
+}
+
+/** Subscription payments expected in the next 30 days (WearProtocol.PAYMENT_DAYS) and not paid yet, soonest first. */
+@Composable
+fun PaymentsScreen(view: WatchView) {
+    val state = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+    ScreenScaffold(scrollState = state) { padding ->
+        TransformingLazyColumn(state = state, contentPadding = padding) {
+            item {
+                ListHeader(modifier = Modifier.transforming(this, spec)) {
+                    Text(stringResource(R.string.wear_payments), textAlign = TextAlign.Center)
                 }
             }
+            val ready = view as? WatchView.Ready
+            if (ready == null || ready.payments.isEmpty()) {
+                item { EmptyText(stringResource(R.string.wear_no_payments), Modifier.transforming(this, spec)) }
+            } else {
+                items(ready.payments.size) { index ->
+                    PaymentItem(ready.payments[index], ready.hidden, Modifier.transforming(this, spec))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PaymentItem(row: PaymentRow, hidden: Boolean, modifier: Modifier = Modifier) {
+    val today = LocalDate.now()
+    val days = ChronoUnit.DAYS.between(today, row.date)
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Text(text = row.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                // "Dnes" and "Zítra" stand out; later payments by their date.
+                text = if (days in 0L..1L) {
+                    formatRelativeDays(row.date, today).replaceFirstChar { it.uppercaseChar() }
+                } else {
+                    formatDateShort(row.date)
+                },
+                style = MaterialTheme.typography.labelSmall,
+                color = if (days in 0L..1L) AmberGold else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = amountText(row.amount, hidden),
+                style = MaterialTheme.typography.labelMedium,
+                color = ExpenseCoral,
+                maxLines = 1,
+            )
         }
     }
 }

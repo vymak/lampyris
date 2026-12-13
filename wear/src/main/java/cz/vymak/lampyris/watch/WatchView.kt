@@ -40,6 +40,12 @@ sealed interface WatchView {
         val budgets: List<BudgetRow>,
         /** Spent against all budget limits, 0–[cz.vymak.lampyris.wear.WearProtocol.MAX_RATIO]; null without limits. */
         val budgetRatio: Double?,
+        /** Share of the month gone by the end of today (0–1): where an evenly spent budget would be now. */
+        val monthProgress: Double = 0.0,
+        val piggyBanks: List<PiggyBankRow> = emptyList(),
+        val payments: List<PaymentRow> = emptyList(),
+        /** Spent today; null while hidden, when sent on another day or by an older phone app. */
+        val spentToday: Money? = null,
     ) : WatchView
 
     enum class Headline { LEFT_TO_SPEND, SPENT_THIS_MONTH }
@@ -69,6 +75,20 @@ data class BudgetRow(val name: String, val ratio: Double, val spent: Money?, val
             else -> BudgetLevel.OK
         }
 }
+
+/** An active piggy bank: [ratio] saved / target (0–1), null without a target; the amounts are null while hidden. */
+data class PiggyBankRow(
+    val name: String,
+    val ratio: Double?,
+    val saved: Money?,
+    val target: Money?,
+    val targetDate: LocalDate?,
+) {
+    val reached: Boolean get() = ratio != null && ratio >= 1.0
+}
+
+/** An unpaid subscription payment expected on [date]; [amount] null while hidden. */
+data class PaymentRow(val name: String, val date: LocalDate, val amount: Money?)
 
 /** The view of [snapshot] at [now] (epoch millis) in [zone]. */
 fun watchView(snapshot: WatchSnapshot?, now: Long, zone: ZoneId = ZoneId.systemDefault()): WatchView {
@@ -109,8 +129,28 @@ fun watchView(snapshot: WatchSnapshot?, now: Long, zone: ZoneId = ZoneId.systemD
         accounts = snapshot.accounts.map { AccountRow(it.name, it.balance?.toMoney()) },
         budgets = snapshot.budgets.map { BudgetRow(it.name, it.ratio, it.spent?.toMoney(), it.limit?.toMoney()) },
         budgetRatio = snapshot.budgetRatio,
+        monthProgress = monthProgress(today),
+        piggyBanks = snapshot.piggyBanks.map { p ->
+            PiggyBankRow(
+                name = p.name,
+                ratio = p.ratio,
+                saved = p.saved?.toMoney(),
+                target = p.target?.toMoney(),
+                targetDate = p.targetDate?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
+            )
+        },
+        payments = snapshot.payments.mapNotNull { p ->
+            val date = runCatching { LocalDate.parse(p.date) }.getOrNull() ?: return@mapNotNull null
+            PaymentRow(p.name, date, p.amount?.toMoney())
+        },
+        // Today's spending sent yesterday is not today's.
+        spentToday = snapshot.spentToday?.toMoney()
+            ?.takeIf { Instant.ofEpochMilli(snapshot.updatedAt).atZone(zone).toLocalDate() == today },
     )
 }
+
+/** Share of [today]'s month gone by the end of [today]: 1/31 on the first of December, 1.0 on its last day. */
+fun monthProgress(today: LocalDate): Double = today.dayOfMonth.toDouble() / today.lengthOfMonth()
 
 /** The view needs fresh figures from the phone: none yet, of another month, or older than [STALE_MILLIS]. */
 fun WatchView.needsRefresh(): Boolean = when (this) {
@@ -118,3 +158,10 @@ fun WatchView.needsRefresh(): Boolean = when (this) {
     WatchView.NotConnected -> false
     is WatchView.Ready -> stale
 }
+
+/**
+ * The budget or account a complication shows: the one named [name] (chosen when the complication was added), the
+ * first one without a choice, or null when the chosen one is no longer sent (rather than another one's figures).
+ */
+fun <T> chosenByName(items: List<T>, name: String?, nameOf: (T) -> String): T? =
+    if (name == null) items.firstOrNull() else items.firstOrNull { nameOf(it) == name }

@@ -88,9 +88,12 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 
 **Watch app (Wear OS)**
 - A companion app for Wear OS watches (Wear OS 4 / API 33 or newer, for example the Galaxy Watch Ultra) shows this
-  month's figures (left to spend, spending, income), the balances of your asset accounts, the recent transactions
-  and the budgets; a budget opens with its usage as a ring around the edge of the screen. A tile and a complication
-  for watch faces come with it. It is read-only.
+  month's figures (left to spend, spending, income, today's spending), the balances of your asset accounts, the
+  recent transactions, the budgets, the piggy banks and the upcoming subscription payments. A budget or a piggy bank
+  opens with its progress as a ring around the edge of the screen; a budget's ring has a tick where an even pace
+  would be today, and the bezel or a swipe moves to the next one. Two tiles (this month's figures and the balances of
+  the first three accounts) and complications for watch faces come with it: left to spend, one budget, one account's
+  balance (you choose which when adding them) and today's spending. It is read-only.
 - The watch gets its data from the phone app over the Wearable Data Layer and never talks to your server: the token,
   the server address and the custom headers stay on the phone. With Hide amounts or the app lock on, the phone sends
   no amounts at all; Settings → Watch on the phone turns the sending off, or (after verifying) sends the amounts
@@ -155,8 +158,8 @@ Without Google Play it is installed over wireless debugging:
    adb install lampyris-wear-X.Y.Z.apk
    ```
 
-4. Open Lampyris on the phone once; the watch then shows this month's figures. Add the tile from the watch's tile
-   list and the complication from your watch face's settings.
+4. Open Lampyris on the phone once; the watch then shows this month's figures. Add the tiles from the watch's tile
+   list and the complications from your watch face's settings.
 
 ## Connecting to your server
 

@@ -2,6 +2,7 @@
 <!-- The Lampyris watch app (prefix wear_). Figures come from the phone app; the watch never talks to the server. -->
 <resources>
     <string name="wear_tile_label">Lampyris: měsíc</string>
+    <string name="wear_tile_accounts_label">Lampyris: účty</string>
     <string name="wear_complication_label">Zbývá utratit</string>
 
     <!-- Overview -->
@@ -27,10 +28,30 @@
     <string name="wear_no_accounts">Žádné aktivní účty.</string>
     <string name="wear_budget_left">Zbývá %1$s</string>
     <string name="wear_budget_over">Přečerpáno o %1$s</string>
+    <string name="wear_piggy_banks">Pokladničky</string>
+    <string name="wear_no_piggy_banks">Žádné aktivní pokladničky.</string>
+    <string name="wear_piggy_saved">Naspořeno</string>
+    <string name="wear_piggy_no_target">Bez cílové částky</string>
+    <string name="wear_piggy_left">Do cíle zbývá %1$s</string>
+    <string name="wear_piggy_reached">Cíl splněn</string>
+    <string name="wear_piggy_target_date">Cíl do %1$s</string>
+    <string name="wear_payments">Nadcházející platby</string>
+    <string name="wear_no_payments">V příštích 30 dnech vás nečeká žádná platba.</string>
+    <string name="wear_spent_today">Dnes</string>
+    <string name="wear_even_pace">Rovnoměrně %1$s</string>
+    <string name="wear_page">%1$d z %2$d</string>
 
     <!-- Tile and complication -->
     <string name="wear_tile_open">Otevřít</string>
     <string name="wear_complication_title">Zbývá</string>
     <string name="wear_complication_title_spent">Utraceno</string>
     <string name="wear_complication_hidden">Lampyris: částky skryté</string>
+    <string name="wear_complication_budget_label">Rozpočet</string>
+    <string name="wear_complication_account_label">Zůstatek účtu</string>
+    <string name="wear_complication_today_label">Utraceno dnes</string>
+    <string name="wear_complication_title_today">Dnes</string>
+    <string name="wear_choose_budget">Vyberte rozpočet</string>
+    <string name="wear_choose_account">Vyberte účet</string>
+    <string name="wear_choose_empty">Nejdřív otevřete Lampyris v telefonu, ať hodinky dostanou rozpočty a účty.</string>
+    <string name="wear_continue">Pokračovat</string>
 </resources>

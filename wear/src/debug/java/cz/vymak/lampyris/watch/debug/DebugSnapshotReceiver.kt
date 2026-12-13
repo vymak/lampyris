@@ -9,6 +9,8 @@ import cz.vymak.lampyris.watch.data.WatchSurfaces
 import cz.vymak.lampyris.wear.WatchAccount
 import cz.vymak.lampyris.wear.WatchBudget
 import cz.vymak.lampyris.wear.WatchMoney
+import cz.vymak.lampyris.wear.WatchPayment
+import cz.vymak.lampyris.wear.WatchPiggyBank
 import cz.vymak.lampyris.wear.WatchSnapshot
 import cz.vymak.lampyris.wear.WatchTransaction
 import cz.vymak.lampyris.wear.WearProtocol
@@ -73,6 +75,16 @@ class DebugSnapshotReceiver : BroadcastReceiver() {
             WatchAccount(if (cs) "Hotovost" else "Cash", czk("1840")),
             WatchAccount(if (cs) "Kreditní karta" else "Credit card", czk("-3215.40")),
         )
+        val piggyBanks = listOf(
+            WatchPiggyBank(if (cs) "Dovolená" else "Holiday", 0.64, czk("32000"), czk("50000"), today.plusMonths(6).toString()),
+            WatchPiggyBank(if (cs) "Nový telefon" else "New phone", 1.0, czk("18000"), czk("18000")),
+            WatchPiggyBank(if (cs) "Rezerva" else "Rainy day", null, czk("12500")),
+        )
+        val payments = listOf(
+            WatchPayment(if (cs) "Nájem" else "Rent", today.plusDays(1).toString(), czk("15500")),
+            WatchPayment("Spotify", today.plusDays(4).toString(), czk("199")),
+            WatchPayment(if (cs) "Pojištění auta" else "Car insurance", today.plusDays(12).toString(), czk("1240")),
+        )
         val snapshot = WatchSnapshot(
             state = WatchSnapshot.State.READY,
             language = language,
@@ -86,6 +98,9 @@ class DebugSnapshotReceiver : BroadcastReceiver() {
             accounts = accounts,
             budgets = budgets,
             budgetRatio = 0.71,
+            piggyBanks = piggyBanks,
+            payments = payments,
+            spentToday = czk("842.50"),
             updatedAt = if (variant == "stale") now - 3 * 60 * 60 * 1000L else now,
         )
         return when (variant) {

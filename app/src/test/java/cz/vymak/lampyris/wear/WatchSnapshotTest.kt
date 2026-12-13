@@ -6,17 +6,20 @@ import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.dashboard.BudgetProgress
 import cz.vymak.lampyris.ui.dashboard.SummaryData
+import cz.vymak.lampyris.ui.dashboard.UpcomingPayment
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
+import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.YearMonth
 import java.time.ZoneOffset
@@ -180,5 +183,65 @@ class WatchSnapshotTest {
         val hidden = snapshot(server.copy(hideAmounts = true))
         assertTrue(hidden.accounts.all { it.balance == null })
         assertTrue(s.masked().accounts.all { it.balance == null })
+    }
+    private fun piggy(name: String, saved: String, target: String?, date: LocalDate? = null) = PiggyBank(
+        id = name, name = name, currency = czk, targetAmount = target?.let(::BigDecimal),
+        currentAmount = BigDecimal(saved), leftToSave = null, percentage = null, startDate = null, targetDate = date,
+        accounts = emptyList(), groupTitle = null, notes = null, active = true, order = null,
+    )
+
+    private fun extras(settings: AppSettings = server) = watchSnapshotOf(
+        settings, "cs", summary, emptyList(), budgets, month, updatedAt = 1_000L,
+        piggyBanks = listOf(
+            piggy("Dovolená", "32000", "50000", LocalDate.of(2027, 6, 30)),
+            piggy("Rezerva", "12500", null),
+            piggy("Telefon", "19000", "18000"),
+        ) + (1..10).map { piggy("P$it", "1", "10") },
+        payments = (1..10).map { i ->
+            UpcomingPayment("$i", "Platba $i", LocalDate.of(2026, 12, 13 + i), BigDecimal("199.00"), czk)
+        },
+        spentToday = money("842.50"),
+    )
+
+    @Test
+    fun `piggy banks with their share of the target, at most eight`() {
+        val s = extras()
+        assertEquals(WearProtocol.MAX_PIGGY_BANKS, s.piggyBanks.size)
+        val (holiday, reserve, phone) = s.piggyBanks
+        assertEquals(0.64, holiday.ratio!!, 1e-9)
+        assertEquals("32000", holiday.saved?.amount)
+        assertEquals("50000", holiday.target?.amount)
+        assertEquals("2027-06-30", holiday.targetDate)
+        assertNull(reserve.ratio) // no target: no share
+        assertNull(reserve.target)
+        assertEquals(1.0, phone.ratio) // more than the target is still reached, not over
+    }
+
+    @Test
+    fun `upcoming payments and today's spending`() {
+        val s = extras()
+        assertEquals(WearProtocol.MAX_PAYMENTS, s.payments.size)
+        assertEquals(WatchPayment("Platba 1", "2026-12-14", WatchMoney("199.00", "CZK", "Kč", 2)), s.payments.first())
+        assertEquals("842.50", s.spentToday?.amount)
+    }
+
+    @Test
+    fun `hidden amounts leave out piggy bank, payment and today's amounts`() {
+        for (hidden in listOf(extras(server.copy(hideAmounts = true)), extras().masked())) {
+            assertTrue(hidden.piggyBanks.all { it.saved == null && it.target == null })
+            assertEquals(0.64, hidden.piggyBanks.first().ratio!!, 1e-9) // the share stays, as for budgets
+            assertTrue(hidden.payments.all { it.amount == null } && hidden.payments.isNotEmpty())
+            assertNull(hidden.spentToday)
+            val json = WearProtocol.encode(hidden)
+            assertFalse(json.contains("32000") || json.contains("199.00") || json.contains("842.50"))
+        }
+    }
+
+    @Test
+    fun `a snapshot from an older phone app without the new lists still reads`() {
+        val old = """{"version":1,"state":"READY","language":"cs","month":"2026-12","updatedAt":1}"""
+        val s = WearProtocol.decode(old)!!
+        assertTrue(s.piggyBanks.isEmpty() && s.payments.isEmpty() && s.accounts.isEmpty())
+        assertNull(s.spentToday)
     }
 }

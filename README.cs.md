@@ -87,8 +87,11 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 
 **Aplikace pro hodinky (Wear OS)**
 - Doprovodná aplikace pro hodinky s Wear OS (Wear OS 4 / API 33 nebo novější, například Galaxy Watch Ultra) ukazuje
-  čísla tohoto měsíce (zbývá utratit, výdaje, příjmy), zůstatky účtů aktiv, poslední transakce a rozpočty; rozpočet
-  se po klepnutí otevře s čerpáním jako kruhem po obvodu displeje. K tomu dlaždici a komplikaci na ciferník. Data jen
+  čísla tohoto měsíce (zbývá utratit, výdaje, příjmy, dnešní výdaje), zůstatky účtů aktiv, poslední transakce,
+  rozpočty, pokladničky a nadcházející platby předplatného. Rozpočet nebo pokladnička se po klepnutí otevře s postupem
+  jako kruhem po obvodu displeje; kruh rozpočtu má rysku, kde by bylo rovnoměrné čerpání k dnešku, a lunetou nebo
+  přejetím přejdete na další. K tomu dvě dlaždice (čísla měsíce a zůstatky prvních tří účtů) a komplikace na
+  ciferník: zbývá utratit, jeden rozpočet, zůstatek jednoho účtu (vyberete ho při přidání) a dnešní výdaje. Data jen
   zobrazuje.
 - Hodinky dostávají data z aplikace v telefonu přes Wearable Data Layer a s vaším serverem nikdy nekomunikují: token,
   adresa serveru i vlastní hlavičky zůstávají v telefonu. Se zapnutým skrytím částek nebo zámkem aplikace telefon
@@ -153,8 +156,8 @@ ve stejné verzi. Bez Google Play se instaluje přes bezdrátové ladění:
    adb install lampyris-wear-X.Y.Z.apk
    ```
 
-4. Jednou otevřete Lampyris v telefonu; hodinky pak ukážou čísla tohoto měsíce. Dlaždici přidáte v seznamu dlaždic
-   hodinek a komplikaci v nastavení ciferníku.
+4. Jednou otevřete Lampyris v telefonu; hodinky pak ukážou čísla tohoto měsíce. Dlaždice přidáte v seznamu dlaždic
+   hodinek a komplikace v nastavení ciferníku.
 
 ## Připojení k serveru
 

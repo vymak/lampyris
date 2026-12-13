@@ -40,6 +40,15 @@ object WearProtocol {
     /** Most budgets (with a limit this month) in a snapshot. */
     const val MAX_BUDGETS: Int = 6
 
+    /** Most active piggy banks in a snapshot. */
+    const val MAX_PIGGY_BANKS: Int = 8
+
+    /** Most upcoming subscription payments in a snapshot. */
+    const val MAX_PAYMENTS: Int = 8
+
+    /** Upcoming subscription payments are those in the next this many days (as the phone's Overview). */
+    const val PAYMENT_DAYS: Long = 30
+
     /** A ratio above this (overspent many times, or spending against a zero limit) is sent as this. */
     const val MAX_RATIO: Double = 9.99
 
@@ -96,6 +105,23 @@ data class WatchBudget(
 )
 
 /**
+ * An active piggy bank: [ratio] is saved / target (0–1), null without a target; [targetDate] an ISO date. The amounts
+ * are null while amounts are hidden.
+ */
+@Serializable
+data class WatchPiggyBank(
+    val name: String,
+    val ratio: Double? = null,
+    val saved: WatchMoney? = null,
+    val target: WatchMoney? = null,
+    val targetDate: String? = null,
+)
+
+/** An expected subscription payment that is not paid yet: [date] an ISO date; [amount] null while hidden. */
+@Serializable
+data class WatchPayment(val name: String, val date: String, val amount: WatchMoney? = null)
+
+/**
  * This month's figures for the watch, the same as the phone's Overview and home screen widget. [hidden] (Hide amounts
  * or the app lock on the phone): no amount is sent at all, only names, dates and budget ratios. [language] is the
  * phone app's language ("cs" or "en"); the watch shows its texts and formats amounts in it.
@@ -118,6 +144,12 @@ data class WatchSnapshot(
     /** Active asset accounts with their current balances (added in 0.8.0; older phones send none). */
     val accounts: List<WatchAccount> = emptyList(),
     val budgets: List<WatchBudget> = emptyList(),
+    /** Active piggy banks in the phone's order (added in 0.8.0). */
+    val piggyBanks: List<WatchPiggyBank> = emptyList(),
+    /** Unpaid subscription payments of the next [WearProtocol.PAYMENT_DAYS] days, soonest first (added in 0.8.0). */
+    val payments: List<WatchPayment> = emptyList(),
+    /** Spent today (primary currency), for the complication; null while hidden or unknown (added in 0.8.0). */
+    val spentToday: WatchMoney? = null,
     /** Spent in all budgets with a limit this month against their limits (primary currency), for the complication. */
     val budgetRatio: Double? = null,
     /** Epoch millis when the phone loaded the figures. */
@@ -132,6 +164,9 @@ data class WatchSnapshot(
         recent = recent.map { it.copy(amount = null) },
         accounts = accounts.map { it.copy(balance = null) },
         budgets = budgets.map { it.copy(spent = null, limit = null) },
+        piggyBanks = piggyBanks.map { it.copy(saved = null, target = null) },
+        payments = payments.map { it.copy(amount = null) },
+        spentToday = null,
     )
 
     enum class State {

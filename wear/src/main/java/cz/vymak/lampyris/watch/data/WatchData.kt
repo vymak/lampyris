@@ -16,7 +16,11 @@ import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.Wearable
 import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.i18n.UiLanguage
+import cz.vymak.lampyris.watch.complication.AccountBalanceComplicationService
+import cz.vymak.lampyris.watch.complication.BudgetComplicationService
 import cz.vymak.lampyris.watch.complication.LeftToSpendComplicationService
+import cz.vymak.lampyris.watch.complication.SpentTodayComplicationService
+import cz.vymak.lampyris.watch.tile.AccountsTileService
 import cz.vymak.lampyris.watch.tile.LampyrisTileService
 import cz.vymak.lampyris.wear.WatchSnapshot
 import cz.vymak.lampyris.wear.WearProtocol
@@ -45,6 +49,18 @@ class WatchStore private constructor(context: Context) {
     suspend fun save(json: String?) {
         dataStore.edit { if (json == null) it.remove(SNAPSHOT) else it[SNAPSHOT] = json }
     }
+
+    /** Name of the budget or account the complication [id] shows (chosen when it was added); null: the first one. */
+    suspend fun complicationChoice(id: Int): String? = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .first()[choiceKey(id)]
+
+    /** Sets or (null) forgets the choice of the complication [id]. */
+    suspend fun setComplicationChoice(id: Int, name: String?) {
+        dataStore.edit { if (name == null) it.remove(choiceKey(id)) else it[choiceKey(id)] = name }
+    }
+
+    private fun choiceKey(id: Int) = stringPreferencesKey("complication_$id")
 
     companion object {
         @Volatile
@@ -104,14 +120,33 @@ object WatchLanguage {
     }
 }
 
-/** Redraws the tile and the complications from the stored snapshot. */
+/** Redraws the tiles and the complications from the stored snapshot. */
 object WatchSurfaces {
     fun update(context: Context) {
         runCatching { TileService.getUpdater(context).requestUpdate(LampyrisTileService::class.java) }
+        runCatching { TileService.getUpdater(context).requestUpdate(AccountsTileService::class.java) }
+        for (service in COMPLICATIONS) {
+            runCatching {
+                ComplicationDataSourceUpdateRequester
+                    .create(context, ComponentName(context, service))
+                    .requestUpdateAll()
+            }
+        }
+    }
+
+    private val COMPLICATIONS = listOf(
+        LeftToSpendComplicationService::class.java,
+        BudgetComplicationService::class.java,
+        AccountBalanceComplicationService::class.java,
+        SpentTodayComplicationService::class.java,
+    )
+
+    /** Redraws one complication (its budget or account was just chosen). */
+    fun updateComplication(context: Context, service: Class<*>, id: Int) {
         runCatching {
             ComplicationDataSourceUpdateRequester
-                .create(context, ComponentName(context, LeftToSpendComplicationService::class.java))
-                .requestUpdateAll()
+                .create(context, ComponentName(context, service))
+                .requestUpdate(id)
         }
     }
 }

@@ -15,6 +15,7 @@ import androidx.wear.protolayout.types.layoutString
 import androidx.wear.tiles.Material3TileService
 import androidx.wear.tiles.RequestBuilders
 import androidx.wear.tiles.TileBuilders
+import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.ui.format.formatMaskedMoney
 import cz.vymak.lampyris.ui.format.formatMoney
 import cz.vymak.lampyris.watch.MainActivity
@@ -36,19 +37,7 @@ class LampyrisTileService : Material3TileService(allowDynamicTheme = false, defa
         val context = this@LampyrisTileService
         WatchLanguage.init(context)
         val view = watchView(WatchStore.get(context).snapshot(), System.currentTimeMillis())
-        val open = ModifiersBuilders.Clickable.Builder()
-            .setId("open")
-            .setOnClick(
-                ActionBuilders.LaunchAction.Builder()
-                    .setAndroidActivity(
-                        ActionBuilders.AndroidActivity.Builder()
-                            .setPackageName(context.packageName)
-                            .setClassName(MainActivity::class.java.name)
-                            .build(),
-                    )
-                    .build(),
-            )
-            .build()
+        val open = openActivity(context.packageName, MainActivity::class.java.name)
         val (title, main, secondary) = when (view) {
             WatchView.Waiting -> Triple(
                 context.getString(R.string.wear_app_name),
@@ -64,8 +53,8 @@ class LampyrisTileService : Material3TileService(allowDynamicTheme = false, defa
                 context.getString(
                     if (view.headline == WatchView.Headline.LEFT_TO_SPEND) R.string.wear_left_to_spend else R.string.wear_spent_this_month,
                 ),
-                amount(view.main, view.hidden),
-                "${context.getString(R.string.wear_expenses)} ${amount(view.spent, view.hidden)}",
+                tileAmount(view.main, view.hidden),
+                "${context.getString(R.string.wear_expenses)} ${tileAmount(view.spent, view.hidden)}",
             )
         }
         val layout = primaryLayout(
@@ -90,16 +79,35 @@ class LampyrisTileService : Material3TileService(allowDynamicTheme = false, defa
             .build()
     }
 
-    private fun amount(money: cz.vymak.lampyris.domain.model.Money?, hidden: Boolean): String = when {
-        money == null && hidden -> formatMaskedMoney(null)
-        money == null -> "–"
-        hidden -> formatMaskedMoney(money.currency)
-        else -> formatMoney(money)
+}
+
+/** An amount on a tile, or "•••" while the phone hides amounts. */
+internal fun tileAmount(money: Money?, hidden: Boolean): String = when {
+    money == null && hidden -> formatMaskedMoney(null)
+    money == null -> "–"
+    hidden -> formatMaskedMoney(money.currency)
+    else -> formatMoney(money)
+}
+
+/** Tapping opens [className] of [packageName]; [route] (MainActivity.EXTRA_ROUTE) opens one of its screens. */
+internal fun openActivity(packageName: String, className: String, route: String? = null): ModifiersBuilders.Clickable {
+    val activity = ActionBuilders.AndroidActivity.Builder()
+        .setPackageName(packageName)
+        .setClassName(className)
+    if (route != null) {
+        activity.addKeyToExtraMapping(
+            MainActivity.EXTRA_ROUTE,
+            ActionBuilders.AndroidStringExtra.Builder().setValue(route).build(),
+        )
     }
+    return ModifiersBuilders.Clickable.Builder()
+        .setId("open")
+        .setOnClick(ActionBuilders.LaunchAction.Builder().setAndroidActivity(activity.build()).build())
+        .build()
 }
 
 /** Lampyris Dark (as the watch app), not the watch's dynamic colours: Glow Cyan figure, cyan button. */
-private val LampyrisTileColors = ColorScheme(
+internal val LampyrisTileColors = ColorScheme(
     primary = LayoutColor(0xFF00D4B2.toInt()),
     onPrimary = LayoutColor(0xFF081E26.toInt()),
     primaryContainer = LayoutColor(0xFF00D4B2.toInt()),
