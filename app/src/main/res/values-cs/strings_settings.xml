@@ -58,4 +58,7 @@
     <string name="settings_section_watch">Hodinky</string>
     <string name="settings_watch_sync">Posílat data do hodinek</string>
     <string name="settings_watch_sync_supporting">Čísla tohoto měsíce, poslední transakce a rozpočty pro aplikaci Lampyris v hodinkách. Částky se řídí skrytím částek a zámkem aplikace.</string>
+    <string name="settings_watch_amounts_with_lock">Částky i se zámkem aplikace</string>
+    <string name="settings_watch_amounts_with_lock_supporting">Hodinky nemají pro Lampyris vlastní zámek: částky uvidí každý, kdo je má v ruce. Skrýt částky platí dál.</string>
+    <string name="settings_watch_amounts_with_lock_prompt">Posílat částky do hodinek</string>
 </resources>

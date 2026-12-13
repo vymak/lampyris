@@ -12,6 +12,7 @@
     <string name="wear_income">Income</string>
     <string name="wear_transactions">Transactions</string>
     <string name="wear_budgets">Budgets</string>
+    <string name="wear_accounts">Accounts</string>
     <string name="wear_demo">Demo</string>
     <string name="wear_updated">Updated %1$s</string>
     <string name="wear_refresh">Refresh</string>
@@ -24,6 +25,9 @@
     <string name="wear_no_transactions">No recent transactions.</string>
     <string name="wear_no_budgets">No budgets with a limit this month.</string>
     <string name="wear_budget_of">%1$s of %2$s</string>
+    <string name="wear_no_accounts">No active accounts.</string>
+    <string name="wear_budget_left">%1$s left</string>
+    <string name="wear_budget_over">%1$s over</string>
 
     <!-- Tile and complication -->
     <string name="wear_tile_open">Open</string>

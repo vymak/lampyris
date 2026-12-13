@@ -2,6 +2,8 @@ package cz.vymak.lampyris.wear
 
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
@@ -55,7 +57,16 @@ class WatchSnapshotTest {
     }
 
     private fun snapshot(settings: AppSettings = server, recent: List<TransactionGroup> = (1..10).map { group("$it") }) =
-        watchSnapshotOf(settings, "cs", summary, recent, budgets, month, updatedAt = 1_000L)
+        watchSnapshotOf(settings, "cs", summary, recent, budgets, month, updatedAt = 1_000L, accounts = accounts)
+
+    private fun account(id: String, balance: String) = Account(
+        id = id, name = "Účet $id", type = AccountType.ASSET, role = "defaultAsset", currency = czk,
+        balance = BigDecimal(balance), balanceInPrimary = null, active = true, includeInNetWorth = true,
+        accountNumber = "123456789/0100", iban = "CZ6508000000192000145399", liabilityType = null,
+        liabilityDirection = null, notes = null, lastActivity = null, order = id.toInt(), groupTitle = null,
+    )
+
+    private val accounts = (1..10).map { account("$it", "1${it}00.50") }
 
     @Test
     fun `figures of the month with limits on the lists`() {
@@ -75,7 +86,13 @@ class WatchSnapshotTest {
 
     @Test
     fun `hidden amounts send no amount at all`() {
-        for (settings in listOf(server.copy(hideAmounts = true), server.copy(appLock = true))) {
+        val hiding = listOf(
+            server.copy(hideAmounts = true),
+            server.copy(appLock = true),
+            // Amounts despite the app lock do not override Hide amounts.
+            server.copy(appLock = true, hideAmounts = true, wearAmountsWithLock = true),
+        )
+        for (settings in hiding) {
             val s = snapshot(settings)
             assertTrue(s.hidden)
             assertTrue(s.hasBudgetLimits) // the watch still says "Zbývá utratit"
@@ -87,6 +104,14 @@ class WatchSnapshotTest {
             assertEquals(0.25, s.budgets.first().ratio) // the bar still shows how far the budget is
             assertFalse(WearProtocol.encode(s).contains("8343"))
         }
+    }
+
+    @Test
+    fun `amounts despite the app lock when allowed in Settings`() {
+        val s = snapshot(server.copy(appLock = true, wearAmountsWithLock = true))
+        assertFalse(s.hidden)
+        assertEquals("8343.60", s.leftToSpend?.amount)
+        assertTrue(s.recent.all { it.amount != null })
     }
 
     @Test
@@ -141,5 +166,19 @@ class WatchSnapshotTest {
         assertNull(WearProtocol.decode(other))
         assertNull(WearProtocol.decode("{broken"))
         assertNull(WearProtocol.decode(null))
+    }
+
+    @Test
+    fun `accounts with balances, no numbers, hidden without balances`() {
+        val s = snapshot()
+        assertEquals(WearProtocol.MAX_ACCOUNTS, s.accounts.size)
+        assertEquals("Účet 1", s.accounts.first().name)
+        assertEquals("1100.50", s.accounts.first().balance?.amount)
+        val json = WearProtocol.encode(s)
+        assertFalse(json.contains("CZ6508")) // account numbers and IBANs never go to the watch
+        assertFalse(json.contains("123456789"))
+        val hidden = snapshot(server.copy(hideAmounts = true))
+        assertTrue(hidden.accounts.all { it.balance == null })
+        assertTrue(s.masked().accounts.all { it.balance == null })
     }
 }

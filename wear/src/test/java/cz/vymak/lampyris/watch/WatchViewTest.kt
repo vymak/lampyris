@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.watch
 
 import cz.vymak.lampyris.watch.complication.complicationText
+import cz.vymak.lampyris.wear.WatchAccount
 import cz.vymak.lampyris.wear.WatchBudget
 import cz.vymak.lampyris.wear.WatchMoney
 import cz.vymak.lampyris.wear.WatchSnapshot
@@ -42,6 +43,10 @@ class WatchViewTest {
             WatchTransaction("1", "2026-12-11", "Nákup potravin", "withdrawal", if (hidden) null else czk("349.90")),
             WatchTransaction("2", "2026-12-05", "Výplata", "deposit", if (hidden) null else czk("51864")),
             WatchTransaction("3", "bad date", "Převod", "transfer"),
+        ),
+        accounts = listOf(
+            WatchAccount("Běžný účet", if (hidden) null else czk("24310.55")),
+            WatchAccount("Kreditka", if (hidden) null else czk("-1200")),
         ),
         budgets = listOf(
             WatchBudget("Potraviny", 0.5),
@@ -106,5 +111,15 @@ class WatchViewTest {
         val czk = Currency(id = "", code = "CZK", symbol = "Kč", decimals = 2)
         assertEquals("–", complicationText(null, hidden = false))
         assertTrue(complicationText(Money(BigDecimal("8343.60"), czk), hidden = false).length <= 8)
+    }
+
+    @Test
+    fun `accounts keep the phone order and hide balances`() {
+        val ready = watchView(snapshot(), now, zone) as WatchView.Ready
+        assertEquals(listOf("Běžný účet", "Kreditka"), ready.accounts.map { it.name })
+        assertEquals(BigDecimal("-1200"), ready.accounts[1].balance?.amount)
+        val hidden = watchView(snapshot(hidden = true), now, zone) as WatchView.Ready
+        assertEquals(2, hidden.accounts.size)
+        assertTrue(hidden.accounts.all { it.balance == null })
     }
 }

@@ -18,6 +18,8 @@ import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
@@ -26,6 +28,7 @@ import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.ui.dashboard.BudgetProgress
 import cz.vymak.lampyris.ui.dashboard.SummaryData
 import cz.vymak.lampyris.ui.dashboard.budgetProgress
+import cz.vymak.lampyris.ui.dashboard.dashboardAccounts
 import cz.vymak.lampyris.ui.dashboard.recentTransactions
 import cz.vymak.lampyris.ui.dashboard.sameAs
 import cz.vymak.lampyris.ui.dashboard.summaryData
@@ -136,6 +139,9 @@ class WearSync(
             val summary = async { repository.summary(start, end) }
             val recent = async { runCatchingNonCancel { recentTransactions(repository.transactions(page = 1).items) } }
             val budgets = async { runCatchingNonCancel { repository.budgets(start, end) } }
+            val accounts = async {
+                runCatchingNonCancel { dashboardAccounts(repository.accounts(AccountListType.ASSET)) }
+            }
             val currency = primary.await()
             watchSnapshotOf(
                 settings = app,
@@ -143,6 +149,7 @@ class WearSync(
                 summary = summaryData(summary.await(), currency),
                 recent = recent.await().orEmpty(),
                 budgets = budgets.await()?.let { budgetProgress(it, currency, max = Int.MAX_VALUE) }.orEmpty(),
+                accounts = accounts.await().orEmpty(),
                 primary = currency,
                 month = month,
                 updatedAt = System.currentTimeMillis(),
@@ -239,12 +246,12 @@ private suspend fun <T> runCatchingNonCancel(block: suspend () -> T): T? = try {
     null
 }
 
-/** Amounts are hidden on the phone, so the watch gets none (as the widget). */
-private val AppSettings.hidden: Boolean get() = hideAmounts || appLock
+/** The watch gets no amounts (Hide amounts, or the app lock unless Settings → Watch allows them). */
+private val AppSettings.hidden: Boolean get() = watchHidesAmounts
 
 /**
  * The snapshot for the watch (pure). Not connected ([AppSettings.dataSourceKey] null): just the state. With amounts
- * hidden (Hide amounts or the app lock, as the widget) no amount is included at all, only names, dates and budget
+ * hidden ([AppSettings.watchHidesAmounts]) no amount is included at all, only names, dates and budget
  * ratios. Never the server address.
  */
 internal fun watchSnapshotOf(
@@ -256,6 +263,7 @@ internal fun watchSnapshotOf(
     month: YearMonth,
     updatedAt: Long,
     primary: Currency? = null,
+    accounts: List<Account> = emptyList(),
 ): WatchSnapshot {
     if (settings.dataSourceKey == null) {
         return WatchSnapshot(state = WatchSnapshot.State.NOT_CONNECTED, language = language, updatedAt = updatedAt)
@@ -285,6 +293,9 @@ internal fun watchSnapshotOf(
                 },
                 amount = money(Money(group.totalAmount, group.first.currency)),
             )
+        },
+        accounts = accounts.take(WearProtocol.MAX_ACCOUNTS).map { account ->
+            WatchAccount(name = account.name, balance = money(Money(account.balance, account.currency)))
         },
         budgetRatio = budgetRatioOf(budgets, primary),
         budgets = budgets.take(WearProtocol.MAX_BUDGETS).map { budget ->

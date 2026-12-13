@@ -5,10 +5,11 @@
 ### New
 
 - **Watch app (Wear OS):** a companion app for Wear OS watches (Wear OS 4 / API 33 or newer, for example the Galaxy
-  Watch Ultra) shows this month's figures, the recent transactions and the budgets, with a tile and a complication
-  for watch faces. It is read-only and gets its data from the phone app over the Wearable Data Layer: the token and
+  Watch Ultra) shows this month's figures, the account balances, the recent transactions and the budgets (a budget
+  opens with its usage as a ring around the edge of the screen), with a tile and a complication for watch faces. It is read-only and gets its data from the phone app over the Wearable Data Layer: the token and
   the server address stay on the phone, and with Hide amounts or the app lock on no amounts are sent. Settings →
-  Watch (shown once a watch has the app) turns the sending off. The watch app is a separate APK in the release.
+  Watch (shown once a watch has the app) turns the sending off, or sends the amounts despite the app lock after you
+  verify yourself. The watch app is a separate APK in the release.
 
 ### Upgrading
 

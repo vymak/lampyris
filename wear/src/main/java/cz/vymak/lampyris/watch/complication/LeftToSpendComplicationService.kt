@@ -47,6 +47,7 @@ class LeftToSpendComplicationService : SuspendingComplicationDataSourceService()
             stale = false,
             updatedAt = LocalDateTime.now(),
             transactions = emptyList(),
+            accounts = emptyList(),
             budgets = emptyList(),
             budgetRatio = 0.62,
         )

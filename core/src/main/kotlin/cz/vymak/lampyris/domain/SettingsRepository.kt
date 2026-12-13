@@ -28,6 +28,11 @@ data class AppSettings(
     /** Send this month's figures to the Lampyris watch app (Settings → Watch); only matters while one is paired. */
     val wearSync: Boolean = true,
     /**
+     * Send amounts to the watch even while [appLock] is on (Settings → Watch, opt-in): the watch has no lock of its own
+     * for Lampyris. [hideAmounts] still keeps them off the watch.
+     */
+    val wearAmountsWithLock: Boolean = false,
+    /**
      * Server URL ([serverUrl] form) for which the user went on without the Android 17 local network permission
      * ("Přesto připojit" in onboarding, "Později" in the permission dialog, e.g. a server reached through a VPN): the
      * dialog is not shown on every start for it, only when the user asks for it from a network error.
@@ -44,6 +49,13 @@ data class AppSettings(
             ConnectionMode.DEMO -> DEMO_SOURCE_KEY
             ConnectionMode.NONE -> null
         }
+
+    /**
+     * The watch gets no amounts: Hide amounts, or the app lock unless [wearAmountsWithLock] (the home screen widget
+     * hides them with the app lock always).
+     */
+    val watchHidesAmounts: Boolean
+        get() = hideAmounts || (appLock && !wearAmountsWithLock)
 
     companion object {
         /** [dataSourceKey] of the offline demo data (never a valid server URL). */
@@ -101,4 +113,7 @@ interface SettingsRepository {
 
     /** [AppSettings.wearSync]; a no-op where it is not stored (test doubles). */
     suspend fun setWearSync(enabled: Boolean) {}
+
+    /** [AppSettings.wearAmountsWithLock]; a no-op where it is not stored (test doubles). */
+    suspend fun setWearAmountsWithLock(enabled: Boolean) {}
 }

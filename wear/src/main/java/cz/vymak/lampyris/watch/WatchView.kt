@@ -36,6 +36,7 @@ sealed interface WatchView {
         val stale: Boolean,
         val updatedAt: LocalDateTime,
         val transactions: List<TransactionRow>,
+        val accounts: List<AccountRow>,
         val budgets: List<BudgetRow>,
         /** Spent against all budget limits, 0–[cz.vymak.lampyris.wear.WearProtocol.MAX_RATIO]; null without limits. */
         val budgetRatio: Double?,
@@ -53,6 +54,9 @@ data class TransactionRow(
 ) {
     enum class Kind { EXPENSE, INCOME, TRANSFER, OTHER }
 }
+
+/** An active asset account and its current balance (null while amounts are hidden), in the phone's order. */
+data class AccountRow(val name: String, val balance: Money?)
 
 /** Budget bar colours as in the app: under 80 % fine, 80–100 % warning, over 100 % overspent. */
 enum class BudgetLevel { OK, WARNING, OVER }
@@ -102,6 +106,7 @@ fun watchView(snapshot: WatchSnapshot?, now: Long, zone: ZoneId = ZoneId.systemD
                 amount = t.amount?.toMoney(),
             )
         },
+        accounts = snapshot.accounts.map { AccountRow(it.name, it.balance?.toMoney()) },
         budgets = snapshot.budgets.map { BudgetRow(it.name, it.ratio, it.spent?.toMoney(), it.limit?.toMoney()) },
         budgetRatio = snapshot.budgetRatio,
     )

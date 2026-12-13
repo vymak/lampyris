@@ -730,9 +730,13 @@ uses `applicationId "cz.vymak.lampyris"`, the same `.debug` suffix and the relea
 its `versionName` is read from `app/build.gradle.kts` and its `versionCode` is 1 000 000 + the phone's.
 
 `WatchSnapshot`: state (`NOT_CONNECTED`/`READY`), language (the phone's `AppTexts.language.tag`), demo, hidden
-(`hideAmounts || appLock`, as the widget), month, `leftToSpend`/`spent`/`earned` (`WatchMoney`, plain decimal
+(`AppSettings.watchHidesAmounts`: `hideAmounts`, or `appLock` unless `wearAmountsWithLock`, the opt-in switch in
+Settings → Watch that needs the device confirmation like turning the lock off; the widget always hides with the
+lock), month, `leftToSpend`/`spent`/`earned` (`WatchMoney`, plain decimal
 strings), `hasBudgetLimits` (the headline is "Zbývá utratit" also while amounts are hidden), up to 8 recent transactions,
-up to 6 budgets with a limit (`budgetProgress(..., max = Int.MAX_VALUE)`, most consumed first, ratio capped at 9.99
+up to 8 active asset accounts (`WatchAccount`: name and balance only, in `dashboardAccounts` order; never the account
+number or IBAN; `accounts` defaults to empty, so a watch reads snapshots of older phones), up to 6 budgets with a
+limit (`budgetProgress(..., max = Int.MAX_VALUE)`, most consumed first, ratio capped at 9.99
 since JSON has no Infinity), `budgetRatio` over **all** limited budgets in the primary currency (the RANGED_VALUE
 complication), `updatedAt`.
 **Hidden sends no amount at all** (only names, dates and ratios), and the snapshot never contains the server address.
@@ -757,8 +761,13 @@ has the app and the switch is on (`scheduleOrCancelPeriodic`, also on `CAPABILIT
 - `WatchView.kt` (pure, tested): `Waiting` (none yet, another month), `NotConnected`, `Ready` (headline, amounts or
   null, stale after an hour, rows, budget levels OK < 80 % ≤ WARNING ≤ 100 % < OVER).
 - `MainActivity`: Compose for Wear OS Material 3 (`AppScaffold`, `ScreenScaffold`, `TransformingLazyColumn`,
-  `SwipeDismissableNavHost`): overview → Transakce, Rozpočty; opening asks the phone for fresh figures, and so does `needsRefresh()` turning true (stale, new month); Lampyris Dark
-  colours in `ui/WatchScreens.kt`.
+  `SwipeDismissableNavHost`): overview → Účty, Transakce, Rozpočty → one budget (`budget/{index}`: a full-screen
+  `CircularProgressIndicator` along the edge with `allowProgressOverflow` for an overspent budget, the share, spent
+  of limit and what is left or over). Opening asks the phone for fresh figures, and so does `needsRefresh()` turning
+  true (stale, new month). The nav graph keeps its first destination lambdas, so they read the view through
+  `rememberUpdatedState`. List items shrink at the round edge (`transformedHeight` + `SurfaceTransformation` or
+  `applyContainerTransformation`). Lampyris Dark colours in `ui/WatchScreens.kt`; the tile uses them too
+  (`Material3TileService(allowDynamicTheme = false, …)`).
 - `tile/LampyrisTileService` (`Material3TileService`, ProtoLayout Material 3 `primaryLayout`): headline, amount,
   spending, "Otevřít"; reads only the stored snapshot; freshness one hour.
 - `complication/LeftToSpendComplicationService`: SHORT_TEXT (compact amount without the symbol) and RANGED_VALUE (`budgetRatio`), push

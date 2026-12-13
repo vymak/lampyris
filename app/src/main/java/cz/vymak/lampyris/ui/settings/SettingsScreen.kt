@@ -42,6 +42,7 @@ import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.NewReleases
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
@@ -164,6 +165,15 @@ fun SettingsScreen(
         subtitle = stringResource(R.string.lock_prompt_subtitle),
         onConfirmed = { viewModel.setAppLock(false) },
     )
+    val watchScope = rememberCoroutineScope()
+    // Amounts on the watch despite the lock: the same verification, the watch has no lock of its own.
+    val confirmWatchAmounts = rememberDeviceConfirmation(
+        title = stringResource(R.string.settings_watch_amounts_with_lock_prompt),
+        subtitle = stringResource(R.string.lock_prompt_subtitle),
+        onConfirmed = {
+            watchScope.launch { runCatching { container.settingsRepository.setWearAmountsWithLock(true) } }
+        },
+    )
 
     val currentOnSignedOut by rememberUpdatedState(onSignedOut)
     LaunchedEffect(state.signedOut) {
@@ -176,7 +186,6 @@ fun SettingsScreen(
     var headersOpen by rememberSaveable { mutableStateOf(false) }
     // The Watch section shows only while a paired watch has the Lampyris app.
     val watchAvailable by produceState(initialValue = false, container) { value = container.wearSync.hasWatch() }
-    val watchScope = rememberCoroutineScope()
     SettingsContent(
         state = state,
         aiState = aiState,
@@ -202,6 +211,13 @@ fun SettingsScreen(
         onOpenCustomHeaders = { headersOpen = true },
         watchAvailable = watchAvailable,
         onWearSyncChange = { enabled -> watchScope.launch { runCatching { container.settingsRepository.setWearSync(enabled) } } },
+        onWearAmountsWithLockChange = { enabled ->
+            if (enabled) {
+                confirmWatchAmounts()
+            } else {
+                watchScope.launch { runCatching { container.settingsRepository.setWearAmountsWithLock(false) } }
+            }
+        },
     )
     if (headersOpen) {
         CustomHeadersSheet(onDismiss = { headersOpen = false })
@@ -246,6 +262,7 @@ internal fun SettingsContent(
     onOpenCustomHeaders: () -> Unit = {},
     watchAvailable: Boolean = false,
     onWearSyncChange: (Boolean) -> Unit = {},
+    onWearAmountsWithLockChange: (Boolean) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -342,6 +359,7 @@ internal fun SettingsContent(
                         onOpenCustomHeaders = onOpenCustomHeaders,
                         watchAvailable = watchAvailable,
                         onWearSyncChange = onWearSyncChange,
+                        onWearAmountsWithLockChange = onWearAmountsWithLockChange,
                         aiSection = {
                             AiSettingsSection(
                                 settings = aiState.settings,
@@ -485,6 +503,7 @@ private fun SettingsList(
     onOpenCustomHeaders: () -> Unit = {},
     watchAvailable: Boolean = false,
     onWearSyncChange: (Boolean) -> Unit = {},
+    onWearAmountsWithLockChange: (Boolean) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
     LazyColumn(
@@ -598,6 +617,17 @@ private fun SettingsList(
                             checked = settings.wearSync,
                             onCheckedChange = onWearSyncChange,
                         )
+                        // Only with the app lock on: without it the amounts go to the watch anyway.
+                        if (settings.appLock) {
+                            SettingsSwitchItem(
+                                title = stringResource(R.string.settings_watch_amounts_with_lock),
+                                icon = Icons.Rounded.LockOpen,
+                                supporting = stringResource(R.string.settings_watch_amounts_with_lock_supporting),
+                                checked = settings.wearAmountsWithLock,
+                                onCheckedChange = onWearAmountsWithLockChange,
+                                enabled = settings.wearSync,
+                            )
+                        }
                     }
                 }
             }

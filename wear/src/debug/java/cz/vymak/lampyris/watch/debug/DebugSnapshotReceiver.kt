@@ -6,6 +6,7 @@ import android.content.Intent
 import cz.vymak.lampyris.watch.data.WatchLanguage
 import cz.vymak.lampyris.watch.data.WatchStore
 import cz.vymak.lampyris.watch.data.WatchSurfaces
+import cz.vymak.lampyris.wear.WatchAccount
 import cz.vymak.lampyris.wear.WatchBudget
 import cz.vymak.lampyris.wear.WatchMoney
 import cz.vymak.lampyris.wear.WatchSnapshot
@@ -66,6 +67,12 @@ class DebugSnapshotReceiver : BroadcastReceiver() {
             WatchBudget(if (cs) "Doprava" else "Transport", 1.18, czk("2950"), czk("2500")),
             WatchBudget(if (cs) "Zábava a předplatné" else "Fun and subscriptions", 0.35, czk("700"), czk("2000")),
         )
+        val accounts = listOf(
+            WatchAccount(if (cs) "Běžný účet" else "Current account", czk("24310.55")),
+            WatchAccount(if (cs) "Spořicí účet" else "Savings account", czk("152000")),
+            WatchAccount(if (cs) "Hotovost" else "Cash", czk("1840")),
+            WatchAccount(if (cs) "Kreditní karta" else "Credit card", czk("-3215.40")),
+        )
         val snapshot = WatchSnapshot(
             state = WatchSnapshot.State.READY,
             language = language,
@@ -76,6 +83,7 @@ class DebugSnapshotReceiver : BroadcastReceiver() {
             earned = czk("48500"),
             hasBudgetLimits = true,
             recent = recent,
+            accounts = accounts,
             budgets = budgets,
             budgetRatio = 0.71,
             updatedAt = if (variant == "stale") now - 3 * 60 * 60 * 1000L else now,

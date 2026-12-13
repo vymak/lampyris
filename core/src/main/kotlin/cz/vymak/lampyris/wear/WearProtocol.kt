@@ -34,6 +34,9 @@ object WearProtocol {
     /** Most recent transactions in a snapshot. */
     const val MAX_TRANSACTIONS: Int = 8
 
+    /** Most asset accounts in a snapshot. */
+    const val MAX_ACCOUNTS: Int = 8
+
     /** Most budgets (with a limit this month) in a snapshot. */
     const val MAX_BUDGETS: Int = 6
 
@@ -78,6 +81,10 @@ data class WatchTransaction(
     val amount: WatchMoney? = null,
 )
 
+/** An active asset account in the phone app's order; [balance] is null while amounts are hidden. */
+@Serializable
+data class WatchAccount(val name: String, val balance: WatchMoney? = null)
+
 /** A budget with a limit this month: [ratio] is spent / limit (capped at [WearProtocol.MAX_RATIO]). */
 @Serializable
 data class WatchBudget(
@@ -108,6 +115,8 @@ data class WatchSnapshot(
     /** The server has budget limits: the headline is "Zbývá utratit" (also when [hidden] leaves [leftToSpend] out). */
     val hasBudgetLimits: Boolean = false,
     val recent: List<WatchTransaction> = emptyList(),
+    /** Active asset accounts with their current balances (added in 0.8.0; older phones send none). */
+    val accounts: List<WatchAccount> = emptyList(),
     val budgets: List<WatchBudget> = emptyList(),
     /** Spent in all budgets with a limit this month against their limits (primary currency), for the complication. */
     val budgetRatio: Double? = null,
@@ -121,6 +130,7 @@ data class WatchSnapshot(
         spent = null,
         earned = null,
         recent = recent.map { it.copy(amount = null) },
+        accounts = accounts.map { it.copy(balance = null) },
         budgets = budgets.map { it.copy(spent = null, limit = null) },
     )
 

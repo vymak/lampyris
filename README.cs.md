@@ -87,11 +87,13 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 
 **Aplikace pro hodinky (Wear OS)**
 - Doprovodná aplikace pro hodinky s Wear OS (Wear OS 4 / API 33 nebo novější, například Galaxy Watch Ultra) ukazuje
-  čísla tohoto měsíce (zbývá utratit, výdaje, příjmy), poslední transakce a rozpočty, k tomu dlaždici a komplikaci
-  na ciferník. Data jen zobrazuje.
+  čísla tohoto měsíce (zbývá utratit, výdaje, příjmy), zůstatky účtů aktiv, poslední transakce a rozpočty; rozpočet
+  se po klepnutí otevře s čerpáním jako kruhem po obvodu displeje. K tomu dlaždici a komplikaci na ciferník. Data jen
+  zobrazuje.
 - Hodinky dostávají data z aplikace v telefonu přes Wearable Data Layer a s vaším serverem nikdy nekomunikují: token,
   adresa serveru i vlastní hlavičky zůstávají v telefonu. Se zapnutým skrytím částek nebo zámkem aplikace telefon
-  žádné částky neposílá. Posílání vypnete v telefonu v Nastavení → Hodinky.
+  žádné částky neposílá; v telefonu v Nastavení → Hodinky posílání vypnete, nebo (po ověření) povolíte částky i se
+  zámkem aplikace, protože hodinky pro Lampyris vlastní zámek nemají.
 
 **Jazyky**
 - Čeština a angličtina. Aplikace se řídí jazykem telefonu (pro jiné jazyky použije angličtinu), jazyk lze zvolit

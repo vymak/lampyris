@@ -17,6 +17,8 @@ import androidx.wear.compose.navigation.rememberSwipeDismissableNavController
 import cz.vymak.lampyris.watch.data.PhoneLink
 import cz.vymak.lampyris.watch.data.WatchLanguage
 import cz.vymak.lampyris.watch.data.WatchStore
+import cz.vymak.lampyris.watch.ui.AccountsScreen
+import cz.vymak.lampyris.watch.ui.BudgetDetailScreen
 import cz.vymak.lampyris.watch.ui.BudgetsScreen
 import cz.vymak.lampyris.watch.ui.HomeScreen
 import cz.vymak.lampyris.watch.ui.LampyrisWatchTheme
@@ -36,6 +38,10 @@ private object Routes {
     const val HOME = "home"
     const val TRANSACTIONS = "transactions"
     const val BUDGETS = "budgets"
+    const val ACCOUNTS = "accounts"
+    const val BUDGET = "budget/{index}"
+
+    fun budget(index: Int) = "budget/$index"
 }
 
 @Composable
@@ -64,12 +70,20 @@ fun LampyrisWatchApp() {
                     HomeScreen(
                         view = currentView,
                         onRefresh = { PhoneLink.requestRefresh(context) },
+                        onOpenAccounts = { navController.navigate(Routes.ACCOUNTS) },
                         onOpenTransactions = { navController.navigate(Routes.TRANSACTIONS) },
                         onOpenBudgets = { navController.navigate(Routes.BUDGETS) },
                     )
                 }
                 composable(Routes.TRANSACTIONS) { TransactionsScreen(view = currentView) }
-                composable(Routes.BUDGETS) { BudgetsScreen(view = currentView) }
+                composable(Routes.ACCOUNTS) { AccountsScreen(view = currentView) }
+                composable(Routes.BUDGETS) {
+                    BudgetsScreen(view = currentView, onOpenBudget = { navController.navigate(Routes.budget(it)) })
+                }
+                composable(Routes.BUDGET) { entry ->
+                    val index = entry.arguments?.getString("index")?.toIntOrNull() ?: 0
+                    BudgetDetailScreen(view = currentView, index = index)
+                }
             }
         }
     }

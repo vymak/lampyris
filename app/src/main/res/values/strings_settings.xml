@@ -58,4 +58,7 @@
     <string name="settings_section_watch">Watch</string>
     <string name="settings_watch_sync">Send data to the watch</string>
     <string name="settings_watch_sync_supporting">This month’s figures, recent transactions and budgets for the Lampyris watch app. Amounts follow Hide amounts and the app lock.</string>
+    <string name="settings_watch_amounts_with_lock">Amounts despite the app lock</string>
+    <string name="settings_watch_amounts_with_lock_supporting">The watch has no lock of its own for Lampyris: anyone holding it can see the amounts. Hide amounts still applies.</string>
+    <string name="settings_watch_amounts_with_lock_prompt">Send amounts to the watch</string>
 </resources>

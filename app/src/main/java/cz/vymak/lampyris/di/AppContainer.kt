@@ -252,7 +252,7 @@ class AppContainer(context: Context) {
         backgroundScope.launch { runCatching { wearSync.scheduleOrCancelPeriodic() } }
         backgroundScope.launch {
             settingsRepository.settings
-                .map { WatchLook(it.dataSourceKey, it.hideAmounts || it.appLock, it.wearSync) }
+                .map { WatchLook(it.dataSourceKey, it.watchHidesAmounts, it.wearSync) }
                 .distinctUntilChanged()
                 .catch { /* Unreadable settings: the watch keeps what it shows. */ }
                 .collect(object : FlowCollector<WatchLook> {

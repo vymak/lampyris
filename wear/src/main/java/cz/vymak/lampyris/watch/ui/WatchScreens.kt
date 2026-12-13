@@ -1,9 +1,12 @@
 package cz.vymak.lampyris.watch.ui
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -13,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -23,6 +27,7 @@ import androidx.wear.compose.foundation.lazy.TransformingLazyColumnItemScope
 import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.Button
 import androidx.wear.compose.material3.ButtonDefaults
+import androidx.wear.compose.material3.CircularProgressIndicator
 import androidx.wear.compose.material3.ColorScheme
 import androidx.wear.compose.material3.EdgeButton
 import androidx.wear.compose.material3.LinearProgressIndicator
@@ -40,7 +45,9 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.ui.format.formatDateShort
 import cz.vymak.lampyris.ui.format.formatMaskedMoney
 import cz.vymak.lampyris.ui.format.formatMoney
+import cz.vymak.lampyris.ui.format.formatPercent
 import cz.vymak.lampyris.ui.format.formatTime
+import cz.vymak.lampyris.watch.AccountRow
 import cz.vymak.lampyris.watch.BudgetLevel
 import cz.vymak.lampyris.watch.BudgetRow
 import cz.vymak.lampyris.watch.TransactionRow
@@ -55,6 +62,9 @@ internal val AmberGold = Color(0xFFFFD000)
 internal val IncomeMint = Color(0xFF2CEAA3)
 internal val ExpenseCoral = Color(0xFFFF5A5F)
 private val TextDim = Color(0xFF9DB4BC)
+
+/** The ring of an overspent budget under its second lap: a dark coral. */
+private val OverflowTrack = Color(0xFF5C2427)
 
 @Composable
 fun LampyrisWatchTheme(content: @Composable () -> Unit) {
@@ -96,6 +106,7 @@ private fun amountText(money: Money?, hidden: Boolean): String = when {
 fun HomeScreen(
     view: WatchView,
     onRefresh: suspend () -> Unit,
+    onOpenAccounts: () -> Unit,
     onOpenTransactions: () -> Unit,
     onOpenBudgets: () -> Unit,
 ) {
@@ -110,12 +121,17 @@ fun HomeScreen(
             text = stringResource(R.string.wear_not_connected_text),
             onRefresh = onRefresh,
         )
-        is WatchView.Ready -> Overview(view, onOpenTransactions, onOpenBudgets)
+        is WatchView.Ready -> Overview(view, onOpenAccounts, onOpenTransactions, onOpenBudgets)
     }
 }
 
 @Composable
-private fun Overview(view: WatchView.Ready, onOpenTransactions: () -> Unit, onOpenBudgets: () -> Unit) {
+private fun Overview(
+    view: WatchView.Ready,
+    onOpenAccounts: () -> Unit,
+    onOpenTransactions: () -> Unit,
+    onOpenBudgets: () -> Unit,
+) {
     val state = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = state) { padding ->
@@ -167,6 +183,15 @@ private fun Overview(view: WatchView.Ready, onOpenTransactions: () -> Unit, onOp
                     amountText(view.earned, view.hidden),
                     IncomeMint,
                     Modifier.transforming(this, spec),
+                )
+            }
+            item {
+                Button(
+                    onClick = onOpenAccounts,
+                    label = { Text(stringResource(R.string.wear_accounts)) },
+                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
+                    colors = ButtonDefaults.filledTonalButtonColors(),
+                    transformation = SurfaceTransformation(spec),
                 )
             }
             item {
@@ -284,7 +309,7 @@ private fun TransactionItem(row: TransactionRow, hidden: Boolean, modifier: Modi
 }
 
 @Composable
-fun BudgetsScreen(view: WatchView) {
+fun BudgetsScreen(view: WatchView, onOpenBudget: (Int) -> Unit) {
     val state = rememberTransformingLazyColumnState()
     val spec = rememberTransformationSpec()
     ScreenScaffold(scrollState = state) { padding ->
@@ -297,7 +322,13 @@ fun BudgetsScreen(view: WatchView) {
                 item { EmptyText(stringResource(R.string.wear_no_budgets), Modifier.transforming(this, spec)) }
             } else {
                 items(ready.budgets.size) { index ->
-                    BudgetItem(ready.budgets[index], ready.hidden, Modifier.transforming(this, spec))
+                    BudgetItem(
+                        ready.budgets[index],
+                        ready.hidden,
+                        Modifier
+                            .transforming(this, spec)
+                            .clickable(role = Role.Button) { onOpenBudget(index) },
+                    )
                 }
             }
         }
@@ -306,11 +337,7 @@ fun BudgetsScreen(view: WatchView) {
 
 @Composable
 private fun BudgetItem(row: BudgetRow, hidden: Boolean, modifier: Modifier = Modifier) {
-    val color = when (row.level) {
-        BudgetLevel.OK -> GlowCyan
-        BudgetLevel.WARNING -> AmberGold
-        BudgetLevel.OVER -> ExpenseCoral
-    }
+    val color = levelColor(row.level)
     val spent = row.spent
     val limit = row.limit
     val amounts = if (hidden || spent == null || limit == null) null else stringResource(
@@ -339,6 +366,128 @@ private fun BudgetItem(row: BudgetRow, hidden: Boolean, modifier: Modifier = Mod
                 maxLines = 1,
             )
         }
+    }
+}
+
+/** Bar colours as in the app: cyan under 80 %, amber 80–100 %, coral over the limit. */
+private fun levelColor(level: BudgetLevel): Color = when (level) {
+    BudgetLevel.OK -> GlowCyan
+    BudgetLevel.WARNING -> AmberGold
+    BudgetLevel.OVER -> ExpenseCoral
+}
+
+/**
+ * One budget with its usage as a ring along the edge of the round screen (it goes on around for an overspent budget),
+ * the share in the middle, and spent of limit with what is left or over.
+ */
+@Composable
+fun BudgetDetailScreen(view: WatchView, index: Int) {
+    val ready = view as? WatchView.Ready
+    val row = ready?.budgets?.getOrNull(index)
+    ScreenScaffold {
+        if (ready == null || row == null) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                EmptyText(stringResource(R.string.wear_no_budgets))
+            }
+            return@ScreenScaffold
+        }
+        val color = levelColor(row.level)
+        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator(
+                progress = { row.ratio.toFloat() },
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(3.dp),
+                allowProgressOverflow = true,
+                colors = ProgressIndicatorDefaults.colors(
+                    indicatorColor = color,
+                    trackColor = CardColor,
+                    overflowTrackColor = OverflowTrack,
+                ),
+                strokeWidth = 12.dp,
+            )
+            Column(
+                modifier = Modifier.padding(horizontal = 28.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Text(
+                    text = row.name,
+                    style = MaterialTheme.typography.titleMedium,
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = formatPercent(row.ratio * 100),
+                    style = MaterialTheme.typography.displayMedium,
+                    color = color,
+                    maxLines = 1,
+                )
+                val spent = row.spent
+                val limit = row.limit
+                if (!ready.hidden && spent != null && limit != null) {
+                    Text(
+                        text = stringResource(R.string.wear_budget_of, formatMoney(spent), formatMoney(limit)),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                    )
+                    val rest = limit.amount - spent.amount
+                    Text(
+                        text = if (rest.signum() >= 0) {
+                            stringResource(R.string.wear_budget_left, formatMoney(rest, limit.currency))
+                        } else {
+                            stringResource(R.string.wear_budget_over, formatMoney(rest.negate(), limit.currency))
+                        },
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (rest.signum() >= 0) MaterialTheme.colorScheme.onSurface else ExpenseCoral,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Active asset accounts with their balances (••• while hidden), in the phone's order. */
+@Composable
+fun AccountsScreen(view: WatchView) {
+    val state = rememberTransformingLazyColumnState()
+    val spec = rememberTransformationSpec()
+    ScreenScaffold(scrollState = state) { padding ->
+        TransformingLazyColumn(state = state, contentPadding = padding) {
+            item {
+                ListHeader(modifier = Modifier.transforming(this, spec)) { Text(stringResource(R.string.wear_accounts)) }
+            }
+            val ready = view as? WatchView.Ready
+            if (ready == null || ready.accounts.isEmpty()) {
+                item { EmptyText(stringResource(R.string.wear_no_accounts), Modifier.transforming(this, spec)) }
+            } else {
+                items(ready.accounts.size) { index ->
+                    AccountItem(ready.accounts[index], ready.hidden, Modifier.transforming(this, spec))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AccountItem(row: AccountRow, hidden: Boolean, modifier: Modifier = Modifier) {
+    val balance = row.balance
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+    ) {
+        Text(text = row.name, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(
+            text = amountText(balance, hidden),
+            style = MaterialTheme.typography.titleMedium,
+            color = if (!hidden && balance != null && balance.amount.signum() < 0) ExpenseCoral else GlowCyan,
+            maxLines = 1,
+            modifier = Modifier.fillMaxWidth(),
+            textAlign = TextAlign.End,
+        )
     }
 }
 

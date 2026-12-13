@@ -88,11 +88,13 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 
 **Watch app (Wear OS)**
 - A companion app for Wear OS watches (Wear OS 4 / API 33 or newer, for example the Galaxy Watch Ultra) shows this
-  month's figures (left to spend, spending, income), the recent transactions and the budgets, with a tile and a
-  complication for watch faces. It is read-only.
+  month's figures (left to spend, spending, income), the balances of your asset accounts, the recent transactions
+  and the budgets; a budget opens with its usage as a ring around the edge of the screen. A tile and a complication
+  for watch faces come with it. It is read-only.
 - The watch gets its data from the phone app over the Wearable Data Layer and never talks to your server: the token,
   the server address and the custom headers stay on the phone. With Hide amounts or the app lock on, the phone sends
-  no amounts at all. Settings → Watch on the phone turns the sending off.
+  no amounts at all; Settings → Watch on the phone turns the sending off, or (after verifying) sends the amounts
+  despite the app lock, since the watch has no lock of its own for Lampyris.
 
 **Languages**
 - English and Czech. The app follows the phone's language (English for any other language); you can pick one in
