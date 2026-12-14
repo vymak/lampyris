@@ -46,7 +46,7 @@ vypnutá.
 ## Postup v Play Console
 
 Stav k 2026-12-14: aplikace je založená, podpisový klíč je vlastní, verze 11 (0.9.1) je v interním testování,
-produkční vydání téže verze (jen telefon) je od 2026-12-14 ve kontrole Googlu a produkt `ai_features` je aktivní. Play
+produkční vydání téže verze (jen telefon) čeká od 2026-12-14 na kontrolu Googlu a produkt `ai_features` je aktivní. Play
 Console je v češtině, proto jsou názvy v menu níže česky.
 
 ### 1. Účet a testování
