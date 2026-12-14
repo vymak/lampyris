@@ -1,11 +1,17 @@
 # Changelog
 
-## Unreleased
+## 0.9.1 – 2026-12-14
+
+The privacy policy is now one tap away in the app, as **Google Play** asks.
 
 ### Changes
 
 - **Privacy policy in the app:** About → Privacy now opens the privacy policy on the website (in English or Czech,
   by the app's language).
+
+### Upgrading
+
+- Nothing to do. Your server, token and settings are kept.
 
 ## 0.9.0 – 2026-12-14
 
