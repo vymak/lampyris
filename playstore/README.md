@@ -45,10 +45,13 @@ vypnutá.
 
 ## Postup v Play Console
 
+Stav k 2026-12-14: aplikace je založená, podpisový klíč je vlastní, verze 10 (0.9.0) je v interním testování a
+produkt `ai_features` je aktivní. Play Console je v češtině, proto jsou názvy v menu níže česky.
+
 ### 1. Účet a testování
 
-- Osobní vývojářský účet založený po 13. 11. 2023 musí před produkcí projít **uzavřeným testováním s alespoň
-  12 testery, kteří jsou přihlášení nepřetržitě 14 dní**
+- Lampyris je pod **účtem organizace**. Uzavřené testování s alespoň 12 testery, kteří jsou přihlášení nepřetržitě
+  14 dní, je povinné jen u osobních účtů založených po 13. 11. 2023
   ([answer/14151465](https://support.google.com/googleplay/android-developer/answer/14151465)).
 - AI funkce se prodávají jako jednorázový produkt, takže je potřeba platební profil obchodníka (viz bod 5).
 
@@ -70,21 +73,24 @@ Postup ([answer/9842756](https://support.google.com/googleplay/android-developer
 1. Nová aplikace dostane automaticky klíč od Googlu. Změň ho **hned po založení aplikace, ještě před prvním vydáním
    pro testery**. Klíč jde změnit jen do vydání v otevřeném testování nebo v produkci. Testerům, kteří by mezitím
    instalovali build podepsaný klíčem Googlu, by aktualizace selhala.
-2. Otevři stránku Play app signing: Protected with Play → Play Store protection → Manage Play app signing. Tam
-   klikni na **Change key** a vyber **Provide a copy of your app signing key**.
-3. Play Console nabídne nástroj PEPK, šifrovací klíč Googlu a přesný příkaz. Spusť ho na keystore z
-   `app/keystore.properties` (alias je tamtéž). Hesla zadáváš jen do PEPK, nikam jinam. Nahraj soubor, který PEPK
-   vytvoří.
-4. Nahrávací klíč (upload key): Google doporučuje mít ho jiný než podpisový. Release klíč ale stejně musí zůstat na
-   tomto PC kvůli APK pro GitHub, takže samostatný nahrávací klíč tu chrání málo. Nejjednodušší je nahrávat AAB
-   podepsané stejným klíčem. Kdyby Play Console trvala na jiném, vytvoř nový klíč (`keytool -genkeypair -keyalg RSA
-   -keysize 4096 -alias upload -keystore upload-keystore.jks`). Pak je potřeba přepínač v Gradlu, který jím podepíše
-   jen AAB.
-5. Kontrola: stránka Play app signing musí u „App signing key certificate“ ukazovat otisk SHA-256 výše.
+2. Ochrana od Google Play → Podepisování aplikací → **Změnit klíč**, potvrdit a vybrat **Exportovat a nahrát klíč
+   z repozitáře klíčů Java**.
+3. Stáhni **veřejný šifrovací klíč** a **nástroj PEPK** a spusť PEPK na keystore z `app/keystore.properties`. Hesla
+   zadáváš jen do PEPK, nikam jinam:
 
-Google od roku 2026 u nových aplikací zapíná hybridní „quantum-ready“ podpis (klasický klíč a ML-DSA). Nápověda ho
-popisuje jen u klíčů od Googlu. Jestli se zapne i s vlastním klíčem a jak se pak chová Android 17, se ověřit
-nepodařilo. Po prvním interním vydání proto na Galaxy S24 a hodinkách vyzkoušej:
+   ```powershell
+   & "C:\Program Files\Android\Android Studio\jbr\bin\java.exe" -jar "$env:USERPROFILE\Downloads\pepk.jar" --keystore="C:\Users\vymet\keys\lampyris-release.jks" --alias=lampyris --output="C:\Users\vymet\keys\lampyris-play-signing.zip" --include-cert --rsa-aes-encryption --encryption-key-path="$env:USERPROFILE\Downloads\encryption_public_key.pem"
+   ```
+
+   Pak **Nahrát vygenerovaný soubor ZIP** a **Uložit**.
+4. Nahrávací klíč: volitelný nový klíč pro nahrávání jsme přeskočili. Play vzal jako klíč pro nahrávání stejný
+   certifikát a AAB podepsané release klíčem přijal. Samostatný nahrávací klíč by tu chránil málo, protože release
+   klíč musí zůstat na tomto PC kvůli APK pro GitHub.
+5. Kontrola: JSON Digital Asset Links na stránce Podepisování aplikací ukazuje otisk SHA-256 výše. Hotovo
+   2026-12-14.
+
+Klíč, který Play aplikaci vygeneroval při založení, byl „Připraveno na kvantové počítače (beta)“ (klasický klíč a
+ML-DSA). S vlastním klíčem je podpis jen klasický. Po prvním interním vydání na Galaxy S24 a hodinkách vyzkoušej:
 
 - instalaci verze z Play přes APK z GitHubu a obráceně,
 - že hodinky z Play dostávají data z telefonu (Data Layer).
@@ -106,21 +112,27 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 - Hodinky: `wear/build/outputs/bundle/release/wear-release.aab` (versionCode 1 000 000 + N, Play chce jedinečný kód
   napříč form faktory).
 - Obojí se stejným balíčkem `cz.vymak.lampyris`. Hodinky cílí na API 36 (Play chce u Wear OS od 31. 8. 2026 API 35+),
-  telefon na API 37 (Play chce API 36+). Bez nativních knihoven, takže požadavek 64 bitů je splněný.
+  telefon na API 37 (Play chce API 36+). Nativní knihovny jsou jen z AndroidX (`libandroidx.graphics.path.so`,
+  `libdatastore_shared_counter.so`) pro všechny 4 architektury včetně 64bitových, takže požadavek 64 bitů je
+  splněný. Upozornění Play na chybějící ladicí symboly nativního kódu se týká jich a dá se ignorovat.
 
 ### 4. Vydání
 
-1. **Create app:** název „Lampyris“, výchozí jazyk English (United States), App, Free.
-2. **Interní testování** s telefonním AAB: rychlá kontrola instalace a podpisu. Po tomto nahrání jde založit
-   produkt `ai_features` (bod 5) a vyzkoušet nákup.
-3. **Uzavřené testování** s telefonním AAB, 12+ testerů na 14 dní. Testery přidej i mezi licenční testery, jinak by
-   za AI platili skutečně.
+1. **Vytvořit aplikaci:** název „Lampyris: Personal Finance“ (stejný jako `title.txt`), název balíčku
+   `cz.vymak.lampyris` (formulář ho chce rovnou a ověří dostupnost), Angličtina (Spojené státy), Aplikace, Za 0 Kč.
+   **Automatická ochrana** (kontrola instalačního programu, kterou Play vkládá do svých buildů): doporučeno vypnout.
+   Výzva ke stažení z Google Play by obtěžovala uživatele Aurora Store, nákup AI ji nepotřebuje a zapnout jde později
+   v Ochrana od Google Play. APK z GitHubu se netýká. Hotovo 2026-12-14.
+2. **Interní testování** s telefonním AAB, testeři ze seznamu e-mailů „Interní“ (vývojářský účet). Hotovo 2026-12-14
+   (10 (0.9.0)). Po tomto vydání šel založit produkt `ai_features` (bod 5).
+3. **Uzavřené testování** s telefonním AAB, pro účet organizace nepovinné. Testery přidej i mezi licenční testery,
+   jinak by za AI platili skutečně.
 4. **Hodinky:** Test and release → Advanced settings → Form factors → Add form factor → Wear OS. Jde to, až když je
    v uzavřeném testování vydání. Hodinkové AAB patří do vyhrazené stopy Wear OS
    ([answer/13295490](https://support.google.com/googleplay/android-developer/answer/13295490)). Kontrola Wear OS má
    vlastní stav (Pending / Approved / Not approved). Pozor: zamítnutý artefakt pro hodinky blokuje i zveřejnění změn
    listingu telefonu.
-5. Po 14 dnech požádej o přístup do produkce.
+5. **Produkce:** telefonní AAB a po schválení Wear OS i hodinkové AAB.
 
 ### 5. Placené AI funkce (jednorázový produkt `ai_features`)
 
@@ -130,33 +142,46 @@ V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřen
 [answer/16430488](https://support.google.com/googleplay/android-developer/answer/16430488),
 [getting-ready](https://developer.android.com/google/play/billing/getting-ready)):
 
-1. **Platební profil:** Settings → Payments profile → Create payments profile. Zadáš právní jméno, adresu a bankovní
-   účet ve stejné zemi, jako je profil. Bez profilu nejde nic prodávat. DPH při prodeji spotřebitelům v EU počítá a
-   odvádí Google a ceny pro Česko se zadávají včetně DPH
+1. **Platební profil:** Správa účtu → Platební profil → Vytvořit nebo vybrat platební profil. Vybraný je profil
+   typu Organizace „Ing. Libor Vymětalík“, stejný název jako ověřená organizace vývojářského účtu. Veřejný profil
+   obchodníka: Počítačový software, název pro výpis z karty `VYMAK.CZ`. Hotovo 2026-12-14. DPH při prodeji
+   spotřebitelům v EU počítá a odvádí Google
    ([answer/138000](https://support.google.com/googleplay/android-developer/answer/138000)). Zdanění tvého příjmu
    z prodeje v ČR nápověda Play neřeší.
+   **Poplatek za službu 15 %** místo 30 % (z prvního milionu USD ročně) chce registraci: skupina účtů a přijetí
+   podmínek. Play Console na ni upozorňuje v oznámeních.
 2. **Build:** produkty jdou založit, až když je v některé stopě (stačí interní testování) build s knihovnou Google
    Play Billing. Telefonní AAB ji má, oprávnění `com.android.vending.BILLING` přidává knihovna.
-3. **Produkt:** Monetize with Play → Products → One-time products → Create one-time product.
+3. **Produkt:** Zpeněžení pomocí Play → Jednorázové produkty → Vytvořit jednorázový produkt. Hotovo a aktivní
+   2026-12-14.
    - **Product ID:** `ai_features`. Musí odpovídat `AI_PRODUCT_ID` v `billing/AiUnlockRules.kt`. ID nejde změnit
      ani znovu použít, ani po smazání produktu.
    - **Name a Description** anglicky i česky, například „AI features“ / „AI funkce“ a „Receipt scanning, sentence and
      voice entry, rule suggestions and the AI chat. Runs on your own Google AI Studio key.“ / „Čtení účtenek, zadání
      větou i hlasem, návrhy pravidel a chat s AI. Běží na vašem vlastním klíči Google AI Studio.“
-   - **Purchase option:** typ **Buy**, bez „Quantities and limits“. Aplikace nákup jen potvrdí (acknowledge) a
-     nespotřebuje ho, takže zůstane trvale.
-   - **Cena:** zadej cenu v Kč, ostatní země Play přepočte. Zkontroluj je v Set prices.
-   - **Activate.** Neaktivní produkt Play neprodává a aplikace pak ukáže „Jen ve verzi z Google Play“.
-4. **Licenční testeři:** Settings → License testing (Play apps settings → Monetization settings), seznam e-mailů nebo
-   Google Group ([answer/6062777](https://support.google.com/googleplay/android-developer/answer/6062777)). Licenční
-   testeři kupují testovací kartou bez platby a koupit můžou i v kopii nainstalované mimo Play. Tvůj vývojářský
-   účet je licenčním testerem vždy. Ostatní testeři v testovacích stopách platí skutečně.
-5. **Promo kódy:** Monetize with Play → Promo codes → Create promo code, typ One-time use codes pro `ai_features`.
+   - **Možnost zakoupení:** ID `buy`, typ **Koupit**, rozšířené možnosti výchozí. Aplikace bere první nabídku, kterou
+     Play vrátí, takže na ID nezáleží. Nákup jen potvrdí (acknowledge) a nespotřebuje ho, takže zůstane trvale.
+   - **Cena:** 59 Kč. Pozor: Nastavit ceny → Hromadně upravit ceny bere cenu **bez DPH** (59 Kč dalo v Česku
+     69,99 Kč). Cenu pro Česko proto nastav zvlášť tužkou v řádku Česko, tam je včetně DPH. Ostatní země jsou
+     přepočtené z 59 Kč bez daně (Slovensko 2,99 €, Německo 2,89 €, USA 2,59 $ bez daně).
+   - **Aktivovat.** Neaktivní produkt Play neprodává a aplikace pak ukáže „Jen ve verzi z Google Play“.
+4. **Licenční testeři:** Správa účtu → Testování licence, seznam e-mailů nebo Skupina Google
+   ([answer/6062777](https://support.google.com/googleplay/android-developer/answer/6062777)). Zaškrtni seznam
+   „Interní“ a Uložit změny. Licenční testeři kupují testovací kartou bez platby a koupit můžou i v kopii nainstalované
+   mimo Play. Ostatní testeři v testovacích stopách platí skutečně.
+   Uložený seznam se do telefonu nepropsal hned: nákupní dialog ještě několik minut nabízel skutečnou kartu. Na
+   „Koupit“ klepni, až dialog ukáže testovací platební metody.
+5. **Promo kódy:** Zpeněžení pomocí Play → Propagační kódy (poprvé chce přijetí podmínek) → Vytvořit propagační
+   kód, typ Jednorázový produkt → AI features – buy. Začátek a konec jsou v GMT a začátek musí být v budoucnu. Kódy
+   se stahují jako `promotion_codes.csv`. První kód (promoakce „Test odemčení AI (prosinec 2026)“) vznikl
+   2026-12-14 pro vlastní test.
    Limit je 500 kódů za čtvrtletí a nevyužité kódy propadají
    ([answer/6321495](https://support.google.com/googleplay/android-developer/answer/6321495)). Kód jde uplatnit
    v Obchodě Play; aplikace odemčení zjistí, až se do ní uživatel vrátí.
 6. **Kontrola po interním vydání** na Galaxy S24: nákup testovací kartou odemkne AI, po přeinstalaci se odemčení
-   vrátí. Nabídka AI po připojení k serveru se ukáže jen jednou.
+   vrátí. Nabídka AI po připojení k serveru se ukáže jen jednou. 2026-12-14: verze 0.9.0 z Play se nainstalovala přes
+   0.8.0 z GitHubu a promo kód AI odemkl. Aplikace ale napřed hlásila „Nákup nejde ověřit“ (Obchod Play byl předtím
+   přes adb násilně ukončen) a pomohlo až zavřít a znovu otevřít Lampyris. Nákup testovací kartou zatím ověřený není.
 
 ### 6. Store listing
 
@@ -168,6 +193,21 @@ V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřen
   „Firefly III“ je proto v krátkém i plném popisu (Play je prohledává).
 
 ### 7. App content (formuláře)
+
+Stav 2026-12-14 (Obsah aplikace): hotové je všechno. Hodnocení obsahu (IARC, kategorie ostatní aplikace, nákupy
+v aplikaci, obsah mimo balíček kvůli AI) vyšlo PEGI 3, ESRB Everyone, USK 0. Nastavení obchodu: kategorie Finance,
+e-mail info@vymak.cz, web www.lampyris.app. Uložené jsou dále zásady ochrany soukromí, reklamy (ne), inzertní ID (ne, `AD_ID` v manifestu není),
+státní aplikace (ne), finanční funkce (žádné), zdravotní funkce (žádné), status obchodníka (platí), cílové publikum
+(18+, bez volitelného blokování nezletilých) a zabezpečení údajů podle bodu 8.
+
+- **Přihlašovací údaje** (dřív „Přístup k aplikaci“): Play vyžaduje potvrzení plného přístupu včetně placeného obsahu
+  a recenzenti nesmějí nakupovat ani zakládat účty. Pokyny (anglicky, limit 500 znaků) proto obsahují Demo režim,
+  promo kód z promoakce „Kontrola Google Play (recenzenti)“ (platí do 13. 12. 2027, jednorázový) a klíč Google AI
+  Studio jen pro kontrolu, který vložil vývojář. Po uplatnění kódu nebo vypršení promoakce je potřeba nový kód.
+  Pozor: dialog „Přidat“ nestačí, uložit se musí i stránka.
+
+Aplikace musí mít odkaz na zásady ochrany soukromí i přímo v sobě. O aplikaci dnes odkazuje jen na úvodní stránku
+webu, odkaz přímo na `/privacy` (`/en/privacy`) v sekci Soukromí je potřeba doplnit.
 
 - **Privacy policy:** https://www.lampyris.app/en/privacy (anglický překlad odkazuje na závaznou českou verzi). Před
   odesláním ke kontrole musí zásady na webu zmínit nákup přes Google Play; to po vydání sladí
