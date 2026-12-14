@@ -46,7 +46,7 @@ vypnutá.
 ## Postup v Play Console
 
 Stav k 2026-12-14: aplikace je založená, podpisový klíč je vlastní, verze 11 (0.9.1) je v interním testování,
-produkční vydání téže verze (jen telefon) čeká na odeslání ke kontrole a produkt `ai_features` je aktivní. Play
+produkční vydání téže verze (jen telefon) je od 2026-12-14 ve kontrole Googlu a produkt `ai_features` je aktivní. Play
 Console je v češtině, proto jsou názvy v menu níže česky.
 
 ### 1. Účet a testování
@@ -141,7 +141,8 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
    Google Play, kde funguje Gemini API ([seznam](https://aistudio.google.com/docs/available-regions)), tedy bez
    Běloruska, Číny, Hongkongu, Íránu, Kuby, Macaa, Myanmaru, Ruska a „Zbytku světa“ (koupená AI by tam nefungovala).
    Při přidání nové země do Play ověř, že je na seznamu Gemini API. Řízené publikování je vypnuté: po schválení se
-   vydání spustí samo. Odeslání ke kontrole: Přehled publikování → Odeslat změny ke kontrole.
+   vydání spustí samo. Odeslání ke kontrole: Přehled publikování → Odeslat změny ke kontrole (odesláno 2026-12-14,
+   12 změn: vydání, země, oba záznamy v obchodě, Obsah aplikace a kategorie; nejdřív rychlé kontroly, pak kontrola).
    Správa účtu → Obchody s aplikacemi třetích stran: bez volby Google v USA zveřejňuje záznamy aplikací i v cizích
    obchodech (soudní příkaz, od 22. 7. 2026); rozhoduje vývojář.
 
