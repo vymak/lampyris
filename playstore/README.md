@@ -45,8 +45,9 @@ vypnutá.
 
 ## Postup v Play Console
 
-Stav k 2026-12-14: aplikace je založená, podpisový klíč je vlastní, verze 11 (0.9.1) je v interním testování a
-produkt `ai_features` je aktivní. Play Console je v češtině, proto jsou názvy v menu níže česky.
+Stav k 2026-12-14: aplikace je založená, podpisový klíč je vlastní, verze 11 (0.9.1) je v interním testování,
+produkční vydání téže verze (jen telefon) čeká na odeslání ke kontrole a produkt `ai_features` je aktivní. Play
+Console je v češtině, proto jsou názvy v menu níže česky.
 
 ### 1. Účet a testování
 
@@ -135,7 +136,14 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
    ([answer/13295490](https://support.google.com/googleplay/android-developer/answer/13295490)). Kontrola Wear OS má
    vlastní stav (Pending / Approved / Not approved). Pozor: zamítnutý artefakt pro hodinky blokuje i zveřejnění změn
    listingu telefonu.
-5. **Produkce:** telefonní AAB a po schválení Wear OS i hodinkové AAB.
+5. **Produkce:** telefonní AAB a po schválení Wear OS i hodinkové AAB. 2026-12-14 připravené vydání 11 (0.9.1) jen pro
+   telefon (AAB z knihovny, poznámky z `changelogs/default.txt` bez řádku o hodinkách) ve 169 zemích: všechny země
+   Google Play, kde funguje Gemini API ([seznam](https://aistudio.google.com/docs/available-regions)), tedy bez
+   Běloruska, Číny, Hongkongu, Íránu, Kuby, Macaa, Myanmaru, Ruska a „Zbytku světa“ (koupená AI by tam nefungovala).
+   Při přidání nové země do Play ověř, že je na seznamu Gemini API. Řízené publikování je vypnuté: po schválení se
+   vydání spustí samo. Odeslání ke kontrole: Přehled publikování → Odeslat změny ke kontrole.
+   Správa účtu → Obchody s aplikacemi třetích stran: bez volby Google v USA zveřejňuje záznamy aplikací i v cizích
+   obchodech (soudní příkaz, od 22. 7. 2026); rozhoduje vývojář.
 
 ### 5. Placené AI funkce (jednorázový produkt `ai_features`)
 
