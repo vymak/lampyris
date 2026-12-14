@@ -74,7 +74,11 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   can be reached (at home, for a server on your home network); nothing comes between 9 pm and 8 am. A tap opens the
   subscription list, the budget or the account.
 
-**Artificial intelligence (optional, your own Google AI Studio key)**
+**Artificial intelligence (optional, a one-time purchase on Google Play and your own Google AI Studio key)**
+- The AI features are unlocked by a one-time purchase in the app installed from Google Play (Settings → Artificial
+  intelligence; the price is shown there). They then run on your own Google AI Studio key. The purchase belongs to
+  your Google account and comes back on a new phone. A copy of the app installed from GitHub does not offer the AI
+  features.
 - A photo of a receipt fills in the amount, description and line items (the items go into the notes).
 - "Enter as a sentence": type or dictate a transaction, for example "yesterday gas 1,250 from card".
 - Rule suggestions based on transactions without a category. A new rule never overwrites a category or budget that a
@@ -116,6 +120,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Notifications ask only your own server. On the lock screen they show only the kind of alert when the system hides
   sensitive content, and with hidden amounts they contain no amounts.
 - The widget also asks only your own server; with hidden amounts or the app lock on it shows no amounts.
+- The purchase that unlocks the AI is handled entirely by Google Play: the app only asks the Play Store on the phone
+  whether you own it and sends nothing about it anywhere.
 - Shared files are copied into the app. With AI set up, a shared receipt photo or PDF is sent to the Google Gemini API
   right away to be read (once you have agreed); other files go nowhere until you save the transaction. You can turn
   the automatic reading off in Settings; the file is then sent only when you tap "Extract".
@@ -174,8 +180,8 @@ A server behind a gateway that lets apps in by HTTP headers (a Cloudflare Access
 later in **Settings → Custom headers**. A gateway that signs in through the `Authorization` header cannot be used: the
 app sends its token there; let the `/api/` path through instead.
 
-For the AI features, create a key in [Google AI Studio](https://aistudio.google.com/app/apikey) and paste it in
-**Settings → Artificial intelligence**. The app checks the key and offers the models
+For the AI features (unlocked by the one-time purchase in the Google Play version), create a key in
+[Google AI Studio](https://aistudio.google.com/app/apikey) and paste it in **Settings → Artificial intelligence**. The app checks the key and offers the models
 you can choose from.
 
 ## Development

@@ -5,6 +5,7 @@ import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiModel
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.ai.TransactionParseContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
@@ -43,6 +44,7 @@ class GeminiAiRepositoryTest {
     private lateinit var server: MockWebServer
     private val store = FakeStore()
     private val cipher = FakeCipher()
+    private val unlocked = MutableStateFlow(true)
     private val today = LocalDate.of(2026, 12, 10)
 
     @BeforeEach
@@ -59,6 +61,7 @@ class GeminiAiRepositoryTest {
     private fun repository() = GeminiAiRepository(
         store = store,
         cipher = cipher,
+        unlocked = unlocked,
         clientFactory = { GeminiAiRepository.createClient(enableHttpLogging = false) },
         baseUrl = server.url("/v1beta/"),
         clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
@@ -207,7 +210,7 @@ class GeminiAiRepositoryTest {
 
         assertEquals(StoredAiSettings(), store.state.value)
         assertEquals(0, cipher.encryptCalls)
-        assertEquals(AiSettings(), repository().settings.first())
+        assertEquals(AiSettings(unlocked = true), repository().settings.first())
     }
 
     @Test
@@ -235,7 +238,10 @@ class GeminiAiRepositoryTest {
         assertEquals("gemini-3.5-flash-lite", stored.modelId)
         assertEquals("Gemini 3.5 Flash-Lite", stored.modelDisplayName)
         val settings = repository().settings.first()
-        assertEquals(AiSettings(hasKey = true, modelId = "gemini-3.5-flash-lite", modelDisplayName = "Gemini 3.5 Flash-Lite"), settings)
+        assertEquals(
+            AiSettings(hasKey = true, modelId = "gemini-3.5-flash-lite", modelDisplayName = "Gemini 3.5 Flash-Lite", unlocked = true),
+            settings,
+        )
         assertTrue(settings.isReady)
     }
 
@@ -274,7 +280,7 @@ class GeminiAiRepositoryTest {
         repository().removeKey()
         assertEquals(StoredAiSettings(), store.state.value)
         assertTrue(cipher.deleted)
-        assertEquals(AiSettings(), repository().settings.first())
+        assertEquals(AiSettings(unlocked = true), repository().settings.first())
     }
 
     @Test
@@ -288,6 +294,7 @@ class GeminiAiRepositoryTest {
         val repository = GeminiAiRepository(
             store = failing,
             cipher = cipher,
+            unlocked = unlocked,
             clientFactory = { GeminiAiRepository.createClient(enableHttpLogging = false) },
             baseUrl = server.url("/v1beta/"),
             clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
@@ -347,6 +354,32 @@ class GeminiAiRepositoryTest {
         assertNull(store.state.value.encryptedKey, "an unusable ciphertext is forgotten")
         assertFalse(repository().settings.first().hasKey)
         assertEquals(0, server.requestCount)
+    }
+
+    @Test
+    fun `without the purchase nothing goes to Google, but the key can still be removed`() = runTest {
+        configured()
+        unlocked.value = false
+        val settings = repository().settings.first()
+        assertTrue(settings.hasKey)
+        assertFalse(settings.unlocked)
+        assertFalse(settings.isReady)
+
+        expect<AiException.NotConfigured> { repository().scanReceipt(JPEG, emptyList(), "CZK") }
+        expect<AiException.NotConfigured> { repository().parseTransaction("káva 85", TransactionParseContext(today, emptyList(), emptyList(), emptyList())) }
+        expect<AiException.NotConfigured> { repository().suggestRules(emptyList(), emptyList(), emptyList()) }
+        expect<AiException.NotConfigured> { repository().listModels(KEY) }
+        expect<AiException.NotConfigured> { repository().listModelsWithSavedKey() }
+        expect<AiException.NotConfigured> { repository().saveKey(KEY, FLASH_LITE) }
+        expect<AiException.NotConfigured> { repository().setModel(FLASH_LITE) }
+        assertEquals(0, server.requestCount)
+
+        repository().removeKey()
+        assertNull(store.state.value.encryptedKey)
+        assertTrue(cipher.deleted)
+
+        unlocked.value = true
+        assertTrue(repository().settings.first().unlocked)
     }
 
     // ---- scanReceipt ----

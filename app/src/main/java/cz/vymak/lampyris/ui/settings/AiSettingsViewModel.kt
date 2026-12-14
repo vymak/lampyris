@@ -1,7 +1,11 @@
 package cz.vymak.lampyris.ui.settings
 
+import android.app.Activity
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.billing.AiUnlock
+import cz.vymak.lampyris.billing.AiUnlockState
+import cz.vymak.lampyris.billing.PurchaseProblem
 import cz.vymak.lampyris.domain.ai.AiModel
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
@@ -74,6 +78,9 @@ sealed interface AiSettingsEvent {
     data object KeySaved : AiSettingsEvent
     data class ModelChanged(val displayName: String) : AiSettingsEvent
     data object KeyRemoved : AiSettingsEvent
+
+    /** A purchase started here has just unlocked the AI features. */
+    data object Unlocked : AiSettingsEvent
 }
 
 data class AiSettingsUiState(
@@ -86,6 +93,14 @@ data class AiSettingsUiState(
     val event: AiSettingsEvent? = null,
     /** A failed write (remove key, consent), shown once in a snackbar, then [AiSettingsViewModel.messageShown]. */
     val message: Throwable? = null,
+    /** What Google Play says about the purchase that unlocks the AI ([AiSettings.unlocked] is what counts). */
+    val unlock: AiUnlockState = AiUnlockState.Checking,
+    /** The purchase sheet is being prepared (product details); the outcome arrives later in [unlock]. */
+    val purchasing: Boolean = false,
+    /** Debug builds: Settings offers to lock the AI again. */
+    val canLockForTesting: Boolean = false,
+    /** A purchase that did not happen, shown once in a snackbar, then [AiSettingsViewModel.purchaseProblemShown]. */
+    val purchaseProblem: PurchaseProblem? = null,
 )
 
 /** Longest text the key field takes; anything longer is not an API key (a whole paragraph pasted by mistake). */
@@ -110,16 +125,20 @@ internal fun preselectModel(models: List<AiModel>, preferredId: String?): String
     models.firstOrNull { it.id == preferredId }?.id ?: models.firstOrNull()?.id
 
 /**
- * AI section of the settings: the saved state ([AiSettings], the key itself is never exposed), the add-key and
- * change-model sheet, removing the key and the consent to send receipts to Google.
+ * AI section of the settings: the purchase that unlocks the AI ([AiUnlock]), the saved state ([AiSettings], the key
+ * itself is never exposed), the add-key and change-model sheet, removing the key and the consent to send receipts to
+ * Google.
  */
-class AiSettingsViewModel(private val ai: AiRepository) : ViewModel() {
+class AiSettingsViewModel(private val ai: AiRepository, private val unlock: AiUnlock) : ViewModel() {
 
-    private val _state = MutableStateFlow(AiSettingsUiState())
+    private val _state = MutableStateFlow(AiSettingsUiState(canLockForTesting = unlock.canLockForTesting))
     val state: StateFlow<AiSettingsUiState> = _state.asStateFlow()
 
     private var sheetJob: Job? = null
     private var nextSession = 1L
+
+    /** The user started a purchase here: its unlock is confirmed with [AiSettingsEvent.Unlocked]. */
+    private var awaitingPurchase = false
 
     init {
         viewModelScope.launch {
@@ -128,8 +147,66 @@ class AiSettingsViewModel(private val ai: AiRepository) : ViewModel() {
                     if (e !is Exception) throw e
                     _state.update { it.copy(settings = it.settings ?: AiSettings(), message = e) }
                 }
-                .collect { settings -> _state.update { it.copy(settings = settings) } }
+                .collect { settings ->
+                    val justUnlocked = awaitingPurchase && settings.unlocked && _state.value.settings?.unlocked == false
+                    if (settings.unlocked) awaitingPurchase = false
+                    _state.update {
+                        it.copy(settings = settings, event = if (justUnlocked) AiSettingsEvent.Unlocked else it.event)
+                    }
+                }
         }
+        viewModelScope.launch {
+            unlock.state.collect { unlockState -> _state.update { it.copy(unlock = unlockState) } }
+        }
+        viewModelScope.launch {
+            unlock.problems.collect { problem ->
+                awaitingPurchase = false
+                _state.update { it.copy(purchaseProblem = problem) }
+            }
+        }
+    }
+
+    /** Opens Google Play's purchase sheet over [activity] (only while it sells the purchase). */
+    fun purchase(activity: Activity) {
+        val current = _state.value
+        if (current.purchasing || current.unlock !is AiUnlockState.Locked || current.settings?.unlocked == true) return
+        awaitingPurchase = true
+        _state.update { it.copy(purchasing = true) }
+        viewModelScope.launch {
+            try {
+                unlock.purchase(activity)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                awaitingPurchase = false
+                _state.update { it.copy(purchaseProblem = PurchaseProblem.FAILED) }
+            } finally {
+                _state.update { it.copy(purchasing = false) }
+            }
+        }
+    }
+
+    /** Asks Google Play again (no answer, a pending payment, a promo code redeemed in the Play Store). */
+    fun retryUnlock() {
+        unlock.refresh()
+    }
+
+    /** Debug builds only: forgets the simulated purchase. */
+    fun lockForTesting() {
+        if (!unlock.canLockForTesting) return
+        viewModelScope.launch {
+            try {
+                unlock.lockForTesting()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e) }
+            }
+        }
+    }
+
+    fun purchaseProblemShown() {
+        _state.update { it.copy(purchaseProblem = null) }
     }
 
     /** Opens the key flow: "add" without a saved key, "change" with one. */

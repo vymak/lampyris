@@ -3,6 +3,23 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="cs">
     <!-- Settings section -->
     <string name="ai_section">Umělá inteligence</string>
+    <!-- Odemčení jednorázovým nákupem na Google Play (cenu dodá Google Play) -->
+    <string name="ai_unlock">Odemknout AI funkce</string>
+    <string name="ai_unlock_supporting">Jednorázový nákup za %1$s na Google Play. Skenování účtenek, zadání větou a hlasem, návrhy pravidel a chat pak fungují s vaším vlastním klíčem Google AI Studio.</string>
+    <string name="ai_unlock_buy">Koupit na Google Play</string>
+    <string name="ai_unlock_checking">Ověřuji nákup na Google Play…</string>
+    <string name="ai_unlock_pending">Platba se zpracovává</string>
+    <string name="ai_unlock_pending_supporting">Google Play ještě čeká na dokončení platby. AI funkce se odemknou, jakmile ji potvrdí.</string>
+    <string name="ai_unlock_not_offered">Jen ve verzi z Google Play</string>
+    <string name="ai_unlock_not_offered_supporting">AI funkce se odemykají jednorázovým nákupem v aplikaci nainstalované z Google Play. Této kopii aplikace ho Google Play neprodá (je nainstalovaná odjinud, nebo v telefonu chybí Obchod Play).</string>
+    <string name="ai_unlock_unreachable">Nákup nejde ověřit</string>
+    <string name="ai_unlock_unreachable_supporting">Google Play teď neodpovídá. Klepnutím to zkusíte znovu.</string>
+    <string name="ai_unlock_retry">Zkontrolovat znovu</string>
+    <string name="ai_unlock_problem_not_available">Google Play teď nákup nenabízí. Zkuste to později.</string>
+    <string name="ai_unlock_problem_network">Google Play není dostupné. Zkontrolujte připojení a zkuste to znovu.</string>
+    <string name="ai_unlock_problem_failed">Nákup se nepodařil. Zkuste to znovu.</string>
+    <string name="ai_unlock_debug_lock">Zamknout AI funkce (ladicí verze)</string>
+    <string name="ai_unlock_debug_lock_supporting">Jen v ladicí verzi: zapomene simulovaný nákup, abyste mohli vyzkoušet odemčení.</string>
     <string name="ai_add_key">Přidat klíč Google AI Studio</string>
     <string name="ai_add_key_supporting">Lampyris umí z fotky účtenky vyplnit transakci. Potřebujete vlastní API klíč z Google AI Studio.</string>
     <string name="ai_get_key">Získat klíč v Google AI Studio</string>
@@ -80,6 +97,7 @@
     <string name="ai_snackbar_key_saved">Klíč uložen</string>
     <string name="ai_snackbar_model_changed">Model změněn: %1$s</string>
     <string name="ai_snackbar_key_removed">Klíč odebrán</string>
+    <string name="ai_snackbar_unlocked">AI funkce jsou odemčené</string>
 
     <!-- Key field -->
     <string name="ai_key_error_empty">Vložte API klíč.</string>

@@ -15,6 +15,7 @@ API details are in `docs/API_NOTES.md`.
   Preferences 1.2.1, WorkManager 2.12.0 (background checks for notifications and the widget), Glance 1.2.0 (widget),
   Profile Installer 1.4.1 (Baseline Profile), Core SplashScreen, Biometric 1.4.0,
   Fragment 1.9.1 (`MainActivity` is a `FragmentActivity` because `BiometricPrompt` needs one).
+- Google Play Billing Library 9.2.1 (`billing-ktx`): the one-time purchase that unlocks the AI features (`billing/`).
 - Networking: Retrofit 3.0.0 + `converter-kotlinx-serialization`, OkHttp 4.12.0 (+ logging-interceptor, debug only,
   **never log the Authorization header**: use `redactHeader("Authorization")`).
 - Tests: JUnit 5 (Jupiter) on the JVM (`./gradlew :app:testDebugUnitTest`), kotlinx-coroutines-test, OkHttp
@@ -67,6 +68,8 @@ files/SharedContent.kt     content shared to Lampyris (ACTION_SEND), copied into
 payments/                  payments from bank and wallet notifications: parser and offer (pure), PaymentCapture, listener
 domain/notifications/      NotificationPrefs, SourceNotificationState, NotificationSettingsRepository
 data/notifications/        DataStoreNotificationSettings (own DataStore "notifications", one JSON document)
+billing/                   AiUnlock: the one-time Google Play purchase that unlocks the AI (PlayAiUnlock; DebugAiUnlock
+                           in debug builds; pure rules in AiUnlockRules, the stored flag in AiUnlockStore)
 notifications/             channels and sink, NotificationRules + NotificationCheck (pure, tested), the periodic
                            NotificationCheckWorker, the daily reminder (alarm + ReminderReceiver), NotificationScheduler
 ```
@@ -387,6 +390,29 @@ fun needsLocalNetworkPermission(context: Context, serverUrl: String?): Boolean
 /** Remembers a launcher; call request() before connecting to a local server. onResult(granted). */
 @Composable fun rememberLocalNetworkPermission(onResult: (Boolean) -> Unit): LocalNetworkPermissionRequester
 ```
+
+## AI unlock (Google Play)
+
+The AI features are a one-time purchase on Google Play: product id `ai_features` (`billing/AiUnlockRules.kt`
+`AI_PRODUCT_ID`, a one-time product in Play Console; an id can never be reused, so never change it). There is no
+server of our own and no unlock code in the app (Google Play forbids hidden features): the developer and testers
+unlock as license testers in Play Console (test purchases) or with Google Play promo codes.
+
+- `AppContainer.aiUnlock` (`billing/AiUnlock`): `unlocked` is the stored entitlement (DataStore "billing", apart from
+  the AI setup, so removing the key or signing out keeps it), `state` what Google Play says now (Checking, Unlocked,
+  Locked(price), Pending, NotOffered, Unreachable) for Settings → Umělá inteligence, `problems` the failures of a
+  purchase the user started.
+- `PlayAiUnlock` asks Google Play on every app start to the foreground (`ProcessLifecycleOwner` ON_START; this also
+  catches a promo code redeemed in the Play Store or a pending payment completed later), acknowledges new purchases
+  (Google Play refunds unacknowledged ones after 3 days) and stores the answer. Only a successful list of purchases
+  changes the stored flag; failures keep it, so the AI works offline. Google Play sells only to a copy it signed, so
+  the APK from GitHub gets `NotOffered`; a license tester can buy in any copy with the applicationId
+  `cz.vymak.lampyris`.
+- Debug builds (`.debug`, never sold by Google Play) use `DebugAiUnlock`: unlocked by default (emulator,
+  screenshots), Settings can lock it again and "buy" it back without Google Play.
+- `AiSettings.unlocked` follows `aiUnlock.unlocked`; `AiSettings.isReady` needs it, so every AI entry point (editor,
+  chat, rule suggestions, widget, launcher shortcuts) hides while locked. `GeminiAiRepository` refuses every call that
+  would send anything to Google with `AiException.NotConfigured`; removing the key still works.
 
 ## Phase 4: AI sentence/voice entry, AI rule suggestions, insights, links, recurrence trigger, CSV export
 

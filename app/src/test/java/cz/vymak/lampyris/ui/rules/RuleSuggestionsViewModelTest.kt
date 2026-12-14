@@ -122,7 +122,7 @@ private class FakeManagement : ManagementRepository by unsupported<ManagementRep
 }
 
 private class FakeAi(ready: Boolean = true) : AiRepository by unsupported<AiRepository>() {
-    val state = MutableStateFlow(AiSettings(hasKey = ready, modelId = if (ready) "gemini" else null))
+    val state = MutableStateFlow(AiSettings(hasKey = ready, modelId = if (ready) "gemini" else null, unlocked = true))
     override val settings = state
     var answer: List<AiRuleSuggestion> = emptyList()
     var error: Exception? = null

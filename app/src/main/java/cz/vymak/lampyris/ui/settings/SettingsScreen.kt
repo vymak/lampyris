@@ -3,6 +3,7 @@ package cz.vymak.lampyris.ui.settings
 import android.content.Context
 import android.content.res.Configuration
 import android.os.Build
+import androidx.activity.compose.LocalActivity
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -97,6 +98,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.BuildConfig
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.billing.AiUnlockState
+import cz.vymak.lampyris.billing.PurchaseProblem
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
@@ -144,7 +147,7 @@ fun SettingsScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notificationSettings by container.notifications.settings.collectAsStateWithLifecycle(initialValue = null)
     val paymentSettings by container.payments.settings.collectAsStateWithLifecycle(initialValue = null)
-    val aiViewModel: AiSettingsViewModel = viewModel { AiSettingsViewModel(container.ai) }
+    val aiViewModel: AiSettingsViewModel = viewModel { AiSettingsViewModel(container.ai, container.aiUnlock) }
     val aiState by aiViewModel.state.collectAsStateWithLifecycle()
     val aiActions = remember(aiViewModel) { AiSettingsActions.from(aiViewModel) }
 
@@ -269,6 +272,7 @@ internal fun SettingsContent(
     val resources = LocalResources.current
     val uriHandler = LocalUriHandler.current
     val scope = rememberCoroutineScope()
+    val activity = LocalActivity.current
     val openInBrowser: (String) -> Unit = { url ->
         // Throws when no app can open the URL (no browser installed or all disabled).
         runCatching { uriHandler.openUri(url) }.onFailure {
@@ -292,9 +296,20 @@ internal fun SettingsContent(
             AiSettingsEvent.KeySaved -> resources.getString(R.string.ai_snackbar_key_saved)
             is AiSettingsEvent.ModelChanged -> resources.getString(R.string.ai_snackbar_model_changed, event.displayName)
             AiSettingsEvent.KeyRemoved -> resources.getString(R.string.ai_snackbar_key_removed)
+            AiSettingsEvent.Unlocked -> resources.getString(R.string.ai_snackbar_unlocked)
         }
         snackbarHostState.showSnackbar(text)
         aiActions.onEventShown()
+    }
+    LaunchedEffect(aiState.purchaseProblem) {
+        val problem = aiState.purchaseProblem ?: return@LaunchedEffect
+        val text = when (problem) {
+            PurchaseProblem.NOT_AVAILABLE -> resources.getString(R.string.ai_unlock_problem_not_available)
+            PurchaseProblem.NETWORK -> resources.getString(R.string.ai_unlock_problem_network)
+            PurchaseProblem.FAILED -> resources.getString(R.string.ai_unlock_problem_failed)
+        }
+        snackbarHostState.showSnackbar(text)
+        aiActions.onPurchaseProblemShown()
     }
 
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
@@ -363,7 +378,13 @@ internal fun SettingsContent(
                         aiSection = {
                             AiSettingsSection(
                                 settings = aiState.settings,
+                                unlock = aiState.unlock,
+                                purchasing = aiState.purchasing,
+                                canLockForTesting = aiState.canLockForTesting,
                                 removing = aiState.removing,
+                                onPurchase = { activity?.let(aiActions.onPurchase) },
+                                onRetryUnlock = aiActions.onRetryUnlock,
+                                onLockForTesting = aiActions.onLockForTesting,
                                 onAddKey = aiActions.onAddKey,
                                 onChangeModel = aiActions.onChangeModel,
                                 onRemoveKeyClick = { showRemoveAiKeyDialog = true },
@@ -1022,7 +1043,9 @@ private val PreviewAiState = AiSettingsUiState(
         consentGiven = true,
         textEntryConsentGiven = true,
         chatConsentGiven = true,
+        unlocked = true,
     ),
+    unlock = AiUnlockState.Unlocked,
 )
 
 @Preview(name = "Settings", showBackground = true, heightDp = 1200)
@@ -1058,7 +1081,7 @@ private fun SettingsDemoPreview() {
             state = PreviewState.copy(
                 settings = AppSettings(connectionMode = ConnectionMode.DEMO, themeMode = ThemeMode.DARK),
             ),
-            aiState = AiSettingsUiState(settings = AiSettings()),
+            aiState = AiSettingsUiState(settings = AiSettings(), unlock = AiUnlockState.Locked("50,00 Kč")),
             aiActions = AiSettingsActions.None,
             appVersion = "0.1.0",
             dynamicColorSupported = false,

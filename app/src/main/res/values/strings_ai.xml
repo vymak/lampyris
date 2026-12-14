@@ -3,6 +3,23 @@
 <resources>
     <!-- Settings section -->
     <string name="ai_section">Artificial intelligence</string>
+    <!-- Unlocking by the one-time Google Play purchase (the price comes from Google Play) -->
+    <string name="ai_unlock">Unlock AI features</string>
+    <string name="ai_unlock_supporting">A one-time purchase of %1$s on Google Play. Receipt scanning, sentence and voice entry, rule suggestions and the chat then work with your own Google AI Studio key.</string>
+    <string name="ai_unlock_buy">Buy on Google Play</string>
+    <string name="ai_unlock_checking">Checking your purchase on Google Play…</string>
+    <string name="ai_unlock_pending">Payment in progress</string>
+    <string name="ai_unlock_pending_supporting">Google Play is still waiting for the payment to complete. The AI features unlock as soon as it confirms it.</string>
+    <string name="ai_unlock_not_offered">Only in the Google Play version</string>
+    <string name="ai_unlock_not_offered_supporting">The AI features are unlocked by a one-time purchase in the app installed from Google Play. Google Play doesn\'t sell it to this copy of the app (installed from elsewhere, or there\'s no Play Store on the phone).</string>
+    <string name="ai_unlock_unreachable">Can\'t check the purchase</string>
+    <string name="ai_unlock_unreachable_supporting">Google Play isn\'t responding right now. Tap to try again.</string>
+    <string name="ai_unlock_retry">Check again</string>
+    <string name="ai_unlock_problem_not_available">Google Play doesn\'t offer the purchase right now. Try again later.</string>
+    <string name="ai_unlock_problem_network">Can\'t reach Google Play. Check your connection and try again.</string>
+    <string name="ai_unlock_problem_failed">The purchase didn\'t go through. Try again.</string>
+    <string name="ai_unlock_debug_lock">Lock AI features (debug build)</string>
+    <string name="ai_unlock_debug_lock_supporting">Debug builds only: forgets the simulated purchase, so you can try unlocking.</string>
     <string name="ai_add_key">Add Google AI Studio key</string>
     <string name="ai_add_key_supporting">Lampyris can fill in a transaction from a photo of a receipt. You need your own API key from Google AI Studio.</string>
     <string name="ai_get_key">Get a key in Google AI Studio</string>
@@ -81,6 +98,7 @@
     <string name="ai_snackbar_key_saved">Key saved</string>
     <string name="ai_snackbar_model_changed">Model changed: %1$s</string>
     <string name="ai_snackbar_key_removed">Key removed</string>
+    <string name="ai_snackbar_unlocked">AI features unlocked</string>
 
     <!-- Key field -->
     <string name="ai_key_error_empty">Paste the API key.</string>

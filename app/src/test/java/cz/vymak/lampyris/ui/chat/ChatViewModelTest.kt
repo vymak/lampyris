@@ -51,7 +51,9 @@ private object NoTools : ChatToolbox {
 }
 
 private class FakeAi(consent: Boolean) : AiRepository by unsupported<AiRepository>() {
-    val state = MutableStateFlow(AiSettings(hasKey = true, modelId = "gemini", modelDisplayName = "Gemini", chatConsentGiven = consent))
+    val state = MutableStateFlow(
+        AiSettings(hasKey = true, modelId = "gemini", modelDisplayName = "Gemini", chatConsentGiven = consent, unlocked = true),
+    )
     override val settings = state
     val messages = mutableListOf<Pair<String, ChatHistory>>()
     val contexts = mutableListOf<ChatContext>()

@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.androidx.profileinstaller)
     implementation(project(":core"))
     implementation(libs.play.services.wearable)
+    implementation(libs.billing.ktx)
     implementation(libs.kotlinx.coroutines.play.services)
     "baselineProfile"(project(":baselineprofile"))
     implementation(libs.kotlinx.serialization.json)

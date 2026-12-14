@@ -6,6 +6,10 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import cz.vymak.lampyris.BuildConfig
+import cz.vymak.lampyris.billing.AiUnlock
+import cz.vymak.lampyris.billing.DataStoreAiUnlockStore
+import cz.vymak.lampyris.billing.DebugAiUnlock
+import cz.vymak.lampyris.billing.PlayAiUnlock
 import cz.vymak.lampyris.data.ai.GeminiAiRepository
 import cz.vymak.lampyris.data.attachments.DemoAttachmentRepository
 import cz.vymak.lampyris.data.attachments.RemoteAttachmentRepository
@@ -100,8 +104,32 @@ class AppContainer(context: Context) {
         demo = DemoExtrasRepository(demoRepository),
     )
 
+    /** Work that outlives every screen (scheduling, receivers, Google Play checks): lives as long as the process. */
+    val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    /**
+     * The one-time Google Play purchase that unlocks the AI features. Debug builds (applicationId `.debug`, which
+     * Google Play never sells to) simulate it, unlocked by default.
+     */
+    val aiUnlock: AiUnlock = if (BuildConfig.DEBUG) {
+        DebugAiUnlock(
+            store = DataStoreAiUnlockStore(appContext, DataStoreAiUnlockStore.DEBUG_KEY, default = true),
+            scope = backgroundScope,
+        )
+    } else {
+        PlayAiUnlock(
+            context = appContext,
+            store = DataStoreAiUnlockStore(appContext, DataStoreAiUnlockStore.PLAY_KEY, default = false),
+            scope = backgroundScope,
+        )
+    }
+
     /** Gemini with the user's own Google AI Studio key; independent of the Firefly III connection. */
-    val ai: AiRepository = GeminiAiRepository(context = appContext, enableHttpLogging = BuildConfig.DEBUG)
+    val ai: AiRepository = GeminiAiRepository(
+        context = appContext,
+        unlocked = aiUnlock.unlocked,
+        enableHttpLogging = BuildConfig.DEBUG,
+    )
 
     /**
      * Routes every call to the server or to demo data, by the current [cz.vymak.lampyris.domain.ConnectionMode].
@@ -149,9 +177,6 @@ class AppContainer(context: Context) {
     }
 
     // ---- Notifications ----
-
-    /** Work that outlives every screen (scheduling, broadcast receivers): lives as long as the process. */
-    val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /** What the user wants to be notified about, and per data source the thresholds and shown notifications. */
     val notifications: NotificationSettingsRepository = DataStoreNotificationSettings(appContext)
@@ -214,6 +239,7 @@ class AppContainer(context: Context) {
      */
     fun startBackgroundWork() {
         notificationSink.ensureChannels()
+        aiUnlock.start()
         backgroundScope.launch {
             combine(settingsRepository.settings, notifications.settings) { app, notif -> app to notif }
                 .distinctUntilChanged { old, new ->

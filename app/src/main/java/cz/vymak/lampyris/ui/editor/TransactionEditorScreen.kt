@@ -1379,7 +1379,13 @@ private fun ReceiptEditorPreview() {
                 ),
             ),
         ).copy(
-            ai = AiSettings(hasKey = true, modelId = "gemini-3.5-flash-lite", consentGiven = true, textEntryConsentGiven = true),
+            ai = AiSettings(
+                hasKey = true,
+                modelId = "gemini-3.5-flash-lite",
+                consentGiven = true,
+                textEntryConsentGiven = true,
+                unlocked = true,
+            ),
             receiptResult = ReceiptResult(warnings = listOf("Součet položek nesouhlasí s celkovou částkou.")),
             pendingAttachments = listOf(
                 PendingAttachment(
@@ -1422,7 +1428,13 @@ private fun SentenceEditorPreview() {
                 ),
             ),
         ).copy(
-            ai = AiSettings(hasKey = true, modelId = "gemini-3.5-flash-lite", consentGiven = true, textEntryConsentGiven = true),
+            ai = AiSettings(
+                hasKey = true,
+                modelId = "gemini-3.5-flash-lite",
+                consentGiven = true,
+                textEntryConsentGiven = true,
+                unlocked = true,
+            ),
             sentence = "včera benzín 1 250 z karty",
             receiptResult = ReceiptResult(
                 warnings = listOf("Nepodařilo se určit účet."),

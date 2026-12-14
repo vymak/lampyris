@@ -50,8 +50,13 @@ data class AiSettings(
      * app can make the app send a file to Google by sharing it.
      */
     val autoExtractShared: Boolean = true,
+    /**
+     * The AI features are unlocked by the one-time purchase on Google Play ([cz.vymak.lampyris.billing.AiUnlock]).
+     * Without it no AI feature is offered, even with a saved key.
+     */
+    val unlocked: Boolean = false,
 ) {
-    val isReady: Boolean get() = hasKey && modelId != null
+    val isReady: Boolean get() = unlocked && hasKey && modelId != null
 }
 
 data class ReceiptItem(
@@ -150,7 +155,7 @@ data class RuleSuggestion(
 )
 
 sealed class AiException(message: String, cause: Throwable? = null) : Exception(message, cause) {
-    /** No key or no model saved yet. */
+    /** No key or no model saved yet, or the AI features are not unlocked ([AiSettings.unlocked]). */
     class NotConfigured : AiException("AI not configured")
     /** 400 API_KEY_INVALID. */
     class InvalidKey : AiException("invalid API key")

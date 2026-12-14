@@ -44,6 +44,7 @@ class GeminiTextFeaturesTest {
     private lateinit var server: MockWebServer
     private val store = FakeStore()
     private val cipher = FakeCipher()
+    private val unlocked = MutableStateFlow(true)
     private val today = LocalDate.of(2026, 12, 10) // Thursday
 
     @BeforeEach
@@ -60,6 +61,7 @@ class GeminiTextFeaturesTest {
     private fun repository() = GeminiAiRepository(
         store = store,
         cipher = cipher,
+        unlocked = unlocked,
         clientFactory = { GeminiAiRepository.createClient(enableHttpLogging = false) },
         baseUrl = server.url("/v1beta/"),
         clock = Clock.fixed(today.atTime(12, 0).toInstant(ZoneOffset.UTC), ZoneOffset.UTC),

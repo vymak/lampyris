@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **AI features are a one-time purchase on Google Play:** receipt scanning, sentence and voice entry, rule suggestions
+  and the AI chat are unlocked by a one-time purchase in the app installed from Google Play (Settings → Artificial
+  intelligence, where Google Play's price is shown). They still run on your own Google AI Studio key. The purchase
+  belongs to your Google account, so it comes back after reinstalling or on a new phone; a payment that is completed
+  later (for example in cash) unlocks once Google Play confirms it, and a Google Play promo code works too. A copy of
+  the app installed from GitHub no longer offers the AI features.
+
+### Upgrading
+
+- From the GitHub APK: the AI features are no longer available there. A Google AI Studio key you saved stays encrypted
+  on the phone until you remove it in Settings → Artificial intelligence.
+
 ## 0.8.0 – 2026-12-13
 
 Lampyris now comes with a **watch app for Wear OS**: this month's figures, account balances, budgets, piggy

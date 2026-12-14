@@ -21,9 +21,9 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.KSerializer
@@ -56,12 +56,17 @@ import kotlin.coroutines.resumeWithException
  * - The key is stored encrypted ([AiKeyCipher], Android Keystore alias [KeystoreAiKeyCipher.KEY_ALIAS]) in its own
  *   DataStore and only after a successful smoke test; [settings] never exposes it.
  *
+ * Nothing goes to Google while [unlocked] is false (the one-time purchase on Google Play, see
+ * [cz.vymak.lampyris.billing.AiUnlock]): every call that would throws [AiException.NotConfigured].
+ *
  * Every function is main-safe (network, Keystore and JSON work run on [ioDispatcher]) and throws only
  * [AiException] (plus [CancellationException]).
  */
 class GeminiAiRepository internal constructor(
     private val store: AiSettingsStore,
     private val cipher: AiKeyCipher,
+    /** The AI features are unlocked ([AiSettings.unlocked]). */
+    private val unlocked: Flow<Boolean>,
     clientFactory: () -> OkHttpClient,
     private val baseUrl: HttpUrl,
     private val clock: Clock = Clock.systemDefaultZone(),
@@ -69,9 +74,10 @@ class GeminiAiRepository internal constructor(
     private val retryDelayMillis: Long = RETRY_DELAY_MILLIS,
 ) : AiRepository {
 
-    constructor(context: Context, enableHttpLogging: Boolean) : this(
+    constructor(context: Context, unlocked: Flow<Boolean>, enableHttpLogging: Boolean) : this(
         store = DataStoreAiSettingsStore(context.applicationContext),
         cipher = KeystoreAiKeyCipher(),
+        unlocked = unlocked,
         clientFactory = { createClient(enableHttpLogging) },
         baseUrl = BASE_URL.toHttpUrl(),
     )
@@ -80,7 +86,7 @@ class GeminiAiRepository internal constructor(
     private val client: OkHttpClient by lazy(clientFactory)
 
     override val settings: Flow<AiSettings> = store.data
-        .map {
+        .combine(unlocked.distinctUntilChanged()) { it, isUnlocked ->
             AiSettings(
                 hasKey = it.encryptedKey != null,
                 modelId = it.modelId,
@@ -89,11 +95,13 @@ class GeminiAiRepository internal constructor(
                 textEntryConsentGiven = it.textEntryConsentGiven,
                 chatConsentGiven = it.chatConsentGiven,
                 autoExtractShared = it.autoExtractShared,
+                unlocked = isUnlocked,
             )
         }
         .distinctUntilChanged()
 
     override suspend fun listModels(apiKey: String): List<AiModel> = withContext(ioDispatcher) {
+        requireUnlocked()
         fetchModels(validKey(apiKey))
     }
 
@@ -103,6 +111,7 @@ class GeminiAiRepository internal constructor(
 
     override suspend fun saveKey(apiKey: String, model: AiModel) {
         withContext(ioDispatcher) {
+            requireUnlocked()
             val key = validKey(apiKey)
             smokeTest(key, model.id)
             val encrypted = storage { cipher.encrypt(key) }
@@ -349,8 +358,12 @@ class GeminiAiRepository internal constructor(
 
     private class SavedConfig(val key: String, val encryptedKey: String, val modelId: String?)
 
-    /** The saved key (decrypted) and model; [AiException.NotConfigured] when there is no usable key. */
+    /**
+     * The saved key (decrypted) and model; [AiException.NotConfigured] when there is no usable key or the AI is not
+     * unlocked. Every call that sends anything with the saved key starts here.
+     */
     private suspend fun savedConfig(): SavedConfig {
+        requireUnlocked()
         val stored = store.data.first()
         val encrypted = stored.encryptedKey ?: throw AiException.NotConfigured()
         val key = runCatching { cipher.decrypt(encrypted) }.getOrNull()
@@ -366,6 +379,10 @@ class GeminiAiRepository internal constructor(
             throw AiException.NotConfigured()
         }
         return SavedConfig(key, encrypted, stored.modelId)
+    }
+
+    private suspend fun requireUnlocked() {
+        if (!unlocked.first()) throw AiException.NotConfigured()
     }
 
     /**

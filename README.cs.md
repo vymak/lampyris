@@ -73,7 +73,10 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   v domácí síti tedy doma); mezi 21. a 8. hodinou nic nechodí. Klepnutí otevře seznam pravidelných plateb, rozpočet
   nebo účet.
 
-**Umělá inteligence (volitelná, vlastní klíč Google AI Studio)**
+**Umělá inteligence (volitelná, jednorázový nákup na Google Play a vlastní klíč Google AI Studio)**
+- AI funkce se odemykají jednorázovým nákupem v aplikaci nainstalované z Google Play (Nastavení → Umělá inteligence;
+  cenu uvidíte tam). Pak běží na vašem vlastním klíči Google AI Studio. Nákup patří k vašemu účtu Google a vrátí se
+  i v novém telefonu. Kopie aplikace nainstalovaná z GitHubu AI funkce nenabízí.
 - Fotka účtenky vyplní částku, popis a položky (ty se zapíšou do poznámky).
 - „Zadat větou“: transakci stačí napsat nebo nadiktovat, například „včera benzín 1 250 z karty“.
 - Návrhy pravidel podle transakcí bez kategorie. Nové pravidlo nikdy nepřepíše kategorii nebo rozpočet, který už
@@ -114,6 +117,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Oznámení se ptají jen vašeho serveru. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý
   obsah, a se skrytými částkami neobsahují částky.
 - Widget se také ptá jen vašeho serveru; se skrytými částkami nebo zámkem aplikace částky neukazuje.
+- Nákup, který odemyká AI, celý vyřizuje Google Play: aplikace se jen ptá Obchodu Play v telefonu, zda nákup vlastníte,
+  a nic o něm nikam neposílá.
 - Sdílené soubory se zkopírují do aplikace. S nastavenou AI se sdílená fotka účtenky nebo PDF hned odešle ke čtení do
   Google Gemini API (až po vašem souhlasu); ostatní soubory nikam nejdou, dokud transakci neuložíte. Automatické
   čtení jde vypnout v Nastavení; soubor se pak odešle, až klepnete na „Vytěžit“.
@@ -172,8 +177,8 @@ a `CF-Access-Client-Secret`), je potřebuje při připojení v sekci **Pokročil
 v **Nastavení → Vlastní hlavičky**. Bránu, která přihlašuje přes hlavičku `Authorization`, použít nejde: tam aplikace
 posílá svůj token; nechte místo toho cestu `/api/` projít.
 
-Pro AI funkce vytvořte klíč v [Google AI Studio](https://aistudio.google.com/app/apikey) a vložte ho v
-**Nastavení → Umělá inteligence**. Aplikace klíč ověří a nabídne modely, ze kterých si vyberete.
+Pro AI funkce (odemyká je jednorázový nákup ve verzi z Google Play) vytvořte klíč v
+[Google AI Studio](https://aistudio.google.com/app/apikey) a vložte ho v **Nastavení → Umělá inteligence**. Aplikace klíč ověří a nabídne modely, ze kterých si vyberete.
 
 ## Vývoj
 
