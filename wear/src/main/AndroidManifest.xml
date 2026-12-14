@@ -53,9 +53,13 @@
             <intent-filter>
                 <action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" />
             </intent-filter>
+            <!-- Previews (400 × 400, the round screen on black, Czech in drawable-cs-nodpi) come from
+                 playstore/tools/store_assets.py, like the store's watch shots. No square variant: captured on a
+                 round watch, it would be the same picture (SquareAndRoundTilePreviews). -->
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
-                android:resource="@mipmap/ic_launcher" />
+                android:resource="@drawable/tile_preview_month"
+                tools:ignore="SquareAndRoundTilePreviews" />
         </service>
 
         <!-- Tile "Lampyris: účty": the balances of the first accounts. -->
@@ -70,7 +74,8 @@
             </intent-filter>
             <meta-data
                 android:name="androidx.wear.tiles.PREVIEW"
-                android:resource="@mipmap/ic_launcher" />
+                android:resource="@drawable/tile_preview_accounts"
+                tools:ignore="SquareAndRoundTilePreviews" />
         </service>
 
         <!-- Complication "Zbývá utratit" for watch faces (updates are pushed when a new snapshot arrives). -->

@@ -1,0 +1,5 @@
+First release on Google Play.
+• A client for your self-hosted Firefly III: dashboard, charts, cash flow, transactions, budgets, piggy banks, subscriptions and rules
+• A Wear OS watch app with two tiles and complications
+• Optional AI features: a one-time purchase, then your own Google AI Studio key
+• Demo mode to try everything without a server

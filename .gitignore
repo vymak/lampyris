@@ -23,3 +23,6 @@ test-server.env
 
 # Design asset bundle (source of the launcher and splash icons already in app/src/main/res)
 lampyris_android_assets_v*.zip
+
+# Raw screenshots for playstore/tools/store_assets.py (the generated store graphics in playstore/metadata are committed)
+playstore/source/

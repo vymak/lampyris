@@ -1,0 +1,53 @@
+Lampyris je nativní aplikace pro Android k Firefly III, svobodnému správci osobních financí, který si provozujete na vlastním serveru. Připojuje se k vašemu serveru Firefly III přes jeho REST API, takže finanční data zůstávají u vás: žádný účet u nás, žádný náš cloud, žádné reklamy ani sledování.
+
+Lampyris je neoficiální klient. Nemá žádnou vazbu na projekt Firefly III ani jeho autora.
+
+Potřebujete server Firefly III 6.x (ověřeno proti v6.7.15) a Personal Access Token z jeho profilu. Server zatím nemáte? Na první obrazovce klepněte na „Vyzkoušet demo“ a projděte si všechny funkce na ukázkových datech, která zůstávají jen v paměti telefonu.
+
+PŘEHLED A GRAFY
+• Čisté jmění, příjmy a výdaje měsíce, kolik zbývá v rozpočtech a co je ještě k zaplacení
+• Graf příjmů a výdajů za 6 měsíců, výdaje podle kategorií a nejčastější obchodníci
+• Peněžní tok: říční graf od zdrojů příjmů po úspory, výdaje a platby, které vás čekají
+• Tempo výdajů proti minulému měsíci a kalendář výdajů barevně podle částky
+• Vývoj zůstatku každého účtu
+
+TRANSAKCE
+• Výdaje, příjmy a převody včetně rozdělených transakcí a cizí měny
+• Vytvoření, úprava, duplikace a mazání; hledání, filtry a denní součty
+• Pole částky počítá za vás: napište 120+85,50 nebo použijte klávesy + − × ÷
+• Šablony pro transakce, které zadáváte často, i jako zástupci na ploše
+• Přílohy: vyfoťte účtenku nebo vyberte soubor
+• Export do CSV za zvolené období
+
+SPRÁVA FIREFLY III
+• Účty všech typů, rozpočty a limity, kategorie, štítky a skupiny
+• Pokladničky, předplatné a pravidelné transakce
+• Pravidla a skupiny pravidel včetně testu na minulých transakcích
+
+WIDGET, SDÍLENÍ A OZNÁMENÍ
+• Widget na plochu s čísly měsíce a tlačítkem Nový výdaj
+• Sdílejte do Lampyris účtenku nebo fakturu z jiné aplikace a začněte nový výdaj
+• Dlaždice v rychlém nastavení a zkratky aplikace pro rychlé zadání
+• Volitelné platby z oznámení: když vybraná bankovní nebo peněženková aplikace ohlásí platbu kartou, Lampyris nabídne její přidání (rozpozná ji přímo v telefonu)
+• Volitelná upozornění na blížící se platby předplatného, rozpočet na 80 % nebo překročený, nízký zůstatek a denní připomínka
+
+APLIKACE PRO HODINKY WEAR OS
+• Čísla měsíce a dnešní útrata, zůstatky účtů a poslední transakce na zápěstí
+• Rozpočty a pokladničky s průběhem jako prstenec kolem displeje
+• Blížící se platby předplatného
+• Dvě dlaždice: čísla měsíce a zůstatky prvních účtů
+• Komplikace na ciferník: zbývá utratit, jeden rozpočet, zůstatek jednoho účtu a dnešní útrata
+• Hodinky dostávají data z aplikace v telefonu a s vaším serverem nikdy nekomunikují; aplikaci v telefonu potřebují
+
+UMĚLÁ INTELIGENCE (VOLITELNĚ, JEDNORÁZOVÝ NÁKUP)
+AI funkce odemyká jednorázový nákup v aplikaci a pak běží na vašem vlastním klíči Google AI Studio: Lampyris umí přečíst účtenku z fotky nebo PDF, převést větu jako „včera benzín 1 250 z karty“ na transakci, navrhnout pravidla pro transakce bez kategorie a odpovídat na otázky o vašich financích v chatu, který data jen čte. Nákup patří k vašemu účtu Google, takže se vrátí i v novém telefonu. Každá funkce se nejdřív zeptá na souhlas a do Google Gemini API odchází jen to, co použijete. Vše ostatní je v Lampyris zdarma.
+
+SOUKROMÍ A ZABEZPEČENÍ
+• Aplikace komunikuje jen s vaším serverem Firefly III a s Google AI, pokud použijete volitelné AI funkce; nákup celý vyřizuje Google Play
+• Přístupový token je šifrovaný klíčem z Android Keystore a nikdy se nezálohuje
+• Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrytí částek
+• Server v domácí síti funguje i přes http:// a s vlastním certifikátem; server za bránou typu Cloudflare Access může dostat vlastní hlavičky
+
+Lampyris je v češtině a angličtině a potřebuje Android 8.0 nebo novější. Aplikace pro hodinky potřebuje Wear OS 4 nebo novější.
+
+Web a zásady ochrany soukromí: https://www.lampyris.app

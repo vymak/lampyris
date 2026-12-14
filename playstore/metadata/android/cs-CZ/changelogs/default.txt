@@ -1,0 +1,5 @@
+První vydání na Google Play.
+• Klient pro váš vlastní Firefly III: přehled, grafy, peněžní tok, transakce, rozpočty, pokladničky, předplatné a pravidla
+• Aplikace pro hodinky Wear OS se dvěma dlaždicemi a komplikacemi
+• Volitelné AI funkce: jednorázový nákup a pak váš vlastní klíč Google AI Studio
+• Demo režim, ve kterém vše vyzkoušíte bez serveru
