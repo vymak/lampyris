@@ -22,6 +22,10 @@
     <string name="about_open_firefly_web">Otevřít web Firefly III</string>
 
     <string name="about_section_privacy">Soukromí</string>
+    <string name="about_privacy_policy_title">Zásady ochrany soukromí</string>
+    <string name="about_privacy_policy_link">www.lampyris.app/privacy</string>
+    <string name="about_privacy_policy_url">https://www.lampyris.app/privacy</string>
+    <string name="about_privacy_policy_action">Otevřít zásady ochrany soukromí</string>
     <string name="about_privacy_server_title">Data jen na vašem serveru</string>
     <string name="about_privacy_server_text">Aplikace komunikuje jen s vaším serverem Firefly III. Výjimkou jsou volitelné AI funkce přes Google AI, které odemyká nákup přes Google Play, a, pokud používáte aplikaci pro hodinky, posílání dat do hodinek. Žádná analytika, reklamy ani sledování.</string>
     <string name="about_privacy_token_title">Šifrovaný token</string>

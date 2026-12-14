@@ -111,6 +111,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   either language.
 
 **Privacy and security**
+- The privacy policy is at [www.lampyris.app/en/privacy](https://www.lampyris.app/en/privacy); About → Privacy
+  links to it.
 - The Personal Access Token is encrypted with a key from the Android Keystore. It is never displayed or backed up.
 - Optional app lock (fingerprint, face or device lock) and hiding of amounts. Turning the lock off needs the same
   verification, and with the lock on the app does not show in the recent apps overview (on Android 8–12 this also

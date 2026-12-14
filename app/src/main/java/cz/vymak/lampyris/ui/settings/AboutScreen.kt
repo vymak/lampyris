@@ -35,6 +35,7 @@ import androidx.compose.material.icons.rounded.LocalCafe
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.PrivacyTip
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.ButtonDefaults
@@ -94,8 +95,8 @@ private val Libraries = listOf(
 /**
  * About the app: brand, version, description with a link to the project website (www.lampyris.app, the English page
  * in English), "unofficial client" note with a link to Firefly III, author with a
- * clickable e-mail and Ko-fi and Buy Me a Coffee links to support development, privacy (including the optional
- * Google AI receipt reading), libraries.
+ * clickable e-mail and Ko-fi and Buy Me a Coffee links to support development, privacy (a link to the privacy policy
+ * on the website, then the optional Google AI features and the rest), libraries.
  */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
@@ -216,6 +217,22 @@ internal fun AboutContent(
                 }
                 item(key = "privacy") {
                     SettingsSection(title = stringResource(R.string.about_section_privacy)) {
+                        // Google Play wants the privacy policy linked inside the app too, not only in the listing.
+                        SettingsItem(
+                            title = stringResource(R.string.about_privacy_policy_title),
+                            icon = Icons.Rounded.PrivacyTip,
+                            supporting = stringResource(R.string.about_privacy_policy_link),
+                            onClick = {
+                                openLink(
+                                    resources.getString(R.string.about_privacy_policy_url),
+                                    resources.getString(R.string.about_browser_unavailable),
+                                )
+                            },
+                            onClickLabel = stringResource(R.string.about_privacy_policy_action),
+                            titleColor = MaterialTheme.colorScheme.primary,
+                            iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                            iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        )
                         SettingsItem(
                             title = stringResource(R.string.about_privacy_server_title),
                             icon = Icons.Rounded.Dns,

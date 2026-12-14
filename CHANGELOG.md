@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- **Privacy policy in the app:** About → Privacy now opens the privacy policy on the website (in English or Czech,
+  by the app's language).
+
 ## 0.9.0 – 2026-12-14
 
 Lampyris is getting ready for **Google Play**: the AI features become a one-time purchase in the app installed from

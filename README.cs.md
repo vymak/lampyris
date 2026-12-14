@@ -108,6 +108,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   v angličtině. Ukázková data i odpovědi AI jsou ve zvoleném jazyce, větu pro AI lze napsat v obou jazycích.
 
 **Soukromí a zabezpečení**
+- Zásady ochrany soukromí jsou na [www.lampyris.app/privacy](https://www.lampyris.app/privacy), odkazuje na ně
+  O aplikaci → Soukromí.
 - Personal Access Token je zašifrovaný klíčem z Android Keystore. Nikdy se nevypisuje ani nezálohuje.
 - Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek. Vypnutí zámku vyžaduje
   stejné ověření a se zapnutým zámkem se aplikace neukazuje v přehledu nedávných aplikací (na Androidu 8–12 to
