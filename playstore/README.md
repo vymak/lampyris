@@ -45,7 +45,7 @@ vypnutá.
 
 ## Postup v Play Console
 
-Stav k 2026-12-14: aplikace je založená, podpisový klíč je vlastní, verze 10 (0.9.0) je v interním testování a
+Stav k 2026-12-14: aplikace je založená, podpisový klíč je vlastní, verze 11 (0.9.1) je v interním testování a
 produkt `ai_features` je aktivní. Play Console je v češtině, proto jsou názvy v menu níže česky.
 
 ### 1. Účet a testování
@@ -124,7 +124,10 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
    Výzva ke stažení z Google Play by obtěžovala uživatele Aurora Store, nákup AI ji nepotřebuje a zapnout jde později
    v Ochrana od Google Play. APK z GitHubu se netýká. Hotovo 2026-12-14.
 2. **Interní testování** s telefonním AAB, testeři ze seznamu e-mailů „Interní“ (vývojářský účet). Hotovo 2026-12-14
-   (10 (0.9.0)). Po tomto vydání šel založit produkt `ai_features` (bod 5).
+   (10 (0.9.0)), další vydání 11 (0.9.1) téhož dne. Po prvním vydání šel založit produkt `ai_features` (bod 5).
+   Nové vydání: Vytvořit nové vydání → Nahrát AAB (soubor nad ~10 MB nahraj ručně) → název „N (X.Y.Z)“ → poznámky
+   ve značkách `<en-US>` a `<cs-CZ>` → Další → Uložit a publikovat. Upozornění na chybějící ladicí symboly
+   nativního kódu vydání neblokuje.
 3. **Uzavřené testování** s telefonním AAB, pro účet organizace nepovinné. Testery přidej i mezi licenční testery,
    jinak by za AI platili skutečně.
 4. **Hodinky:** Test and release → Advanced settings → Form factors → Add form factor → Wear OS. Jde to, až když je
@@ -206,8 +209,8 @@ státní aplikace (ne), finanční funkce (žádné), zdravotní funkce (žádn�
   Studio jen pro kontrolu, který vložil vývojář. Po uplatnění kódu nebo vypršení promoakce je potřeba nový kód.
   Pozor: dialog „Přidat“ nestačí, uložit se musí i stránka.
 
-Aplikace musí mít odkaz na zásady ochrany soukromí i přímo v sobě. O aplikaci dnes odkazuje jen na úvodní stránku
-webu, odkaz přímo na `/privacy` (`/en/privacy`) v sekci Soukromí je potřeba doplnit.
+Aplikace musí mít odkaz na zásady ochrany soukromí i přímo v sobě: od 0.9.1 je první položkou O aplikaci → Soukromí
+(`/privacy`, v angličtině `/en/privacy`).
 
 - **Privacy policy:** https://www.lampyris.app/en/privacy (anglický překlad odkazuje na závaznou českou verzi). Před
   odesláním ke kontrole musí zásady na webu zmínit nákup přes Google Play; to po vydání sladí
