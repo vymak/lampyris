@@ -165,7 +165,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenSubscriptions = { navController.navigateFrom(entry, SubscriptionsRoute) },
                 onOpenRecurrences = { navController.navigateFrom(entry, RecurrencesRoute) },
                 onOpenRules = { navController.navigateFrom(entry, RulesRoute) },
-                onOpenSettings = { navController.navigateFrom(entry, SettingsRoute) },
+                onOpenSettings = { navController.navigateFrom(entry, SettingsRoute()) },
                 onOpenAbout = { navController.navigateFrom(entry, AboutRoute) },
                 onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
@@ -534,6 +534,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onSignedOut = {},
                 onOpenNotifications = { navController.navigateFrom(entry, NotificationSettingsRoute) },
                 onOpenPayments = { navController.navigateFrom(entry, PaymentCaptureRoute) },
+                openAtAi = entry.toRoute<SettingsRoute>().atAi,
             )
         }
 

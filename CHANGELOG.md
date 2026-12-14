@@ -10,6 +10,8 @@
   belongs to your Google account, so it comes back after reinstalling or on a new phone; a payment that is completed
   later (for example in cash) unlocks once Google Play confirms it, and a Google Play promo code works too. A copy of
   the app installed from GitHub no longer offers the AI features.
+- After you connect to your own server, the Overview tells you once about the AI features and where to unlock them;
+  Open settings goes straight to the Artificial intelligence section.
 
 ### Upgrading
 

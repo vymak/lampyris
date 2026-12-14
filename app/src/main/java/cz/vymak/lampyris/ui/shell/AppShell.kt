@@ -48,6 +48,7 @@ import cz.vymak.lampyris.ui.navigation.AppNavHost
 import cz.vymak.lampyris.ui.navigation.BudgetDetailRoute
 import cz.vymak.lampyris.ui.navigation.ChatRoute
 import cz.vymak.lampyris.ui.navigation.DashboardRoute
+import cz.vymak.lampyris.ui.navigation.SettingsRoute
 import cz.vymak.lampyris.ui.navigation.SubscriptionsRoute
 import cz.vymak.lampyris.ui.navigation.TransactionEditorRoute
 import cz.vymak.lampyris.ui.navigation.navigateToTopLevel
@@ -119,6 +120,12 @@ fun AppShell(
         navController.open(request, current, aiReady = aiReady == true)
         currentOnLaunchHandled()
     }
+
+    // Once, on the Overview after connecting to an own server: the AI can be unlocked in Settings.
+    AiUnlockOffer(
+        active = destination != null && currentTopLevel == TopLevelDestination.DASHBOARD && pendingLaunch == null,
+        onOpenSettings = { navController.navigate(SettingsRoute(atAi = true)) },
+    )
 
     Scaffold(
         modifier = modifier,

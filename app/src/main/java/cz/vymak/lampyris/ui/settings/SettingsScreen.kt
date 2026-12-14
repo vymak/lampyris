@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -138,6 +139,7 @@ fun SettingsScreen(
     onSignedOut: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenPayments: () -> Unit,
+    openAtAi: Boolean = false,
 ) {
     val container = LocalAppContainer.current
     val viewModel: SettingsViewModel = viewModel {
@@ -221,6 +223,7 @@ fun SettingsScreen(
                 watchScope.launch { runCatching { container.settingsRepository.setWearAmountsWithLock(false) } }
             }
         },
+        openAtAi = openAtAi,
     )
     if (headersOpen) {
         CustomHeadersSheet(onDismiss = { headersOpen = false })
@@ -266,6 +269,7 @@ internal fun SettingsContent(
     watchAvailable: Boolean = false,
     onWearSyncChange: (Boolean) -> Unit = {},
     onWearAmountsWithLockChange: (Boolean) -> Unit = {},
+    openAtAi: Boolean = false,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -351,6 +355,7 @@ internal fun SettingsContent(
                         settings = settings,
                         state = state,
                         contentPadding = innerPadding,
+                        openAtAi = openAtAi,
                         appVersion = appVersion,
                         dynamicColorSupported = dynamicColorSupported,
                         appLockAvailable = appLockAvailable,
@@ -502,6 +507,7 @@ private fun SettingsList(
     settings: AppSettings,
     state: SettingsUiState,
     contentPadding: PaddingValues,
+    openAtAi: Boolean,
     appVersion: String,
     dynamicColorSupported: Boolean,
     appLockAvailable: Boolean,
@@ -527,8 +533,21 @@ private fun SettingsList(
     onWearAmountsWithLockChange: (Boolean) -> Unit = {},
 ) {
     val layoutDirection = LocalLayoutDirection.current
+    val listState = rememberLazyListState()
+    // Opened from the AI offer: start at the AI section, once (not again after rotation or coming back).
+    var scrolledToAi by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(openAtAi) {
+        if (!openAtAi || scrolledToAi) return@LaunchedEffect
+        scrolledToAi = true
+        // The items before "ai" below: appearance, privacy and, with a data source, transactions, notifications and
+        // the watch. Later inserts above it keep "ai" in place (the list follows the first visible key).
+        val connected = settings.connectionMode != ConnectionMode.NONE
+        val aiIndex = 2 + (if (connected) 2 else 0) + (if (connected && watchAvailable) 1 else 0)
+        listState.scrollToItem(aiIndex)
+    }
     LazyColumn(
         modifier = modifier.fillMaxSize(),
+        state = listState,
         // Insets from the Scaffold (top bar, navigation bar) plus our own margins; the list scrolls edge-to-edge.
         contentPadding = PaddingValues(
             start = contentPadding.calculateStartPadding(layoutDirection) + 16.dp,

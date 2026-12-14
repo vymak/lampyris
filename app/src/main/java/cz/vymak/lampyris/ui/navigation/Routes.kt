@@ -94,7 +94,8 @@ import kotlinx.serialization.Serializable
 @Serializable data class CategoryDetailRoute(val categoryId: String, val start: String? = null, val end: String? = null)
 @Serializable data object PiggyBanksRoute
 @Serializable data object SubscriptionsRoute
-@Serializable data object SettingsRoute
+/** [atAi]: open scrolled to the "Umělá inteligence" section (from the AI unlock offer). */
+@Serializable data class SettingsRoute(val atAi: Boolean = false)
 /** Settings → Notifications (reminder, upcoming payments, budgets, low balances). */
 @Serializable data object NotificationSettingsRoute
 @Serializable data object AboutRoute

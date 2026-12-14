@@ -23,4 +23,10 @@
     <string name="shell_share_unsupported">Lampyris can add only an image, a PDF or a text.</string>
     <string name="shell_share_failed">The shared content could not be read. Try sharing it again.</string>
     <string name="shell_share_not_connected">Set up Lampyris first, then share it again.</string>
+
+    <!-- One-time offer on the Overview after connecting to an own server (%1$s = Google Play's price) -->
+    <string name="shell_ai_offer_title">AI features</string>
+    <string name="shell_ai_offer_text">Lampyris can fill in a transaction from a photo of a receipt, enter one from a sentence or by voice, suggest rules for uncategorized transactions and answer questions about your finances. Unlock these features with a one-time purchase of %1$s in Settings → Artificial intelligence. They then work with your own Google AI Studio key.</string>
+    <string name="shell_ai_offer_open">Open settings</string>
+    <string name="shell_ai_offer_later">Not now</string>
 </resources>

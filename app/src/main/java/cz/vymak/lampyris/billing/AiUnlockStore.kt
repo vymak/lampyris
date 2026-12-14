@@ -27,6 +27,31 @@ internal interface AiUnlockStore {
  */
 private val Context.billingDataStore: DataStore<Preferences> by preferencesDataStore(name = "billing")
 
+/**
+ * Whether the one-time offer to unlock the AI ([cz.vymak.lampyris.ui.shell.AiUnlockOffer]) was already shown and
+ * closed on this device. Kept across signing out: it is shown once per installation.
+ */
+interface AiOfferStore {
+    val shown: Flow<Boolean>
+
+    suspend fun markShown()
+}
+
+internal class DataStoreAiOfferStore(context: Context) : AiOfferStore {
+
+    private val dataStore = context.applicationContext.billingDataStore
+    private val preference = booleanPreferencesKey("ai_offer_shown")
+
+    override val shown: Flow<Boolean> = dataStore.data
+        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
+        .map { it[preference] ?: false }
+        .distinctUntilChanged()
+
+    override suspend fun markShown() {
+        dataStore.edit { it[preference] = true }
+    }
+}
+
 /** [key] is the preference that holds the flag, [default] its value before anything was stored. */
 internal class DataStoreAiUnlockStore(
     context: Context,

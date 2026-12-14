@@ -23,4 +23,10 @@
     <string name="shell_share_unsupported">Lampyris umí přidat jen obrázek, PDF nebo text.</string>
     <string name="shell_share_failed">Sdílený obsah se nepodařilo načíst. Zkuste ho sdílet znovu.</string>
     <string name="shell_share_not_connected">Nejdřív Lampyris nastavte, potom obsah sdílejte znovu.</string>
+
+    <!-- Jednorázová nabídka na Přehledu po připojení k vlastnímu serveru (%1$s = cena z Google Play) -->
+    <string name="shell_ai_offer_title">AI funkce</string>
+    <string name="shell_ai_offer_text">Lampyris umí vyplnit transakci z fotky účtenky, zapsat ji z věty nebo hlasem, navrhnout pravidla pro transakce bez kategorie a odpovídat na otázky o vašich financích. Tyto funkce odemknete jednorázovým nákupem za %1$s v Nastavení → Umělá inteligence. Pak pracují s vaším vlastním klíčem Google AI Studio.</string>
+    <string name="shell_ai_offer_open">Otevřít nastavení</string>
+    <string name="shell_ai_offer_later">Teď ne</string>
 </resources>

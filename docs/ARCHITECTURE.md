@@ -204,6 +204,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onSignedOut: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenPayments: () -> Unit,   // Settings → Platby z oznámení
+    openAtAi: Boolean = false,    // SettingsRoute(atAi = true): starts at the AI section (from the AI offer)
 )
 @Composable fun NotificationSettingsScreen(onBack: () -> Unit)   // NotificationSettingsRoute
 @Composable fun PaymentCaptureScreen(onBack: () -> Unit)        // PaymentCaptureRoute
@@ -410,6 +411,10 @@ unlock as license testers in Play Console (test purchases) or with Google Play p
   `cz.vymak.lampyris`.
 - Debug builds (`.debug`, never sold by Google Play) use `DebugAiUnlock`: unlocked by default (emulator,
   screenshots), Settings can lock it again and "buy" it back without Google Play.
+- A one-time offer (`ui/shell/AiUnlockOffer`, a dialog over the Overview) tells about the unlock once per
+  installation: only after connecting to an own server (not in the demo), only while Google Play sells it
+  (`Locked`) and the AI is locked. "Otevřít nastavení" opens `SettingsRoute(atAi = true)`; any way of closing it
+  stores `AppContainer.aiOffer` (DataStore "billing", kept across signing out).
 - `AiSettings.unlocked` follows `aiUnlock.unlocked`; `AiSettings.isReady` needs it, so every AI entry point (editor,
   chat, rule suggestions, widget, launcher shortcuts) hides while locked. `GeminiAiRepository` refuses every call that
   would send anything to Google with `AiException.NotConfigured`; removing the key still works.
