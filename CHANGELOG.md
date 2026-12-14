@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.9.0 – 2026-12-14
+
+Lampyris is getting ready for **Google Play**: the AI features become a one-time purchase in the app installed from
+there.
 
 ### Changes
 
@@ -12,11 +15,14 @@
   the app installed from GitHub no longer offers the AI features.
 - After you connect to your own server, the Overview tells you once about the AI features and where to unlock them;
   Open settings goes straight to the Artificial intelligence section.
+- **Tile previews on the watch:** when you add a tile, the watch shows a preview of it (this month, accounts) in
+  English or Czech instead of the app icon.
 
 ### Upgrading
 
 - From the GitHub APK: the AI features are no longer available there. A Google AI Studio key you saved stays encrypted
   on the phone until you remove it in Settings → Artificial intelligence.
+- Otherwise nothing to do. Your server, token and settings are kept.
 
 ## 0.8.0 – 2026-12-13
 
