@@ -23,6 +23,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Payments
+import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Savings
@@ -110,6 +111,7 @@ enum class SearchPage(
 ) {
     OVERVIEW("overview", R.string.dashboard_title, null, Icons.Rounded.Dashboard),
     TRANSACTIONS("transactions", R.string.common_transactions, null, Icons.AutoMirrored.Rounded.ReceiptLong),
+    FINANCIAL_REPORT("financial_report", R.string.report_search_title, R.string.common_transactions, Icons.Rounded.PictureAsPdf),
     ACCOUNTS("accounts", R.string.common_accounts, null, Icons.Rounded.AccountBalanceWallet),
     BUDGETS("budgets", R.string.common_budgets, null, Icons.Rounded.PieChart),
     CHAT("chat", R.string.chat_title, null, Icons.Rounded.AutoAwesome, requiresAi = true),

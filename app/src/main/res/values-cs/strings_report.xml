@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF documents: shared parts (pdf_) and the financial overview (report_). -->
+<resources>
+    <string name="pdf_footer">Vytvořeno v aplikaci Lampyris · lampyris.app</string>
+    <string name="pdf_page">Strana %1$d z %2$d</string>
+    <string name="pdf_created">Vytvořeno %1$s</string>
+    <string name="pdf_total">Celkem</string>
+    <string name="pdf_col_type">Typ</string>
+    <string name="report_title">Přehled financí</string>
+    <string name="report_format_csv">Transakce (CSV)</string>
+    <string name="report_format_pdf">Přehled (PDF)</string>
+    <string name="report_with_transactions">Připojit seznam transakcí</string>
+    <string name="report_with_transactions_text">Na dalších stránkách budou všechny příjmy, výdaje a převody období.</string>
+    <string name="report_start">Vytvořit PDF</string>
+    <string name="report_balance">Bilance</string>
+    <string name="report_saved">Ušetřeno %1$s příjmů</string>
+    <string name="report_more">o %1$s víc než předtím</string>
+    <string name="report_less">o %1$s míň než předtím</string>
+    <string name="report_same">stejně jako předtím</string>
+    <string name="report_other_currencies">Jiné měny: příjmy %1$s, výdaje %2$s.</string>
+    <string name="report_flow_days">Příjmy a výdaje po dnech</string>
+    <string name="report_flow_weeks">Příjmy a výdaje po týdnech</string>
+    <string name="report_flow_months">Příjmy a výdaje po měsících</string>
+    <string name="report_categories">Kategorie výdajů</string>
+    <string name="report_merchants">Kde jste utráceli</string>
+    <string name="report_of">%1$s z %2$s</string>
+    <string name="report_balances_at">Konečný zůstatek k %1$s</string>
+    <string name="report_col_start">Na začátku</string>
+    <string name="report_col_change">Změna</string>
+    <string name="report_col_end">Na konci</string>
+    <string name="report_count">Položek: %1$d</string>
+    <string name="report_truncated">Seznam je zkrácený, období má příliš mnoho transakcí.</string>
+    <string name="report_rest">Ostatní dohromady</string>
+    <string name="report_mixed">Grafy a žebříčky zahrnují i částky z jiných měn přepočtené na hlavní, součty nahoře ne.</string>
+    <string name="report_running_period">Období ještě běží: příjmy a výdaje zahrnují i transakce zadané dopředu.</string>
+    <string name="report_flow_long">Příjmy a výdaje (měsíců ve sloupci: %1$d)</string>
+    <string name="report_as_of">k %1$s</string>
+    <string name="report_hint">Příjmy a výdaje, kategorie, obchodníci, rozpočty a zůstatky účtů. PDF vznikne v telefonu a nikam neodejde, dokud ho nepošlete.</string>
+    <string name="report_share_subject">Přehled financí – %1$s</string>
+    <string name="report_search_title">Přehled financí v PDF</string>
+</resources>

@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.TransactionDraft
@@ -70,6 +71,8 @@ class RoutingFireflyRepository(
     override suspend fun createTransaction(draft: TransactionDraft) = target().createTransaction(draft)
     override suspend fun updateTransaction(id: String, draft: TransactionDraft) = target().updateTransaction(id, draft)
     override suspend fun deleteTransaction(id: String) = target().deleteTransaction(id)
+    override suspend fun reconciliationAccountId(account: Account) = target().reconciliationAccountId(account)
+
     override suspend fun updateTransactions(ids: List<String>, change: BulkChange, options: BulkOptions) =
         target().updateTransactions(ids, change, options)
 

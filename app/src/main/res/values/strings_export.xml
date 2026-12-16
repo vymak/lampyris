@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- CSV export of transactions (prefix export_). Shared texts come from strings_common.xml. -->
+<!-- Export of transactions to CSV and the dialog shared with the PDF overview (prefix export_; the overview has report_). Shared texts come from strings_common.xml. -->
 <resources>
     <!-- Entry point in the top bar of the transaction list -->
-    <string name="export_menu_action">Export CSV</string>
+    <string name="export_menu_action">Export (CSV, PDF)</string>
 
     <!-- Dialog: period choice -->
-    <string name="export_title">Export transactions to CSV</string>
+    <string name="export_title">Export</string>
     <string name="export_period">Period</string>
     <string name="export_period_this_year">This year</string>
     <string name="export_period_custom_none">Choose a start and end</string>
@@ -17,7 +17,7 @@
     <string name="export_running_title">Exporting…</string>
     <string name="export_running_period">Period: %1$s</string>
     <string name="export_running_hint">You can hide this dialog and the export will keep running. We\'ll let you know when the file is ready.</string>
-    <string name="export_running_progress">Exporting transactions</string>
+    <string name="export_running_progress">Exporting</string>
     <string name="export_hide">Hide</string>
     <string name="export_cancel">Cancel export</string>
 
@@ -39,15 +39,15 @@
     <string name="export_other_period">Other period</string>
     <!-- Subject of the shared file (e-mail), e.g. "Transactions – December 2026". -->
     <string name="export_share_subject">Transactions – %1$s</string>
-    <string name="export_share_chooser">Share transaction export</string>
+    <string name="export_share_chooser">Share export</string>
 
     <!-- Snackbars -->
-    <string name="export_ready_snackbar">The transaction export is ready.</string>
-    <string name="export_failed_snackbar">The transaction export failed. %1$s</string>
-    <string name="export_saved_snackbar">The transaction export is saved on your device.</string>
+    <string name="export_ready_snackbar">The export is ready.</string>
+    <string name="export_failed_snackbar">The export failed. %1$s</string>
+    <string name="export_saved_snackbar">The export is saved on your device.</string>
     <string name="export_save_failed_snackbar">Couldn\'t save the export. %1$s</string>
     <string name="export_show">Show</string>
-    <string name="export_no_share_app">No app on this device can share a CSV file.</string>
+    <string name="export_no_share_app">No app on this device can open or share this file.</string>
     <string name="export_no_save_app">This device has no app for choosing a file location.</string>
 
     <!-- Errors -->

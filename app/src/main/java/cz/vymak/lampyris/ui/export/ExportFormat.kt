@@ -1,15 +1,23 @@
 package cz.vymak.lampyris.ui.export
 
+import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.ui.common.Period
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
 import java.io.Reader
 import java.time.LocalDate
 
-// Pure helpers of the CSV export (no Android imports; unit-tested in TransactionExportTest).
+// Pure helpers of the export (no Android imports; unit-tested in TransactionExportTest).
 
 /** MIME type of the exported file for sharing and for the "save to device" document picker. */
 const val CSV_MIME_TYPE: String = "text/csv"
+const val PDF_MIME_TYPE: String = "application/pdf"
+
+/** What the export makes: the server's CSV of the transactions, or the financial overview drawn on the phone. */
+enum class ExportKind(val mimeType: String) { CSV(CSV_MIME_TYPE), PDF(PDF_MIME_TYPE) }
 
 /** Period choices of the export dialog. */
 enum class ExportPeriodPreset { THIS_MONTH, LAST_MONTH, THIS_YEAR, CUSTOM }
@@ -26,7 +34,36 @@ fun exportPeriod(preset: ExportPeriodPreset, today: LocalDate, custom: Period?):
  * Our own name of the exported file (the server's Content-Disposition name is a timestamp):
  * `lampyris-transakce-2026-12-01-2026-12-31.csv`. ASCII only, so every app and file system accepts it.
  */
-fun exportFileName(period: Period): String = "lampyris-transakce-${period.start}-${period.end}.csv"
+fun exportFileName(period: Period, kind: ExportKind = ExportKind.CSV): String = when (kind) {
+    ExportKind.CSV -> "lampyris-transakce-${period.start}-${period.end}.csv"
+    ExportKind.PDF -> "lampyris-${AppTexts.pick("prehled", "overview")}-${period.start}-${period.end}.pdf"
+}
+
+/** [reason]: why the finished file could not be copied into the document the user picked. */
+class ExportSaveException(val reason: Throwable) : IOException(reason)
+
+/**
+ * Copies [source] into [target], the document the user created in the system picker. A failed copy removes the
+ * half-written document. Returns the failure, or null.
+ */
+internal suspend fun copyExport(source: File, target: ExportSaveTarget, ioDispatcher: CoroutineDispatcher): Throwable? = try {
+    withContext(ioDispatcher) {
+        if (!source.isFile) throw ExportFileMissingException()
+        try {
+            source.inputStream().use { input -> target.openOutput().use { output -> input.copyTo(output, COPY_BUFFER_SIZE) } }
+        } catch (e: Exception) {
+            target.discard()
+            throw e
+        }
+    }
+    null
+} catch (e: CancellationException) {
+    throw e
+} catch (e: Exception) {
+    e
+}
+
+private const val COPY_BUFFER_SIZE = 64 * 1024
 
 /** The exported file is gone (the cache was cleaned or the system freed storage): export again. */
 class ExportFileMissingException : IOException("The exported file no longer exists")

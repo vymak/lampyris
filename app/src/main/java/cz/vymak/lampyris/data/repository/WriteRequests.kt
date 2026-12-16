@@ -26,7 +26,8 @@ internal object WriteRequests {
      * transaction (same second, amount, description and accounts) would be rejected as a duplicate.
      */
     fun createTransaction(draft: TransactionDraft): TransactionWriteRequest {
-        val type = writeType(draft.type)
+        // The correction of a reconciliation is created between the account and its reconciliation account.
+        val type = (if (draft.type == TransactionType.RECONCILIATION) "reconciliation" else writeType(draft.type))
             ?: throw validation("transactions.0.type", AppTexts.string(R.string.data_tx_type_not_creatable))
         return transactionRequest(draft, type, update = false)
     }
@@ -74,6 +75,8 @@ internal object WriteRequests {
                     categoryName = patch?.categoryName,
                     budgetId = patch?.budgetId,
                     tags = patch?.tags,
+                    // Sent together with it, the server refuses a new amount, currency or account of a reconciled split.
+                    reconciled = patch?.reconciled,
                 )
             },
         )
@@ -155,6 +158,7 @@ internal object WriteRequests {
             foreignAmount = foreign?.toPlainString() ?: if (update) CLEAR_FOREIGN_AMOUNT else null,
             foreignCurrencyCode = if (foreign != null) foreignCurrencyCode?.trim() else null,
             externalId = externalId.nonBlank(),
+            reconciled = true.takeIf { !update && reconciled },
             order = order,
         )
     }

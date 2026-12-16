@@ -29,6 +29,7 @@ import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
+import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.ui.accounts.AccountDetailScreen
 import cz.vymak.lampyris.ui.accounts.AccountEditorScreen
 import cz.vymak.lampyris.ui.accounts.AccountsScreen
@@ -55,11 +56,14 @@ import cz.vymak.lampyris.ui.recurrences.RecurrenceDetailScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceEditorScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrencesScreen
 import cz.vymak.lampyris.ui.receipts.ReceiptsScreen
+import cz.vymak.lampyris.ui.reconcile.ReconcileScreen
 import cz.vymak.lampyris.ui.rules.RuleEditorScreen
 import cz.vymak.lampyris.ui.rules.RuleSuggestionsScreen
 import cz.vymak.lampyris.ui.rules.RuleTestScreen
 import cz.vymak.lampyris.ui.rules.RulesScreen
+import cz.vymak.lampyris.ui.search.SearchPage
 import cz.vymak.lampyris.ui.search.SearchScreen
+import cz.vymak.lampyris.ui.search.SearchTarget
 import cz.vymak.lampyris.ui.settings.AboutScreen
 import cz.vymak.lampyris.ui.settings.NotificationSettingsScreen
 import cz.vymak.lampyris.ui.settings.PaymentCaptureScreen
@@ -106,6 +110,7 @@ fun AppNavHost(
 
 @Composable
 private fun AppNavGraph(navController: NavHostController) {
+    val container = LocalAppContainer.current
     NavHost(
         navController = navController,
         startDestination = DashboardRoute,
@@ -194,6 +199,18 @@ private fun AppNavGraph(navController: NavHostController) {
                     navController.navigateFrom(entry, TransactionEditorRoute(accountId = accountId))
                 },
                 onEdit = { id -> navController.navigateFrom(entry, AccountEditorRoute(accountId = id)) },
+                onReconcile = { id -> navController.navigateFrom(entry, ReconcileRoute(accountId = id)) },
+            )
+        }
+
+        composable<ReconcileRoute> { entry ->
+            val route = entry.toRoute<ReconcileRoute>()
+            ReconcileScreen(
+                accountId = route.accountId,
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                initialPeriod = route.period(),
+                initialClosing = route.closing?.toBigDecimalOrNull(),
             )
         }
 
@@ -221,7 +238,10 @@ private fun AppNavGraph(navController: NavHostController) {
         composable<QuickSearchRoute> { entry ->
             SearchScreen(
                 onBack = { navController.popFrom(entry) },
-                onOpen = { target -> navController.openFromSearch(entry, target) },
+                onOpen = { target ->
+                    if (target == SearchTarget.Page(SearchPage.FINANCIAL_REPORT)) container.pdfExportRequests.value = true
+                    navController.openFromSearch(entry, target)
+                },
             )
         }
 
@@ -573,6 +593,12 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(id)) },
                 onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(id)) },
                 onOpenMailSettings = { navController.navigateFrom(entry, MailSettingsRoute) },
+                onReconcile = { accountId, period, closing ->
+                    navController.navigateFrom(
+                        entry,
+                        ReconcileRoute(accountId, "${period.start}", "${period.end}", closing.toPlainString()),
+                    )
+                },
                 startWithMail = entry.toRoute<StatementImportRoute>().mail,
             )
         }

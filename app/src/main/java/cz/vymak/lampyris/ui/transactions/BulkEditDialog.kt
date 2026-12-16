@@ -335,7 +335,8 @@ private fun whatHappens(state: BulkEditState): String {
         }
         is BulkChange.AddTags -> stringResource(R.string.tx_bulk_add_tags_text, quoted(change.tags), count)
         is BulkChange.RemoveTags -> stringResource(R.string.tx_bulk_remove_tags_text, quoted(change.tags), count)
-        null -> stringResource(
+        // Reconciling has its own screen (ui/reconcile), never this dialog.
+        is BulkChange.SetReconciled, null -> stringResource(
             if (state.kind == BulkKind.REMOVE_TAGS) R.string.tx_bulk_remove_tags_pick else R.string.tx_bulk_tags_empty,
         )
     }

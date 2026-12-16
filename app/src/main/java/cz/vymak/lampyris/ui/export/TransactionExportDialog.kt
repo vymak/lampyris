@@ -3,6 +3,7 @@ package cz.vymak.lampyris.ui.export
 import android.content.ActivityNotFoundException
 import android.content.res.Configuration
 import android.content.res.Resources
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -27,12 +29,17 @@ import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
@@ -57,6 +64,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -84,8 +92,8 @@ import java.time.LocalDate
 import javax.net.ssl.SSLException
 
 /**
- * The CSV export of transactions for a screen: the export dialog (while [TransactionExportViewModel] says it is
- * visible), the "save to device" document picker, sharing, and the export's snackbar messages in
+ * The export of a period (transactions as CSV, financial overview as PDF) for a screen: the export dialog (while
+ * [TransactionExportViewModel] says it is visible), the "save to device" document picker, sharing, and the export's snackbar messages in
  * [snackbarHostState]. Call it unconditionally at the screen root: the picker launcher must be registered even while
  * the dialog is closed, so a result that arrives after process death (or while the app lock hides the screen) is
  * still delivered; the file it saves is remembered in saved state for the same reason.
@@ -100,13 +108,15 @@ fun TransactionExportHost(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     var pendingSavePath by rememberSaveable { mutableStateOf<String?>(null) }
-    val createDocument = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(CSV_MIME_TYPE)) { uri ->
+    val onDocument: (Uri?) -> Unit = { uri ->
         val path = pendingSavePath
         pendingSavePath = null
         if (uri != null && path != null) {
             viewModel.saveCopy(File(path), ContentUriSaveTarget(context.applicationContext.contentResolver, uri))
         }
     }
+    val createCsv = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(CSV_MIME_TYPE), onDocument)
+    val createPdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument(PDF_MIME_TYPE), onDocument)
 
     LaunchedEffect(state.notice) {
         val notice = state.notice ?: return@LaunchedEffect
@@ -121,10 +131,17 @@ fun TransactionExportHost(
     }
 
     if (state.dialogVisible) {
-        val shareSubject = state.export?.let { stringResource(R.string.export_share_subject, it.period.label) }.orEmpty()
+        val shareSubject = state.export?.let {
+            stringResource(
+                if (it.kind == ExportKind.PDF) R.string.report_share_subject else R.string.export_share_subject,
+                it.period.label,
+            )
+        }.orEmpty()
         val chooserTitle = stringResource(R.string.export_share_chooser)
         TransactionExportDialog(
             state = state,
+            onSelectKind = viewModel::selectKind,
+            onWithTransactions = viewModel::setWithTransactions,
             onSelectPreset = viewModel::selectPreset,
             onSelectCustomPeriod = viewModel::selectCustomPeriod,
             onExport = viewModel::export,
@@ -138,7 +155,7 @@ fun TransactionExportHost(
                     return@share
                 }
                 val intent = try {
-                    csvShareIntent(context, export.file, shareSubject, chooserTitle)
+                    exportShareIntent(context, export.file, export.kind.mimeType, shareSubject, chooserTitle)
                 } catch (e: IllegalArgumentException) {
                     // Not in a FileProvider root (cannot happen for exportDirectory()); treat as gone.
                     viewModel.onFileMissing()
@@ -156,7 +173,7 @@ fun TransactionExportHost(
                 } else {
                     pendingSavePath = export.file.absolutePath
                     try {
-                        createDocument.launch(export.file.name)
+                        (if (export.kind == ExportKind.PDF) createPdf else createCsv).launch(export.file.name)
                     } catch (e: ActivityNotFoundException) {
                         pendingSavePath = null
                         viewModel.onLaunchFailed(ExportNotice.NoSaveApp)
@@ -177,6 +194,8 @@ private enum class ExportPhase { Choice, Running, Ready }
 @Composable
 fun TransactionExportDialog(
     state: TransactionExportUiState,
+    onSelectKind: (ExportKind) -> Unit,
+    onWithTransactions: (Boolean) -> Unit,
     onSelectPreset: (ExportPeriodPreset) -> Unit,
     onSelectCustomPeriod: (Period) -> Unit,
     onExport: () -> Unit,
@@ -184,8 +203,8 @@ fun TransactionExportDialog(
     onHide: () -> Unit,
     onClose: () -> Unit,
     onNewExport: () -> Unit,
-    onShare: (CsvExport) -> Unit,
-    onSave: (CsvExport) -> Unit,
+    onShare: (ExportedFile) -> Unit,
+    onSave: (ExportedFile) -> Unit,
 ) {
     val export = state.export
     val phase = when {
@@ -231,6 +250,8 @@ fun TransactionExportDialog(
                 when (phase) {
                     ExportPhase.Choice -> ChoiceContent(
                         state = state,
+                        onSelectKind = onSelectKind,
+                        onWithTransactions = onWithTransactions,
                         onSelectPreset = onSelectPreset,
                         onPickCustomRange = { pickingCustomRange = true },
                     )
@@ -250,7 +271,7 @@ fun TransactionExportDialog(
         confirmButton = {
             when (phase) {
                 ExportPhase.Choice -> TextButton(onClick = onExport, enabled = state.canExport) {
-                    Text(stringResource(R.string.export_start))
+                    Text(stringResource(if (state.kind == ExportKind.PDF) R.string.report_start else R.string.export_start))
                 }
                 ExportPhase.Running -> TextButton(onClick = onHide) {
                     Text(stringResource(R.string.export_hide))
@@ -292,6 +313,8 @@ fun TransactionExportDialog(
 @Composable
 private fun ChoiceContent(
     state: TransactionExportUiState,
+    onSelectKind: (ExportKind) -> Unit,
+    onWithTransactions: (Boolean) -> Unit,
     onSelectPreset: (ExportPeriodPreset) -> Unit,
     onPickCustomRange: () -> Unit,
 ) {
@@ -304,6 +327,7 @@ private fun ChoiceContent(
                 title = stringResource(R.string.export_failed_title),
             )
         }
+        KindSelector(selected = state.kind, onSelect = onSelectKind)
         Text(
             text = stringResource(R.string.export_period),
             style = MaterialTheme.typography.labelLarge,
@@ -321,11 +345,56 @@ private fun ChoiceContent(
                 )
             }
         }
+        if (state.kind == ExportKind.PDF) WithTransactionsRow(state.withTransactions, onWithTransactions)
         Text(
-            text = stringResource(R.string.export_hint),
+            text = stringResource(if (state.kind == ExportKind.PDF) R.string.report_hint else R.string.export_hint),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun KindSelector(selected: ExportKind, onSelect: (ExportKind) -> Unit) {
+    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+        ExportKind.entries.forEachIndexed { index, kind ->
+            SegmentedButton(
+                selected = kind == selected,
+                onClick = { onSelect(kind) },
+                shape = SegmentedButtonDefaults.itemShape(index, ExportKind.entries.size),
+                // The labels need the room.
+                icon = {},
+            ) {
+                Text(
+                    text = stringResource(if (kind == ExportKind.PDF) R.string.report_format_pdf else R.string.report_format_csv),
+                    textAlign = TextAlign.Center,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun WithTransactionsRow(checked: Boolean, onChange: (Boolean) -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .toggleable(value = checked, role = Role.Checkbox, onValueChange = onChange)
+            .heightIn(min = 56.dp)
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Checkbox(checked = checked, onCheckedChange = null)
+        Spacer(Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.report_with_transactions),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(stringResource(R.string.report_with_transactions_text), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -395,7 +464,7 @@ private fun RunningContent(period: Period?) {
 
 @Composable
 private fun ReadyContent(
-    export: CsvExport,
+    export: ExportedFile,
     saving: Boolean,
     saveStatus: ExportSaveStatus?,
     onShare: () -> Unit,
@@ -425,7 +494,7 @@ private fun ReadyContent(
 }
 
 @Composable
-private fun ExportFileCard(export: CsvExport) {
+private fun ExportFileCard(export: ExportedFile) {
     val details = if (export.rows != null) {
         stringResource(
             R.string.export_file_details,
@@ -575,6 +644,8 @@ private fun ExportDialogPreview(state: TransactionExportUiState) {
     LampyrisTheme(dynamicColor = false) {
         TransactionExportDialog(
             state = state,
+            onSelectKind = {},
+            onWithTransactions = {},
             onSelectPreset = {},
             onSelectCustomPeriod = {},
             onExport = {},
@@ -593,6 +664,12 @@ private fun ExportDialogPreview(state: TransactionExportUiState) {
 @Composable
 private fun ExportChoicePreview() {
     ExportDialogPreview(TransactionExportUiState(dialogVisible = true, today = PreviewDay))
+}
+
+@Preview(name = "Choice PDF", showBackground = true)
+@Composable
+private fun ExportPdfChoicePreview() {
+    ExportDialogPreview(TransactionExportUiState(dialogVisible = true, kind = ExportKind.PDF, today = PreviewDay))
 }
 
 @Preview(name = "Choice after an error", showBackground = true)
@@ -626,7 +703,7 @@ private fun ExportReadyPreview() {
         TransactionExportUiState(
             dialogVisible = true,
             today = PreviewDay,
-            export = CsvExport(File(exportFileName(period)), period, rows = 42, sizeBytes = 18_431),
+            export = ExportedFile(ExportKind.CSV, File(exportFileName(period)), period, rows = 42, sizeBytes = 18_431),
             saveStatus = ExportSaveStatus.Saved,
         ),
     )

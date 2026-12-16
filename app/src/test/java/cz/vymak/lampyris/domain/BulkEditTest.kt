@@ -51,6 +51,35 @@ class BulkEditTest {
     // ---- planBulkChange ----
 
     @Test
+    fun `a lost connection can end the run`() = runTest {
+        val tried = mutableListOf<String>()
+        val result = runBulk(listOf("1", "2", "3", "4"), BulkOptions(concurrency = 1, stopWhenDisconnected = true)) { id ->
+            tried += id
+            if (id == "2") throw FireflyException.Network(IOException("gone"))
+            BulkItemResult(id, BulkStatus.DONE)
+        }
+        assertEquals(listOf("1", "2"), tried)
+        assertEquals(
+            listOf(BulkStatus.DONE, BulkStatus.FAILED, BulkStatus.CANCELLED, BulkStatus.CANCELLED),
+            result.items.map { it.status },
+        )
+    }
+
+    @Test
+    fun `marks only the chosen splits as reconciled`() {
+        val group = testGroup("1", testSplit("11"), testSplit("12").copy(reconciled = true), testSplit("13"))
+        assertEquals(
+            change(SplitPatch("11", reconciled = true)),
+            planBulkChange(group, BulkChange.SetReconciled(setOf("11", "12"), reconciled = true)),
+        )
+        assertEquals(
+            change(SplitPatch("12", reconciled = false)),
+            planBulkChange(group, BulkChange.SetReconciled(setOf("11", "12"), reconciled = false)),
+        )
+        assertEquals(BulkPlan.Unchanged, planBulkChange(group, BulkChange.SetReconciled(setOf("99"), reconciled = true)))
+    }
+
+    @Test
     fun `sets and removes a category only where it differs`() {
         val group = testGroup("1", testSplit("11", categoryName = "Food"), testSplit("12"))
         assertEquals(change(SplitPatch("12", categoryName = "Food")), planBulkChange(group, BulkChange.SetCategory("Food")))

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PDF documents: shared parts (pdf_) and the financial overview (report_). -->
+<resources>
+    <string name="pdf_footer">Made with Lampyris · lampyris.app</string>
+    <string name="pdf_page">Page %1$d of %2$d</string>
+    <string name="pdf_created">Created %1$s</string>
+    <string name="pdf_total">Total</string>
+    <string name="pdf_col_type">Type</string>
+    <string name="report_title">Financial overview</string>
+    <string name="report_format_csv">Transactions (CSV)</string>
+    <string name="report_format_pdf">Overview (PDF)</string>
+    <string name="report_with_transactions">Add the list of transactions</string>
+    <string name="report_with_transactions_text">All income, expenses and transfers of the period follow on further pages.</string>
+    <string name="report_start">Create PDF</string>
+    <string name="report_balance">Balance</string>
+    <string name="report_saved">Saved %1$s of the income</string>
+    <string name="report_more">%1$s more than before</string>
+    <string name="report_less">%1$s less than before</string>
+    <string name="report_same">same as before</string>
+    <string name="report_other_currencies">Other currencies: income %1$s, expenses %2$s.</string>
+    <string name="report_flow_days">Income and expenses by day</string>
+    <string name="report_flow_weeks">Income and expenses by week</string>
+    <string name="report_flow_months">Income and expenses by month</string>
+    <string name="report_categories">Expense categories</string>
+    <string name="report_merchants">Where you spent</string>
+    <string name="report_of">%1$s of %2$s</string>
+    <string name="report_balances_at">Closing balance as of %1$s</string>
+    <string name="report_col_start">At the start</string>
+    <string name="report_col_change">Change</string>
+    <string name="report_col_end">At the end</string>
+    <string name="report_count">Items: %1$d</string>
+    <string name="report_truncated">The list is cut short, the period has too many transactions.</string>
+    <string name="report_rest">All the rest</string>
+    <string name="report_mixed">Charts and rankings also include amounts in other currencies converted to the primary one, the totals above do not.</string>
+    <string name="report_running_period">The period is not over yet: income and expenses include transactions entered ahead.</string>
+    <string name="report_flow_long">Income and expenses (months per bar: %1$d)</string>
+    <string name="report_as_of">as of %1$s</string>
+    <string name="report_hint">Income and expenses, categories, merchants, budgets and account balances. The PDF is made on the phone and goes nowhere until you share it.</string>
+    <string name="report_share_subject">Financial overview – %1$s</string>
+    <string name="report_search_title">Financial overview as PDF</string>
+</resources>

@@ -19,6 +19,8 @@ internal fun NavController.openFromSearch(search: NavBackStackEntry, target: Sea
         is SearchTarget.Page -> when (target.page) {
             SearchPage.OVERVIEW -> popBackStack()
             SearchPage.TRANSACTIONS -> replaceSearchWithTab(TransactionsRoute())
+            // AppContainer.pdfExportRequests opens the dialog there.
+            SearchPage.FINANCIAL_REPORT -> replaceSearchWithTab(TransactionsRoute())
             SearchPage.ACCOUNTS -> replaceSearchWithTab(AccountsRoute)
             SearchPage.BUDGETS -> replaceSearchWithTab(BudgetsRoute)
             SearchPage.CHAT -> replaceSearch(ChatRoute)

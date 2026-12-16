@@ -15,6 +15,7 @@ import cz.vymak.lampyris.statements.mail.EmailBatch
 import cz.vymak.lampyris.statements.mail.MailMessage
 import cz.vymak.lampyris.statements.mail.PlannedFile
 import cz.vymak.lampyris.statements.mail.RowId
+import cz.vymak.lampyris.ui.common.Period
 import java.math.BigDecimal
 
 enum class RowFilter { ALL, FRESH, DUPLICATES }
@@ -117,7 +118,8 @@ data class ImportProgress(val done: Int, val total: Int)
 /** The last import; [file] = the only file it was started for, null = everything selected. */
 data class ImportSummary(val file: String?, val ok: Int, val failed: Int)
 
-data class BalanceCheck(val balance: BigDecimal, val closing: BigDecimal, val account: Account)
+/** [balance]: in Firefly III, without the account's virtual balance (no statement has it). */
+data class BalanceCheck(val balance: BigDecimal, val closing: BigDecimal, val account: Account, val period: Period)
 
 sealed interface AiFillResult {
     data class Done(val categories: Int, val budgets: Int) : AiFillResult

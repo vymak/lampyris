@@ -35,6 +35,7 @@ import cz.vymak.lampyris.statements.mail.AiReadException
 import cz.vymak.lampyris.statements.mail.EmailFiles
 import cz.vymak.lampyris.statements.mail.RowId
 import cz.vymak.lampyris.statements.mail.statementProblem
+import cz.vymak.lampyris.ui.common.Period
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -486,10 +487,11 @@ class StatementImportViewModel internal constructor(
 
     private suspend fun checkBalance() {
         val file = _state.value.files.singleOrNull() ?: return
-        val closing = file.statement?.closingBalance ?: return
+        val statement = file.statement ?: return
+        val closing = statement.closingBalance ?: return
         try {
             val account = repository.account(file.accountId ?: return)
-            _state.update { it.copy(balance = BalanceCheck(account.balance, closing, account)) }
+            _state.update { it.copy(balance = BalanceCheck(account.balance - account.virtualBalance, closing, account, Period(statement.start, statement.end))) }
         } catch (_: FireflyException) {
             // Only a hint.
         }

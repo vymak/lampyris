@@ -51,6 +51,13 @@ interface FireflyRepository {
     suspend fun account(id: String): Account
 
     /**
+     * Id of the account Firefly III books the corrections of [account]'s reconciliations to, or null when there is
+     * none yet. Only the web interface of Firefly III creates it (with the first correction); the API can neither
+     * create it nor store a reconciliation without it.
+     */
+    suspend fun reconciliationAccountId(account: Account): String?
+
+    /**
      * One page of the account's transactions (all types, including opening balances and reconciliations), newest
      * first. [start] and [end] are optional and independent (a missing bound means open-ended). Paging as in
      * [transactions].

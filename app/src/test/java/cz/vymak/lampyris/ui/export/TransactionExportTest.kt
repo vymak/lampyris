@@ -167,7 +167,13 @@ class TransactionExportViewModelTest {
 
     private fun exportDir() = File(dir, "attachments")
 
-    private fun viewModel() = TransactionExportViewModel(extras, exportDir(), ioDispatcher = dispatcher, clock = { TODAY })
+    private val reports = mutableListOf<Pair<Period, Boolean>>()
+    private val writeReport: suspend (Period, Boolean, File) -> Unit = { period, withTransactions, target ->
+        reports += period to withTransactions
+        target.writeText("%PDF")
+    }
+
+    private fun viewModel() = TransactionExportViewModel(extras, exportDir(), writeReport, ioDispatcher = dispatcher, clock = { TODAY })
 
     private fun settle() = dispatcher.scheduler.advanceUntilIdle()
 
@@ -191,6 +197,26 @@ class TransactionExportViewModelTest {
         assertNull(vm.state.value.notice)
         assertEquals(listOf(export.file.name), filesInExportDir())
         assertTrue(extras.lastTarget!!.name.endsWith(".part"))
+    }
+
+    @Test
+    fun `the overview goes into a PDF of its own name`() {
+        val vm = viewModel()
+        vm.open(ExportKind.PDF)
+        vm.setWithTransactions(true)
+        vm.export()
+        settle()
+
+        val export = checkNotNull(vm.state.value.export)
+        assertEquals(ExportKind.PDF, export.kind)
+        assertEquals("lampyris-prehled-2026-12-01-2026-12-31.pdf", export.file.name)
+        assertNull(export.rows)
+        assertEquals(listOf(Period.thisMonth(TODAY) to true), reports)
+        assertTrue(extras.calls.isEmpty())
+        // A finished file is shown as it is, whatever format the dialog was asked for.
+        vm.hide()
+        vm.open(ExportKind.CSV)
+        assertEquals(ExportKind.PDF, vm.state.value.kind)
     }
 
     @Test

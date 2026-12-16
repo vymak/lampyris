@@ -162,4 +162,5 @@
         <item quantity="one">The transaction is saved, but %d attachment couldn\'t be uploaded. Try adding it in the transaction details.</item>
         <item quantity="other">The transaction is saved, but %d attachments couldn\'t be uploaded. Try adding them in the transaction details.</item>
     </plurals>
+    <string name="editor_reconciled">This transaction is reconciled with a bank statement. Changing the amount, date or account breaks the reconciliation.</string>
 </resources>

@@ -44,6 +44,7 @@ private fun DemoLedger.patched(split: TransactionSplit, patch: SplitPatch): Tran
         }
         result = result.copy(budgetId = budget?.id, budgetName = budget?.name)
     }
+    patch.reconciled?.let { result = result.copy(reconciled = it) }
     patch.tags?.let { tags -> result = result.copy(tags = tags.map { tagNamed(it).name }) }
     return result
 }

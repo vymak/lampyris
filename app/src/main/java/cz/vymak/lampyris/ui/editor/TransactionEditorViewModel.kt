@@ -363,6 +363,7 @@ class TransactionEditorViewModel(
                 it.copy(
                     load = LoadState.Success(Unit),
                     form = shown,
+                    reconciled = mode == EditorMode.EDIT && group.splits.any { split -> split.reconciled },
                     serverErrors = emptyMap(),
                     touched = emptySet(),
                 )

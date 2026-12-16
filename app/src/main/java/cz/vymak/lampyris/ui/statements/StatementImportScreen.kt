@@ -78,6 +78,7 @@ import cz.vymak.lampyris.files.OpenAttachmentDocument
 import cz.vymak.lampyris.statements.ImportData
 import cz.vymak.lampyris.statements.StatementFormat
 import cz.vymak.lampyris.statements.mail.MailMessage
+import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.ErrorState
@@ -91,6 +92,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.math.BigDecimal
 
 /**
  * "Import výpisu": a bank statement from a file or from the mailbox, the review of its rows and the import of the
@@ -103,6 +105,7 @@ fun StatementImportScreen(
     onOpenTransaction: (transactionId: String) -> Unit,
     onOpenAccount: (accountId: String) -> Unit,
     onOpenMailSettings: () -> Unit,
+    onReconcile: (accountId: String, period: Period, closing: BigDecimal) -> Unit,
     startWithMail: Boolean = false,
 ) {
     val container = LocalAppContainer.current
@@ -255,7 +258,7 @@ fun StatementImportScreen(
                             .forEach { file -> reviewItems(state, file, canImportAlone = alone, actions) }
                     }
                 }
-                outcomeItems(state, onOpenAccount)
+                outcomeItems(state, onOpenAccount, onReconcile)
             }
         }
     }
@@ -552,7 +555,11 @@ private fun AiCard(state: StatementImportUiState, onFill: () -> Unit) {
     }
 }
 
-private fun LazyListScope.outcomeItems(state: StatementImportUiState, onOpenAccount: (String) -> Unit) {
+private fun LazyListScope.outcomeItems(
+    state: StatementImportUiState,
+    onOpenAccount: (accountId: String) -> Unit,
+    onReconcile: (accountId: String, period: Period, closing: BigDecimal) -> Unit,
+) {
     state.summary?.let { summary ->
         item(key = "summary") {
             val account = state.files.singleOrNull()?.accountId
@@ -608,6 +615,11 @@ private fun LazyListScope.outcomeItems(state: StatementImportUiState, onOpenAcco
                     stringResource(R.string.import_balance_mismatch, moneyString(difference.abs(), currency))
                 },
                 tone = if (same) BannerTone.Success else BannerTone.Warning,
+                action = {
+                    TextButton(onClick = { onReconcile(check.account.id, check.period, check.closing) }) {
+                        Text(stringResource(R.string.reconcile_confirm))
+                    }
+                },
             )
         }
     }

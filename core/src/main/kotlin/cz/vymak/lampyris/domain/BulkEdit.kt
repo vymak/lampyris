@@ -31,6 +31,9 @@ sealed interface BulkChange {
 
     /** Removes the tags (ignoring case) from every split. */
     data class RemoveTags(val tags: List<String>) : BulkChange
+
+    /** Marks the splits [journalIds] as reconciled with the bank, or takes the mark off again. */
+    data class SetReconciled(val journalIds: Set<String>, val reconciled: Boolean) : BulkChange
 }
 
 enum class BulkStatus {
@@ -76,11 +79,14 @@ data class BulkResult(val items: List<BulkItemResult>) {
  * @param concurrency groups processed at the same time (at least 1).
  * @param isStopped asked before each group; once true, the remaining groups are reported as [BulkStatus.CANCELLED]
  *   (running requests finish).
+ * @param stopWhenDisconnected after a group failed because the server cannot be reached or refuses the token, the
+ *   remaining groups are reported as [BulkStatus.CANCELLED] instead of each waiting for its own timeout.
  * @param onProgress called after every finished group, one call at a time.
  */
 class BulkOptions(
     val concurrency: Int = DEFAULT_CONCURRENCY,
     val isStopped: () -> Boolean = { false },
+    val stopWhenDisconnected: Boolean = false,
     val onProgress: (finished: Int, total: Int) -> Unit = { _, _ -> },
 ) {
     companion object {
@@ -96,6 +102,7 @@ data class SplitPatch(
     /** "" removes the budget. */
     val budgetId: String? = null,
     val tags: List<String>? = null,
+    val reconciled: Boolean? = null,
 )
 
 sealed interface BulkPlan {
@@ -137,6 +144,9 @@ fun planBulkChange(group: TransactionGroup, change: BulkChange): BulkPlan {
                 if (kept.size == split.tags.size) null else SplitPatch(split.journalId, tags = kept)
             }
         }
+        is BulkChange.SetReconciled ->
+            group.splits.filter { it.journalId in change.journalIds && it.reconciled != change.reconciled }
+                .map { SplitPatch(it.journalId, reconciled = change.reconciled) }
     }
     return if (patches.isEmpty()) BulkPlan.Unchanged else BulkPlan.Change(patches)
 }
@@ -164,6 +174,7 @@ suspend fun runBulk(
     var next = 0
     var finished = 0
     var interrupted = false
+    var disconnected = false
     try {
         coroutineScope {
             repeat(minOf(options.concurrency.coerceAtLeast(1), unique.size)) {
@@ -172,7 +183,7 @@ suspend fun runBulk(
                         val index = lock.withLock { next++ }
                         if (index >= unique.size) break
                         val id = unique[index]
-                        results[index] = if (options.isStopped()) {
+                        results[index] = if (disconnected || options.isStopped()) {
                             BulkItemResult(id, BulkStatus.CANCELLED)
                         } else {
                             try {
@@ -183,6 +194,10 @@ suspend fun runBulk(
                             } catch (e: Exception) {
                                 BulkItemResult(id, BulkStatus.FAILED, error = e.asFireflyException())
                             }
+                        }
+                        val error = results[index]?.error
+                        if (options.stopWhenDisconnected && (error is FireflyException.Network || error is FireflyException.Unauthorized)) {
+                            disconnected = true
                         }
                         lock.withLock { options.onProgress(++finished, unique.size) }
                     }

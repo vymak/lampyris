@@ -44,6 +44,7 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.ToggleOff
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -138,7 +139,8 @@ import java.time.YearMonth
 /**
  * Detail of one account: balance header with IBAN / account number, balance history chart, details and the
  * account's transactions (infinite scroll). Asset and liability accounts get a "Nová transakce" FAB; asset, expense,
- * revenue and liability accounts get an edit action in the top bar ([onEdit]).
+ * revenue and liability accounts get an edit action in the top bar ([onEdit]), asset accounts also the reconciliation
+ * with a statement ([onReconcile]).
  */
 @Composable
 fun AccountDetailScreen(
@@ -147,6 +149,7 @@ fun AccountDetailScreen(
     onOpenTransaction: (transactionId: String) -> Unit,
     onAddTransaction: (accountId: String) -> Unit,
     onEdit: (accountId: String) -> Unit,
+    onReconcile: (accountId: String) -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: AccountDetailViewModel = viewModel(key = "account-detail-$accountId") {
@@ -160,6 +163,7 @@ fun AccountDetailScreen(
         onOpenTransaction = onOpenTransaction,
         onAddTransaction = { onAddTransaction(accountId) },
         onEdit = { onEdit(accountId) },
+        onReconcile = { onReconcile(accountId) },
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
         onSelectRange = viewModel::selectRange,
@@ -180,6 +184,7 @@ internal fun AccountDetailContent(
     onOpenTransaction: (transactionId: String) -> Unit,
     onAddTransaction: () -> Unit,
     onEdit: () -> Unit,
+    onReconcile: () -> Unit,
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onSelectRange: (BalanceRange) -> Unit,
@@ -240,6 +245,14 @@ internal fun AccountDetailContent(
                     }
                 },
                 actions = {
+                    if (account?.type == AccountType.ASSET) {
+                        IconButton(onClick = onReconcile) {
+                            Icon(
+                                imageVector = Icons.Rounded.Verified,
+                                contentDescription = stringResource(R.string.reconcile_action),
+                            )
+                        }
+                    }
                     if (canEdit) {
                         IconButton(onClick = onEdit) {
                             Icon(
@@ -1033,6 +1046,7 @@ private fun AccountDetailPreview() {
             onOpenTransaction = {},
             onAddTransaction = {},
             onEdit = {},
+            onReconcile = {},
             onRefresh = {},
             onRetry = {},
             onSelectRange = {},

@@ -1,9 +1,11 @@
 package cz.vymak.lampyris.ui.navigation
 
+import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.shell.LaunchRequest
 import cz.vymak.lampyris.ui.shell.SharedInput
 import cz.vymak.lampyris.ui.shell.TransactionPrefill
 import kotlinx.serialization.Serializable
+import java.time.LocalDate
 
 /*
  * Type-safe Navigation Compose routes. Top-level destinations (bottom bar / navigation rail) come first.
@@ -21,6 +23,15 @@ import kotlinx.serialization.Serializable
 @Serializable data object MoreRoute
 
 @Serializable data class AccountDetailRoute(val accountId: String)
+/** Reconciliation with a statement; from an import with its period (ISO dates) and closing balance (plain number). */
+@Serializable data class ReconcileRoute(
+    val accountId: String,
+    val start: String? = null,
+    val end: String? = null,
+    val closing: String? = null,
+) {
+    fun period(): Period? = if (start != null && end != null) Period(LocalDate.parse(start), LocalDate.parse(end)) else null
+}
 @Serializable data class TransactionDetailRoute(val transactionId: String)
 
 /**

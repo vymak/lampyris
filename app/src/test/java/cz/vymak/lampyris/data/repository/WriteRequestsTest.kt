@@ -221,7 +221,8 @@ class WriteRequestsTest {
         val credit = TransactionDraft(TransactionType.LIABILITY_CREDIT, splits = listOf(SplitDraft(date = date, amount = BigDecimal.ONE, description = "x")))
         assertThrows(FireflyException.Validation::class.java) { WriteRequests.createTransaction(credit) }
         val reconciliation = credit.copy(type = TransactionType.RECONCILIATION)
-        assertThrows(FireflyException.Validation::class.java) { WriteRequests.createTransaction(reconciliation) }
+        // Only the correction of a reconciliation is created by the app (ui/reconcile).
+        assertEquals("reconciliation", json(WriteRequests.createTransaction(reconciliation)).split(0).str("type"))
         // On update a system type is simply not sent, so the server keeps the stored one.
         assertFalse(json(WriteRequests.updateTransaction(credit)).split(0).containsKey("type"))
         assertFalse(json(WriteRequests.updateTransaction(reconciliation)).split(0).containsKey("type"))

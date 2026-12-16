@@ -168,4 +168,5 @@
         <item quantity="many">Transakce je uložená, ale %d přílohy se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
         <item quantity="other">Transakce je uložená, ale %d příloh se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
     </plurals>
+    <string name="editor_reconciled">Transakce je odsouhlasená s bankovním výpisem. Změna částky, data nebo účtu odsouhlasení rozbije.</string>
 </resources>

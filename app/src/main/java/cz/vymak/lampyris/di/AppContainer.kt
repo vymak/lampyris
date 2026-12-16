@@ -63,6 +63,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
@@ -204,6 +205,9 @@ class AppContainer(context: Context) {
 
     /** The records and transaction searches of the quick search, kept until the next write. */
     val searchCache: SearchCache by searchCacheLazy
+
+    /** "Přehled financí v PDF" was picked in the quick search: the Transactions screen opens its export dialog. */
+    val pdfExportRequests: MutableStateFlow<Boolean> = MutableStateFlow(false)
 
     /** Receipts shared from another app on their way to the receipts screen. */
     val receiptInbox: ReceiptInbox = ReceiptInbox()

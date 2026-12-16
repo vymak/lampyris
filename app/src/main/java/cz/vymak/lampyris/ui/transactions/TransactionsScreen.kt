@@ -116,6 +116,7 @@ import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.DayHeader
@@ -128,8 +129,11 @@ import cz.vymak.lampyris.ui.components.TransactionListItem
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.moneyString
 import cz.vymak.lampyris.ui.components.transactionListTypeLabelRes
+import cz.vymak.lampyris.ui.export.ExportKind
 import cz.vymak.lampyris.ui.export.TransactionExportHost
 import cz.vymak.lampyris.ui.export.TransactionExportViewModel
+import cz.vymak.lampyris.ui.export.loadReport
+import cz.vymak.lampyris.ui.export.writeReportPdf
 import cz.vymak.lampyris.ui.export.exportDirectory
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountSmall
@@ -139,7 +143,7 @@ import java.time.LocalDate
 /**
  * All transactions: search (Firefly III search syntax, debounced), type filter chips, an optional period, day
  * sections with the day's net sum, infinite scrolling and pull-to-refresh. The FAB opens the editor; the overflow
- * menu of the top bar has "Exportovat CSV" (ui/export). A long press selects a transaction and starts the selection
+ * menu of the top bar has the export to CSV or PDF (ui/export). A long press selects a transaction and starts the selection
  * mode: a tap then toggles, the top bar has the bulk edits (BulkEdit.kt) and back leaves it. [initialQuery] is
  * searched from the start.
  */
@@ -152,7 +156,22 @@ fun TransactionsScreen(
     val container = LocalAppContainer.current
     val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel(container.repository, initialQuery) }
     val exportViewModel: TransactionExportViewModel = viewModel {
-        TransactionExportViewModel(container.extras, exportDirectory(container.appContext))
+        TransactionExportViewModel(
+            extras = container.extras,
+            exportDir = exportDirectory(container.appContext),
+            writeReport = { period, withTransactions, target ->
+                val today = LocalDate.now()
+                val other = AppTexts.string(R.string.report_rest)
+                val report = loadReport(container.repository, container.extras, period, today, withTransactions, other)
+                writeReportPdf(container.appContext, report, target, today)
+            },
+        )
+    }
+    val pdfRequested by container.pdfExportRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(pdfRequested) {
+        if (!pdfRequested) return@LaunchedEffect
+        container.pdfExportRequests.value = false
+        exportViewModel.open(ExportKind.PDF)
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -179,7 +198,7 @@ fun TransactionsScreen(
         onMessageShown = viewModel::onMessageShown,
         onOpenTransaction = onOpenTransaction,
         onAddTransaction = onAddTransaction,
-        onExportCsv = exportViewModel::open,
+        onExport = { exportViewModel.open() },
         onToggleSelection = viewModel::toggleSelection,
         onToggleSelectAll = viewModel::toggleSelectAll,
         onClearSelection = viewModel::clearSelection,
@@ -214,7 +233,7 @@ internal fun TransactionsContent(
     onMessageShown: () -> Unit,
     onOpenTransaction: (String) -> Unit,
     onAddTransaction: () -> Unit,
-    onExportCsv: () -> Unit,
+    onExport: () -> Unit,
     onToggleSelection: (String) -> Unit,
     onToggleSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
@@ -312,7 +331,7 @@ internal fun TransactionsContent(
                 onClearQuery = clearQuery,
                 onTypeChange = onTypeChange,
                 onPeriodChange = onPeriodChange,
-                onExportCsv = onExportCsv,
+                onExport = onExport,
                 onToggleSelectAll = onToggleSelectAll,
                 onClearSelection = onClearSelection,
                 onBulkEdit = onBulkEdit,
@@ -403,7 +422,7 @@ private fun TransactionsHeader(
     onClearQuery: () -> Unit,
     onTypeChange: (TransactionListType) -> Unit,
     onPeriodChange: (Period?) -> Unit,
-    onExportCsv: () -> Unit,
+    onExport: () -> Unit,
     onToggleSelectAll: () -> Unit,
     onClearSelection: () -> Unit,
     onBulkEdit: (BulkKind) -> Unit,
@@ -428,7 +447,7 @@ private fun TransactionsHeader(
             } else {
                 TopAppBar(
                     title = { Text(stringResource(R.string.common_transactions)) },
-                    actions = { TransactionsOverflowMenu(onExportCsv = onExportCsv) },
+                    actions = { TransactionsOverflowMenu(onExport = onExport) },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,
                         scrolledContainerColor = Color.Transparent,
@@ -573,9 +592,9 @@ private fun BulkOverflowMenu(onBulkEdit: (BulkKind) -> Unit) {
     }
 }
 
-/** Overflow menu of the top bar: "Exportovat CSV". */
+/** Overflow menu of the top bar: the export. */
 @Composable
-private fun TransactionsOverflowMenu(onExportCsv: () -> Unit) {
+private fun TransactionsOverflowMenu(onExport: () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
@@ -587,7 +606,7 @@ private fun TransactionsOverflowMenu(onExportCsv: () -> Unit) {
                 leadingIcon = { Icon(imageVector = Icons.Rounded.FileDownload, contentDescription = null) },
                 onClick = {
                     expanded = false
-                    onExportCsv()
+                    onExport()
                 },
             )
         }
@@ -967,7 +986,7 @@ private fun TransactionsPreview(state: TransactionsUiState) {
             onMessageShown = {},
             onOpenTransaction = {},
             onAddTransaction = {},
-            onExportCsv = {},
+            onExport = {},
             onToggleSelection = {},
             onToggleSelectAll = {},
             onClearSelection = {},

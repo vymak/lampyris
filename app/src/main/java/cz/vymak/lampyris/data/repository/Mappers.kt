@@ -234,6 +234,7 @@ internal fun Resource<AccountAttributes>.toAccount(): Account {
         liabilityDirection = a.liabilityDirection.blankToNull(),
         notes = a.notes.blankToNull(),
         lastActivity = parseOffsetDateTime(a.lastActivity),
+        virtualBalance = (a.virtualBalance.toDecimalOrNull() ?: BigDecimal.ZERO).scaledTo(currency.decimals),
         order = a.order,
         groupTitle = a.objectGroupTitle.blankToNull(),
         groupId = a.objectGroupId.blankToNull(),

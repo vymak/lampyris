@@ -51,6 +51,10 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Attachments: take a photo or pick a file, open it in another app, and delete it.
 - Transaction links, for example a refund or a reimbursement.
 - CSV export for a chosen period: the server prepares the file, and the app then shares or saves it.
+- Financial overview as PDF: income, expenses, categories, merchants, budgets and account balances of a period,
+  optionally with every transaction. It is made on the phone.
+- Account reconciliation: tick off the transactions of an asset account against a bank statement, find what explains a
+  difference, mark them as reconciled in Firefly III and keep a PDF report.
 
 **Statement import**
 - Bank statements from a file: CSV from KB+ and ČSOB, ISO 20022 camt.053 XML and GPC (ABO). Lampyris finds what is

@@ -2,6 +2,16 @@
 
 Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them. The sections right below list what changed in v6.7.16 to v6.7.20 (newest first); the topic sections are corrected where it matters.
 
+## Reconciliation through the API
+
+Verified with writes against a disposable v6.7.18 instance (2026-12-16, while building the same feature of Lampyris web).
+
+- `PUT /transactions/{id}` accepts `reconciled` per split, also on opening balances and on one split of a group (the other splits still have to be listed). A request that contains `reconciled` (other than `false`) for a reconciled split rejects a new amount, currency or account; without the key the edit goes through and the mark stays (see "Reconciled protection").
+- `POST /transactions` with `type: "reconciliation"` works only with BOTH account ids: the asset account and its reconciliation account. With one of them missing it fails (422 or 500).
+- The API cannot create a reconciliation account (`type` is rejected). Only the web interface creates it, with the first correction of the account; `GET /accounts?type=reconciliation` lists them. The name is "<account> reconciliation (CZK)" in the language of that moment and keeps the account's name of that moment.
+- `GET /chart/account/overview` with `start` = `end` gives the balance at the end of that day, INCLUDING the account's virtual balance (code: `Steam`), which no bank statement has: subtract it.
+- `GET /accounts/{id}/transactions` works for a reconciliation account too (code: `ListController::transactions` takes any account), so its transactions say whose it is; the name is only the one of that moment.
+
 ## Changes in v6.7.20
 
 Source: `git diff v6.7.19...v6.7.20` (16 commits, released 2026-12-16, read 2026-12-16) plus the release notes. Reviewed in code only; not probed against a live v6.7.20 server. The only changed application code on the server is `PreferenceTransformer`; no API controller, request, enrichment, repository, route or migration changed. None of the changes needs a client change.

@@ -61,6 +61,11 @@ data class Account(
     val groupTitle: String?,
     /** Object group id (phase 2: management), null when not grouped or not loaded. */
     val groupId: String? = null,
+    /**
+     * Firefly III's virtual balance (e.g. a card's credit limit). The server counts it into [balance] and into every
+     * balance history, but no bank statement has it. Zero in the demo, whose balances do not contain it.
+     */
+    val virtualBalance: BigDecimal = BigDecimal.ZERO,
 )
 
 enum class TransactionType(val apiValue: String) {
@@ -165,6 +170,8 @@ data class SplitDraft(
     val subscriptionId: String? = null,
     /** `external_id`; on an update null keeps the stored one. */
     val externalId: String? = null,
+    /** Create only: stored as already reconciled (the correction of a reconciliation). */
+    val reconciled: Boolean = false,
 )
 
 data class Page<T>(

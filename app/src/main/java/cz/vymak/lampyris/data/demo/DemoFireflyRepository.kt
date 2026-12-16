@@ -225,6 +225,10 @@ class DemoFireflyRepository(
         write { deleteGroup(id) }
     }
 
+    /** Like a server whose web UI has reconciled before: the account is always there. */
+    override suspend fun reconciliationAccountId(account: Account): String? =
+        mutate { reconciliationAccount(account.id).id }
+
     override suspend fun updateTransactions(
         ids: List<String>,
         change: BulkChange,

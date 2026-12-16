@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- CSV export of transactions (prefix export_). Shared texts come from strings_common.xml. -->
+<!-- Export of transactions to CSV and the dialog shared with the PDF overview (prefix export_; the overview has report_). Shared texts come from strings_common.xml. -->
 <resources>
     <!-- Entry point in the top bar of the transaction list -->
-    <string name="export_menu_action">Exportovat CSV</string>
+    <string name="export_menu_action">Exportovat (CSV, PDF)</string>
 
     <!-- Dialog: period choice -->
-    <string name="export_title">Export transakcí do CSV</string>
+    <string name="export_title">Export</string>
     <string name="export_period">Období</string>
     <string name="export_period_this_year">Letos</string>
     <string name="export_period_custom_none">Zvolte začátek a konec</string>
@@ -17,7 +17,7 @@
     <string name="export_running_title">Probíhá export…</string>
     <string name="export_running_period">Období: %1$s</string>
     <string name="export_running_hint">Dialog můžete skrýt, export poběží dál. Až bude soubor hotový, dáme vědět.</string>
-    <string name="export_running_progress">Probíhá export transakcí</string>
+    <string name="export_running_progress">Probíhá export</string>
     <string name="export_hide">Skrýt</string>
     <string name="export_cancel">Zrušit export</string>
 
@@ -41,15 +41,15 @@
     <string name="export_other_period">Jiné období</string>
     <!-- Subject of the shared file (e-mail), e.g. "Transakce – prosinec 2026". -->
     <string name="export_share_subject">Transakce – %1$s</string>
-    <string name="export_share_chooser">Sdílet export transakcí</string>
+    <string name="export_share_chooser">Sdílet export</string>
 
     <!-- Snackbars -->
-    <string name="export_ready_snackbar">Export transakcí je hotový.</string>
-    <string name="export_failed_snackbar">Export transakcí se nepodařil. %1$s</string>
-    <string name="export_saved_snackbar">Export transakcí je uložený v zařízení.</string>
+    <string name="export_ready_snackbar">Export je hotový.</string>
+    <string name="export_failed_snackbar">Export se nepodařil. %1$s</string>
+    <string name="export_saved_snackbar">Export je uložený v zařízení.</string>
     <string name="export_save_failed_snackbar">Export se nepodařilo uložit. %1$s</string>
     <string name="export_show">Zobrazit</string>
-    <string name="export_no_share_app">V zařízení není žádná aplikace, která by uměla soubor CSV sdílet.</string>
+    <string name="export_no_share_app">V zařízení není žádná aplikace, která by uměla tento soubor otevřít nebo sdílet.</string>
     <string name="export_no_save_app">V zařízení chybí aplikace pro výběr umístění souboru.</string>
 
     <!-- Errors -->

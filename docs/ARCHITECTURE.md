@@ -864,6 +864,18 @@ another counterparty or 3 to 7 days later: only offered). Several shared files a
 `deleteTransactions`, one request per group (the API has no fitting bulk call), the full group loaded first, rules not
 run, `changes` emitted once at the end.
 
+**Reconciliation** (`ReconcileRoute`, `ui/reconcile`): `ReconcileLogic` (pure) has the sum, the hint and the correction. A
+tick means only "this is on the statement", also for a transaction reconciled before; `difference` belongs to this
+statement, `gap` is older. `ReconcileViewModel` reads the statement again right before it writes and stops when the
+difference or the transactions changed (balances without the account's virtual balance); it marks with `BulkChange.SetReconciled` and only then creates the correction. The correction is a
+`reconciliation` when `reconciliationAccountId` finds the server's account, otherwise an ordinary withdrawal or deposit
+(see docs/API_NOTES.md). Reached from the account detail and from the balance check after an import.
+
+**PDF** (`pdf/PdfPages`, `android.graphics.pdf`): the layout kit of every document; the content runs twice, the first pass
+only counts the pages. `ui/reconcile/ReconcilePdf` is the report of a reconciliation, `ui/export/FinancialReport(Pdf)` the
+financial overview; its figures are loaded by `loadReport` and tested without drawing. The export dialog
+(`ui/export/TransactionExport*`) makes both kinds (`ExportKind`), and the files live in the same cache directory.
+
 **Insights**: a slice or a row narrows to its transactions (`InsightsTransactions.kt`), kept in `SavedStateHandle`.
 
 **Quick search** (`QuickSearchRoute`, `ui/search`, `data/search`): `SearchCache` keeps the records until the next
@@ -872,11 +884,16 @@ write; recent items per data source in their own DataStore. A new screen of the 
 ```kotlin
 // ui/statements
 @Composable fun StatementImportScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
-    onOpenAccount: (String) -> Unit, onOpenMailSettings: () -> Unit, startWithMail: Boolean = false)
+    onOpenAccount: (String) -> Unit, onOpenMailSettings: () -> Unit,
+    onReconcile: (accountId: String, period: Period, closing: BigDecimal) -> Unit, startWithMail: Boolean = false)
 @Composable fun MailSettingsScreen(onBack: () -> Unit)
 // ui/receipts
 @Composable fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit)
+// ui/reconcile
+@Composable fun ReconcileScreen(accountId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
+    initialPeriod: Period? = null, initialClosing: BigDecimal? = null)
+// ui/accounts: AccountDetailScreen (+ onReconcile); the PDF overview from the quick search: AppContainer.pdfExportRequests
 // ui/dashboard (+ onOpenSearch), ui/more (+ onOpenStatementImport, onOpenReceipts), ui/settings (+ onOpenMailStatements)
 ```
 
-String prefixes: `import_`, `imap_`, `receipts_`, `search_`.
+String prefixes: `import_`, `imap_`, `receipts_`, `search_`, `reconcile_`, `report_`, `pdf_`.

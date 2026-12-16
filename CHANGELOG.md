@@ -3,7 +3,8 @@
 ## Unreleased
 
 Lampyris can now **import bank statements** from a file or straight from your e-mail, work through a pile of receipts
-at once, edit many transactions together and find anything from one search field.
+at once, edit many transactions together and find anything from one search field. You can also reconcile an account with
+a statement and keep a PDF of your finances.
 
 ### New
 
@@ -22,12 +23,19 @@ at once, edit many transactions together and find anything from one search field
   Firefly III is attached to it and fills in only an empty category and budget; the others become new expenses.
 - **Bulk edits:** long press a transaction, select more and set their category or budget, add or remove tags, or
   delete them, with the progress and a result for each.
+- **Reconcile an account** (the tick in the detail of an asset account, or right after a statement import): copy the
+  period and the balances from the statement and keep ticked only the transactions that are on it. The app shows the
+  difference and a transaction that explains it, marks the rest as reconciled in Firefly III and can book the
+  difference as a correction. The result can be saved or shared as a PDF report.
+- **Financial overview as PDF** (Transactions → ⋮ → Export): income, expenses, categories, merchants, budgets and account
+  balances of a period, optionally with every transaction. It is made on the phone.
 - **Quick search** (the magnifier on the Overview) looks through accounts, categories, budgets, tags, piggy banks,
   subscriptions, rules, transactions, screens and actions.
 
 ### Changes
 
 - **Insights:** a tap on a slice or a row shows the transactions behind it; opening the account moved to a button.
+- The editor warns when a transaction is already reconciled with a statement.
 - Signing out also removes the mailbox for e-mail statements and the recent searches.
 
 ### Upgrading

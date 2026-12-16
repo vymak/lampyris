@@ -212,6 +212,8 @@ data class EditorUiState(
     /** Loading the transaction to edit or duplicate; Success right away for a new one. */
     val load: LoadState<Unit>,
     val form: EditorForm,
+    /** The edited transaction is reconciled with a statement: a warning shows above the form. */
+    val reconciled: Boolean = false,
     /** Fallback currency when the own account's currency is not known yet. */
     val primaryCurrency: Currency? = null,
     /** Active budgets for the budget dropdown. */

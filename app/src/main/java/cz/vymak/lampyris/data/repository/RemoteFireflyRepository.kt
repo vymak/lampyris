@@ -171,6 +171,28 @@ class RemoteFireflyRepository internal constructor(
 
     override suspend fun account(id: String): Account = call { s -> s.api.account(id).data.toAccount() }
 
+    /**
+     * Whose account it is says its transactions: the server creates it with the first correction, between the two
+     * accounts. The name ("<account> reconciliation (CZK)", in the language and with the account's name of that
+     * moment) only decides where to look first, and for an account whose corrections were all deleted.
+     */
+    override suspend fun reconciliationAccountId(account: Account): String? = call { s ->
+        coroutineScope {
+            val own = async { loadAccounts(s, AccountListType.ASSET) }
+            val found = allPages { page -> s.api.accounts("reconciliation", page, PAGE_SIZE) }.map { it.toAccount() }
+            val assets = own.await()
+            // "Cash" is also in the name of the one of "Cash EU": the longest account name in it counts.
+            fun isNamedAfter(candidate: Account) =
+                assets.filter { it.name in candidate.name }.maxByOrNull { it.name.length }?.id == account.id
+            found.filter { it.currency.code == account.currency.code }
+                .sortedByDescending { isNamedAfter(it) }
+                .firstOrNull { candidate ->
+                    val splits = s.api.accountTransactions(candidate.id, 1, 1, null, null).toTransactionPage().items.flatMap { it.splits }
+                    if (splits.isEmpty()) isNamedAfter(candidate) else splits.any { it.sourceId == account.id || it.destinationId == account.id }
+                }?.id
+        }
+    }
+
     /** Same paging caveat as [transactions]; includes opening balances and reconciliations of the account. */
     override suspend fun accountTransactions(
         accountId: String,

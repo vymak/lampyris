@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Title
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -113,6 +114,7 @@ import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.files.MediaFiles
 import cz.vymak.lampyris.files.OpenAttachmentDocument
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.ErrorState
 import cz.vymak.lampyris.ui.components.InfoBanner
@@ -760,6 +762,13 @@ private fun EditorFormContent(
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = padding.calculateBottomPadding() + 32.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            if (state.reconciled) {
+                InfoBanner(
+                    text = stringResource(R.string.editor_reconciled),
+                    icon = Icons.Rounded.Verified,
+                    tone = BannerTone.Warning,
+                )
+            }
             if (form.isFullyEditable) {
                 TypeSelector(selected = form.type, onSelect = actions::onTypeChange, enabled = !state.saving)
             } else {

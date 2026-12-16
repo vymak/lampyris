@@ -31,6 +31,8 @@ data class AccountAttributes(
     @SerialName("primary_currency_symbol") val primaryCurrencySymbol: String? = null,
     @SerialName("primary_currency_decimal_places") val primaryCurrencyDecimalPlaces: Int? = null,
     @SerialName("current_balance") val currentBalance: String? = null,
+    /** Part of [currentBalance]. */
+    @SerialName("virtual_balance") val virtualBalance: String? = null,
     @SerialName("pc_current_balance") val pcCurrentBalance: String? = null,
     @SerialName("current_balance_date") val currentBalanceDate: String? = null,
     val notes: String? = null,

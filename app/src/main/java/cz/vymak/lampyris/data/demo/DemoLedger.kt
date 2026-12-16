@@ -151,6 +151,14 @@ internal class DemoLedger {
         return account
     }
 
+    /** The account of [id]'s reconciliation corrections, created on first use. */
+    fun reconciliationAccount(id: String): DemoAccount {
+        val account = requireAccount(id)
+        val name = AppTexts.string(R.string.reconcile_demo_account, account.name, account.currency.code)
+        return accounts.firstOrNull { it.type == AccountType.RECONCILIATION && it.name == name }
+            ?: addAccount(name, AccountType.RECONCILIATION, account.currency, includeInNetWorth = false)
+    }
+
     /** Replaces the account [id] with [transform] of it (seeding and editing). */
     fun replaceAccount(id: String, transform: (DemoAccount) -> DemoAccount) {
         val position = accounts.indexOfFirst { it.id == id }
@@ -299,7 +307,8 @@ internal class DemoLedger {
         AccountListType.EXPENSE -> account.type == AccountType.EXPENSE
         AccountListType.REVENUE -> account.type == AccountType.REVENUE
         AccountListType.LIABILITIES -> account.type == AccountType.LIABILITY
-        AccountListType.ALL -> true
+        // Like the remote repository, which leaves the system accounts out.
+        AccountListType.ALL -> account.type != AccountType.RECONCILIATION
     }
 
     private fun typeRank(type: AccountType): Int = when (type) {
@@ -369,11 +378,7 @@ internal class DemoLedger {
 
     fun transactions(page: Int, type: TransactionListType, start: LocalDate?, end: LocalDate?): Page<TransactionGroup> =
         paginate(
-            if (type == TransactionListType.ALL && start == null && end == null) {
-                index.newestFirst
-            } else {
-                index.newestFirst.filter { matchesType(it, type) && inRange(it.date.toLocalDate(), start, end) }
-            },
+            index.newestFirst.filter { matchesType(it, type) && inRange(it.date.toLocalDate(), start, end) },
             page,
         )
 
@@ -416,7 +421,8 @@ internal class DemoLedger {
     }
 
     private fun matchesType(group: TransactionGroup, type: TransactionListType): Boolean = when (type) {
-        TransactionListType.ALL -> true
+        // Like the server, which lists withdrawals, deposits and transfers.
+        TransactionListType.ALL -> group.type != TransactionType.RECONCILIATION
         TransactionListType.WITHDRAWAL -> group.type == TransactionType.WITHDRAWAL
         TransactionListType.DEPOSIT -> group.type == TransactionType.DEPOSIT
         TransactionListType.TRANSFER -> group.type == TransactionType.TRANSFER
@@ -567,6 +573,8 @@ internal class DemoLedger {
             SideRule(listOf(AccountType.ASSET, AccountType.LIABILITY), autoCreate = null, required = true)
         }
         TransactionType.TRANSFER -> SideRule(listOf(AccountType.ASSET), autoCreate = null, required = true)
+        TransactionType.RECONCILIATION ->
+            SideRule(listOf(AccountType.ASSET, AccountType.RECONCILIATION), autoCreate = null, required = true)
         else -> throw IllegalStateException("Unsupported transaction type $type")
     }
 
@@ -574,7 +582,9 @@ internal class DemoLedger {
     private fun plan(draft: TransactionDraft): List<SplitPlan> {
         val errors = Errors()
         val type = draft.type
-        if (type != TransactionType.WITHDRAWAL && type != TransactionType.DEPOSIT && type != TransactionType.TRANSFER) {
+        if (type != TransactionType.WITHDRAWAL && type != TransactionType.DEPOSIT && type != TransactionType.TRANSFER &&
+            type != TransactionType.RECONCILIATION
+        ) {
             errors.add("transactions.0.type", AppTexts.string(R.string.demo_transaction_type_unsupported))
         }
         if (draft.splits.isEmpty()) errors.add("transactions", AppTexts.string(R.string.demo_transaction_no_splits))
@@ -785,7 +795,7 @@ internal class DemoLedger {
                 subscriptionName = subscription?.name,
                 tags = tagNames,
                 notes = split.notes?.trim()?.takeIf { it.isNotEmpty() },
-                reconciled = previous?.reconciled ?: false,
+                reconciled = previous?.reconciled ?: split.reconciled,
                 hasAttachments = previous?.hasAttachments ?: false,
                 order = index,
                 externalId = split.externalId?.trim()?.takeIf { it.isNotEmpty() } ?: previous?.externalId,

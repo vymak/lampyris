@@ -50,6 +50,10 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Přílohy: vyfocení nebo výběr souboru, otevření v jiné aplikaci a smazání.
 - Propojení transakcí, například vrácení peněz nebo náhrada.
 - Export do CSV za zvolené období: soubor připraví server, aplikace ho pak sdílí nebo uloží.
+- Přehled financí v PDF: příjmy, výdaje, kategorie, obchodníci, rozpočty a zůstatky účtů za zvolené období, volitelně se
+  všemi transakcemi. Vzniká přímo v telefonu.
+- Odsouhlasení účtu: odškrtáte transakce účtu aktiv podle bankovního výpisu, dohledáte, co vysvětluje rozdíl, označíte je
+  ve Firefly III jako odsouhlasené a uložíte si protokol v PDF.
 
 **Import výpisů**
 - Bankovní výpisy ze souboru: CSV z KB+ a ČSOB, XML ISO 20022 camt.053 a GPC (ABO). Lampyris pozná, co už ve Firefly III

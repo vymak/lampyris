@@ -25,10 +25,11 @@ import java.util.UUID
 
 /** A finished export in the app cache, ready to be shared or saved. */
 @Immutable
-data class CsvExport(
+data class ExportedFile(
+    val kind: ExportKind,
     val file: File,
     val period: Period,
-    /** Data rows (one per split); null when the file could not be counted. */
+    /** Data rows of a CSV (one per split); null when the file could not be counted and for a PDF. */
     val rows: Int?,
     val sizeBytes: Long,
 )
@@ -74,15 +75,18 @@ interface ExportSaveTarget {
 
 data class TransactionExportUiState(
     val dialogVisible: Boolean = false,
+    val kind: ExportKind = ExportKind.CSV,
+    /** The PDF also lists every transaction of the period. */
+    val withTransactions: Boolean = false,
     /** Day the presets are computed from (refreshed whenever the dialog opens). */
     val today: LocalDate = LocalDate.now(),
     val preset: ExportPeriodPreset = ExportPeriodPreset.THIS_MONTH,
     /** Range picked with "Vlastní rozsah…"; kept when the user switches to a preset and back. */
     val customPeriod: Period? = null,
-    /** Period the server is exporting right now (indeterminate: the CSV arrives only after the whole file is built). */
+    /** Period that is being exported right now (indeterminate: the CSV arrives only after the server built it all). */
     val exportingPeriod: Period? = null,
     /** The finished export; null while choosing the period. */
-    val export: CsvExport? = null,
+    val export: ExportedFile? = null,
     /** The last export failed (shown in the dialog above the period choice). */
     val error: Throwable? = null,
     /** A copy into a user-chosen document is being written. */
@@ -102,7 +106,8 @@ data class TransactionExportUiState(
 }
 
 /**
- * CSV export of transactions (Firefly III `/data/export/transactions`, through [ExtrasRepository]) into
+ * Export of a period: the transactions as CSV (Firefly III `/data/export/transactions`, through [ExtrasRepository])
+ * or the financial overview as PDF ([writeReport], drawn on the phone from the same API as the screens), into
  * [exportDir] (`cache/attachments`, a root of AppFileProvider, so the file can be shared). The dialog can be hidden
  * while the server works; the result is then announced with an [ExportNotice]. The export file is written under a
  * temporary name and renamed when complete, so a cancelled or failed export never leaves a partial file behind.
@@ -110,6 +115,7 @@ data class TransactionExportUiState(
 class TransactionExportViewModel(
     private val extras: ExtrasRepository,
     private val exportDir: File,
+    private val writeReport: suspend (period: Period, withTransactions: Boolean, target: File) -> Unit,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val clock: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
@@ -122,13 +128,15 @@ class TransactionExportViewModel(
 
     /**
      * Shows the dialog: the running export, the finished one (if its file still exists) or the period choice. A
-     * pending "ready"/"failed" announcement is dropped, the dialog shows the same.
+     * pending "ready"/"failed" announcement is dropped, the dialog shows the same. With [kind] it opens on that format
+     * (unless an export is running or finished).
      */
-    fun open() {
+    fun open(kind: ExportKind? = null) {
         _state.update { current ->
             val export = current.export?.takeIf { it.file.isFile }
             current.copy(
                 dialogVisible = true,
+                kind = if (kind == null || current.exporting || export != null) current.kind else kind,
                 today = clock(),
                 export = export,
                 saveStatus = if (export == null) null else current.saveStatus,
@@ -157,6 +165,14 @@ class TransactionExportViewModel(
         _state.update { it.copy(dialogVisible = false) }
     }
 
+    fun selectKind(kind: ExportKind) {
+        _state.update { if (it.exporting) it else it.copy(kind = kind, error = null) }
+    }
+
+    fun setWithTransactions(enabled: Boolean) {
+        _state.update { if (it.exporting) it else it.copy(withTransactions = enabled) }
+    }
+
     fun selectPreset(preset: ExportPeriodPreset) {
         _state.update { if (it.exporting) it else it.copy(preset = preset) }
     }
@@ -177,10 +193,11 @@ class TransactionExportViewModel(
         val current = _state.value
         if (!current.canExport || current.saving) return
         val period = current.period ?: return
+        val kind = current.kind
         val gen = ++generation
         _state.update { it.copy(exportingPeriod = period, error = null, export = null, saveStatus = null) }
         exportJob = viewModelScope.launch {
-            val target = File(exportDir, exportFileName(period))
+            val target = File(exportDir, exportFileName(period, kind))
             // A unique temporary name: a cancelled export may still be finishing while the next one starts.
             val partial = File(exportDir, ".${target.name}-${UUID.randomUUID()}.part")
             try {
@@ -189,7 +206,10 @@ class TransactionExportViewModel(
                         if (!exportDir.isDirectory && !exportDir.mkdirs() && !exportDir.isDirectory) {
                             throw IOException("Cannot create the export directory")
                         }
-                        extras.exportTransactionsCsv(period.start, period.end, partial)
+                        when (kind) {
+                            ExportKind.CSV -> extras.exportTransactionsCsv(period.start, period.end, partial)
+                            ExportKind.PDF -> writeReport(period, current.withTransactions, partial)
+                        }
                         ensureActive()
                         if (!partial.isFile) throw IOException("The export wrote no file")
                         if (target.exists() && !target.delete()) throw IOException("Cannot replace the previous export")
@@ -199,11 +219,11 @@ class TransactionExportViewModel(
                         throw t
                     }
                     val rows = try {
-                        countCsvDataRows(target)
+                        if (kind == ExportKind.CSV) countCsvDataRows(target) else null
                     } catch (e: IOException) {
                         null
                     }
-                    CsvExport(file = target, period = period, rows = rows, sizeBytes = target.length())
+                    ExportedFile(kind = kind, file = target, period = period, rows = rows, sizeBytes = target.length())
                 }
                 if (gen != generation) return@launch
                 _state.update {
@@ -252,24 +272,7 @@ class TransactionExportViewModel(
         if (_state.value.saving) return
         _state.update { it.copy(saving = true, saveStatus = null) }
         viewModelScope.launch {
-            val failure: Throwable? = try {
-                withContext(ioDispatcher) {
-                    if (!source.isFile) throw ExportFileMissingException()
-                    try {
-                        source.inputStream().use { input ->
-                            target.openOutput().use { output -> input.copyTo(output, COPY_BUFFER_SIZE) }
-                        }
-                    } catch (e: Exception) {
-                        target.discard()
-                        throw e
-                    }
-                }
-                null
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                e
-            }
+            val failure = copyExport(source, target, ioDispatcher)
             _state.update { current ->
                 val inDialog = current.dialogVisible && current.export?.file == source
                 when {
@@ -300,9 +303,5 @@ class TransactionExportViewModel(
 
     fun onNoticeShown() {
         _state.update { it.copy(notice = null) }
-    }
-
-    private companion object {
-        const val COPY_BUFFER_SIZE = 64 * 1024
     }
 }

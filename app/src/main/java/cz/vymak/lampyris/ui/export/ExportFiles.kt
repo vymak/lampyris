@@ -21,14 +21,14 @@ fun exportDirectory(context: Context): File = File(context.applicationContext.ca
 private const val EXPORT_DIR = "attachments"
 
 /**
- * ACTION_SEND of [file] (`text/csv`) through the system chooser. The content Uri goes in EXTRA_STREAM and in the
+ * ACTION_SEND of [file] through the system chooser. The content Uri goes in EXTRA_STREAM and in the
  * ClipData, with FLAG_GRANT_READ_URI_PERMISSION, so the read grant reaches the app picked in the chooser.
  * [file] must be in [exportDirectory] ([MediaFiles.uriFor] throws IllegalArgumentException otherwise).
  */
-fun csvShareIntent(context: Context, file: File, subject: String, chooserTitle: String): Intent {
+fun exportShareIntent(context: Context, file: File, mimeType: String, subject: String, chooserTitle: String): Intent {
     val uri = MediaFiles.uriFor(context, file)
     val send = Intent(Intent.ACTION_SEND)
-        .setType(CSV_MIME_TYPE)
+        .setType(mimeType)
         .putExtra(Intent.EXTRA_STREAM, uri)
         .putExtra(Intent.EXTRA_SUBJECT, subject)
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

@@ -568,6 +568,54 @@ class RemoteFireflyRepositoryTest {
     }
 
     @Test
+    fun `the mark of a reconciliation is sent for its split only`() = runTest {
+        route { json(groupJson("501", "601" to "", "602" to "", title = "Big shopping")) }
+        repository().updateTransactions(listOf("501"), BulkChange.SetReconciled(setOf("602"), reconciled = true))
+        assertEquals(
+            FireflyJson.parseToJsonElement("""[{"transaction_journal_id":"601"},{"transaction_journal_id":"602","reconciled":true}]"""),
+            allRequests().single { it.method == "PUT" }.jsonBody()["transactions"],
+        )
+    }
+
+    @Test
+    fun `finds the reconciliation account of an account by its transactions, else by the longest name in it`() = runTest {
+        fun accounts(vararg items: Triple<String, String, String>) = json(
+            """{"data":[${
+                items.joinToString { (id, name, currency) ->
+                    """{"type":"accounts","id":"$id","attributes":{"name":"$name","type":"asset","currency_code":"$currency",
+                        "currency_id":"1","currency_symbol":"x","currency_decimal_places":2,"current_balance":"50007",
+                        "virtual_balance":"50000.00","active":true}}"""
+                }
+            }],"meta":{"pagination":{"total":${items.size},"count":${items.size},"per_page":50,"current_page":1,"total_pages":1}}}""",
+        )
+        fun corrections(id: String, source: String?) = json(
+            if (source == null) {
+                """{"data":[]}"""
+            } else {
+                """{"data":[{"type":"transactions","id":"90","attributes":{"transactions":[{"transaction_journal_id":"91",
+                    "type":"reconciliation","date":"2026-01-01T00:00:00+01:00","amount":"1","description":"x",
+                    "currency_code":"CZK","currency_id":"1","source_id":"$source","destination_id":"$id"}]}}]}"""
+            },
+        )
+        route { request ->
+            when (request.endpoint()) {
+                "accounts/7/transactions" -> return@route corrections("7", "3") // of an account renamed since
+                "accounts/8/transactions", "accounts/9/transactions" -> return@route corrections("", null)
+            }
+            when (request.requestUrl!!.queryParameter("type")) {
+                "asset" -> accounts(Triple("1", "Cash", "CZK"), Triple("2", "Cash EU", "EUR"), Triple("3", "Cash EU old", "CZK"))
+                "reconciliation" -> accounts(Triple("7", "Cash drawer reconciliation (CZK)", "CZK"), Triple("8", "Cash EU reconciliation (EUR)", "EUR"), Triple("9", "Cash reconciliation (CZK)", "CZK"))
+                else -> json("{}", 404)
+            }
+        }
+        val repository = repository()
+        val own = repository.accounts(AccountListType.ASSET)
+        assertEquals(listOf("9", "8", "7"), own.map { repository.reconciliationAccountId(it) })
+        // The server counts the virtual balance into the balance.
+        assertEquals(listOf("50007.00", "50000.00"), own[0].run { listOf(balance, virtualBalance) }.map { it.toPlainString() })
+    }
+
+    @Test
     fun `bulk tags start from the stored ones and unchanged groups are not written`() = runTest {
         route { request ->
             when ("${request.method} ${request.endpoint()}") {

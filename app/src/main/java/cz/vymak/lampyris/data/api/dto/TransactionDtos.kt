@@ -76,8 +76,8 @@ data class TransactionWriteRequest(
 )
 
 /**
- * One split of [TransactionWriteRequest]. Deliberately has NO `reconciled` and NO `currency_id`/`currency_code`
- * fields: the account decides the currency, and echoing `reconciled: true` would block edits of reconciled splits.
+ * One split of [TransactionWriteRequest]. Deliberately has NO `currency_id`/`currency_code` (the account decides the
+ * currency), and [reconciled] only where it is meant: echoing `reconciled: true` would block edits of reconciled splits.
  * `bill_id` is the subscription link (v6.7.15 ignores `subscription_id` on input).
  */
 @Serializable
@@ -100,6 +100,8 @@ data class TransactionSplitWrite(
     @SerialName("foreign_currency_code") val foreignCurrencyCode: String? = null,
     /** The bank's id of an imported payment. Omitted on PUT (null), so an edit keeps the stored one. */
     @SerialName("external_id") val externalId: String? = null,
+    /** Only a create that asks for it and the bulk edit of the mark; a full edit never sends it. */
+    val reconciled: Boolean? = null,
     /** 0-based position in the form: the server lists splits by order ASC, then by journal id DESC. */
     val order: Int? = null,
 )
