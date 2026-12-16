@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.10.0 – 2026-12-16
 
 Lampyris can now **import bank statements** from a file or straight from your e-mail, work through a pile of receipts
 at once, edit many transactions together and find anything from one search field. You can also reconcile an account with
@@ -25,7 +25,7 @@ a statement and keep a PDF of your finances.
   delete them, with the progress and a result for each.
 - **Reconcile an account** (the tick in the detail of an asset account, or right after a statement import): copy the
   period and the balances from the statement and keep ticked only the transactions that are on it. The app shows the
-  difference and a transaction that explains it, marks the rest as reconciled in Firefly III and can book the
+  difference and a transaction that explains it, marks the ticked ones as reconciled in Firefly III and can book the
   difference as a correction. The result can be saved or shared as a PDF report.
 - **Financial overview as PDF** (Transactions → ⋮ → Export): income, expenses, categories, merchants, budgets and account
   balances of a period, optionally with every transaction. It is made on the phone.
@@ -41,6 +41,7 @@ a statement and keep a PDF of your finances.
 ### Upgrading
 
 - Nothing to do. Your server, token and settings are kept.
+- Statements from e-mail are off until you set up a mailbox in Settings; most mail providers need an app password.
 
 ## 0.9.1 – 2026-12-14
 
