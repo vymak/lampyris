@@ -1,7 +1,7 @@
 # CLAUDE.md – Lampyris (Android klient pro Firefly III)
 
 Nativní aplikace pro Android (Kotlin, Jetpack Compose, Material 3), která se připojuje k vlastnímu serveru
-**Firefly III** přes REST API v1 (ověřeno proti v6.7.15, změny API do v6.7.17 prověřené). Zobrazuje zůstatky,
+**Firefly III** přes REST API v1 (ověřeno proti v6.7.15, změny API do v6.7.20 prověřené). Zobrazuje zůstatky,
 grafy, transakce, rozpočty, kategorie, pokladničky a předplatné a umí zapisovat, upravovat a mazat transakce. Má
 i offline režim **Demo** s ukázkovými daty.
 

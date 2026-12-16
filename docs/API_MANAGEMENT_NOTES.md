@@ -1088,6 +1088,7 @@ Field-by-field behaviour on PUT:
 
 ### 2.4 GET list / show [OG-C ShowController, OGT]
 - Parameters: `page`, `limit`. Sorted by `order` ASC, then `title` ASC.
+- Since v6.7.18 the list validates `page` and `limit` as numeric 1..131337 (`limit=0` gives 422) and accepts the optional `contains=Account` (only groups with an account). See "Changes in v6.7.18" in `docs/API_NOTES.md`.
 - The whole collection is loaded and then sliced.
 - **Side effect:** both the list and show call `resetOrder()`, which renumbers `order` to 1..n.
 - Item shape: `{type:"object_groups", id:"<string>", attributes:{created_at, updated_at, title, order:int}, links}`.
