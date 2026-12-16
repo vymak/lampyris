@@ -14,6 +14,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -89,6 +90,7 @@ fun DashboardScreen(
     onOpenChat: () -> Unit,
     onOpenCashFlow: () -> Unit,
     onOpenSpendingCalendar: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     // The chat icon shows only while an AI key and model are set (hidden until the settings are read).
@@ -150,6 +152,7 @@ fun DashboardScreen(
             onOpenChat = onOpenChat.takeIf { aiReady },
             onOpenCashFlow = onOpenCashFlow,
             onOpenSpendingCalendar = onOpenSpendingCalendar,
+            onOpenSearch = onOpenSearch,
             onPaceShown = viewModel::onPaceShown,
             onPaceExcludeSubscriptionsChange = viewModel::setPaceExcludesSubscriptions,
             onEditBudgetLimit = { limitBudgetId = it },
@@ -200,6 +203,7 @@ internal fun DashboardContent(
     onOpenChat: (() -> Unit)? = null,
     onOpenCashFlow: (() -> Unit)? = null,
     onOpenSpendingCalendar: (() -> Unit)? = null,
+    onOpenSearch: () -> Unit = {},
     onPaceShown: () -> Unit = {},
     onPaceExcludeSubscriptionsChange: (Boolean) -> Unit = {},
     onEditBudgetLimit: ((budgetId: String) -> Unit)? = null,
@@ -217,6 +221,7 @@ internal fun DashboardContent(
                 month = state.month,
                 hideAmounts = state.hideAmounts,
                 onToggleHideAmounts = onToggleHideAmounts,
+                onOpenSearch = onOpenSearch,
                 onOpenChat = onOpenChat,
                 scrollBehavior = scrollBehavior,
             )
@@ -364,6 +369,7 @@ private fun DashboardTopBar(
     month: YearMonth,
     hideAmounts: Boolean,
     onToggleHideAmounts: () -> Unit,
+    onOpenSearch: () -> Unit,
     onOpenChat: (() -> Unit)?,
     scrollBehavior: TopAppBarScrollBehavior,
 ) {
@@ -384,6 +390,9 @@ private fun DashboardTopBar(
             }
         },
         actions = {
+            IconButton(onClick = onOpenSearch) {
+                Icon(imageVector = Icons.Rounded.Search, contentDescription = stringResource(R.string.search_open))
+            }
             if (onOpenChat != null) {
                 IconButton(onClick = onOpenChat) {
                     Icon(

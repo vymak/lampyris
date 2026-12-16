@@ -118,6 +118,8 @@ interface ManagementApi {
         @Path("tag") tag: String,
         @Query("page") page: Int,
         @Query("limit") limit: Int,
+        @Query("start") start: String? = null,
+        @Query("end") end: String? = null,
     ): ListResponse<TransactionGroupAttributes>
 
     // ---- Object groups (no POST: groups are created by giving an object a new object_group_title) ----

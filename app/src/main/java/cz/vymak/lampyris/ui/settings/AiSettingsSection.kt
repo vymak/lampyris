@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.KeyOff
 import androidx.compose.material.icons.rounded.Lock
@@ -26,6 +27,7 @@ import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -58,6 +60,8 @@ internal class AiSettingsActions(
     val onConsentChange: (Boolean) -> Unit,
     val onTextEntryConsentChange: (Boolean) -> Unit,
     val onChatConsentChange: (Boolean) -> Unit,
+    val onImportConsentChange: (Boolean) -> Unit = {},
+    val onMailConsentChange: (Boolean) -> Unit = {},
     val onAutoExtractSharedChange: (Boolean) -> Unit,
     val onKeyChange: (String) -> Unit,
     val onKeyPasted: (String?) -> Unit,
@@ -83,6 +87,8 @@ internal class AiSettingsActions(
             onConsentChange = viewModel::setConsent,
             onTextEntryConsentChange = viewModel::setTextEntryConsent,
             onChatConsentChange = viewModel::setChatConsent,
+            onImportConsentChange = viewModel::setImportConsent,
+            onMailConsentChange = viewModel::setMailConsent,
             onAutoExtractSharedChange = viewModel::setAutoExtractShared,
             onKeyChange = viewModel::onKeyChange,
             onKeyPasted = viewModel::onKeyPasted,
@@ -103,7 +109,7 @@ internal class AiSettingsActions(
 
         /** Does nothing; for previews. */
         val None = AiSettingsActions(
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
         )
     }
 }
@@ -136,6 +142,8 @@ internal fun AiSettingsSection(
     onConsentChange: (Boolean) -> Unit,
     onTextEntryConsentChange: (Boolean) -> Unit,
     onChatConsentChange: (Boolean) -> Unit,
+    onImportConsentChange: (Boolean) -> Unit,
+    onMailConsentChange: (Boolean) -> Unit,
     onAutoExtractSharedChange: (Boolean) -> Unit,
     onOpenInBrowser: (url: String) -> Unit,
     modifier: Modifier = Modifier,
@@ -168,6 +176,8 @@ internal fun AiSettingsSection(
                     onConsentChange = onConsentChange,
                     onTextEntryConsentChange = onTextEntryConsentChange,
                     onChatConsentChange = onChatConsentChange,
+                    onImportConsentChange = onImportConsentChange,
+                    onMailConsentChange = onMailConsentChange,
                     onAutoExtractSharedChange = onAutoExtractSharedChange,
                 )
             }
@@ -287,6 +297,8 @@ private fun SavedKeyItems(
     onConsentChange: (Boolean) -> Unit,
     onTextEntryConsentChange: (Boolean) -> Unit,
     onChatConsentChange: (Boolean) -> Unit,
+    onImportConsentChange: (Boolean) -> Unit,
+    onMailConsentChange: (Boolean) -> Unit,
     onAutoExtractSharedChange: (Boolean) -> Unit,
 ) {
     // Deliberately no part of the key: once saved it is only replaceable (never shown, not even masked).
@@ -351,6 +363,26 @@ private fun SavedKeyItems(
         ),
         checked = settings.chatConsentGiven,
         onCheckedChange = onChatConsentChange,
+        enabled = !removing,
+    )
+    SettingsSwitchItem(
+        title = stringResource(R.string.ai_import_consent),
+        icon = Icons.Rounded.UploadFile,
+        supporting = stringResource(
+            if (settings.importConsentGiven) R.string.ai_import_consent_on else R.string.ai_import_consent_off,
+        ),
+        checked = settings.importConsentGiven,
+        onCheckedChange = onImportConsentChange,
+        enabled = !removing,
+    )
+    SettingsSwitchItem(
+        title = stringResource(R.string.ai_mail_consent),
+        icon = Icons.Rounded.Email,
+        supporting = stringResource(
+            if (settings.mailConsentGiven) R.string.ai_mail_consent_on else R.string.ai_mail_consent_off,
+        ),
+        checked = settings.mailConsentGiven,
+        onCheckedChange = onMailConsentChange,
         enabled = !removing,
     )
     RemoveKeyItem(removing = removing, onRemoveKeyClick = onRemoveKeyClick)
@@ -453,6 +485,30 @@ fun AiChatConsentDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
         icon = Icons.AutoMirrored.Rounded.Chat,
         title = stringResource(R.string.ai_chat_consent_title),
         text = stringResource(R.string.ai_chat_consent_text),
+        onAgree = onAgree,
+        onDismiss = onDismiss,
+    )
+}
+
+/** Data-use notice shown before "Doplnit přes AI" in the statement import first sends anything. */
+@Composable
+fun AiImportConsentDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
+    ConsentDialog(
+        icon = Icons.Rounded.UploadFile,
+        title = stringResource(R.string.ai_import_consent_title),
+        text = stringResource(R.string.ai_import_consent_text),
+        onAgree = onAgree,
+        onDismiss = onDismiss,
+    )
+}
+
+/** Data-use notice shown before the text of payment e-mails may be sent to Google on every sync. */
+@Composable
+fun AiMailConsentDialog(onAgree: () -> Unit, onDismiss: () -> Unit) {
+    ConsentDialog(
+        icon = Icons.Rounded.Email,
+        title = stringResource(R.string.ai_mail_consent_title),
+        text = stringResource(R.string.ai_mail_consent_text),
         onAgree = onAgree,
         onDismiss = onDismiss,
     )

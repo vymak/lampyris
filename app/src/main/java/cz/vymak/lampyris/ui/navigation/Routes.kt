@@ -12,7 +12,8 @@ import kotlinx.serialization.Serializable
 @Serializable data object OnboardingRoute
 
 @Serializable data object DashboardRoute
-@Serializable data object TransactionsRoute
+/** [query] opens the list with this search ("Show all results" of the quick search). */
+@Serializable data class TransactionsRoute(val query: String? = null)
 @Serializable data object AccountsRoute
 @Serializable data object BudgetsRoute
 /** AI chat; a top-level destination only while an AI key and model are set. */
@@ -84,6 +85,11 @@ import kotlinx.serialization.Serializable
     }
 }
 
+/** "Import výpisu"; [mail]: start the e-mail sync right away. */
+@Serializable data class StatementImportRoute(val mail: Boolean = false)
+/** Settings → E-mailové výpisy: the mailbox and the rules per bank. */
+@Serializable data object MailSettingsRoute
+
 /** Settings → Platby z oznámení: which bank and wallet apps' payment notifications offer a new transaction. */
 @Serializable data object PaymentCaptureRoute
 
@@ -125,7 +131,11 @@ import kotlinx.serialization.Serializable
 @Serializable data object RuleSuggestionsRoute
 /** "Peněžní tok": the river of income, savings and spending. */
 @Serializable data object CashFlowRoute
+/** Quick search over actions, screens, records and transactions (the magnifier of the Overview). */
+@Serializable data object QuickSearchRoute
 /** Transaction templates: list, rename, delete, pin to the home screen. */
 @Serializable data object TemplatesRoute
+/** "Receipts": many receipt photos and PDFs at once (shared ones come through AppContainer.receiptInbox). */
+@Serializable data object ReceiptsRoute
 /** "Kalendář výdajů"; [month] is an ISO year-month ("2026-12"), null = this month. */
 @Serializable data class SpendingCalendarRoute(val month: String? = null)

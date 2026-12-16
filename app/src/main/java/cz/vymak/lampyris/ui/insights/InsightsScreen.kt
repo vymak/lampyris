@@ -1,6 +1,8 @@
 package cz.vymak.lampyris.ui.insights
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -12,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -25,15 +28,21 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.LabelOff
+import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -46,12 +55,15 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,13 +87,18 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.budgets.GroupGap
+import cz.vymak.lampyris.ui.budgets.LoadMoreEffect
+import cz.vymak.lampyris.ui.budgets.PagingFooter
 import cz.vymak.lampyris.ui.budgets.TransientErrorEffect
 import cz.vymak.lampyris.ui.budgets.UpdatingIndicator
 import cz.vymak.lampyris.ui.budgets.assignSliceColors
@@ -99,20 +116,25 @@ import cz.vymak.lampyris.ui.charts.shareFractions
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
+import cz.vymak.lampyris.ui.components.DayHeader
 import cz.vymak.lampyris.ui.components.EmptyState
 import cz.vymak.lampyris.ui.components.ErrorState
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.MoneyText
 import cz.vymak.lampyris.ui.components.PeriodSelector
 import cz.vymak.lampyris.ui.components.SkeletonBlock
+import cz.vymak.lampyris.ui.components.SkeletonList
+import cz.vymak.lampyris.ui.components.TransactionListItem
 import cz.vymak.lampyris.ui.components.cardBorder
 import cz.vymak.lampyris.ui.components.moneyString
 import cz.vymak.lampyris.ui.components.rememberShimmerProgress
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountListItem
+import cz.vymak.lampyris.ui.theme.amountMedium
 import cz.vymak.lampyris.ui.theme.chartOtherColor
 import cz.vymak.lampyris.ui.theme.chartPalette
 import cz.vymak.lampyris.ui.theme.tabular
+import cz.vymak.lampyris.ui.transactions.previewGroups
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -120,13 +142,28 @@ import java.time.YearMonth
 /**
  * "Statistiky": where the money of a period went and came from, by merchant (expense account), by tag or by income
  * source (revenue account). Merchants and income sources are drawn as a donut (top 6 + Ostatní) with a full ranking
- * below; tapping one opens its account. Tags overlap (a transaction with several tags counts under each), so they
- * are ranked with bars only, plus the untagged rest. Only the primary currency is shown; other currencies are named.
+ * below. Tags overlap (a transaction with several tags counts under each), so they are ranked with bars only, plus the
+ * untagged rest. Only the primary currency is shown; other currencies are named.
+ *
+ * Tapping a slice or a row replaces the ranking with the transactions behind it (and a link to the account or tag);
+ * "Zobrazit vše", the same slice again or back return to the ranking.
  */
 @Composable
-fun InsightsScreen(onBack: () -> Unit, onOpenAccount: (accountId: String) -> Unit) {
+fun InsightsScreen(
+    onBack: () -> Unit,
+    onOpenAccount: (accountId: String) -> Unit,
+    onOpenTag: (tagId: String) -> Unit,
+    onOpenTransaction: (transactionId: String) -> Unit,
+) {
     val container = LocalAppContainer.current
-    val viewModel: InsightsViewModel = viewModel { InsightsViewModel(container.extras, container.repository) }
+    val viewModel: InsightsViewModel = viewModel {
+        InsightsViewModel(
+            extras = container.extras,
+            repository = container.repository,
+            management = container.management,
+            savedState = createSavedStateHandle(),
+        )
+    }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
 
@@ -138,7 +175,12 @@ fun InsightsScreen(onBack: () -> Unit, onOpenAccount: (accountId: String) -> Uni
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
         onTransientErrorShown = viewModel::onTransientErrorShown,
+        onSelect = viewModel::select,
+        onLoadMore = viewModel::loadMoreTransactions,
+        onRetryTransactions = viewModel::retryTransactions,
         onOpenAccount = onOpenAccount,
+        onOpenTag = onOpenTag,
+        onOpenTransaction = onOpenTransaction,
     )
 }
 
@@ -153,13 +195,19 @@ internal fun InsightsContent(
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onTransientErrorShown: () -> Unit,
+    onSelect: (key: String?) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetryTransactions: () -> Unit,
     onOpenAccount: (accountId: String) -> Unit,
+    onOpenTag: (tagId: String) -> Unit,
+    onOpenTransaction: (transactionId: String) -> Unit,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     TransientErrorEffect(state.transientError, snackbarHostState, onTransientErrorShown)
+    BackHandler(enabled = state.transactions != null && state.content is LoadState.Success) { onSelect(null) }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -231,9 +279,17 @@ internal fun InsightsContent(
                         }
                         is LoadState.Success -> InsightsList(
                             breakdown = content.data,
+                            // While the modes cross-fade, the outgoing list must not show the other one's selection.
+                            transactions = state.transactions.takeIf { content.data.mode == state.mode },
                             dimmed = state.isUpdating,
                             bottomPadding = innerPadding.calculateBottomPadding(),
+                            today = today,
+                            onSelect = onSelect,
+                            onLoadMore = onLoadMore,
+                            onRetryTransactions = onRetryTransactions,
                             onOpenAccount = onOpenAccount,
+                            onOpenTag = onOpenTag,
+                            onOpenTransaction = onOpenTransaction,
                         )
                     }
                 }
@@ -282,15 +338,46 @@ private fun ModeSelector(
 @Composable
 private fun InsightsList(
     breakdown: InsightsBreakdown,
+    transactions: InsightTransactions?,
     dimmed: Boolean,
     bottomPadding: Dp,
+    today: LocalDate,
+    onSelect: (String?) -> Unit,
+    onLoadMore: () -> Unit,
+    onRetryTransactions: () -> Unit,
     onOpenAccount: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
+    onOpenTransaction: (String) -> Unit,
 ) {
+    val listState = rememberLazyListState()
+    LoadMoreEffect(listState, canLoadMore = transactions?.canLoadMore == true && !dimmed, onLoadMore = onLoadMore)
+
+    // Selecting shows the chart with the transactions right below it; afterwards the ranking is where it was.
+    var rankingIndex by rememberSaveable { mutableIntStateOf(-1) }
+    var rankingOffset by rememberSaveable { mutableIntStateOf(0) }
+    val showsRanking = transactions == null
+    LaunchedEffect(showsRanking) {
+        if (showsRanking && rankingIndex >= 0) {
+            listState.scrollToItem(rankingIndex, rankingOffset)
+            rankingIndex = -1
+        }
+    }
+    val select: (String?) -> Unit = { key ->
+        if (key != null && showsRanking && !dimmed) {
+            rankingIndex = listState.firstVisibleItemIndex
+            rankingOffset = listState.firstVisibleItemScrollOffset
+            listState.requestScrollToItem(0)
+        }
+        onSelect(key)
+    }
+    val selection = transactions?.selection ?: InsightSelection.All
+    val days = remember(transactions?.items) { transactions?.items.orEmpty().groupBy { it.date.toLocalDate() } }
     val alpha by animateFloatAsState(targetValue = if (dimmed) 0.5f else 1f, label = "insightsDim")
     val sliceColors = rememberSliceColors(breakdown)
     val otherColor = chartOtherColor()
     val scheme = MaterialTheme.colorScheme
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer { this.alpha = alpha },
@@ -301,6 +388,24 @@ private fun InsightsList(
             item(key = "empty-${breakdown.mode}") {
                 InsightsEmptyState(mode = breakdown.mode, modifier = Modifier.fillParentMaxSize())
             }
+        } else if (transactions != null) {
+            if (breakdown.mode == InsightsMode.TAGS) {
+                item(key = "tags-note", contentType = "note") { TagsNote(Modifier.animateItem()) }
+            } else {
+                chartItem(breakdown, currency, sliceColors, selection, select)
+            }
+            transactionItems(
+                breakdown = breakdown,
+                currency = currency,
+                transactions = transactions,
+                days = days,
+                today = today,
+                onShowAll = { select(null) },
+                onRetry = onRetryTransactions,
+                onOpenAccount = onOpenAccount,
+                onOpenTag = onOpenTag,
+                onOpenTransaction = onOpenTransaction,
+            )
         } else if (breakdown.mode == InsightsMode.TAGS) {
             tagItems(
                 breakdown = breakdown,
@@ -309,9 +414,11 @@ private fun InsightsList(
                 untaggedAvatar = AvatarColors(scheme.surfaceContainerHighest, scheme.onSurfaceVariant),
                 barColor = scheme.primary,
                 untaggedBarColor = otherColor,
+                onSelect = select,
             )
         } else {
-            rankingItems(breakdown, currency, sliceColors, otherColor, onOpenAccount)
+            chartItem(breakdown, currency, sliceColors, selection, select)
+            rankingItems(breakdown, currency, sliceColors, otherColor, select)
         }
         if (breakdown.omittedCurrencies.isNotEmpty() && currency != null && !breakdown.isEmpty) {
             item(key = "other-currencies") {
@@ -343,22 +450,34 @@ private fun InsightsEmptyState(mode: InsightsMode, modifier: Modifier = Modifier
     EmptyState(icon = icon, title = stringResource(title), message = stringResource(message), modifier = modifier)
 }
 
-/** Merchants or income sources: donut card, then every row with its share; rows of an account open it. */
-private fun LazyListScope.rankingItems(
+/** The donut card of merchants or income sources. */
+private fun LazyListScope.chartItem(
     breakdown: InsightsBreakdown,
     currency: Currency,
     sliceColors: List<Color>,
-    otherColor: Color,
-    onOpenAccount: (String) -> Unit,
+    selection: InsightSelection,
+    onSelect: (String?) -> Unit,
 ) {
     item(key = "chart-${breakdown.mode}", contentType = "chart") {
         RankingDonutCard(
             breakdown = breakdown,
             currency = currency,
             colors = sliceColors,
+            selection = selection,
+            onSelect = onSelect,
             modifier = Modifier.animateItem(),
         )
     }
+}
+
+/** Every merchant or income source with its share; a tap shows its transactions. */
+private fun LazyListScope.rankingItems(
+    breakdown: InsightsBreakdown,
+    currency: Currency,
+    sliceColors: List<Color>,
+    otherColor: Color,
+    onSelect: (String?) -> Unit,
+) {
     item(key = "header-${breakdown.mode}", contentType = "header") {
         val count = breakdown.rows.size
         RowsHeader(
@@ -386,7 +505,7 @@ private fun LazyListScope.rankingItems(
             barColor = color,
             showShare = true,
             shape = groupedShape(index, breakdown.rows.size),
-            onClick = if (row.opensAccount(breakdown.mode)) ({ row.id?.let(onOpenAccount) }) else null,
+            onClick = { onSelect(row.key) },
             modifier = Modifier
                 .animateItem()
                 .padding(top = if (index == 0) 0.dp else GroupGap),
@@ -402,15 +521,9 @@ private fun LazyListScope.tagItems(
     untaggedAvatar: AvatarColors,
     barColor: Color,
     untaggedBarColor: Color,
+    onSelect: (String?) -> Unit,
 ) {
-    item(key = "tags-note", contentType = "note") {
-        InfoBanner(
-            text = stringResource(R.string.insights_tags_overlap),
-            modifier = Modifier
-                .animateItem()
-                .padding(top = 8.dp),
-        )
-    }
+    item(key = "tags-note", contentType = "note") { TagsNote(Modifier.animateItem()) }
     item(key = "header-tags", contentType = "header") {
         val count = breakdown.rows.size
         RowsHeader(
@@ -443,7 +556,7 @@ private fun LazyListScope.tagItems(
             barColor = barColor,
             showShare = false,
             shape = groupedShape(index, breakdown.rows.size),
-            onClick = null,
+            onClick = { onSelect(row.key) },
             modifier = Modifier
                 .animateItem()
                 .padding(top = if (index == 0) 0.dp else GroupGap),
@@ -459,13 +572,165 @@ private fun LazyListScope.tagItems(
                 barColor = untaggedBarColor,
                 showShare = false,
                 shape = groupedShape(0, 1),
-                onClick = null,
+                onClick = { onSelect(untagged.key) },
                 modifier = Modifier
                     .animateItem()
                     .padding(top = 16.dp),
             )
         }
     }
+}
+
+@Composable
+private fun TagsNote(modifier: Modifier = Modifier) {
+    InfoBanner(text = stringResource(R.string.insights_tags_overlap), modifier = modifier.padding(top = 8.dp))
+}
+
+/** What is selected with its amount and share, then its transactions by day. */
+private fun LazyListScope.transactionItems(
+    breakdown: InsightsBreakdown,
+    currency: Currency,
+    transactions: InsightTransactions,
+    days: Map<LocalDate, List<TransactionGroup>>,
+    today: LocalDate,
+    onShowAll: () -> Unit,
+    onRetry: () -> Unit,
+    onOpenAccount: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
+    onOpenTransaction: (String) -> Unit,
+) {
+    item(key = "selection", contentType = "selection") {
+        SelectionHeader(
+            breakdown = breakdown,
+            currency = currency,
+            selection = transactions.selection,
+            onShowAll = onShowAll,
+            onOpenAccount = onOpenAccount,
+            onOpenTag = onOpenTag,
+            modifier = Modifier.animateItem(),
+        )
+    }
+    when {
+        transactions.loading -> item(key = "tx-loading") { SkeletonList(rows = 6) }
+        transactions.items.isEmpty() && transactions.error != null -> item(key = "tx-error") {
+            ErrorState(error = transactions.error, onRetry = onRetry)
+        }
+        transactions.items.isEmpty() -> item(key = "tx-empty") {
+            EmptyState(
+                icon = Icons.AutoMirrored.Rounded.ReceiptLong,
+                title = stringResource(R.string.common_empty_transactions),
+                message = null,
+            )
+        }
+        else -> {
+            days.forEach { (date, groups) ->
+                item(key = "day-$date", contentType = "day") {
+                    DayHeader(date = date, today = today, modifier = Modifier.animateItem())
+                }
+                itemsIndexed(
+                    items = groups,
+                    key = { _, group -> "tx-${group.id}" },
+                    contentType = { _, _ -> "transaction" },
+                ) { index, group ->
+                    TransactionListItem(
+                        group = group,
+                        onClick = { onOpenTransaction(group.id) },
+                        modifier = Modifier
+                            .animateItem()
+                            .padding(top = if (index == 0) 0.dp else GroupGap)
+                            .clip(groupedShape(index, groups.size))
+                            .background(MaterialTheme.colorScheme.surfaceContainer),
+                    )
+                }
+            }
+            if (transactions.loadingMore || transactions.error != null) {
+                item(key = "tx-footer", contentType = "footer") {
+                    PagingFooter(loading = transactions.loadingMore, error = transactions.error, onRetry = onRetry)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SelectionHeader(
+    breakdown: InsightsBreakdown,
+    currency: Currency,
+    selection: InsightSelection,
+    onShowAll: () -> Unit,
+    onOpenAccount: (String) -> Unit,
+    onOpenTag: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val row = (selection as? InsightSelection.Row)?.row
+    val title = if (row != null) {
+        displayName(row.name, row.kind)
+    } else {
+        otherSliceLabel(breakdown.slices.filterNot { it.isOther }.map { displayName(it.name, it.kind) })
+    }
+    val amount = row?.amount ?: (selection as? InsightSelection.Other)?.slice?.amount
+    // Tags overlap, so a tag has no share of a total.
+    val share = when {
+        breakdown.mode == InsightsMode.TAGS -> null
+        row != null -> row.share
+        else -> breakdown.sliceOf(selection)?.let { index ->
+            shareFractions(breakdown.slices.map { it.amount.toDouble() }).getOrNull(index)
+        }
+    }
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(start = 4.dp, end = 4.dp, top = 24.dp, bottom = 8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .semantics { heading() },
+            )
+            if (amount != null) {
+                Spacer(Modifier.width(12.dp))
+                MoneyText(amount = amount, currency = currency, style = MaterialTheme.typography.amountMedium)
+            }
+        }
+        if (share != null) {
+            Text(
+                text = stringResource(R.string.insights_share_of_total, formatShare(share)),
+                style = MaterialTheme.typography.bodySmall.tabular,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        FlowRow(
+            modifier = Modifier.padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            FilledTonalButton(onClick = onShowAll, contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+                ButtonIcon(Icons.Rounded.Close)
+                Text(stringResource(R.string.insights_show_all))
+            }
+            val id = row?.id
+            val opensTag = breakdown.mode == InsightsMode.TAGS
+            if (id != null && (opensTag || row.opensAccount(breakdown.mode))) {
+                TextButton(
+                    onClick = { if (opensTag) onOpenTag(id) else onOpenAccount(id) },
+                    contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+                ) {
+                    ButtonIcon(Icons.AutoMirrored.Rounded.OpenInNew)
+                    Text(stringResource(if (opensTag) R.string.insights_open_tag else R.string.insights_open_account))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ButtonIcon(icon: ImageVector) {
+    Icon(imageVector = icon, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
 }
 
 /** Slice colours: a stable palette slot per name (as on the category screens), "Ostatní" in the neutral slate. */
@@ -486,12 +751,17 @@ private fun displayName(name: String, kind: InsightRowKind): String = when (kind
     InsightRowKind.NORMAL -> name.ifBlank { stringResource(R.string.common_unknown) }
 }
 
-/** Donut of merchants or income sources with the total (or the selected slice) in the hole and a selectable legend. */
+/**
+ * Donut of merchants or income sources with the total (or the selected slice) in the hole and a selectable legend. The
+ * legend makes room for the transactions while something is selected.
+ */
 @Composable
 private fun RankingDonutCard(
     breakdown: InsightsBreakdown,
     currency: Currency,
     colors: List<Color>,
+    selection: InsightSelection,
+    onSelect: (String?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val slices = breakdown.slices
@@ -504,7 +774,7 @@ private fun RankingDonutCard(
         }
     }
     val shares = remember(slices) { shareFractions(slices.map { it.amount.toDouble() }) }
-    var selected by remember(breakdown) { mutableStateOf<Int?>(null) }
+    val selected = breakdown.sliceOf(selection)
     val legend = donutSlices.mapIndexed { index, slice ->
         LegendItem(
             label = slice.label,
@@ -526,7 +796,7 @@ private fun RankingDonutCard(
         border = cardBorder(),
     ) {
         Column(
-            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 24.dp, bottom = 12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             DonutChart(
@@ -534,7 +804,7 @@ private fun RankingDonutCard(
                 modifier = Modifier.size(DonutSize),
                 thickness = 26.dp,
                 selectedIndex = selected,
-                onSliceSelected = { selected = it },
+                onSliceSelected = { onSelect(breakdown.keyOfSlice(it)) },
                 centerContent = { index ->
                     val slice = index?.let { slices.getOrNull(it) }
                     DonutCenter(
@@ -545,13 +815,15 @@ private fun RankingDonutCard(
                     )
                 },
             )
-            Spacer(Modifier.height(20.dp))
-            ChartLegend(
-                items = legend,
-                modifier = Modifier.fillMaxWidth(),
-                selectedIndex = selected,
-                onItemClick = { index -> selected = if (selected == index) null else index },
-            )
+            AnimatedVisibility(visible = selection == InsightSelection.All) {
+                ChartLegend(
+                    items = legend,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 20.dp),
+                    onItemClick = { index -> onSelect(breakdown.keyOfSlice(index)) },
+                )
+            }
         }
     }
 }
@@ -629,7 +901,7 @@ private fun RowsHeader(title: String, count: String?, modifier: Modifier = Modif
 
 /**
  * A ranked row: avatar, name, amount and a bar (the share of the total for merchants and income, relative to the
- * largest tag for tags) with the share in percent when [showShare]. Clickable only with [onClick].
+ * largest tag for tags) with the share in percent when [showShare]. [onClick] shows its transactions.
  */
 @Composable
 private fun InsightRankRow(
@@ -639,7 +911,7 @@ private fun InsightRankRow(
     barColor: Color,
     showShare: Boolean,
     shape: Shape,
-    onClick: (() -> Unit)?,
+    onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val name = displayName(row.name, row.kind)
@@ -648,13 +920,10 @@ private fun InsightRankRow(
         shape = shape,
         color = MaterialTheme.colorScheme.surfaceContainer,
     ) {
-        val interaction = if (onClick != null) {
-            Modifier.clickable(onClickLabel = stringResource(R.string.insights_open_account), onClick = onClick)
-        } else {
-            Modifier.semantics(mergeDescendants = true) {}
-        }
         Row(
-            modifier = interaction.padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
+            modifier = Modifier
+                .clickable(onClickLabel = stringResource(R.string.insights_show_transactions), onClick = onClick)
+                .padding(start = 16.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             avatar()
@@ -852,7 +1121,12 @@ private fun PreviewInsights(state: InsightsUiState, themeMode: ThemeMode) {
             onRefresh = {},
             onRetry = {},
             onTransientErrorShown = {},
+            onSelect = {},
+            onLoadMore = {},
+            onRetryTransactions = {},
             onOpenAccount = {},
+            onOpenTag = {},
+            onOpenTransaction = {},
             today = InsightsPreviewData.today,
         )
     }
@@ -864,6 +1138,26 @@ private fun InsightsMerchantsPreview() {
     PreviewInsights(
         InsightsUiState(period = InsightsPreviewData.period, content = LoadState.Success(InsightsPreviewData.merchants)),
         ThemeMode.LIGHT,
+    )
+}
+
+@Preview(name = "Statistiky – transakce obchodníka", showBackground = true, heightDp = 1000)
+@Composable
+private fun InsightsTransactionsPreview() {
+    val merchants = InsightsPreviewData.merchants
+    PreviewInsights(
+        InsightsUiState(
+            period = InsightsPreviewData.period,
+            content = LoadState.Success(merchants),
+            selectedKey = "id:104",
+            transactions = InsightTransactions(
+                selection = merchants.selectionOf("id:104"),
+                items = previewGroups().filter { it.type == TransactionType.WITHDRAWAL },
+                loading = false,
+                endReached = true,
+            ),
+        ),
+        ThemeMode.DARK,
     )
 }
 

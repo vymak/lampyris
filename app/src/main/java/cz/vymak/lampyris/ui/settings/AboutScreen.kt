@@ -259,6 +259,11 @@ internal fun AboutContent(
                             supporting = stringResource(R.string.about_privacy_watch_text),
                         )
                         SettingsItem(
+                            title = stringResource(R.string.about_privacy_mail_title),
+                            icon = Icons.Rounded.Email,
+                            supporting = stringResource(R.string.about_privacy_mail_text),
+                        )
+                        SettingsItem(
                             title = stringResource(R.string.about_privacy_payments_title),
                             icon = Icons.Rounded.CreditCard,
                             supporting = stringResource(R.string.about_privacy_payments_text),

@@ -26,7 +26,10 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   - Top obchodníky,
   - stav rozpočtů s rychlou úpravou limitu,
   - nadcházející platby a poslední transakce.
-- Statistiky: výdaje podle obchodníků a štítků a příjmy podle zdrojů, vždy za zvolené období.
+- Statistiky: výdaje podle obchodníků a štítků a příjmy podle zdrojů, vždy za zvolené období. Klepnutím na výseč nebo
+  řádek zobrazíte transakce, které za ním jsou.
+- Rychlé hledání (lupa na Přehledu): účty, kategorie, rozpočty, štítky, pokladničky, pravidelné platby, pravidla,
+  transakce, obrazovky i akce v jednom poli.
 - Peněžní tok: říční graf zvoleného období. Příjmy ze svých zdrojů tečou do toho, co jste ušetřili, utratili (podle
   rozpočtů nebo kategorií), co ještě čeká na pravidelné platby a co zbývá v rozpočtech. Klepnutím na proud zobrazíte
   podrobnosti.
@@ -41,9 +44,22 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Šablony: transakci, kterou zadáváte často, uložíte jako šablonu, novou z ní vyplníte jedním klepnutím nebo ji
   přidáte na plochu. Šablony jsou uložené jen v telefonu a nezálohují se.
 - Vyhledávání, filtry podle typu a období a denní bilance.
+- Hromadné úpravy: podržte transakci, vyberte další a nastavte jim kategorii, rozpočet nebo štítky, nebo je smažte.
+- Účtenky: přidejte najednou víc fotek a PDF. Účtenka, jejíž platba už ve Firefly III je, se k ní přiloží, z ostatních
+  vzniknou nové výdaje. S nastavenou AI se účtenky samy přečtou.
 - Přílohy: vyfocení nebo výběr souboru, otevření v jiné aplikaci a smazání.
 - Propojení transakcí, například vrácení peněz nebo náhrada.
 - Export do CSV za zvolené období: soubor připraví server, aplikace ho pak sdílí nebo uloží.
+
+**Import výpisů**
+- Bankovní výpisy ze souboru: CSV z KB+ a ČSOB, XML ISO 20022 camt.053 a GPC (ABO). Lampyris pozná, co už ve Firefly III
+  je, rozpozná převody mezi vašimi účty, navrhne kategorie a rozpočty podle pravidel a dřívějších transakcí a nic
+  nezapíše, dokud import nepotvrdíte.
+- Výpisy z e-mailu (volitelně): aplikace se přes IMAP přihlásí přímo k vaší schránce (Gmail, Seznam, iCloud nebo jiný
+  server; většinou je potřeba heslo aplikace), vybere výpisy podle vašich pravidel, i z archivů ZIP s heslem,
+  a zpracované e-maily označí. Běží, jen když ji spustíte. Outlook a Microsoft 365 podporované nejsou.
+- Platby kartou z textu bankovních e-mailů: ČSOB bez AI, ostatní banky s AI.
+- S nastavenou AI vybere „Doplnit přes AI“ chybějící kategorie a rozpočty z těch vašich.
 
 **Správa**
 - Účty všech typů: majetek, výdaje, příjmy a závazky.
@@ -115,7 +131,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   stejné ověření a se zapnutým zámkem se aplikace neukazuje v přehledu nedávných aplikací (na Androidu 8–12 to
   zároveň blokuje snímky obrazovky aplikace).
 - Odhlášení odstraní adresu serveru a token, přílohy, fotky účtenek a exporty v mezipaměti, údaje widgetu a prahy
-  upozornění daného serveru. Nastavení AI zůstává, dokud neodstraníte klíč.
+  upozornění daného serveru, nedávná hledání a schránku pro e-mailové výpisy i s hesly. Nastavení AI zůstává, dokud
+  neodstraníte klíč.
 - Oznámení se ptají jen vašeho serveru. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý
   obsah, a se skrytými částkami neobsahují částky.
 - Widget se také ptá jen vašeho serveru; se skrytými částkami nebo zámkem aplikace částky neukazuje.
@@ -124,6 +141,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Sdílené soubory se zkopírují do aplikace. S nastavenou AI se sdílená fotka účtenky nebo PDF hned odešle ke čtení do
   Google Gemini API (až po vašem souhlasu); ostatní soubory nikam nejdou, dokud transakci neuložíte. Automatické
   čtení jde vypnout v Nastavení; soubor se pak odešle, až klepnete na „Vytěžit“.
+- E-mailové výpisy: heslo k e-mailu a hesla k archivům ZIP jsou v telefonu uložené šifrovaně a aplikace je posílá jen
+  vašemu poštovnímu serveru, vždy přes TLS s ověřeným certifikátem. Výpisy se čtou v telefonu.
 - AI chat nedostává čísla bankovních účtů ani IBANy: v popisech a názvech účtů se maskují.
 - Platby z oznámení čtou jen oznámení vybraných aplikací, platbu rozpoznají v telefonu a nic neodešlou, dokud
   transakci neuložíte.

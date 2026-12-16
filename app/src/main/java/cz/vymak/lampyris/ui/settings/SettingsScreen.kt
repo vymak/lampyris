@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dns
+import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
@@ -139,6 +140,7 @@ fun SettingsScreen(
     onSignedOut: () -> Unit,
     onOpenNotifications: () -> Unit,
     onOpenPayments: () -> Unit,
+    onOpenMailStatements: () -> Unit,
     openAtAi: Boolean = false,
 ) {
     val container = LocalAppContainer.current
@@ -213,6 +215,7 @@ fun SettingsScreen(
         paymentSettings = paymentSettings,
         paymentsBlocked = paymentsBlocked,
         onOpenPayments = onOpenPayments,
+        onOpenMailStatements = onOpenMailStatements,
         onOpenCustomHeaders = { headersOpen = true },
         watchAvailable = watchAvailable,
         onWearSyncChange = { enabled -> watchScope.launch { runCatching { container.settingsRepository.setWearSync(enabled) } } },
@@ -265,6 +268,7 @@ internal fun SettingsContent(
     paymentSettings: PaymentCaptureSettings? = null,
     paymentsBlocked: Boolean = false,
     onOpenPayments: () -> Unit = {},
+    onOpenMailStatements: () -> Unit = {},
     onOpenCustomHeaders: () -> Unit = {},
     watchAvailable: Boolean = false,
     onWearSyncChange: (Boolean) -> Unit = {},
@@ -323,6 +327,8 @@ internal fun SettingsContent(
     var showAiConsentDialog by rememberSaveable { mutableStateOf(false) }
     var showTextEntryConsentDialog by rememberSaveable { mutableStateOf(false) }
     var showChatConsentDialog by rememberSaveable { mutableStateOf(false) }
+    var showImportConsentDialog by rememberSaveable { mutableStateOf(false) }
+    var showMailConsentDialog by rememberSaveable { mutableStateOf(false) }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -376,6 +382,7 @@ internal fun SettingsContent(
                         paymentSettings = paymentSettings,
                         paymentsBlocked = paymentsBlocked,
                         onOpenPayments = onOpenPayments,
+        onOpenMailStatements = onOpenMailStatements,
                         onOpenCustomHeaders = onOpenCustomHeaders,
                         watchAvailable = watchAvailable,
                         onWearSyncChange = onWearSyncChange,
@@ -402,6 +409,12 @@ internal fun SettingsContent(
                                 },
                                 onChatConsentChange = { given ->
                                     if (given) showChatConsentDialog = true else aiActions.onChatConsentChange(false)
+                                },
+                                onImportConsentChange = { given ->
+                                    if (given) showImportConsentDialog = true else aiActions.onImportConsentChange(false)
+                                },
+                                onMailConsentChange = { given ->
+                                    if (given) showMailConsentDialog = true else aiActions.onMailConsentChange(false)
                                 },
                                 onAutoExtractSharedChange = aiActions.onAutoExtractSharedChange,
                                 onOpenInBrowser = openInBrowser,
@@ -486,6 +499,24 @@ internal fun SettingsContent(
             onDismiss = { showChatConsentDialog = false },
         )
     }
+    if (showImportConsentDialog) {
+        AiImportConsentDialog(
+            onAgree = {
+                showImportConsentDialog = false
+                aiActions.onImportConsentChange(true)
+            },
+            onDismiss = { showImportConsentDialog = false },
+        )
+    }
+    if (showMailConsentDialog) {
+        AiMailConsentDialog(
+            onAgree = {
+                showMailConsentDialog = false
+                aiActions.onMailConsentChange(true)
+            },
+            onDismiss = { showMailConsentDialog = false },
+        )
+    }
     if (showSignOutDialog) {
         ConfirmDialog(
             title = stringResource(R.string.settings_sign_out_title),
@@ -525,6 +556,7 @@ private fun SettingsList(
     paymentSettings: PaymentCaptureSettings?,
     paymentsBlocked: Boolean,
     onOpenPayments: () -> Unit,
+    onOpenMailStatements: () -> Unit,
     aiSection: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onOpenCustomHeaders: () -> Unit = {},
@@ -615,6 +647,18 @@ private fun SettingsList(
                         icon = Icons.Rounded.AccountBalanceWallet,
                         supporting = defaultAccountLabel(settings.defaultAccountId, state.accounts),
                         onClick = onDefaultAccountClick,
+                    )
+                    SettingsItem(
+                        title = stringResource(R.string.imap_section),
+                        icon = Icons.Rounded.Email,
+                        supporting = stringResource(R.string.imap_setup_supporting),
+                        onClick = onOpenMailStatements,
+                        trailing = {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                contentDescription = null,
+                            )
+                        },
                     )
                 }
             }

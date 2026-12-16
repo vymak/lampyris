@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Rychlé hledání (prefix search_): lupa na Přehledu. Názvy obrazovek a záznamů jsou v souborech jejich oblastí
+     a ve strings_common.xml. -->
+<resources>
+    <string name="search_open">Rychlé hledání</string>
+    <string name="search_placeholder">Transakce, účty, akce…</string>
+
+    <string name="search_group_recent">Nedávné</string>
+    <string name="search_group_actions">Akce</string>
+    <string name="search_group_pages">Přejít na</string>
+
+    <!-- Akce -->
+    <string name="search_amounts_hidden">Částky jsou skryté</string>
+    <string name="search_amounts_shown">Částky jsou vidět</string>
+    <string name="search_theme">Přepnout motiv</string>
+    <string name="search_theme_to_light">Na světlý</string>
+    <string name="search_theme_to_dark">Na tmavý</string>
+    <string name="search_sign_out">Odhlásit…</string>
+
+    <!-- Za popisem neaktivního účtu, platby, pravidla nebo pokladničky -->
+    <string name="search_inactive">neaktivní</string>
+
+    <!-- Transakce; %1$d = počet výsledků, %1$s = hledaný text -->
+    <string name="search_show_all">Zobrazit všechny výsledky</string>
+    <string name="search_show_all_count">Zobrazit všechny výsledky (%1$d)</string>
+    <string name="search_show_all_supporting">V seznamu transakcí: %1$s</string>
+    <string name="search_searching">Hledám transakce…</string>
+    <!-- %1$s = důvod, celá věta -->
+    <string name="search_transactions_failed">Transakce se nepodařilo vyhledat: %1$s</string>
+
+    <string name="search_loading">Načítám data…</string>
+    <string name="search_load_failed">Některá data se nepodařilo načíst, hledání v nich chybí.</string>
+
+    <string name="search_no_results">Nic nenalezeno</string>
+    <string name="search_no_results_text">Zkuste jiné slovo. V transakcích funguje i vyhledávání Firefly III, např. category:Potraviny nebo amount_more:1000.</string>
+    <string name="search_type_more">Transakce se hledají od 2 znaků.</string>
+
+    <!-- Přečte čtečka obrazovky -->
+    <plurals name="search_result_count">
+        <item quantity="one">%1$d výsledek</item>
+        <item quantity="few">%1$d výsledky</item>
+        <item quantity="many">%1$d výsledku</item>
+        <item quantity="other">%1$d výsledků</item>
+    </plurals>
+</resources>

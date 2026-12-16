@@ -17,4 +17,14 @@
             <certificates src="system" />
         </trust-anchors>
     </domain-config>
+    <!-- The mail providers the app offers for e-mail statements: the app password travels here. Public servers too, so
+         only system CAs. A mail server of the user's own ("Other server") may have a private CA. -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="false">imap.gmail.com</domain>
+        <domain includeSubdomains="false">imap.seznam.cz</domain>
+        <domain includeSubdomains="false">imap.mail.me.com</domain>
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </domain-config>
 </network-security-config>

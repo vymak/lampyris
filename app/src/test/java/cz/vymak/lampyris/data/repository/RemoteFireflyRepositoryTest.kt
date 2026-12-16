@@ -4,6 +4,11 @@ import cz.vymak.lampyris.data.api.ApiClientFactory
 import cz.vymak.lampyris.data.api.Fixtures
 import cz.vymak.lampyris.data.api.FireflyJson
 import cz.vymak.lampyris.domain.AppSettings
+import cz.vymak.lampyris.domain.BulkChange
+import cz.vymak.lampyris.domain.BulkOptions
+import cz.vymak.lampyris.domain.BulkResult
+import cz.vymak.lampyris.domain.BulkSkipReason
+import cz.vymak.lampyris.domain.BulkStatus
 import cz.vymak.lampyris.domain.Credentials
 import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.domain.FireflyException
@@ -21,7 +26,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
@@ -507,6 +514,159 @@ class RemoteFireflyRepositoryTest {
 
         server.enqueue(fixture("error_404.json", 404))
         expectThrows(FireflyException.NotFound::class.java) { repository.deleteTransaction("502") }
+    }
+
+    // ---- Bulk edits ----
+
+    /** A group with one split per entry of [splits] (journal id to further JSON fields). */
+    private fun groupJson(id: String, vararg splits: Pair<String, String>, title: String? = null): String {
+        val transactions = splits.mapIndexed { index, (journal, fields) ->
+            """{"transaction_journal_id":"$journal","type":"withdrawal","date":"2026-12-10T10:00:00+01:00",
+                "amount":"100.000000000000","currency_id":"1","currency_code":"CZK","currency_symbol":"Kč",
+                "currency_decimal_places":2,"description":"split $journal","source_id":"1","source_name":"Checking",
+                "destination_id":"9","destination_name":"Shop","tags":[],"order":$index${if (fields.isEmpty()) "" else ",$fields"}}"""
+        }
+        return """{"data":{"type":"transactions","id":"$id","attributes":{
+            "group_title":${title?.let { "\"$it\"" }},"transactions":$transactions}}}"""
+    }
+
+    /** Counts the emissions of [RemoteFireflyRepository.changes] from now on. */
+    private fun TestScope.countChanges(repository: RemoteFireflyRepository): () -> Int {
+        var count = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.changes.collect { count++ } }
+        return {
+            advanceUntilIdle()
+            count
+        }
+    }
+
+    private fun allRequests(): List<RecordedRequest> = List(server.requestCount) { take() }
+
+    private fun BulkResult.outcomes() = items.map { it.id to (it.error?.let { e -> e::class.simpleName } ?: it.reason ?: it.status) }
+
+    @Test
+    fun `a bulk update loads the full group, sends only the changed field and lists every split`() = runTest {
+        server.enqueue(json(groupJson("501", "601" to "\"category_name\":\"Food\"", "602" to "", title = "Big shopping")))
+        server.enqueue(json(groupJson("501", "601" to "", "602" to "", title = "Big shopping")))
+        val repository = repository()
+        val changes = countChanges(repository)
+
+        val result = repository.updateTransactions(listOf("501"), BulkChange.SetCategory("Food"))
+
+        assertEquals(listOf("501" to BulkStatus.DONE), result.outcomes())
+        assertEquals("GET transactions/501", take().let { "${it.method} ${it.endpoint()}" })
+        val put = take()
+        assertEquals("PUT transactions/501", "${put.method} ${put.endpoint()}")
+        assertEquals(
+            FireflyJson.parseToJsonElement(
+                """{"apply_rules":false,"fire_webhooks":true,"group_title":"Big shopping","transactions":[
+                    {"transaction_journal_id":"601"},{"transaction_journal_id":"602","category_name":"Food"}]}""",
+            ),
+            put.jsonBody(),
+        )
+        assertEquals(1, changes())
+    }
+
+    @Test
+    fun `bulk tags start from the stored ones and unchanged groups are not written`() = runTest {
+        route { request ->
+            when ("${request.method} ${request.endpoint()}") {
+                "GET transactions/1", "PUT transactions/1" -> json(groupJson("1", "11" to "\"tags\":[\"cash\"]"))
+                "GET transactions/2" -> json(groupJson("2", "21" to "\"tags\":[\"trip\",\"cash\"]"))
+                else -> json("{}", 404)
+            }
+        }
+        val result = repository().updateTransactions(listOf("1", "2"), BulkChange.AddTags(listOf("trip")))
+        assertEquals(listOf("1" to BulkStatus.DONE, "2" to BulkStatus.UNCHANGED), result.outcomes())
+        assertEquals(
+            FireflyJson.parseToJsonElement(
+                """{"apply_rules":false,"fire_webhooks":true,"transactions":[{"transaction_journal_id":"11","tags":["cash","trip"]}]}""",
+            ),
+            allRequests().single { it.method == "PUT" }.jsonBody(),
+        )
+    }
+
+    @Test
+    fun `removing the last tag, category or budget sends an empty value`() = runTest {
+        val stored = groupJson("1", "11" to "\"tags\":[\"cash\"],\"category_name\":\"Food\",\"budget_id\":\"7\"")
+        route { json(stored) }
+        val repository = repository()
+        repository.updateTransactions(listOf("1"), BulkChange.RemoveTags(listOf("cash")))
+        repository.updateTransactions(listOf("1"), BulkChange.SetCategory(null))
+        repository.updateTransactions(listOf("1"), BulkChange.SetBudget(null))
+        val splits = allRequests().filter { it.method == "PUT" }.map { it.jsonBody().getValue("transactions").jsonArray.single().jsonObject }
+        assertEquals(JsonArray(emptyList()), splits[0]["tags"])
+        assertEquals("", splits[1].str("category_name"))
+        assertEquals("", splits[2].str("budget_id"))
+        assertTrue(splits.all { it.size == 2 }, "only the journal id and the changed field: $splits")
+    }
+
+    @Test
+    fun `bulk failures are reported per group without stopping or retrying the others`() = runTest {
+        route { request ->
+            when ("${request.method} ${request.endpoint()}") {
+                "GET transactions/1" -> json(groupJson("1", "11" to ""))
+                "GET transactions/3" -> json(groupJson("3", "31" to "").replace("withdrawal", "deposit"))
+                "GET transactions/4", "PUT transactions/4" -> json(groupJson("4", "41" to ""))
+                "PUT transactions/1" -> fixture("error_422_firefly.json", 422)
+                else -> fixture("error_404.json", 404)
+            }
+        }
+        val repository = repository()
+        val changes = countChanges(repository)
+        val result = repository.updateTransactions(listOf("1", "2", "3", "4"), BulkChange.SetBudget("7"), BulkOptions(concurrency = 2))
+        assertEquals(
+            listOf("1" to "Validation", "2" to "NotFound", "3" to BulkSkipReason.NO_WITHDRAWAL, "4" to BulkStatus.DONE),
+            result.outcomes(),
+        )
+        assertEquals(
+            listOf("transactions/1", "transactions/4"),
+            allRequests().filter { it.method == "PUT" }.map { it.endpoint() }.sorted(),
+        )
+        assertEquals(1, changes())
+    }
+
+    @Test
+    fun `a split the server dropped in a bulk update is a failure`() = runTest {
+        server.enqueue(json(groupJson("5", "51" to "", "52" to "", title = "Two")))
+        server.enqueue(json(groupJson("5", "51" to "", title = "Two")))
+        val result = repository().updateTransactions(listOf("5"), BulkChange.SetCategory("X"))
+        assertEquals(listOf("5" to "Validation"), result.outcomes())
+    }
+
+    @Test
+    fun `a bulk update that changes nothing emits nothing`() = runTest {
+        server.enqueue(json(groupJson("6", "61" to "\"category_name\":\"X\"")))
+        val repository = repository()
+        val changes = countChanges(repository)
+        val result = repository.updateTransactions(listOf("6"), BulkChange.SetCategory("X"))
+        assertEquals(listOf("6" to BulkStatus.UNCHANGED), result.outcomes())
+        assertEquals(0, changes())
+    }
+
+    @Test
+    fun `bulk deletes go one by one and a 404 means already gone`() = runTest {
+        route { request ->
+            when (request.endpoint()) {
+                "transactions/1" -> MockResponse().setResponseCode(204)
+                "transactions/3" -> json("""{"message":"Server error"}""", 500)
+                else -> fixture("error_404.json", 404)
+            }
+        }
+        val repository = repository()
+        val changes = countChanges(repository)
+        val progress = mutableListOf<Int>()
+        val result = repository.deleteTransactions(listOf("1", "2", "3"), BulkOptions(onProgress = { finished, _ -> progress += finished }))
+        assertEquals(
+            listOf("1" to BulkStatus.DONE, "2" to BulkSkipReason.ALREADY_DELETED, "3" to "Server"),
+            result.outcomes(),
+        )
+        assertEquals(listOf(1, 2, 3), progress)
+        assertEquals(
+            listOf("DELETE transactions/1", "DELETE transactions/2", "DELETE transactions/3"),
+            allRequests().map { "${it.method} ${it.endpoint()}" }.sorted(),
+        )
+        assertEquals(1, changes())
     }
 
     // ---- Dashboard ----

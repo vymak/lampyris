@@ -67,7 +67,13 @@ interface ManagementRepository {
     suspend fun updateTag(id: String, draft: TagDraft): Tag
     /** Transactions keep existing but lose the tag. */
     suspend fun deleteTag(id: String)
-    suspend fun tagTransactions(tagId: String, page: Int): cz.vymak.lampyris.domain.model.Page<TransactionGroup>
+    /** Newest first; with both [start] and [end] only those of the (inclusive) period. Paging as in [FireflyRepository.transactions]. */
+    suspend fun tagTransactions(
+        tagId: String,
+        page: Int,
+        start: LocalDate? = null,
+        end: LocalDate? = null,
+    ): cz.vymak.lampyris.domain.model.Page<TransactionGroup>
 
     /** Groups sorted by order. Groups are created implicitly by giving an object a new group title. */
     suspend fun objectGroups(): List<ObjectGroup>

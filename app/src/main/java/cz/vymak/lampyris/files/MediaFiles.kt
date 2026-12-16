@@ -196,6 +196,18 @@ object MediaFiles {
             CachedFile(file = target, displayName = displayName, mime = mime, size = target.length())
         }
 
+    /** The name of a picked or shared file for messages about it (sanitized, never empty); [copyToCache] may have failed. */
+    suspend fun displayName(context: Context, uri: Uri): String = withContext(Dispatchers.IO) {
+        val name = try {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getString(0) else null
+            }
+        } catch (_: Exception) {
+            null
+        }
+        safeDisplayName(name ?: uri.lastPathSegment)
+    }
+
     private fun readHeader(file: File): ByteArray = try {
         file.inputStream().use { input ->
             val buffer = ByteArray(SNIFF_BYTES)
@@ -559,6 +571,12 @@ object MediaFiles {
  * [MediaFiles.copyToCache] right away.
  */
 class OpenAttachmentDocument : ActivityResultContracts.OpenDocument() {
+    override fun createIntent(context: Context, input: Array<String>): Intent =
+        super.createIntent(context, input).addCategory(Intent.CATEGORY_OPENABLE)
+}
+
+/** [ActivityResultContracts.OpenMultipleDocuments] limited to readable files, like [OpenAttachmentDocument]. */
+class OpenAttachmentDocuments : ActivityResultContracts.OpenMultipleDocuments() {
     override fun createIntent(context: Context, input: Array<String>): Intent =
         super.createIntent(context, input).addCategory(Intent.CATEGORY_OPENABLE)
 }

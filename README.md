@@ -28,7 +28,10 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   - top merchants,
   - budget status with a quick limit edit,
   - upcoming payments and recent transactions.
-- Insights: expenses by merchant and tag and income by source, always for a chosen period.
+- Insights: expenses by merchant and tag and income by source, always for a chosen period. Tap a slice or a row to see
+  the transactions behind it.
+- Quick search (the magnifier on the Overview): accounts, categories, budgets, tags, piggy banks, subscriptions, rules,
+  transactions, screens and actions in one field.
 - Cash flow: a river chart of a chosen period. Income from its sources flows into what you saved, what you spent (by
   budget or by category), the subscriptions still due and what is left in your budgets. Tap a stream for details.
 - Spending pace: this month's spending day by day against last month's, with or without subscription payments.
@@ -42,9 +45,22 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Templates: save a transaction you enter often as a template, fill a new one from it in one tap or add it to the
   home screen. Templates are kept only on the phone and are not backed up.
 - Search, filters by type and period, and daily totals.
+- Bulk edits: long press a transaction, select more and set their category, budget or tags, or delete them.
+- Receipts: add many receipt photos and PDFs at once. A receipt whose payment is already in Firefly III is attached to
+  it, the others become new expenses. With AI set up the receipts are read for you.
 - Attachments: take a photo or pick a file, open it in another app, and delete it.
 - Transaction links, for example a refund or a reimbursement.
 - CSV export for a chosen period: the server prepares the file, and the app then shares or saves it.
+
+**Statement import**
+- Bank statements from a file: CSV from KB+ and ČSOB, ISO 20022 camt.053 XML and GPC (ABO). Lampyris finds what is
+  already in Firefly III, recognizes transfers between your accounts, suggests categories and budgets from your rules
+  and earlier transactions, and writes nothing until you confirm.
+- Statements from e-mail (optional): the app signs in directly to your mailbox over IMAP (Gmail, Seznam, iCloud or
+  another server; most need an app password), picks the statements by your rules, also from password-protected ZIP
+  files, and marks the processed e-mails. It only runs when you start it. Outlook and Microsoft 365 are not supported.
+- Card payments from the text of bank e-mails: ČSOB without AI, other banks with AI.
+- With AI set up, "Fill in with AI" chooses the missing categories and budgets from your own.
 
 **Management**
 - Accounts of every type: asset, expense, revenue and liability.
@@ -118,7 +134,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   verification, and with the lock on the app does not show in the recent apps overview (on Android 8–12 this also
   blocks screenshots of the app).
 - Signing out removes the server address and token, the cached attachments, receipt photos and exports, the widget's
-  figures and the notification thresholds of that server. The AI setup stays until you remove the key.
+  figures, the notification thresholds of that server, the recent searches and the mailbox for e-mail statements with
+  its passwords. The AI setup stays until you remove the key.
 - Notifications ask only your own server. On the lock screen they show only the kind of alert when the system hides
   sensitive content, and with hidden amounts they contain no amounts.
 - The widget also asks only your own server; with hidden amounts or the app lock on it shows no amounts.
@@ -127,6 +144,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Shared files are copied into the app. With AI set up, a shared receipt photo or PDF is sent to the Google Gemini API
   right away to be read (once you have agreed); other files go nowhere until you save the transaction. You can turn
   the automatic reading off in Settings; the file is then sent only when you tap "Extract".
+- E-mail statements: the mail password and ZIP passwords are stored encrypted on the phone, and the app sends them only
+  to your mail server, always over TLS with a verified certificate. Statements are read on the phone.
 - The AI chat does not get bank account numbers or IBANs: they are masked in descriptions and account names.
 - Payments from notifications read only the notifications of the apps you pick, recognize the payment on your phone
   and send nothing until you save the transaction.

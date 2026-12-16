@@ -25,6 +25,8 @@ internal data class StoredAiSettings(
     val consentGiven: Boolean = false,
     val textEntryConsentGiven: Boolean = false,
     val chatConsentGiven: Boolean = false,
+    val importConsentGiven: Boolean = false,
+    val mailConsentGiven: Boolean = false,
     val autoExtractShared: Boolean = true,
 )
 
@@ -81,6 +83,8 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         consentGiven = this[CONSENT] ?: false,
         textEntryConsentGiven = this[TEXT_ENTRY_CONSENT] ?: false,
         chatConsentGiven = this[CHAT_CONSENT] ?: false,
+        importConsentGiven = this[IMPORT_CONSENT] ?: false,
+        mailConsentGiven = this[MAIL_CONSENT] ?: false,
         autoExtractShared = this[AUTO_EXTRACT_SHARED] ?: true,
     )
 
@@ -92,6 +96,8 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         remove(CONSENT_V1)
         if (settings.textEntryConsentGiven) this[TEXT_ENTRY_CONSENT] = true else remove(TEXT_ENTRY_CONSENT)
         if (settings.chatConsentGiven) this[CHAT_CONSENT] = true else remove(CHAT_CONSENT)
+        if (settings.importConsentGiven) this[IMPORT_CONSENT] = true else remove(IMPORT_CONSENT)
+        if (settings.mailConsentGiven) this[MAIL_CONSENT] = true else remove(MAIL_CONSENT)
         // On is the default, so only "off" is stored.
         if (settings.autoExtractShared) remove(AUTO_EXTRACT_SHARED) else this[AUTO_EXTRACT_SHARED] = false
     }
@@ -113,6 +119,8 @@ internal class DataStoreAiSettingsStore(context: Context) : AiSettingsStore {
         val CONSENT_V1 = booleanPreferencesKey("consent_given")
         val TEXT_ENTRY_CONSENT = booleanPreferencesKey("text_entry_consent_given")
         val CHAT_CONSENT = booleanPreferencesKey("chat_consent_given")
+        val IMPORT_CONSENT = booleanPreferencesKey("import_consent_given")
+        val MAIL_CONSENT = booleanPreferencesKey("mail_consent_given")
         val AUTO_EXTRACT_SHARED = booleanPreferencesKey("auto_extract_shared")
     }
 }

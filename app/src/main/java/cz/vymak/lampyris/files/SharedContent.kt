@@ -4,7 +4,15 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.core.content.IntentCompat
+import cz.vymak.lampyris.ui.receipts.MAX_RECEIPTS
+import cz.vymak.lampyris.ui.receipts.RejectReason
+import cz.vymak.lampyris.ui.receipts.RejectedFile
+import cz.vymak.lampyris.ui.receipts.SharedReceipts
+import cz.vymak.lampyris.ui.receipts.isReceiptBatch
+import cz.vymak.lampyris.ui.receipts.receiptKind
 import cz.vymak.lampyris.ui.shell.SharedInput
+import kotlinx.coroutines.CancellationException
+import java.io.File
 import java.util.Locale
 
 /**
@@ -23,8 +31,8 @@ object SharedContent {
     /**
      * The shared file as a cache copy, or else the shared text; null when there is nothing usable (no content, or a
      * file Uri that is refused, see [isAcceptableStream]). Of several files (SEND_MULTIPLE, which Samsung My Files
-     * uses even for one) the first is taken. Copying throws IOException ([FileTooLargeException] over the upload
-     * limit).
+     * uses even for one) the first is taken; several receipts are read by [readReceipts]. Copying throws IOException
+     * ([FileTooLargeException] over the upload limit).
      */
     suspend fun read(context: Context, intent: Intent): SharedInput? {
         val stream = if (intent.action == Intent.ACTION_SEND_MULTIPLE) {
@@ -48,6 +56,64 @@ object SharedContent {
         )
         return text?.let { SharedInput(text = it) }
     }
+
+    /**
+     * Several images and PDFs shared at once, as cache copies for the receipts batch; null when [intent] is anything
+     * else (one file, or documents that are no receipts), which [read] handles. Files that cannot be taken are listed
+     * with the reason.
+     */
+    internal suspend fun readReceipts(context: Context, intent: Intent): SharedReceipts? {
+        if (intent.action != Intent.ACTION_SEND_MULTIPLE) return null
+        val streams = IntentCompat.getParcelableArrayListExtra(intent, Intent.EXTRA_STREAM, Uri::class.java)
+            ?.filterNotNull()
+            ?.filter { isAcceptableStream(it.scheme, it.authority, context.packageName) && !isOwnProvider(context, it.authority) }
+            .orEmpty()
+        if (streams.size < 2) return null
+        val taken = ArrayList<SharedInput>()
+        val rejected = ArrayList<RejectedFile>()
+        var failed = 0
+        try {
+            for ((index, stream) in streams.withIndex()) {
+                if (index >= MAX_RECEIPTS) {
+                    rejected += RejectedFile(MediaFiles.displayName(context, stream), RejectReason.LIMIT)
+                    if (rejected.size > MAX_REPORTED) break else continue
+                }
+                val cached = try {
+                    MediaFiles.copyToCache(context, stream)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    // Also a provider that refuses with a SecurityException: the other files are still taken.
+                    failed++
+                    val reason = if (e is FileTooLargeException) RejectReason.SIZE else RejectReason.UNREADABLE
+                    rejected += RejectedFile(MediaFiles.displayName(context, stream), reason)
+                    continue
+                }
+                val mime = cached.mime ?: MediaFiles.normalizedMime(intent.type)
+                if (receiptKind(mime) == null) {
+                    cached.file.delete()
+                    rejected += RejectedFile(cached.displayName, RejectReason.TYPE)
+                } else {
+                    taken += SharedInput(file = cached.file.absolutePath, name = cached.displayName, mime = mime)
+                }
+            }
+        } catch (e: CancellationException) {
+            taken.forEach { File(it.file.orEmpty()).delete() }
+            throw e
+        }
+        if (!isReceiptBatch(taken = taken.size, failed = failed)) {
+            taken.forEach { File(it.file.orEmpty()).delete() }
+            return null
+        }
+        val note = sharedText(
+            text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString(),
+            subject = intent.getStringExtra(Intent.EXTRA_SUBJECT),
+        )
+        return SharedReceipts(files = taken, note = note, rejected = rejected)
+    }
+
+    /** Files over the batch limit named in the message; nobody reads a longer list. */
+    private const val MAX_REPORTED = 5
 
     /**
      * Only a content Uri of another app is read: never a file Uri and never one of the app's own providers (whose

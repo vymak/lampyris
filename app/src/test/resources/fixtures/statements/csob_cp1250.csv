@@ -1,0 +1,4 @@
+èíslo úètu;datum zaúètování;èástka;mìna;zùstatek;èíslo protiúètu;kód banky protiúètu;jméno protistrany;oznaèení operace;název trvalého pøíkazu;vlastní poznámka;zpráva;variabilní symbol;konstantní symbol;specifickı symbol;kategorie;ID transakce;pùvodní transakce
+283746519/0300;02.12.2026;-1249,00;CZK;;;;;Platba kartou;;;Místo: Lékárna U Zlatého hada, Èástka: 1249,00 CZK 01.12.2026;;;;Nákupy;CSOB-9001;
+283746519/0300;05.12.2026;5000,00;CZK;;123456789;0100;NOVAK JAN;Pøíchozí úhrada;;;Na spoøení;;;;;CSOB-9002;
+283746519/0300;09.12.2026;-899,00;CZK;;2001234567;2010;Elektrárna Sever a.s.;Trvalı pøíkaz;;;;7788990011;;;;CSOB-9003;

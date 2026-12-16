@@ -1,0 +1,386 @@
+package cz.vymak.lampyris.ui.statements
+
+import cz.vymak.lampyris.data.imap.AckResult
+import cz.vymak.lampyris.data.imap.ImapAccount
+import cz.vymak.lampyris.data.imap.ImapError
+import cz.vymak.lampyris.data.imap.ImapException
+import cz.vymak.lampyris.data.imap.MailImportSetup
+import cz.vymak.lampyris.data.imap.MailImportStore
+import cz.vymak.lampyris.data.imap.MailProvider
+import cz.vymak.lampyris.data.imap.MailSecrets
+import cz.vymak.lampyris.data.imap.MailboxClient
+import cz.vymak.lampyris.data.imap.MailboxInfo
+import cz.vymak.lampyris.data.imap.MailboxSettings
+import cz.vymak.lampyris.data.imap.ScanResult
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.ManagementRepository
+import cz.vymak.lampyris.domain.ai.AiRepository
+import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.ai.CategorySuggestion
+import cz.vymak.lampyris.domain.ai.RuleCandidate
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountListType
+import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.Rule
+import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionListType
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.statements.DuplicateReason
+import cz.vymak.lampyris.statements.ImportData
+import cz.vymak.lampyris.statements.StatementFixtures
+import cz.vymak.lampyris.statements.SuggestedBy
+import cz.vymak.lampyris.statements.assetAccount
+import cz.vymak.lampyris.statements.mail.MailAttachment
+import cz.vymak.lampyris.statements.mail.MailMessage
+import cz.vymak.lampyris.statements.mail.MailRule
+import cz.vymak.lampyris.statements.stored
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import java.io.IOException
+import java.lang.reflect.Proxy
+import java.time.LocalDate
+
+private inline fun <reified T : Any> unsupported(): T =
+    Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
+        throw UnsupportedOperationException(method.name)
+    } as T
+
+private val OWN = assetAccount("1", "ČSOB osobní", number = "283746519/0300")
+private val OTHER = assetAccount("2", "KB+", number = "123456789/0100")
+
+private class FakeFirefly : FireflyRepository by unsupported<FireflyRepository>() {
+    val groups = mutableListOf<TransactionGroup>()
+    val drafts = mutableListOf<TransactionDraft>()
+
+    /** Called before a write is stored; may throw. [storedAnyway] keeps it as a server whose answer got lost would. */
+    var onWrite: (TransactionDraft) -> Unit = {}
+    var storedAnyway = false
+
+    override suspend fun accounts(type: AccountListType): List<Account> = listOf(OWN, OTHER)
+    override suspend fun account(id: String): Account = OWN
+    override suspend fun accountTransactions(
+        accountId: String,
+        page: Int,
+        start: LocalDate?,
+        end: LocalDate?,
+    ): Page<TransactionGroup> = Page(groups.toList(), 1, 1, groups.size)
+
+    override suspend fun transactions(
+        page: Int,
+        type: TransactionListType,
+        start: LocalDate?,
+        end: LocalDate?,
+    ): Page<TransactionGroup> = Page(emptyList(), 1, 1, 0)
+
+    override suspend fun autocompleteBudgets(query: String) = listOf(Suggestion("7", "Domácnost"))
+    override suspend fun autocompleteCategories(query: String) = listOf(Suggestion("3", "Zdraví"))
+
+    override suspend fun createTransaction(draft: TransactionDraft): TransactionGroup {
+        drafts += draft
+        val split = draft.splits.single()
+        val type = if (draft.type == TransactionType.TRANSFER) TransactionType.DEPOSIT else draft.type
+        val group = stored(
+            id = "new${drafts.size}", type = type, date = split.date.toLocalDate().toString(),
+            amount = split.amount.toPlainString(), description = split.description, externalId = split.externalId,
+        )
+        try {
+            onWrite(draft)
+        } catch (e: FireflyException) {
+            if (storedAnyway) groups += group
+            throw e
+        }
+        groups += group
+        return group
+    }
+}
+
+private object NoRules : ManagementRepository by unsupported<ManagementRepository>() {
+    override suspend fun rules(): List<Rule> = emptyList()
+}
+
+private class FakeAi : AiRepository by unsupported<AiRepository>() {
+    override val settings = MutableStateFlow(AiSettings(hasKey = true, modelId = "m", unlocked = true))
+    val asked = mutableListOf<RuleCandidate>()
+
+    override suspend fun setImportConsent(given: Boolean) = settings.update { it.copy(importConsentGiven = given) }
+
+    override suspend fun suggestCategories(
+        transactions: List<RuleCandidate>,
+        categories: List<String>,
+        budgets: List<String>,
+    ): List<CategorySuggestion> {
+        asked += transactions
+        return transactions.map { CategorySuggestion(it.id, "Zdraví", "Domácnost") }
+    }
+}
+
+private class FakeStore : MailImportStore by unsupported<MailImportStore>() {
+    override val setup = MutableStateFlow(
+        MailImportSetup(
+            mailbox = MailboxSettings(MailProvider.CUSTOM, host = "mail.test", user = "jan", markSeen = true),
+            rules = listOf(MailRule("r", from = "csob.cz")),
+        ),
+    )
+    val processed = mutableSetOf<String>()
+    override suspend fun secrets() = MailSecrets("heslo", emptyMap())
+    override suspend fun setServerInfo(keywords: Boolean, folders: List<String>?) = Unit
+    override suspend fun processedIds(): Set<String> = processed
+    override suspend fun rememberProcessed(ids: Collection<String>) {
+        processed += ids
+    }
+}
+
+private class FakeMailbox(private val messages: List<MailMessage>) : MailboxClient {
+    val acknowledged = mutableListOf<String>()
+    var keywords = true
+    var error: ImapError? = null
+
+    override suspend fun test(account: ImapAccount) = MailboxInfo(emptyList(), true)
+
+    override suspend fun scan(account: ImapAccount, rules: List<MailRule>, processed: Set<String>, sinceDays: Int): ScanResult {
+        assertEquals("heslo", account.password)
+        error?.let { throw ImapException(it) }
+        return ScanResult(messages, keywords = keywords)
+    }
+
+    override suspend fun acknowledge(
+        account: ImapAccount,
+        messages: List<MailMessage>,
+        markSeen: Boolean,
+        moveTo: String?,
+    ): AckResult {
+        assertTrue(markSeen)
+        val ids = messages.map { it.trackingId }
+        acknowledged += ids
+        return AckResult(ids.toSet(), keywords)
+    }
+}
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class StatementImportViewModelTest {
+
+    private val dispatcher = UnconfinedTestDispatcher()
+    private val firefly = FakeFirefly()
+    private val ai = FakeAi()
+    private val store = FakeStore()
+
+    @BeforeEach
+    fun setUp() = Dispatchers.setMain(dispatcher)
+
+    @AfterEach
+    fun tearDown() = Dispatchers.resetMain()
+
+    private fun viewModel(mailbox: MailboxClient = FakeMailbox(emptyList())) = StatementImportViewModel(
+        repository = firefly,
+        data = ImportData(firefly, NoRules, ai),
+        ai = ai,
+        mailStore = store,
+        mailbox = mailbox,
+        aiErrorText = { "AI: $it" },
+        worker = dispatcher,
+    )
+
+    private fun picked(name: String) = PickedFile(name, StatementFixtures.bytes(name))
+
+    private fun message(id: String, vararg files: String) = MailMessage(
+        folder = "INBOX", uid = 1, uidValidity = "1", trackingId = id, from = "v@csob.cz", subject = "Výpis", date = null,
+        ruleId = "r", attachments = files.map { MailAttachment(it, StatementFixtures.bytes(it)) },
+    )
+
+    private val StatementImportViewModel.file get() = state.value.files.single()
+
+    @Test
+    fun `a file is matched to its account, planned and written only on demand`() = runTest {
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        assertEquals("1" to true, vm.file.accountId to vm.file.matched)
+        assertEquals(3, vm.state.value.selected().size)
+        assertEquals(0, firefly.drafts.size)
+
+        vm.toggle("file", "0", false)
+        vm.import(null)
+        assertEquals(listOf("CSOB-9002", "CSOB-9003"), firefly.drafts.map { it.splits.single().externalId })
+        assertEquals(TransactionType.TRANSFER, firefly.drafts.first().type)
+        assertEquals(ImportSummary(null, ok = 2, failed = 0), vm.state.value.summary)
+        assertEquals(listOf(null, DuplicateReason.IMPORTED, DuplicateReason.IMPORTED), vm.file.rows?.map { it.duplicate?.reason })
+
+        // The same file again finds them by the bank's id.
+        vm.openFile { picked("csob_cp1250.csv") }
+        assertEquals(listOf(null, DuplicateReason.EXTERNAL_ID, DuplicateReason.EXTERNAL_ID), vm.file.rows?.map { it.duplicate?.reason })
+    }
+
+    @Test
+    fun `an unreadable file says why`() = runTest {
+        val vm = viewModel()
+        vm.openFile { PickedFile("x.txt", "nic".toByteArray()) }
+        assertNotNull(vm.state.value.readError)
+        vm.openFile { throw IOException() }
+        assertNotNull(vm.state.value.readError)
+        assertTrue(vm.state.value.files.isEmpty())
+    }
+
+    @Test
+    fun `a refused row stays chosen with its error`() = runTest {
+        firefly.onWrite = { if (it.splits.single().externalId == "CSOB-9001") throw FireflyException.Validation("ne", emptyMap()) }
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        vm.import(null)
+        assertEquals(ImportSummary(null, ok = 2, failed = 1), vm.state.value.summary)
+        assertEquals(listOf("0"), vm.state.value.selected().map { it.second.key })
+        assertEquals(setOf("0"), vm.file.rowErrors.keys)
+    }
+
+    @Test
+    fun `a write whose answer got lost is found instead of being written twice`() = runTest {
+        firefly.onWrite = { if (it.splits.single().externalId == "CSOB-9001") throw FireflyException.Network(IOException("timeout")) }
+        firefly.storedAnyway = true
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        vm.import(null)
+        assertEquals(ImportSummary(null, ok = 3, failed = 0), vm.state.value.summary)
+        assertEquals(0, vm.state.value.selected().size)
+        assertTrue(vm.file.rowErrors.isEmpty())
+    }
+
+    @Test
+    fun `a lost write that was not stored can be tried again`() = runTest {
+        firefly.onWrite = { throw FireflyException.Network(IOException("timeout")) }
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        vm.import(null)
+        // Unticked: trying again is the user's choice.
+        assertEquals(0, vm.state.value.selected().size)
+        assertEquals(setOf("0", "1", "2"), vm.file.uncertain)
+        firefly.onWrite = {}
+        vm.toggleAll("file", true)
+        vm.import(null)
+        assertEquals(3, firefly.groups.size)
+    }
+
+    @Test
+    fun `a write stored long after its answer was given up is not repeated`() = runTest {
+        val late = mutableListOf<TransactionDraft>()
+        firefly.onWrite = {
+            late += it
+            throw FireflyException.Network(IOException("timeout"))
+        }
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        vm.toggle("file", "1", false)
+        vm.toggle("file", "2", false)
+        vm.import(null)
+        assertEquals(1, late.size)
+        // The slow server stores it now.
+        firefly.onWrite = {}
+        firefly.createTransaction(late.single())
+        val before = firefly.groups.size
+        vm.toggle("file", "0", true)
+        vm.import(null)
+        assertEquals(before, firefly.groups.size)
+        assertEquals(DuplicateReason.IMPORTED, vm.file.rows?.first()?.duplicate?.reason)
+    }
+
+    @Test
+    fun `select all leaves what the plan wants the user to decide`() = runTest {
+        // The same transfer imported before from the other account's statement, under that bank's id.
+        firefly.groups += stored("t", TransactionType.DEPOSIT, "2026-12-05", "5000", externalId = "KB-0003")
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        assertEquals("t", vm.file.shown[1].nearMatch?.id)
+        vm.toggleAll("file", true)
+        assertEquals(listOf("0", "2"), vm.state.value.selected().map { it.second.key })
+    }
+
+    @Test
+    fun `the AI fills the empty fields after the consent`() = runTest {
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        assertEquals(2, vm.state.value.rowsForAi) // not the transfer
+        vm.agreeAndFillWithAi()
+        assertTrue(vm.state.value.aiConsent)
+        assertEquals(2, ai.asked.size)
+        assertEquals(AiFillResult.Done(categories = 2, budgets = 2), vm.state.value.aiResult)
+        val row = vm.file.shown.first()
+        assertEquals(listOf("Zdraví", "Domácnost", SuggestedBy.AI), listOf(row.categoryName, row.budget?.name, row.suggestedBy))
+    }
+
+    @Test
+    fun `an e-mail is marked once all its rows are in Firefly III`() = runTest {
+        val mailbox = FakeMailbox(listOf(message("a", "csob_cp1250.csv"), message("b", "kb.csv")))
+        val vm = viewModel(mailbox)
+        vm.syncMail()
+        val (csob, kb) = vm.state.value.files
+        assertEquals("1" to "2", csob.accountId to kb.accountId)
+        // The transfer between the two accounts is in both statements: imported once.
+        val transfer = kb.shown.single { it.batchDuplicate }
+        assertEquals(TransactionType.TRANSFER, transfer.type)
+
+        vm.import(csob.key)
+        assertEquals(listOf("a"), mailbox.acknowledged)
+        assertEquals(1, vm.state.value.mail?.outcome?.kept)
+        assertNull(vm.state.value.mail?.open?.firstOrNull { it.trackingId == "a" })
+
+        vm.toggle(kb.key, "0", false)
+        vm.import(null)
+        assertEquals(listOf("a"), mailbox.acknowledged) // one row was left out
+        vm.skip("b")
+        assertEquals(listOf("a", "b"), mailbox.acknowledged)
+    }
+
+    @Test
+    fun `a server without keywords makes the phone remember the e-mail`() = runTest {
+        val mailbox = FakeMailbox(listOf(message("a", "csob_cp1250.csv"))).apply { keywords = false }
+        val vm = viewModel(mailbox)
+        vm.syncMail()
+        vm.import(null)
+        assertEquals(setOf("a"), store.processed)
+        assertEquals(true, vm.state.value.mail?.outcome?.local)
+    }
+
+    @Test
+    fun `a failed sync can be repeated and closed`() = runTest {
+        val mailbox = FakeMailbox(emptyList()).apply { error = ImapError.AUTH_FAILED }
+        val vm = viewModel(mailbox)
+        vm.syncMail()
+        assertEquals(MailPhase.Failed(ImapError.AUTH_FAILED), vm.state.value.mail?.phase)
+        mailbox.error = null
+        vm.syncMail()
+        assertTrue(vm.state.value.mail?.phase is MailPhase.Ready)
+        vm.close()
+        assertNull(vm.state.value.mail)
+        assertFalse(vm.state.value.isBusy)
+    }
+
+    @Test
+    fun `the mailbox form follows the provider and never shows the password`() {
+        val form = MailboxForm().with(MailProvider.CUSTOM)
+        assertEquals("" to "993", form.host to form.port)
+        assertEquals("143", form.withStartTls(true).port)
+        assertEquals("1143", form.copy(port = "1143").withStartTls(true).port)
+        assertFalse(MailboxForm().with(MailProvider.OUTLOOK).copy(user = "a", password = "b").isValid)
+        assertTrue(MailboxForm(user = "a", password = "b").isValid)
+        // The stored password counts only for the server and the user it was saved with.
+        val saved = MailboxForm.of(MailboxSettings(MailProvider.GMAIL, host = "imap.gmail.com", user = "a"), hasPassword = true)
+        assertTrue(saved.isValid)
+        assertFalse(saved.with(MailProvider.SEZNAM).isValid)
+        assertFalse(saved.copy(user = "b").isValid)
+        assertFalse(form.copy(password = "tajne").toString().contains("tajne"))
+    }
+}

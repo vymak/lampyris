@@ -13,10 +13,19 @@ import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.ListResponse
 import cz.vymak.lampyris.data.api.dto.Resource
 import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
+import cz.vymak.lampyris.domain.BulkChange
+import cz.vymak.lampyris.domain.BulkItemResult
+import cz.vymak.lampyris.domain.BulkOptions
+import cz.vymak.lampyris.domain.BulkPlan
+import cz.vymak.lampyris.domain.BulkResult
+import cz.vymak.lampyris.domain.BulkSkipReason
+import cz.vymak.lampyris.domain.BulkStatus
 import cz.vymak.lampyris.domain.Credentials
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.planBulkChange
+import cz.vymak.lampyris.domain.runBulk
 import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
@@ -301,22 +310,65 @@ class RemoteFireflyRepository internal constructor(
             notifyChanged()
             val group = response.data.toTransactionGroup()
                 ?: throw FireflyException.Server(0, "Updated transaction has no split")
-            if (group.splits.size < draft.splits.size) {
-                val message = AppTexts.string(R.string.data_tx_splits_not_saved, group.splits.size, draft.splits.size)
-                throw FireflyException.Validation(message, mapOf("transactions" to listOf(message)))
-            }
+            requireEverySplit(group, draft.splits.size)
             group
         }
     }
 
     override suspend fun deleteTransaction(id: String) {
         call { s ->
-            val response = s.api.deleteTransaction(id)
-            if (!response.isSuccessful) {
-                throw ApiErrors.fromHttp(response.code(), response.errorBody()?.string())
-            }
+            s.deleteTransaction(id)
             notifyChanged()
         }
+    }
+
+    /**
+     * One GET + PUT per group. The GET matters: the server deletes every split missing from the body, so the body is
+     * always built from the stored group, never from a (possibly partial) copy of a paged list.
+     */
+    override suspend fun updateTransactions(
+        ids: List<String>,
+        change: BulkChange,
+        options: BulkOptions,
+    ): BulkResult = runBulk(ids, options, onMayHaveChanged = ::notifyChanged) { id ->
+        val group = transaction(id)
+        when (val plan = planBulkChange(group, change)) {
+            BulkPlan.Unchanged -> BulkItemResult(id, BulkStatus.UNCHANGED)
+            is BulkPlan.Skipped -> BulkItemResult(id, BulkStatus.SKIPPED, reason = plan.reason)
+            is BulkPlan.Change -> {
+                val body = WriteRequests.patchTransaction(group, plan.patches)
+                call { s ->
+                    val stored = s.api.updateTransaction(id, body).data.toTransactionGroup()
+                        ?: throw FireflyException.Server(0, "Updated transaction has no split")
+                    requireEverySplit(stored, group.splits.size)
+                }
+                BulkItemResult(id, BulkStatus.DONE)
+            }
+        }
+    }
+
+    override suspend fun deleteTransactions(ids: List<String>, options: BulkOptions): BulkResult =
+        runBulk(ids, options, onMayHaveChanged = ::notifyChanged) { id ->
+            try {
+                call { s -> s.deleteTransaction(id) }
+                BulkItemResult(id, BulkStatus.DONE)
+            } catch (_: FireflyException.NotFound) {
+                BulkItemResult(id, BulkStatus.SKIPPED, reason = BulkSkipReason.ALREADY_DELETED)
+            }
+        }
+
+    private suspend fun Session.deleteTransaction(id: String) {
+        val response = api.deleteTransaction(id)
+        if (!response.isSuccessful) {
+            throw ApiErrors.fromHttp(response.code(), response.errorBody()?.string())
+        }
+    }
+
+    /** Reports splits the server dropped without an error (it answers 200 anyway). */
+    private fun requireEverySplit(stored: TransactionGroup, expected: Int) {
+        if (stored.splits.size >= expected) return
+        val message = AppTexts.string(R.string.data_tx_splits_not_saved, stored.splits.size, expected)
+        throw FireflyException.Validation(message, mapOf("transactions" to listOf(message)))
     }
 
     // ---- Dashboard ----

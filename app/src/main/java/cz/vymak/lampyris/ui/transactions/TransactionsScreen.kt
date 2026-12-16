@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.ui.transactions
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.animateColorAsState
@@ -42,12 +43,14 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Deselect
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.FileDownload
 import androidx.compose.material.icons.rounded.FilterAltOff
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SearchOff
+import androidx.compose.material.icons.rounded.SelectAll
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -95,8 +98,10 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -134,20 +139,24 @@ import java.time.LocalDate
 /**
  * All transactions: search (Firefly III search syntax, debounced), type filter chips, an optional period, day
  * sections with the day's net sum, infinite scrolling and pull-to-refresh. The FAB opens the editor; the overflow
- * menu of the top bar has "Exportovat CSV" (ui/export).
+ * menu of the top bar has "Exportovat CSV" (ui/export). A long press selects a transaction and starts the selection
+ * mode: a tap then toggles, the top bar has the bulk edits (BulkEdit.kt) and back leaves it. [initialQuery] is
+ * searched from the start.
  */
 @Composable
 fun TransactionsScreen(
     onOpenTransaction: (transactionId: String) -> Unit,
     onAddTransaction: () -> Unit,
+    initialQuery: String? = null,
 ) {
     val container = LocalAppContainer.current
-    val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel(container.repository) }
+    val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel(container.repository, initialQuery) }
     val exportViewModel: TransactionExportViewModel = viewModel {
         TransactionExportViewModel(container.extras, exportDirectory(container.appContext))
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val bulkEdit by viewModel.bulkEditor.state.collectAsStateWithLifecycle()
     val exportState by exportViewModel.state.collectAsStateWithLifecycle()
     // Shared by the list's messages and the export's (one queue, never two snackbars at once).
     val snackbarHostState = remember { SnackbarHostState() }
@@ -171,9 +180,15 @@ fun TransactionsScreen(
         onOpenTransaction = onOpenTransaction,
         onAddTransaction = onAddTransaction,
         onExportCsv = exportViewModel::open,
+        onToggleSelection = viewModel::toggleSelection,
+        onToggleSelectAll = viewModel::toggleSelectAll,
+        onClearSelection = viewModel::clearSelection,
+        onBulkEdit = viewModel::openBulkEdit,
         snackbarHostState = snackbarHostState,
         backgroundWork = exportState.backgroundWork,
     )
+
+    bulkEdit?.let { BulkEditDialog(state = it, controller = viewModel.bulkEditor) }
 }
 
 private enum class ListMode { Loading, Error, Empty, Content }
@@ -200,6 +215,10 @@ internal fun TransactionsContent(
     onOpenTransaction: (String) -> Unit,
     onAddTransaction: () -> Unit,
     onExportCsv: () -> Unit,
+    onToggleSelection: (String) -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    onBulkEdit: (BulkKind) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     /** Work outside the list (an export in the background, saving a copy): shows the thin progress bar. */
@@ -207,8 +226,12 @@ internal fun TransactionsContent(
     today: LocalDate = LocalDate.now(),
 ) {
     val listState = rememberLazyListState()
-    // The title row slides away while scrolling down; search and filters stay.
-    val topBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior()
+    val selecting = state.isSelecting
+    val currentSelecting by rememberUpdatedState(selecting)
+    BackHandler(enabled = selecting, onBack = onClearSelection)
+    // The title row slides away while scrolling down; search and filters stay, and so does the bar of the selection.
+    val titleCanScroll = remember { { !currentSelecting } }
+    val topBarScrollBehavior = TopAppBarDefaults.enterAlwaysScrollBehavior(canScroll = titleCanScroll)
     val resources = LocalResources.current
     val focusManager = LocalFocusManager.current
     val currentOnMessageShown by rememberUpdatedState(onMessageShown)
@@ -290,11 +313,14 @@ internal fun TransactionsContent(
                 onTypeChange = onTypeChange,
                 onPeriodChange = onPeriodChange,
                 onExportCsv = onExportCsv,
+                onToggleSelectAll = onToggleSelectAll,
+                onClearSelection = onClearSelection,
+                onBulkEdit = onBulkEdit,
             )
         },
         floatingActionButton = {
             val addLabel = stringResource(R.string.tx_add)
-            ExtendedFloatingActionButton(
+            if (!selecting) ExtendedFloatingActionButton(
                 text = { Text(stringResource(R.string.common_add)) },
                 icon = {
                     Icon(
@@ -353,6 +379,7 @@ internal fun TransactionsContent(
                         onLoadMore = onLoadMore,
                         onRetryLoadMore = onRetryLoadMore,
                         onOpenTransaction = onOpenTransaction,
+                        onToggleSelection = onToggleSelection,
                     )
                 }
             }
@@ -377,6 +404,9 @@ private fun TransactionsHeader(
     onTypeChange: (TransactionListType) -> Unit,
     onPeriodChange: (Period?) -> Unit,
     onExportCsv: () -> Unit,
+    onToggleSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    onBulkEdit: (BulkKind) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
     val containerColor by animateColorAsState(
@@ -387,15 +417,25 @@ private fun TransactionsHeader(
 
     Surface(color = containerColor) {
         Column {
-            TopAppBar(
-                title = { Text(stringResource(R.string.common_transactions)) },
-                actions = { TransactionsOverflowMenu(onExportCsv = onExportCsv) },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = Color.Transparent,
-                    scrolledContainerColor = Color.Transparent,
-                ),
-                scrollBehavior = scrollBehavior,
-            )
+            if (state.isSelecting) {
+                SelectionTopBar(
+                    count = state.selectedGroups.size,
+                    allSelected = state.allSelected,
+                    onToggleSelectAll = onToggleSelectAll,
+                    onClearSelection = onClearSelection,
+                    onBulkEdit = onBulkEdit,
+                )
+            } else {
+                TopAppBar(
+                    title = { Text(stringResource(R.string.common_transactions)) },
+                    actions = { TransactionsOverflowMenu(onExportCsv = onExportCsv) },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color.Transparent,
+                        scrolledContainerColor = Color.Transparent,
+                    ),
+                    scrollBehavior = scrollBehavior,
+                )
+            }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -454,6 +494,80 @@ private fun TransactionsHeader(
                 if ((state.loading && state.days.isNotEmpty()) || backgroundWork) {
                     LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
+            }
+        }
+    }
+}
+
+/** Replaces the title row while transactions are selected: the count, "select all loaded" and the bulk edits. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun SelectionTopBar(
+    count: Int,
+    allSelected: Boolean,
+    onToggleSelectAll: () -> Unit,
+    onClearSelection: () -> Unit,
+    onBulkEdit: (BulkKind) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    TopAppBar(
+        navigationIcon = {
+            IconButton(onClick = onClearSelection) {
+                Icon(imageVector = Icons.Rounded.Close, contentDescription = stringResource(R.string.tx_bulk_clear_selection))
+            }
+        },
+        title = {
+            Text(
+                text = stringResource(R.string.tx_bulk_selected_count, count),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        },
+        actions = {
+            IconButton(onClick = onToggleSelectAll) {
+                Icon(
+                    imageVector = if (allSelected) Icons.Rounded.Deselect else Icons.Rounded.SelectAll,
+                    contentDescription = stringResource(
+                        if (allSelected) R.string.tx_bulk_clear_selection else R.string.tx_bulk_select_all,
+                    ),
+                )
+            }
+            IconButton(onClick = { onBulkEdit(BulkKind.CATEGORY) }) {
+                Icon(imageVector = bulkIcon(BulkKind.CATEGORY), contentDescription = bulkLabel(BulkKind.CATEGORY))
+            }
+            IconButton(onClick = { onBulkEdit(BulkKind.DELETE) }) {
+                Icon(imageVector = bulkIcon(BulkKind.DELETE), contentDescription = bulkLabel(BulkKind.DELETE))
+            }
+            BulkOverflowMenu(onBulkEdit = onBulkEdit)
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = colors.secondaryContainer,
+            titleContentColor = colors.onSecondaryContainer,
+            navigationIconContentColor = colors.onSecondaryContainer,
+            actionIconContentColor = colors.onSecondaryContainer,
+        ),
+    )
+}
+
+/** The bulk edits without an icon of their own in [SelectionTopBar]. */
+@Composable
+private fun BulkOverflowMenu(onBulkEdit: (BulkKind) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { expanded = true }) {
+            Icon(imageVector = Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.common_more_options))
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            listOf(BulkKind.BUDGET, BulkKind.ADD_TAGS, BulkKind.REMOVE_TAGS).forEach { kind ->
+                DropdownMenuItem(
+                    text = { Text(bulkLabel(kind)) },
+                    leadingIcon = { Icon(imageVector = bulkIcon(kind), contentDescription = null) },
+                    onClick = {
+                        expanded = false
+                        onBulkEdit(kind)
+                    },
+                )
             }
         }
     }
@@ -609,6 +723,7 @@ private fun TransactionList(
     onLoadMore: () -> Unit,
     onRetryLoadMore: () -> Unit,
     onOpenTransaction: (String) -> Unit,
+    onToggleSelection: (String) -> Unit,
 ) {
     val shouldLoadMore by remember(listState) {
         derivedStateOf {
@@ -625,6 +740,8 @@ private fun TransactionList(
     }
 
     val rowColor = MaterialTheme.colorScheme.surfaceContainerLow
+    val selectedRowColor = MaterialTheme.colorScheme.secondaryContainer
+    val selecting = state.isSelecting
     LazyColumn(
         state = listState,
         modifier = Modifier.fillMaxSize(),
@@ -649,15 +766,18 @@ private fun TransactionList(
                 contentType = { _, _ -> "transaction" },
             ) { index, group ->
                 val last = index == day.groups.lastIndex
+                val selected = group.id in state.selection
                 TransactionListItem(
                     group = group,
-                    onClick = { onOpenTransaction(group.id) },
+                    onClick = { if (selecting) onToggleSelection(group.id) else onOpenTransaction(group.id) },
                     modifier = Modifier
                         .animateItem()
                         .padding(horizontal = 16.dp)
                         .padding(bottom = if (last) 12.dp else 2.dp)
                         .clip(segmentShape(index, day.groups.size))
-                        .background(rowColor),
+                        .background(if (selected) selectedRowColor else rowColor),
+                    selected = if (selecting) selected else null,
+                    onLongClick = if (selecting) null else ({ onToggleSelection(group.id) }),
                 )
             }
         }
@@ -848,6 +968,10 @@ private fun TransactionsPreview(state: TransactionsUiState) {
             onOpenTransaction = {},
             onAddTransaction = {},
             onExportCsv = {},
+            onToggleSelection = {},
+            onToggleSelectAll = {},
+            onClearSelection = {},
+            onBulkEdit = {},
             today = PreviewToday,
         )
     }
@@ -862,6 +986,19 @@ private fun TransactionsContentPreview() {
             days = groupByDay(previewGroups()),
             loading = false,
             loadingMore = true,
+        ),
+    )
+}
+
+@Preview(name = "Selection", showBackground = true)
+@Composable
+private fun TransactionsSelectionPreview() {
+    TransactionsPreview(
+        TransactionsUiState(
+            days = groupByDay(previewGroups()),
+            loading = false,
+            endReached = true,
+            selection = setOf("40", "38"),
         ),
     )
 }

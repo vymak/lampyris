@@ -45,7 +45,7 @@ enum class TopLevelDestination(
         labelRes = R.string.shell_nav_dashboard,
     ),
     TRANSACTIONS(
-        route = TransactionsRoute,
+        route = TransactionsRoute(),
         routeClass = TransactionsRoute::class,
         selectedIcon = Icons.AutoMirrored.Rounded.ReceiptLong,
         unselectedIcon = Icons.AutoMirrored.Outlined.ReceiptLong,

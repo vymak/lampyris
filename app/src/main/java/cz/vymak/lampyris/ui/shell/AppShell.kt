@@ -48,6 +48,7 @@ import cz.vymak.lampyris.ui.navigation.AppNavHost
 import cz.vymak.lampyris.ui.navigation.BudgetDetailRoute
 import cz.vymak.lampyris.ui.navigation.ChatRoute
 import cz.vymak.lampyris.ui.navigation.DashboardRoute
+import cz.vymak.lampyris.ui.navigation.ReceiptsRoute
 import cz.vymak.lampyris.ui.navigation.SettingsRoute
 import cz.vymak.lampyris.ui.navigation.SubscriptionsRoute
 import cz.vymak.lampyris.ui.navigation.TransactionEditorRoute
@@ -84,7 +85,8 @@ fun AppShell(
     val currentTopLevel: TopLevelDestination? =
         if (destination == null) TopLevelDestination.DASHBOARD else destination.topLevelDestination()
     val showNavigation = currentTopLevel != null
-    val aiSettingsFlow = LocalAppContainer.current.ai.settings
+    val container = LocalAppContainer.current
+    val aiSettingsFlow = container.ai.settings
     // Null until DataStore is read: a chat shortcut waits for it.
     val aiReady: Boolean? by remember(aiSettingsFlow) {
         aiSettingsFlow.map<AiSettings, Boolean?> { it.isReady }.catch { emit(false) }
@@ -117,6 +119,7 @@ fun AppShell(
         if (request == LaunchRequest.Chat && aiReady == null) return@LaunchedEffect
         // Waits until the NavHost has set its graph and shows the start destination.
         val current = navController.currentBackStackEntryFlow.first()
+        (request as? LaunchRequest.Receipts)?.shared?.let(container.receiptInbox::offer)
         navController.open(request, current, aiReady = aiReady == true)
         currentOnLaunchHandled()
     }
@@ -191,6 +194,12 @@ private fun NavHostController.open(request: LaunchRequest, current: NavBackStack
             val shown = current.destination.hasRoute<AccountDetailRoute>() &&
                 current.toRoute<AccountDetailRoute>().accountId == request.accountId
             if (!shown) navigate(AccountDetailRoute(accountId = request.accountId))
+        }
+        // An open batch takes the shared receipts in from the inbox.
+        is LaunchRequest.Receipts -> {
+            val shown = current.destination.hasRoute<ReceiptsRoute>()
+            // Also one below a transaction opened from it: two batches would not see each other's duplicates.
+            if (!shown && !popBackStack<ReceiptsRoute>(inclusive = false)) navigate(ReceiptsRoute)
         }
     }
 }

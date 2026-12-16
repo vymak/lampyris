@@ -89,6 +89,20 @@ interface FireflyRepository {
 
     suspend fun deleteTransaction(id: String)
 
+    /**
+     * Applies [change] to every group of [ids] (each one is loaded in full first, so ids from a paged list are fine)
+     * and returns one result per group; a failing group never stops the others. Rules are not run. [changes] emits
+     * once at the end, and only when something may have changed.
+     */
+    suspend fun updateTransactions(
+        ids: List<String>,
+        change: BulkChange,
+        options: BulkOptions = BulkOptions(),
+    ): BulkResult
+
+    /** Deletes the groups one by one; one that is already gone is skipped. Otherwise like [updateTransactions]. */
+    suspend fun deleteTransactions(ids: List<String>, options: BulkOptions = BulkOptions()): BulkResult
+
     // ---- Dashboard data ----
 
     suspend fun summary(start: LocalDate, end: LocalDate): Summary

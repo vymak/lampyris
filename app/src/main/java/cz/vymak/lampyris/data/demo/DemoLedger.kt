@@ -788,6 +788,7 @@ internal class DemoLedger {
                 reconciled = previous?.reconciled ?: false,
                 hasAttachments = previous?.hasAttachments ?: false,
                 order = index,
+                externalId = split.externalId?.trim()?.takeIf { it.isNotEmpty() } ?: previous?.externalId,
             )
         }
         return TransactionGroup(id = groupId, title = draft.groupTitle?.trim()?.takeIf { it.isNotEmpty() }, splits = splits)

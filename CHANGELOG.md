@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+Lampyris can now **import bank statements** from a file or straight from your e-mail, work through a pile of receipts
+at once, edit many transactions together and find anything from one search field.
+
+### New
+
+- **Statement import** (More → Statement import): CSV from KB+ and ČSOB, ISO 20022 camt.053 XML and GPC (ABO). The app
+  picks the account by its number, finds the payments that are already in Firefly III, recognizes transfers between
+  your accounts and suggests categories, budgets and counterparties from your rules and earlier transactions. Nothing
+  is written until you confirm, and a file that does not add up is refused with the line and the reason.
+- **Statements from e-mail** (Settings → E-mail statements): the app signs in directly to your mailbox over IMAP,
+  picks the statements by your rules per bank, also from password-protected ZIP files, and after the import marks the
+  e-mails as processed (optionally as read, or moves them). The passwords are stored encrypted on the phone. E-mails
+  processed in Lampyris web are skipped here and the other way round.
+- **Card payments from bank e-mails:** ČSOB notices are read without AI, those of other banks with AI after a separate
+  consent. A statement that repeats the payment later finds it.
+- **Fill in with AI** in the import chooses missing categories and budgets from your own.
+- **Receipts** (More → Receipts): add or share many photos and PDFs at once. A receipt whose payment is already in
+  Firefly III is attached to it and fills in only an empty category and budget; the others become new expenses.
+- **Bulk edits:** long press a transaction, select more and set their category or budget, add or remove tags, or
+  delete them, with the progress and a result for each.
+- **Quick search** (the magnifier on the Overview) looks through accounts, categories, budgets, tags, piggy banks,
+  subscriptions, rules, transactions, screens and actions.
+
+### Changes
+
+- **Insights:** a tap on a slice or a row shows the transactions behind it; opening the account moved to a button.
+- Signing out also removes the mailbox for e-mail statements and the recent searches.
+
+### Upgrading
+
+- Nothing to do. Your server, token and settings are kept.
+
 ## 0.9.1 – 2026-12-14
 
 The privacy policy is now one tap away in the app, as **Google Play** asks.

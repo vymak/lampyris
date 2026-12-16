@@ -217,9 +217,17 @@ class RemoteManagementRepository internal constructor(
         notifyChanged()
     }
 
-    override suspend fun tagTransactions(tagId: String, page: Int): Page<TransactionGroup> = call { s ->
+    override suspend fun tagTransactions(
+        tagId: String,
+        page: Int,
+        start: LocalDate?,
+        end: LocalDate?,
+    ): Page<TransactionGroup> = call { s ->
         val path = s.tagPaths[tagId.trim()] ?: verifiedTag(s, tagId).first
-        s.api.tagTransactions(path, page.coerceAtLeast(1), PAGE_SIZE).toTransactionPage()
+        // Unlike DateRangeRequest endpoints, this one takes a single day (start == end) as it is.
+        val range = if (start != null && end != null) ordered(start, end) else null
+        s.api.tagTransactions(path, page.coerceAtLeast(1), PAGE_SIZE, range?.first?.toApi(), range?.second?.toApi())
+            .toTransactionPage()
     }
 
     /**

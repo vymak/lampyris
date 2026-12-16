@@ -1,0 +1,47 @@
+CSOB
+
+Dobrý den,
+
+dne 15.12.2026 17:02:05 byla autorizována transakce platební kartou.
+
+Parametry transakce
+
+Částka transakce	294,00 CZK
+
+Částka blokace	294,00 CZK
+
+Místo	McDonalds 20300102 Praha 9 CZ
+
+Číslo karty	*1234
+
+Účet ke kartě	2801234567/2010
+
+Zbývající částka do celkového limitu	98 765,43 CZK
+
+V internetovém bankovnictví (Nastavení>Moje info>Karty) si můžete tyto zprávy odhlásit nebo změnit e-mail, na který vám budou chodit.
+
+V případě dotazů, týkajících se Vaší platební karty, kontaktujte prosím Klientské centrum ČSOB na telefonním čísle 495 300 300.
+
+dne 15.12.2026 17:07:27 byla autorizována transakce platební kartou.
+
+Parametry transakce
+
+Částka transakce	1 067,15 CZK
+
+Částka blokace	1 067,15 CZK
+
+Místo	MCDONALDS GALERIE HARF PRAHA 9 CZ
+
+Číslo karty	*1234
+
+Účet ke kartě	2801234567/2010
+
+Zbývající částka do celkového limitu	98 765,43 CZK
+
+V internetovém bankovnictví (Nastavení>Moje info>Karty) si můžete tyto zprávy odhlásit nebo změnit e-mail, na který vám budou chodit.
+
+V případě dotazů, týkajících se Vaší platební karty, kontaktujte prosím Klientské centrum ČSOB na telefonním čísle 495 300 300.
+
+Přejeme příjemný den.
+
+Vaše ČSOB

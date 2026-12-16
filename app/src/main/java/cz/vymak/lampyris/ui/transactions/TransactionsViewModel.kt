@@ -58,7 +58,16 @@ data class TransactionsUiState(
     val message: Throwable? = null,
     /** Incremented whenever new filters replaced the list, so the screen scrolls back to the top. */
     val scrollToTopSignal: Int = 0,
+    /** Ids of the groups selected for a bulk edit; may hold ids that are not loaded any more (see [selectedGroups]). */
+    val selection: Set<String> = emptySet(),
 ) {
+    /** The selected groups that are loaded, in the order shown. The list is in selection mode while there are any. */
+    val selectedGroups: List<TransactionGroup> by lazy {
+        if (selection.isEmpty()) emptyList() else days.flatMap { day -> day.groups.filter { it.id in selection } }
+    }
+    val isSelecting: Boolean get() = selectedGroups.isNotEmpty()
+    val allSelected: Boolean get() = isSelecting && selectedGroups.size == days.sumOf { it.groups.size }
+
     val isSearch: Boolean get() = shownQuery.isNotBlank()
     val hasFilters: Boolean get() = type != TransactionListType.ALL || period != null
 }
@@ -70,15 +79,16 @@ data class TransactionsUiState(
 @OptIn(FlowPreview::class)
 class TransactionsViewModel(
     private val repository: FireflyRepository,
+    initialQuery: String? = null,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(TransactionsUiState())
+    private val _state = MutableStateFlow(TransactionsUiState(query = initialQuery.orEmpty()))
     val state: StateFlow<TransactionsUiState> = _state.asStateFlow()
 
-    private val queryInput = MutableStateFlow("")
+    private val queryInput = MutableStateFlow(initialQuery.orEmpty())
 
     /** Trimmed search text the list should show (debounced). */
-    private var appliedQuery = ""
+    private var appliedQuery = initialQuery.orEmpty().trim()
 
     /** Filters of the groups currently in [groups]. */
     private var shownFilter: ListFilter? = null
@@ -91,6 +101,11 @@ class TransactionsViewModel(
 
     /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
     internal val changeGate: ChangeGate
+
+    /** The bulk edit dialog; after a run only the failed and the stopped groups stay selected. */
+    internal val bulkEditor = BulkEditController(repository, viewModelScope) { keepSelected ->
+        _state.update { it.copy(selection = keepSelected) }
+    }
 
     init {
         reload(ReloadKind.Filter)
@@ -136,6 +151,22 @@ class TransactionsViewModel(
         _state.update { it.copy(type = TransactionListType.ALL, period = null) }
         reload(ReloadKind.Filter)
     }
+
+    // ---- Selection ----
+
+    /** Selects the group, or drops it from the selection. */
+    fun toggleSelection(id: String) =
+        _state.update { it.copy(selection = if (id in it.selection) it.selection - id else it.selection + id) }
+
+    /** Selects every loaded group; when all are selected already, clears the selection. */
+    fun toggleSelectAll() = _state.update { state ->
+        val all = state.days.flatMapTo(LinkedHashSet()) { day -> day.groups.map { it.id } }
+        state.copy(selection = if (state.allSelected) emptySet() else all)
+    }
+
+    fun clearSelection() = _state.update { it.copy(selection = emptySet()) }
+
+    fun openBulkEdit(kind: BulkKind) = bulkEditor.open(kind, _state.value.selectedGroups)
 
     fun refresh() = reload(ReloadKind.Refresh)
 
@@ -207,6 +238,7 @@ class TransactionsViewModel(
                     refreshing = false,
                     loadingMore = false,
                     loadMoreError = null,
+                    selection = emptySet(),
                 )
                 ReloadKind.Refresh -> it.copy(refreshing = true, loadingMore = false, loadMoreError = null)
                 ReloadKind.Silent -> it.copy(loadingMore = false, loadMoreError = null)
@@ -215,8 +247,13 @@ class TransactionsViewModel(
 
         job = viewModelScope.launch {
             try {
-                // A silent reload (after a write) keeps the pages the user has already scrolled through.
-                val pagesToLoad = if (kind == ReloadKind.Silent) loadedPages.coerceIn(1, MAX_SILENT_PAGES) else 1
+                // While something is selected every loaded page is kept (also by a pull to refresh), so nothing drops
+                // out of the selection. Otherwise only a silent reload (after a write) keeps the pages.
+                val pagesToLoad = when {
+                    kind != ReloadKind.Filter && _state.value.selection.isNotEmpty() -> loadedPages.coerceAtLeast(1)
+                    kind != ReloadKind.Silent -> 1
+                    else -> loadedPages.coerceIn(1, MAX_SILENT_PAGES)
+                }
                 val fresh = LinkedHashMap<String, TransactionGroup>()
                 var pagesLoaded = 0
                 var endReached = false
@@ -243,6 +280,8 @@ class TransactionsViewModel(
                         loadingMore = false,
                         loadMoreError = null,
                         endReached = endReached,
+                        // Groups that are gone (deleted, or beyond the reloaded pages) must not come back selected.
+                        selection = it.selection.filterTo(LinkedHashSet()) { id -> id in fresh },
                         scrollToTopSignal = if (kind == ReloadKind.Filter) it.scrollToTopSignal + 1 else it.scrollToTopSignal,
                     )
                 }

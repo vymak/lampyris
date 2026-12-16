@@ -469,6 +469,21 @@ class RemoteManagementRepositoryTest {
     }
 
     @Test
+    fun `tag transactions send a period only with both bounds`() = runTest {
+        on("GET", "tags/7", "mgmt_tag_located.json")
+        on("GET", "tags/7/transactions", "mgmt_empty_list.json")
+        val repository = repository()
+
+        repository.tagTransactions("7", 2, LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 1))
+        repository.tagTransactions("7", 1)
+
+        val (_, limited, all) = requests()
+        assertEquals("GET tags/7/transactions", limited.line())
+        assertEquals(listOf("2026-12-01", "2026-12-01", "2"), listOf("start", "end", "page").map { limited.query(it) })
+        assertEquals(listOf(null, null), listOf("start", "end").map { all.query(it) })
+    }
+
+    @Test
     fun `object groups are sorted by order`() = runTest {
         on("GET", "object-groups", "mgmt_object_groups.json")
         assertEquals(listOf("Rodina", "Práce"), repository().objectGroups().map { it.title })

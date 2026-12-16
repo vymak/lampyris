@@ -121,7 +121,8 @@ class MainActivity : FragmentActivity() {
 
     /**
      * Content shared from another app: copied into the cache now (the read grant may not last), then a new expense
-     * opens with it once the app is connected and unlocked. Failures are a toast: no screen of the app is shown yet.
+     * (for several images and PDFs the receipts batch) opens with it once the app is connected and unlocked. Failures
+     * are a toast: no screen of the app is shown yet.
      * The copy runs in the ViewModel's scope, so a rotation meanwhile (which skips [handleIntent]) does not lose it.
      * Nothing is copied while the app is not set up: the onboarding drops the request, so the file would only fill the
      * cache (any app can send a share straight to this exported activity).
@@ -144,6 +145,11 @@ class MainActivity : FragmentActivity() {
                 return@launch
             }
             val shared = try {
+                // Several receipts at once open the receipts batch; everything else a new expense.
+                SharedContent.readReceipts(context, intent)?.let { receipts ->
+                    viewModel.requestLaunch(PendingLaunch(LaunchRequest.Receipts(receipts)))
+                    return@launch
+                }
                 SharedContent.read(context, intent)
             } catch (e: CancellationException) {
                 throw e

@@ -54,15 +54,19 @@ import cz.vymak.lampyris.ui.piggybanks.PiggyBanksScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceDetailScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceEditorScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrencesScreen
+import cz.vymak.lampyris.ui.receipts.ReceiptsScreen
 import cz.vymak.lampyris.ui.rules.RuleEditorScreen
 import cz.vymak.lampyris.ui.rules.RuleSuggestionsScreen
 import cz.vymak.lampyris.ui.rules.RuleTestScreen
 import cz.vymak.lampyris.ui.rules.RulesScreen
+import cz.vymak.lampyris.ui.search.SearchScreen
 import cz.vymak.lampyris.ui.settings.AboutScreen
 import cz.vymak.lampyris.ui.settings.NotificationSettingsScreen
 import cz.vymak.lampyris.ui.settings.PaymentCaptureScreen
 import cz.vymak.lampyris.ui.settings.SettingsScreen
 import cz.vymak.lampyris.ui.shell.topLevelDestination
+import cz.vymak.lampyris.ui.statements.MailSettingsScreen
+import cz.vymak.lampyris.ui.statements.StatementImportScreen
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorScreen
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionsScreen
 import cz.vymak.lampyris.ui.spending.SpendingCalendarScreen
@@ -125,13 +129,14 @@ private fun AppNavGraph(navController: NavHostController) {
                     if (navController.isCurrent(entry)) navController.navigateToTopLevel(AccountsRoute)
                 },
                 onOpenAllTransactions = {
-                    if (navController.isCurrent(entry)) navController.navigateToTopLevel(TransactionsRoute)
+                    if (navController.isCurrent(entry)) navController.navigateToTopLevel(TransactionsRoute())
                 },
                 onOpenSubscriptions = { navController.navigateFrom(entry, SubscriptionsRoute) },
                 onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
                 onOpenChat = { navController.navigateFrom(entry, ChatRoute) },
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
                 onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
+                onOpenSearch = { navController.navigateFrom(entry, QuickSearchRoute) },
             )
         }
 
@@ -139,6 +144,7 @@ private fun AppNavGraph(navController: NavHostController) {
             TransactionsScreen(
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
                 onAddTransaction = { navController.navigateFrom(entry, TransactionEditorRoute()) },
+                initialQuery = entry.toRoute<TransactionsRoute>().query,
             )
         }
 
@@ -170,6 +176,8 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
                 onOpenTemplates = { navController.navigateFrom(entry, TemplatesRoute) },
+                onOpenReceipts = { navController.navigateFrom(entry, ReceiptsRoute) },
+                onOpenStatementImport = { navController.navigateFrom(entry, StatementImportRoute()) },
                 onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
             )
         }
@@ -207,6 +215,13 @@ private fun AppNavGraph(navController: NavHostController) {
                             below.toRoute<AccountDetailRoute>().accountId == route.accountId
                     }
                 },
+            )
+        }
+
+        composable<QuickSearchRoute> { entry ->
+            SearchScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpen = { target -> navController.openFromSearch(entry, target) },
             )
         }
 
@@ -360,6 +375,8 @@ private fun AppNavGraph(navController: NavHostController) {
             InsightsScreen(
                 onBack = { navController.popFrom(entry) },
                 onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
+                onOpenTag = { id -> navController.navigateFrom(entry, TagDetailRoute(tagId = id)) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
             )
         }
 
@@ -381,6 +398,13 @@ private fun AppNavGraph(navController: NavHostController) {
                         TransactionEditorRoute(type = template.type.name, templateId = template.id),
                     )
                 },
+            )
+        }
+
+        composable<ReceiptsRoute> { entry ->
+            ReceiptsScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
             )
         }
 
@@ -534,6 +558,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onSignedOut = {},
                 onOpenNotifications = { navController.navigateFrom(entry, NotificationSettingsRoute) },
                 onOpenPayments = { navController.navigateFrom(entry, PaymentCaptureRoute) },
+                onOpenMailStatements = { navController.navigateFrom(entry, MailSettingsRoute) },
                 openAtAi = entry.toRoute<SettingsRoute>().atAi,
             )
         }
@@ -542,6 +567,18 @@ private fun AppNavGraph(navController: NavHostController) {
             NotificationSettingsScreen(onBack = { navController.popFrom(entry) })
         }
 
+        composable<StatementImportRoute> { entry ->
+            StatementImportScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(id)) },
+                onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(id)) },
+                onOpenMailSettings = { navController.navigateFrom(entry, MailSettingsRoute) },
+                startWithMail = entry.toRoute<StatementImportRoute>().mail,
+            )
+        }
+        composable<MailSettingsRoute> { entry ->
+            MailSettingsScreen(onBack = { navController.popFrom(entry) })
+        }
         composable<PaymentCaptureRoute> { entry ->
             PaymentCaptureScreen(onBack = { navController.popFrom(entry) })
         }

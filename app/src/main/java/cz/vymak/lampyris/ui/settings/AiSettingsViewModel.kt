@@ -400,6 +400,22 @@ class AiSettingsViewModel(private val ai: AiRepository, private val unlock: AiUn
         }
     }
 
+    fun setImportConsent(given: Boolean) = setConsent { ai.setImportConsent(given) }
+
+    fun setMailConsent(given: Boolean) = setConsent { ai.setMailConsent(given) }
+
+    private fun setConsent(store: suspend () -> Unit) {
+        viewModelScope.launch {
+            try {
+                store()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(message = e) }
+            }
+        }
+    }
+
     fun setChatConsent(given: Boolean) {
         viewModelScope.launch {
             try {

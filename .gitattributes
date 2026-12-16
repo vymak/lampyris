@@ -3,3 +3,5 @@
 *.png binary
 *.jpg binary
 *.jar binary
+# Bank statements and archives must keep their bytes (line ends, Windows-1250).
+app/src/test/resources/fixtures/statements/** -text

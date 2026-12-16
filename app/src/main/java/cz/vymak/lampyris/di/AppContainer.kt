@@ -21,12 +21,17 @@ import cz.vymak.lampyris.data.extras.DemoExtrasRepository
 import cz.vymak.lampyris.data.extras.RemoteExtrasRepository
 import cz.vymak.lampyris.data.extras.RoutingExtrasRepository
 import cz.vymak.lampyris.data.demo.DemoManagementRepository
+import cz.vymak.lampyris.data.imap.DataStoreMailImportStore
+import cz.vymak.lampyris.data.imap.ImapClient
+import cz.vymak.lampyris.data.imap.MailImportStore
+import cz.vymak.lampyris.data.imap.MailboxClient
 import cz.vymak.lampyris.data.notifications.DataStoreNotificationSettings
 import cz.vymak.lampyris.data.repository.RemoteConnectionTester
 import cz.vymak.lampyris.data.repository.RemoteFireflyRepository
 import cz.vymak.lampyris.data.repository.RemoteManagementRepository
 import cz.vymak.lampyris.data.repository.RoutingFireflyRepository
 import cz.vymak.lampyris.data.repository.RoutingManagementRepository
+import cz.vymak.lampyris.data.search.DataStoreRecentSearchRepository
 import cz.vymak.lampyris.data.settings.DataStoreSettingsRepository
 import cz.vymak.lampyris.data.templates.DataStoreTemplateRepository
 import cz.vymak.lampyris.domain.AppSettings
@@ -37,8 +42,11 @@ import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ConnectionMode
+import cz.vymak.lampyris.domain.RecentSearchRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.TemplateRepository
+import cz.vymak.lampyris.ui.search.SearchCache
+import cz.vymak.lampyris.ui.receipts.ReceiptInbox
 import cz.vymak.lampyris.ui.shell.TemplateShortcuts
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
@@ -189,6 +197,23 @@ class AppContainer(context: Context) {
     /** Transaction templates ("Šablony"), per data source, on the device only. */
     val templates: TemplateRepository = DataStoreTemplateRepository(appContext, settingsRepository)
 
+    /** What was opened from the quick search, per data source, on the device only. */
+    val recentSearches: RecentSearchRepository = DataStoreRecentSearchRepository(appContext, settingsRepository)
+
+    private val searchCacheLazy = lazy { SearchCache(repository, management, backgroundScope) }
+
+    /** The records and transaction searches of the quick search, kept until the next write. */
+    val searchCache: SearchCache by searchCacheLazy
+
+    /** Receipts shared from another app on their way to the receipts screen. */
+    val receiptInbox: ReceiptInbox = ReceiptInbox()
+
+    /** The mailbox of the e-mail statements with its rules and encrypted passwords, on the device only. */
+    val mailImport: MailImportStore = DataStoreMailImportStore(appContext)
+
+    /** Connects straight to the user's mail server. */
+    val mailbox: MailboxClient = ImapClient()
+
     val notificationSink: AndroidNotificationSink = AndroidNotificationSink(appContext)
 
     val notificationScheduler: NotificationScheduler = NotificationScheduler(appContext)
@@ -214,7 +239,9 @@ class AppContainer(context: Context) {
     /**
      * Signs out of the server (or leaves the demo) and removes what that data source left on the device: cached
      * attachments, receipt photos and CSV exports, the widget's figures, the notification thresholds and shown keys
-     * stored under the source (the server URL) and the notifications still in the shade. The AI setup stays (it is
+     * stored under the source (the server URL), the mailbox of the e-mail statements with its passwords, the
+     * quick search's recent items and the
+     * notifications still in the shade. The AI setup stays (it is
      * independent of the connection), and so do the app's own preferences.
      *
      * The clean-up is best effort: once the connection is forgotten the user is signed out, whatever fails after.
@@ -227,10 +254,14 @@ class AppContainer(context: Context) {
             runCatching { widgets.clearSnapshot() }
             runCatching { widgets.redraw() }
             if (sourceKey != null) runCatching { notifications.removeSource(sourceKey) }
+            if (searchCacheLazy.isInitialized()) searchCache.drop()
+            if (sourceKey != null) runCatching { recentSearches.removeSource(sourceKey) }
             if (sourceKey != null) {
                 runCatching { templates.removeSource(sourceKey) }.getOrNull()
                     ?.let { ids -> TemplateShortcuts.disable(appContext, ids) }
             }
+            // The mailbox belongs to this server's data: its passwords must not stay behind.
+            runCatching { mailImport.clear() }
             notificationSink.cancelAll()
             // The watch shows "connect a server in the phone" instead of the old figures.
             runCatching { wearSync.publish() }

@@ -1,0 +1,281 @@
+package cz.vymak.lampyris.ui.transactions
+
+import androidx.compose.runtime.Immutable
+import cz.vymak.lampyris.domain.BulkChange
+import cz.vymak.lampyris.domain.BulkItemResult
+import cz.vymak.lampyris.domain.BulkOptions
+import cz.vymak.lampyris.domain.BulkResult
+import cz.vymak.lampyris.domain.BulkSkipReason
+import cz.vymak.lampyris.domain.BulkStatus
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.editor.mergeTags
+import cz.vymak.lampyris.ui.editor.parseTagInput
+import cz.vymak.lampyris.ui.format.nameCollator
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicBoolean
+
+/*
+ * Bulk edits of the transactions selected in the list: the value to set, the run with its progress and the summary of
+ * what was done, skipped or failed. The dialog is in BulkEditDialog.kt.
+ */
+
+enum class BulkKind { CATEGORY, BUDGET, ADD_TAGS, REMOVE_TAGS, DELETE }
+
+sealed interface BulkPhase {
+    /** Asking for the value (or for the confirmation of a delete). */
+    data object Input : BulkPhase
+
+    data class Running(val finished: Int, val total: Int, val stopping: Boolean = false) : BulkPhase
+
+    data class Result(val summary: BulkSummary) : BulkPhase
+}
+
+/** State of the open bulk edit dialog. */
+@Immutable
+data class BulkEditState(
+    val kind: BulkKind,
+    /**
+     * The selected groups in the order shown. Copies from the paged list, so a split group may lack some splits: only
+     * for texts and counts, the repository loads every group in full.
+     */
+    val groups: List<TransactionGroup>,
+    val phase: BulkPhase = BulkPhase.Input,
+    /** Existing categories, active budgets or tags, depending on [kind]; null until loaded (or when that failed). */
+    val suggestions: List<Suggestion>? = null,
+    val categoryText: String = "",
+    val budget: Suggestion? = null,
+    /** Tags to add. */
+    val tags: List<String> = emptyList(),
+    /** Text typed in the tag field and not added yet; it counts as chosen. */
+    val tagInput: String = "",
+    /** Tags picked for removal, out of [presentTags]. */
+    val removedTags: List<String> = emptyList(),
+) {
+    /** What "remove tags" offers. */
+    val presentTags: List<String> by lazy { tagsOf(groups) }
+
+    /** The typed category does not exist yet: the server creates it. */
+    val isNewCategory: Boolean
+        get() = categoryText.isNotBlank() && suggestions != null && matchingName(suggestions, categoryText) == null
+
+    /** The change clears the field everywhere; its button says so. */
+    val isRemoval: Boolean
+        get() = when (val change = change) {
+            is BulkChange.SetCategory -> change.categoryName == null
+            is BulkChange.SetBudget -> change.budgetId == null
+            else -> false
+        }
+
+    /** A category or tag the server may have to create: several requests at once could each create their own. */
+    private val mayCreateName: Boolean
+        get() {
+            val names = when (val change = change) {
+                is BulkChange.SetCategory -> listOfNotNull(change.categoryName)
+                is BulkChange.AddTags -> change.tags
+                else -> emptyList()
+            }
+            return names.any { name -> suggestions.orEmpty().none { it.name == name } }
+        }
+
+    val concurrency: Int get() = if (mayCreateName) 1 else BulkOptions.DEFAULT_CONCURRENCY
+
+    /** The change to apply; null while nothing is chosen (or for a delete). */
+    val change: BulkChange?
+        get() = when (kind) {
+            BulkKind.CATEGORY -> BulkChange.SetCategory(existingOrTyped(categoryText).takeIf { it.isNotEmpty() })
+            BulkKind.BUDGET -> BulkChange.SetBudget(budget?.id)
+            BulkKind.ADD_TAGS -> withTags(parseTagInput(tagInput)).takeIf { it.isNotEmpty() }?.let(BulkChange::AddTags)
+            BulkKind.REMOVE_TAGS -> removedTags.takeIf { it.isNotEmpty() }?.let(BulkChange::RemoveTags)
+            BulkKind.DELETE -> null
+        }
+
+    /** [tags] plus [added], which take the spelling of existing tags that differ only in case. */
+    fun withTags(added: List<String>): List<String> = mergeTags(tags, added.map(::existingOrTyped))
+
+    private fun existingOrTyped(text: String): String = matchingName(suggestions.orEmpty(), text) ?: text.trim()
+}
+
+/** The existing name equal to [text], else the one that differs only in case, else null. */
+internal fun matchingName(items: List<Suggestion>, text: String): String? {
+    val typed = text.trim()
+    if (typed.isEmpty()) return null
+    return (items.firstOrNull { it.name == typed } ?: items.firstOrNull { it.name.equals(typed, ignoreCase = true) })?.name
+}
+
+// ---- Summary ----
+
+/** A group that was not changed. */
+@Immutable
+data class BulkProblem(
+    val id: String,
+    val title: String,
+    val status: BulkStatus,
+    val reason: BulkSkipReason? = null,
+    val error: FireflyException? = null,
+)
+
+@Immutable
+data class BulkSummary(
+    val done: Int = 0,
+    val unchanged: Int = 0,
+    val skipped: Int = 0,
+    val failed: Int = 0,
+    val cancelled: Int = 0,
+    /** Everything that was not done or unchanged, failures first, in the order of the run. */
+    val problems: List<BulkProblem> = emptyList(),
+    /** What stays selected after the run: the failed and the cancelled groups, which may be tried again. */
+    val keepSelected: Set<String> = emptySet(),
+)
+
+/** The result of a run for the dialog; [titleOf] names a group by its id. */
+internal fun bulkSummary(result: BulkResult, titleOf: (String) -> String): BulkSummary {
+    val (failures, others) = result.items
+        .filter { it.status != BulkStatus.DONE && it.status != BulkStatus.UNCHANGED }
+        .map { BulkProblem(it.id, titleOf(it.id), it.status, it.reason, it.error) }
+        .partition { it.status == BulkStatus.FAILED }
+    return BulkSummary(
+        done = result.count(BulkStatus.DONE),
+        unchanged = result.count(BulkStatus.UNCHANGED),
+        skipped = result.count(BulkStatus.SKIPPED),
+        failed = result.count(BulkStatus.FAILED),
+        cancelled = result.count(BulkStatus.CANCELLED),
+        problems = failures + others,
+        keepSelected = result.items
+            .filter { it.status == BulkStatus.FAILED || it.status == BulkStatus.CANCELLED }
+            .mapTo(LinkedHashSet()) { it.id },
+    )
+}
+
+/** How many of [groups] a budget change would touch (those with a withdrawal split). */
+internal fun budgetApplicableCount(groups: List<TransactionGroup>): Int =
+    groups.count { group -> group.splits.any { it.type == TransactionType.WITHDRAWAL } }
+
+/** Tags of [groups], each name once (ignoring case, the first spelling wins), sorted. */
+internal fun tagsOf(groups: List<TransactionGroup>): List<String> =
+    groups.flatMap { group -> group.splits.flatMap { it.tags } }
+        .filter { it.isNotBlank() }
+        .distinctBy { it.lowercase() }
+        .sortedWith(nameCollator())
+
+// ---- Controller ----
+
+/**
+ * Runs the bulk edit dialog of one screen. [onFinished] gets the ids that stay selected, once per run and before the
+ * result is shown.
+ */
+internal class BulkEditController(
+    private val repository: FireflyRepository,
+    private val scope: CoroutineScope,
+    private val onFinished: (keepSelected: Set<String>) -> Unit,
+) {
+    private val _state = MutableStateFlow<BulkEditState?>(null)
+
+    /** The open dialog, or null. */
+    val state: StateFlow<BulkEditState?> = _state.asStateFlow()
+
+    private var stopRequested = AtomicBoolean(false)
+
+    fun open(kind: BulkKind, groups: List<TransactionGroup>) {
+        if (groups.isEmpty() || _state.value != null) return
+        _state.value = BulkEditState(kind, groups)
+        if (kind == BulkKind.DELETE || kind == BulkKind.REMOVE_TAGS) return
+        scope.launch {
+            val loaded = try {
+                when (kind) {
+                    BulkKind.CATEGORY -> repository.autocompleteCategories("")
+                    BulkKind.BUDGET -> repository.autocompleteBudgets("")
+                    // Every tag: the autocomplete gives only the first 20.
+                    else -> repository.tags().map { Suggestion(it.id, it.name) }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The dialog works without suggestions: names can be typed.
+                return@launch
+            }
+            _state.update { if (it?.kind == kind) it.copy(suggestions = loaded) else it }
+        }
+    }
+
+    fun onCategoryChange(text: String) = input { it.copy(categoryText = text) }
+
+    fun onBudgetChange(budget: Suggestion?) = input { it.copy(budget = budget) }
+
+    /** A comma adds the typed tags. */
+    fun onTagInputChange(text: String) = input {
+        if (',' in text) it.copy(tags = it.withTags(parseTagInput(text)), tagInput = "") else it.copy(tagInput = text)
+    }
+
+    fun onTagInputCommit() = input { it.copy(tags = it.withTags(parseTagInput(it.tagInput)), tagInput = "") }
+
+    fun onTagPick(tag: String) = input { it.copy(tags = it.withTags(listOf(tag)), tagInput = "") }
+
+    fun onTagRemove(tag: String) = input { it.copy(tags = it.tags - tag) }
+
+    fun onRemovedTagToggle(tag: String) = input {
+        it.copy(removedTags = if (tag in it.removedTags) it.removedTags - tag else it.removedTags + tag)
+    }
+
+    /** Closes the dialog; a run must be stopped first. */
+    fun dismiss() {
+        if (_state.value?.phase !is BulkPhase.Running) _state.value = null
+    }
+
+    /** The groups not started yet are left alone; the running ones finish. */
+    fun stop() {
+        stopRequested.set(true)
+        _state.update { current ->
+            val phase = current?.phase
+            if (phase is BulkPhase.Running) current.copy(phase = phase.copy(stopping = true)) else current
+        }
+    }
+
+    fun run() {
+        val current = _state.value ?: return
+        if (current.phase != BulkPhase.Input) return
+        val change = current.change
+        if (change == null && current.kind != BulkKind.DELETE) return
+        val ids = current.groups.map { it.id }
+        val stopped = AtomicBoolean(false)
+        stopRequested = stopped
+        _state.value = current.copy(phase = BulkPhase.Running(finished = 0, total = ids.size))
+        val options = BulkOptions(
+            concurrency = current.concurrency,
+            isStopped = stopped::get,
+            onProgress = { finished, total ->
+                _state.update { state ->
+                    val phase = state?.phase
+                    if (phase is BulkPhase.Running) state.copy(phase = phase.copy(finished = finished, total = total)) else state
+                }
+            },
+        )
+        scope.launch {
+            val result = try {
+                if (change == null) repository.deleteTransactions(ids, options) else repository.updateTransactions(ids, change, options)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The repositories report per group; this is a failure before any group ran (e.g. no connection set up).
+                val error = e as? FireflyException ?: FireflyException.Server(0, e.message ?: e.toString())
+                BulkResult(ids.map { BulkItemResult(it, BulkStatus.FAILED, error = error) })
+            }
+            val titles = current.groups.associate { it.id to it.displayTitle }
+            val summary = bulkSummary(result) { titles[it] ?: it }
+            onFinished(summary.keepSelected)
+            _state.update { it?.copy(phase = BulkPhase.Result(summary)) }
+        }
+    }
+
+    private fun input(transform: (BulkEditState) -> BulkEditState) =
+        _state.update { if (it?.phase == BulkPhase.Input) transform(it) else it }
+}

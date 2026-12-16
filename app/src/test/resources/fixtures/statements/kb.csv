@@ -1,0 +1,11 @@
+Cislo uctu;123456789
+IBAN;CZ6501000000000123456789
+Mena;CZK
+Vypis od;01.12.2026
+Vypis do;10.12.2026
+
+Datum zauctovani;Datum provedeni;Protistrana;Nazev protiuctu;Castka;Originalni castka;Originalni mena;Mena;VS;KS;SS;Identifikace transakce;Typ transakce;Popis pro me;Zprava pro prijemce
+02.12.2026;01.12.2026;;;-459,90;-459,90;CZK;CZK;;;;KB-0001;Platba kartou;;"ROHLIK.CZ PRAHA"
+03.12.2026;03.12.2026;19-2000145399/0800;"ACME SERVIS S.R.O.";45210,00;45210,00;CZK;CZK;202611;;;KB-0002;Příchozí úhrada;;"Mzda 11/2026"
+05.12.2026;05.12.2026;283746519/0300;"NOVAK JAN";-5000,00;-5000,00;CZK;CZK;;;;KB-0003;Odchozí úhrada;;"Na spoření"
+08.12.2026;07.12.2026;;;-312,15;12,50;EUR;CZK;;;;KB-0004;Platba kartou;;"BOOKSHOP; ""LONDON"""

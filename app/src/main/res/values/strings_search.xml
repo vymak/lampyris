@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Quick search (prefix search_): the magnifier of the Overview. Names of screens and records come from the features'
+     own files and strings_common.xml. -->
+<resources>
+    <string name="search_open">Quick search</string>
+    <string name="search_placeholder">Transactions, accounts, actions…</string>
+
+    <string name="search_group_recent">Recent</string>
+    <string name="search_group_actions">Actions</string>
+    <string name="search_group_pages">Go to</string>
+
+    <!-- Actions -->
+    <string name="search_amounts_hidden">Amounts are hidden</string>
+    <string name="search_amounts_shown">Amounts are visible</string>
+    <string name="search_theme">Switch theme</string>
+    <string name="search_theme_to_light">To light</string>
+    <string name="search_theme_to_dark">To dark</string>
+    <string name="search_sign_out">Sign out…</string>
+
+    <!-- Added to the subtitle of an inactive account, subscription, rule or piggy bank -->
+    <string name="search_inactive">inactive</string>
+
+    <!-- Transactions; %1$d = number of results, %1$s = the searched text -->
+    <string name="search_show_all">Show all results</string>
+    <string name="search_show_all_count">Show all results (%1$d)</string>
+    <string name="search_show_all_supporting">In the transaction list: %1$s</string>
+    <string name="search_searching">Searching transactions…</string>
+    <!-- %1$s = the reason, a full sentence -->
+    <string name="search_transactions_failed">Could not search transactions: %1$s</string>
+
+    <string name="search_loading">Loading data…</string>
+    <string name="search_load_failed">Some data could not be loaded and is missing from the search.</string>
+
+    <string name="search_no_results">Nothing found</string>
+    <string name="search_no_results_text">Try another word. Transactions also take the Firefly III search syntax, e.g. category:Groceries or amount_more:1000.</string>
+    <string name="search_type_more">Transactions are searched from 2 characters.</string>
+
+    <!-- Read by a screen reader -->
+    <plurals name="search_result_count">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+</resources>

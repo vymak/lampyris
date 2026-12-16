@@ -58,6 +58,7 @@ data class TransactionSplitDto(
     @Serializable(with = FlexibleListSerializer::class)
     val tags: List<String> = emptyList(),
     @SerialName("has_attachments") val hasAttachments: Boolean? = null,
+    @SerialName("external_id") val externalId: String? = null,
 )
 
 /**
@@ -97,6 +98,8 @@ data class TransactionSplitWrite(
     val notes: String? = null,
     @SerialName("foreign_amount") val foreignAmount: String? = null,
     @SerialName("foreign_currency_code") val foreignCurrencyCode: String? = null,
+    /** The bank's id of an imported payment. Omitted on PUT (null), so an edit keeps the stored one. */
+    @SerialName("external_id") val externalId: String? = null,
     /** 0-based position in the form: the server lists splits by order ASC, then by journal id DESC. */
     val order: Int? = null,
 )

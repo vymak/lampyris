@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.editor.EditorAutoStart
+import cz.vymak.lampyris.ui.receipts.SharedReceipts
 
 /*
  * Launcher shortcuts (long press on the app icon) and what an intent of the app asks the shell to open. Pure logic
@@ -39,6 +40,9 @@ sealed interface LaunchRequest {
     data class BudgetDetail(val budgetId: String) : LaunchRequest
 
     data class AccountDetail(val accountId: String) : LaunchRequest
+
+    /** "Receipts" (a batch), with the receipts another app [shared] at once. */
+    data class Receipts(val shared: SharedReceipts? = null) : LaunchRequest
 }
 
 /**
@@ -171,6 +175,7 @@ object LaunchIntents {
     const val DESTINATION_SUBSCRIPTIONS: String = "subscriptions"
     const val DESTINATION_BUDGET: String = "budget"
     const val DESTINATION_ACCOUNT: String = "account"
+    const val DESTINATION_RECEIPTS: String = "receipts"
 
     /**
      * The action and string extras that describe [request] (the inverse of [launchRequestOf]). Shared content is never
@@ -194,6 +199,7 @@ object LaunchIntents {
             ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_BUDGET, EXTRA_ID to request.budgetId)
         is LaunchRequest.AccountDetail ->
             ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_ACCOUNT, EXTRA_ID to request.accountId)
+        is LaunchRequest.Receipts -> ACTION_OPEN to mapOf(EXTRA_DESTINATION to DESTINATION_RECEIPTS)
     }
 
     /**
@@ -216,6 +222,7 @@ object LaunchIntents {
                     DESTINATION_SUBSCRIPTIONS -> LaunchRequest.Subscriptions
                     DESTINATION_BUDGET -> id?.let { LaunchRequest.BudgetDetail(it) }
                     DESTINATION_ACCOUNT -> id?.let { LaunchRequest.AccountDetail(it) }
+                    DESTINATION_RECEIPTS -> LaunchRequest.Receipts()
                     else -> null
                 } ?: return null
             }

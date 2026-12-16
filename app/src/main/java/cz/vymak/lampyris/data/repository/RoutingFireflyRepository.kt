@@ -1,5 +1,7 @@
 package cz.vymak.lampyris.data.repository
 
+import cz.vymak.lampyris.domain.BulkChange
+import cz.vymak.lampyris.domain.BulkOptions
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
@@ -68,6 +70,11 @@ class RoutingFireflyRepository(
     override suspend fun createTransaction(draft: TransactionDraft) = target().createTransaction(draft)
     override suspend fun updateTransaction(id: String, draft: TransactionDraft) = target().updateTransaction(id, draft)
     override suspend fun deleteTransaction(id: String) = target().deleteTransaction(id)
+    override suspend fun updateTransactions(ids: List<String>, change: BulkChange, options: BulkOptions) =
+        target().updateTransactions(ids, change, options)
+
+    override suspend fun deleteTransactions(ids: List<String>, options: BulkOptions) =
+        target().deleteTransactions(ids, options)
 
     override suspend fun summary(start: LocalDate, end: LocalDate) = target().summary(start, end)
     override suspend fun accountBalanceHistory(

@@ -1,0 +1,27 @@
+CSOB
+
+Dobrý den,
+
+dne 14.12.2026 10:00:00 byla autorizována transakce platební kartou.
+
+Parametry transakce
+
+Částka transakce	12,50 EUR
+
+Částka blokace	309,38 CZK
+
+Místo	Cafe Wien AT
+
+Číslo karty	*1234
+
+Účet ke kartě	2801234567/2010
+
+Zbývající částka do celkového limitu	98 765,43 CZK
+
+V internetovém bankovnictví (Nastavení>Moje info>Karty) si můžete tyto zprávy odhlásit nebo změnit e-mail, na který vám budou chodit.
+
+V případě dotazů, týkajících se Vaší platební karty, kontaktujte prosím Klientské centrum ČSOB na telefonním čísle 495 300 300.
+
+Přejeme příjemný den.
+
+Vaše ČSOB

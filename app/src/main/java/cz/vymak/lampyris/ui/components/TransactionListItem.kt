@@ -1,7 +1,7 @@
 package cz.vymak.lampyris.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallSplit
 import androidx.compose.material.icons.rounded.Balance
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CreditScore
 import androidx.compose.material.icons.rounded.Flag
 import androidx.compose.material.icons.rounded.NorthEast
@@ -33,10 +34,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -64,6 +70,9 @@ import java.time.LocalDate
  * With [perspectiveAccountId] (account detail) the amount is signed from that account's point of view: money
  * arriving (e.g. a transfer INTO the account) is positive, money leaving is negative, and a transfer only names the
  * other account.
+ *
+ * Multiple selection: [onLongClick] starts it (screen readers get it as the action "Vybrat"); while it is running,
+ * [selected] is not null: the row acts as a checkbox and [onClick] toggles it.
  */
 @Composable
 fun TransactionListItem(
@@ -72,6 +81,8 @@ fun TransactionListItem(
     modifier: Modifier = Modifier,
     perspectiveAccountId: String? = null,
     showDate: Boolean = false,
+    selected: Boolean? = null,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val first = group.first
     val type = group.type
@@ -89,15 +100,43 @@ fun TransactionListItem(
         if (showDate) formatDateShort(group.date.toLocalDate()) else null,
     ).joinToString(" · ")
 
+    val selectLabel = stringResource(R.string.common_select)
     ListItem(
-        modifier = modifier.clickable(
-            onClickLabel = stringResource(R.string.common_open_detail),
-            onClick = onClick,
-        ),
+        modifier = modifier
+            .semantics {
+                if (selected != null) {
+                    toggleableState = ToggleableState(selected)
+                } else if (onLongClick != null) {
+                    customActions = listOf(
+                        CustomAccessibilityAction(selectLabel) {
+                            onLongClick()
+                            true
+                        },
+                    )
+                }
+            }
+            // One click modifier in both modes (the long press that starts the selection ends in the same gesture).
+            // It vibrates on a long press by itself.
+            .combinedClickable(
+                role = if (selected != null) Role.Checkbox else null,
+                onClickLabel = if (selected == null) stringResource(R.string.common_open_detail) else null,
+                onLongClickLabel = selectLabel,
+                onLongClick = onLongClick,
+                onClick = onClick,
+            ),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         // Grows into the detail's big icon when the row is opened (shared element).
         leadingContent = {
-            TransactionTypeIcon(type = type, modifier = Modifier.sharedElementOrSelf(transactionIconKey(group.id)))
+            if (selected == true) {
+                CircleIcon(
+                    icon = Icons.Rounded.Check,
+                    contentDescription = transactionTypeLabel(type),
+                    containerColor = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                )
+            } else {
+                TransactionTypeIcon(type = type, modifier = Modifier.sharedElementOrSelf(transactionIconKey(group.id)))
+            }
         },
         headlineContent = {
             Text(

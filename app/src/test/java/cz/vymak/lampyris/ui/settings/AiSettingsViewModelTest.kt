@@ -8,10 +8,12 @@ import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiModel
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.ai.CategorySuggestion
 import cz.vymak.lampyris.domain.ai.ChatAnswer
 import cz.vymak.lampyris.domain.ai.ChatContext
 import cz.vymak.lampyris.domain.ai.ChatHistory
 import cz.vymak.lampyris.domain.ai.ChatToolbox
+import cz.vymak.lampyris.domain.ai.MailPayment
 import cz.vymak.lampyris.domain.ai.ParsedTransaction
 import cz.vymak.lampyris.domain.ai.ReceiptScan
 import cz.vymak.lampyris.domain.ai.RuleCandidate
@@ -104,6 +106,22 @@ private class FakeAiRepository(initial: AiSettings = AiSettings()) : AiRepositor
     override suspend fun setChatConsent(given: Boolean) {
         state.update { it.copy(chatConsentGiven = given) }
     }
+
+    override suspend fun setImportConsent(given: Boolean) {
+        state.update { it.copy(importConsentGiven = given) }
+    }
+
+    override suspend fun setMailConsent(given: Boolean) {
+        state.update { it.copy(mailConsentGiven = given) }
+    }
+
+    override suspend fun suggestCategories(
+        transactions: List<RuleCandidate>,
+        categories: List<String>,
+        budgets: List<String>,
+    ): List<CategorySuggestion> = throw UnsupportedOperationException()
+
+    override suspend fun readMailPayments(text: String): List<MailPayment> = throw UnsupportedOperationException()
 
     override suspend fun setAutoExtractShared(enabled: Boolean) {
         state.update { it.copy(autoExtractShared = enabled) }

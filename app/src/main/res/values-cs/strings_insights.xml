@@ -47,4 +47,11 @@
     <string name="insights_empty_expenses_message">V tomto období nejsou žádné výdaje.</string>
     <string name="insights_empty_income_title">Žádné příjmy</string>
     <string name="insights_empty_income_message">V tomto období nejsou žádné příjmy.</string>
+
+    <!-- Transactions behind a slice or a row -->
+    <string name="insights_show_transactions">Zobrazit transakce</string>
+    <!-- %1$s = a percentage. -->
+    <string name="insights_share_of_total">%1$s z celku</string>
+    <string name="insights_show_all">Zobrazit vše</string>
+    <string name="insights_open_tag">Otevřít štítek</string>
 </resources>

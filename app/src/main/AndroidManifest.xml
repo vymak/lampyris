@@ -56,7 +56,8 @@
             <!-- "Sdílet" → Lampyris: a receipt photo, a PDF or another document Firefly III takes as an attachment,
                  or a payment text, opens a new expense with it (files/SharedContent; only content Uris of other apps
                  are read). Many apps send a PDF as application/octet-stream, and Samsung My Files shares even one
-                 file with SEND_MULTIPLE (the first file is used). -->
+                 file with SEND_MULTIPLE. Several images and PDFs open the receipts batch (ui/receipts), of several
+                 other files the first is used. -->
             <intent-filter android:label="@string/shell_share_label">
                 <action android:name="android.intent.action.SEND" />
                 <action android:name="android.intent.action.SEND_MULTIPLE" />

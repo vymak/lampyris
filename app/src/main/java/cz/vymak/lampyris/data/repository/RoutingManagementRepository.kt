@@ -53,7 +53,8 @@ class RoutingManagementRepository(
     override suspend fun createTag(draft: TagDraft) = target().createTag(draft)
     override suspend fun updateTag(id: String, draft: TagDraft) = target().updateTag(id, draft)
     override suspend fun deleteTag(id: String) = target().deleteTag(id)
-    override suspend fun tagTransactions(tagId: String, page: Int) = target().tagTransactions(tagId, page)
+    override suspend fun tagTransactions(tagId: String, page: Int, start: LocalDate?, end: LocalDate?) =
+        target().tagTransactions(tagId, page, start, end)
 
     override suspend fun objectGroups() = target().objectGroups()
     override suspend fun objectGroupMembers(id: String) = target().objectGroupMembers(id)

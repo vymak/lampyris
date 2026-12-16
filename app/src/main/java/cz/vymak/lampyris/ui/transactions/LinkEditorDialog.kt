@@ -186,7 +186,7 @@ internal fun LinkEditorDialog(editor: LinkEditor, onDismiss: () -> Unit) {
  * night mode; they follow the app's theme instead (like LampyrisTheme does for the activity).
  */
 @Composable
-private fun DialogSystemBarIcons() {
+internal fun DialogSystemBarIcons() {
     val view = LocalView.current
     val dark = MaterialTheme.financeColors.isDark
     DisposableEffect(view, dark) {

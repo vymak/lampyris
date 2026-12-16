@@ -151,7 +151,8 @@ notifications/             channels and sink, NotificationRules + NotificationCh
     onAddTransaction: (accountId: String) -> Unit,
 )
 // ui/transactions
-@Composable fun TransactionsScreen(onOpenTransaction: (transactionId: String) -> Unit, onAddTransaction: () -> Unit)
+@Composable fun TransactionsScreen(onOpenTransaction: (transactionId: String) -> Unit, onAddTransaction: () -> Unit,
+    initialQuery: String? = null) // the quick search's "Show all results" (TransactionsRoute(query))
 @Composable fun TransactionDetailScreen(
     transactionId: String,
     onBack: () -> Unit,
@@ -441,7 +442,8 @@ Contracts already in the code (do not change):
 Screen contracts (new or CHANGED; the integrator wires them in AppNavHost):
 ```kotlin
 // ui/insights (new)
-@Composable fun InsightsScreen(onBack: () -> Unit, onOpenAccount: (accountId: String) -> Unit)
+@Composable fun InsightsScreen(onBack: () -> Unit, onOpenAccount: (accountId: String) -> Unit,
+    onOpenTag: (tagId: String) -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
 // ui/dashboard (CHANGED: + onOpenInsights)
 @Composable fun DashboardScreen(..., onOpenSubscriptions: () -> Unit, onOpenInsights: () -> Unit)
 // ui/more (CHANGED: + onOpenInsights, shown as "Statistiky" in the first section)
@@ -821,3 +823,60 @@ has the app and the switch is on (`scheduleOrCancelPeriodic`, also on `CAPABILIT
   in `WatchStore` and forgotten on `onComplicationDeactivated`; without a choice the first one shows, a chosen one
   that is no longer sent shows no data (`chosenByName`).
 - Texts in `wear/src/main/res/values{,-cs}/strings_wear.xml` (prefix `wear_`), checked by `WearTranslationsTest`.
+
+## Features shared with Lampyris web (after 0.9.1)
+
+Ported from the web app (repository `app-lampyris`), which had them first. Behaviour follows the web; where the two
+store something in common, the formats must not diverge: `external_id` of imported payments, the note
+`Autorizace dd.MM.yyyy HH:mm:ss` (`CardStamp`) and the IMAP keyword `$LampyrisImported`.
+
+**Statement import** (`StatementImportRoute`, `MailSettingsRoute`)
+- `statements/` (pure Kotlin + `AppTexts`, tested on the web's sample files in `test/resources/fixtures/statements`):
+  `StatementParser` (encoding and format) → `CsvStatements` (KB+, ČSOB), `Gpc`, `Camt053` (own `Xml` reader, no DTD
+  entities) → `ParsedStatement`. **Nothing is guessed:** an unknown record, an unreadable amount or sums that do not
+  match the balances throw `StatementException` with the line and the reason.
+- `ImportPlan.plan` gives an `ImportRow` per statement row: duplicates by external id AND amount (some ids are only document numbers), then by signed amount and day
+  (±3, the closest pairs first), near matches only flagged; transfers by own account numbers (`AccountNumbers`);
+  a row in another currency than the account, and a
+  transfer between currencies, needs the missing amount from the user (`missingCurrency`, `enteredAmount`);
+  suggestions from store rules (`RuleHints`) and history (`HistoryIndex`). `ImportData` loads the context and writes one
+  transaction at a time.
+- `StatementImportViewModel` does not reload on `changes` (its own writes would reset the review). A write whose answer
+  got lost (`writeOutcomeUnknown`) is looked up among the transactions that were not there before, never repeated blindly: an uncertain row is unticked and looked up again
+  before another try. "Select all" never ticks what the plan left for the user to decide (`isPlain`).
+- `statements/mail/`: `MailRules`, `ZipReader` (ZipCrypto and WinZip AES in memory), `CsobCardMail`, `AiCardMail`,
+  `EmailFiles` and `EmailBatch` (repeats between the files of a sync, never within one file, which e-mails are completely in Firefly III).
+- `data/imap/`: our own small IMAP client (no library). `ImapConnection` is always TLS or STARTTLS with the host name
+  checked and has size limits for everything it reads; `ImapClient` adds timeouts and closes the socket on
+  cancellation. Mail is read with `BODY.PEEK` and marked only by `acknowledge`. Errors carry no server text.
+  `DataStoreMailImportStore`: DataStore "mail_import", passwords encrypted with the Keystore alias `lampyris_mail`.
+  A sync runs only when the user starts it, not in demo mode. `LiveImapTest` (opt-in) runs against GreenMail.
+- AI: `suggestCategories` and `readMailPayments` (`data/ai/ImportAi.kt`), each with its own consent
+  (`importConsentGiven`, `mailConsentGiven`). Account numbers are masked; a payment amount that is not in the sent text
+  makes the e-mail unreadable.
+
+**Receipts** (`ReceiptsRoute`, `ui/receipts`): a batch of photos and PDFs, read two at a time. `ReceiptBatch` matches
+stored transactions (same amount and currency, the same shop, stored 0 to 2 days after the receipt: attached; before it,
+another counterparty or 3 to 7 days later: only offered). Several shared files arrive through `AppContainer.receiptInbox`. Rows survive process death
+(`ReceiptSnapshot`). Merchant names compare with `domain/matching/PartyMatching`, shared with the statement import.
+
+**Bulk edits** (`core/.../BulkEdit.kt`, `ui/transactions/BulkEdit*.kt`): `FireflyRepository.updateTransactions` /
+`deleteTransactions`, one request per group (the API has no fitting bulk call), the full group loaded first, rules not
+run, `changes` emitted once at the end.
+
+**Insights**: a slice or a row narrows to its transactions (`InsightsTransactions.kt`), kept in `SavedStateHandle`.
+
+**Quick search** (`QuickSearchRoute`, `ui/search`, `data/search`): `SearchCache` keeps the records until the next
+write; recent items per data source in their own DataStore. A new screen of the app belongs to `SearchPage` too.
+
+```kotlin
+// ui/statements
+@Composable fun StatementImportScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
+    onOpenAccount: (String) -> Unit, onOpenMailSettings: () -> Unit, startWithMail: Boolean = false)
+@Composable fun MailSettingsScreen(onBack: () -> Unit)
+// ui/receipts
+@Composable fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit)
+// ui/dashboard (+ onOpenSearch), ui/more (+ onOpenStatementImport, onOpenReceipts), ui/settings (+ onOpenMailStatements)
+```
+
+String prefixes: `import_`, `imap_`, `receipts_`, `search_`.

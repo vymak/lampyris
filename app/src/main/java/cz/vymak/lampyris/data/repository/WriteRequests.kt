@@ -6,9 +6,11 @@ import cz.vymak.lampyris.data.api.dto.PiggyBankUpdateRequest
 import cz.vymak.lampyris.data.api.dto.TransactionSplitWrite
 import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.SplitPatch
 import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
@@ -40,6 +42,42 @@ internal object WriteRequests {
      */
     fun updateTransaction(draft: TransactionDraft): TransactionWriteRequest =
         transactionRequest(draft, writeType(draft.type), update = true)
+
+    /**
+     * PUT transactions/{id} of a bulk edit: only the changed fields of [group], the FULL stored group. The server
+     * touches only the keys that are present, so amounts, dates and accounts stay; but it DELETES every split of a
+     * split group that is not listed, so unchanged splits are listed too (with just their journal id), and it
+     * requires a title when more than one split is sent. Rules are not run (one could undo the edit); webhooks fire as
+     * for any edit.
+     */
+    fun patchTransaction(group: TransactionGroup, patches: List<SplitPatch>): TransactionWriteRequest {
+        val byJournal = patches.associateBy { it.journalId }
+        val groupTitle = if (group.splits.size > 1) {
+            (sequenceOf(group.title) + group.splits.asSequence().map { it.description })
+                .firstNotNullOfOrNull { it?.trim().nonBlank() }
+                ?: throw validation("group_title", AppTexts.string(R.string.data_tx_split_title_required))
+        } else {
+            null
+        }
+        return TransactionWriteRequest(
+            applyRules = false,
+            fireWebhooks = true,
+            groupTitle = groupTitle,
+            transactions = group.splits.map { split ->
+                // Without the id the server could not tell the splits apart (and would delete the unlisted one).
+                if (split.journalId.isBlank()) {
+                    throw FireflyException.Server(0, "Transaction ${group.id} has a split without a journal id")
+                }
+                val patch = byJournal[split.journalId]
+                TransactionSplitWrite(
+                    transactionJournalId = split.journalId,
+                    categoryName = patch?.categoryName,
+                    budgetId = patch?.budgetId,
+                    tags = patch?.tags,
+                )
+            },
+        )
+    }
 
     /** Lowercase write type of the three user types; null for system types the app does not write. */
     fun writeType(type: TransactionType): String? = when (type) {
@@ -116,6 +154,7 @@ internal object WriteRequests {
             // Create: omitted = none. Update: exactly "0" clears a stored foreign amount (see updateTransaction).
             foreignAmount = foreign?.toPlainString() ?: if (update) CLEAR_FOREIGN_AMOUNT else null,
             foreignCurrencyCode = if (foreign != null) foreignCurrencyCode?.trim() else null,
+            externalId = externalId.nonBlank(),
             order = order,
         )
     }

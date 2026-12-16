@@ -111,6 +111,8 @@ data class TransactionSplit(
     val reconciled: Boolean,
     val hasAttachments: Boolean,
     val order: Int,
+    /** The bank's id of the payment (`external_id`), stored by the statement import; null when it has none. */
+    val externalId: String? = null,
 )
 
 /** A transaction group: what the user sees as one transaction. It has one or more splits. */
@@ -161,6 +163,8 @@ data class SplitDraft(
     val foreignAmount: BigDecimal? = null,
     val foreignCurrencyCode: String? = null,
     val subscriptionId: String? = null,
+    /** `external_id`; on an update null keeps the stored one. */
+    val externalId: String? = null,
 )
 
 data class Page<T>(

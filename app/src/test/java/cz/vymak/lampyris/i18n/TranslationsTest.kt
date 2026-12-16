@@ -59,8 +59,8 @@ class TranslationsTest {
     @Test
     fun `english texts are not czech`() {
         val czechLetters = Regex("[ěščřžýůťďňĚŠČŘŽÝŮŤĎŇ]")
-        val suspicious = english.strings.filter { (name, text) -> name !in untranslatable && czechLetters.containsMatchIn(text) }
-            // Language names are always in their own language.
+        val suspicious = english.strings.filter { (name, text) -> name !in untranslatable && czechLetters.containsMatchIn(text.replace("ČSOB", "")) }
+            // ČSOB is the name of a bank. Language names are always in their own language.
             .filterKeys { it !in setOf("settings_language_phone") }
         assertEquals(emptyMap<String, String>(), suspicious)
     }

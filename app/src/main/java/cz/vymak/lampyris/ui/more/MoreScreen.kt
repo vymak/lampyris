@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -32,6 +33,7 @@ import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Waves
 import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.material3.Card
@@ -87,6 +89,8 @@ fun MoreScreen(
     onOpenInsights: () -> Unit,
     onOpenCashFlow: () -> Unit,
     onOpenTemplates: () -> Unit = {},
+    onOpenReceipts: () -> Unit = {},
+    onOpenStatementImport: () -> Unit = {},
     onOpenSpendingCalendar: () -> Unit = {},
 ) {
     val container = LocalAppContainer.current
@@ -108,6 +112,8 @@ fun MoreScreen(
         onOpenInsights = onOpenInsights,
         onOpenCashFlow = onOpenCashFlow,
         onOpenTemplates = onOpenTemplates,
+        onOpenReceipts = onOpenReceipts,
+        onOpenStatementImport = onOpenStatementImport,
         onOpenSpendingCalendar = onOpenSpendingCalendar,
     )
 }
@@ -142,6 +148,8 @@ internal fun MoreContent(
     modifier: Modifier = Modifier,
     onOpenCashFlow: () -> Unit = {},
     onOpenTemplates: () -> Unit = {},
+    onOpenReceipts: () -> Unit = {},
+    onOpenStatementImport: () -> Unit = {},
     onOpenSpendingCalendar: () -> Unit = {},
 ) {
     val classification = listOf(
@@ -155,6 +163,8 @@ internal fun MoreContent(
     val planning = listOf(
         MoreEntry("piggy", Icons.Rounded.Savings, R.string.common_piggy_banks, R.string.more_piggy_banks_description, onOpenPiggyBanks),
         MoreEntry("subscriptions", Icons.Rounded.EventRepeat, R.string.more_subscriptions, R.string.more_subscriptions_description, onOpenSubscriptions),
+        MoreEntry("statement_import", Icons.Rounded.UploadFile, R.string.import_title, R.string.import_more_description, onOpenStatementImport),
+        MoreEntry("receipts", Icons.AutoMirrored.Rounded.ReceiptLong, R.string.receipts_title, R.string.receipts_more_description, onOpenReceipts),
         MoreEntry("templates", Icons.Rounded.Bookmarks, R.string.templates_title, R.string.templates_more_description, onOpenTemplates),
         MoreEntry("recurrences", Icons.Rounded.Autorenew, R.string.more_recurrences, R.string.more_recurrences_description, onOpenRecurrences),
         MoreEntry("rules", Icons.Rounded.AutoFixHigh, R.string.more_rules, R.string.more_rules_description, onOpenRules),

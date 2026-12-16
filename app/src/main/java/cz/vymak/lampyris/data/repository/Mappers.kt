@@ -285,6 +285,7 @@ internal fun TransactionSplitDto.toSplit(): TransactionSplit? {
         reconciled = reconciled ?: false,
         hasAttachments = hasAttachments ?: false,
         order = order ?: 0,
+        externalId = externalId.blankToNull(),
     )
 }
 

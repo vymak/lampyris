@@ -6,10 +6,12 @@ import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiModel
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.ai.CategorySuggestion
 import cz.vymak.lampyris.domain.ai.ChatAnswer
 import cz.vymak.lampyris.domain.ai.ChatContext
 import cz.vymak.lampyris.domain.ai.ChatHistory
 import cz.vymak.lampyris.domain.ai.ChatToolbox
+import cz.vymak.lampyris.domain.ai.MailPayment
 import cz.vymak.lampyris.domain.ai.ParsedTransaction
 import cz.vymak.lampyris.domain.ai.ReceiptScan
 import cz.vymak.lampyris.domain.ai.RuleCandidate
@@ -94,6 +96,8 @@ class GeminiAiRepository internal constructor(
                 consentGiven = it.consentGiven,
                 textEntryConsentGiven = it.textEntryConsentGiven,
                 chatConsentGiven = it.chatConsentGiven,
+                importConsentGiven = it.importConsentGiven,
+                mailConsentGiven = it.mailConsentGiven,
                 autoExtractShared = it.autoExtractShared,
                 unlocked = isUnlocked,
             )
@@ -163,6 +167,18 @@ class GeminiAiRepository internal constructor(
     override suspend fun setChatConsent(given: Boolean) {
         withContext(ioDispatcher) {
             storage { store.update { it.copy(chatConsentGiven = given) } }
+        }
+    }
+
+    override suspend fun setImportConsent(given: Boolean) {
+        withContext(ioDispatcher) {
+            storage { store.update { it.copy(importConsentGiven = given) } }
+        }
+    }
+
+    override suspend fun setMailConsent(given: Boolean) {
+        withContext(ioDispatcher) {
+            storage { store.update { it.copy(mailConsentGiven = given) } }
         }
     }
 
@@ -257,6 +273,39 @@ class GeminiAiRepository internal constructor(
             RuleSuggestionRequests.request(batch, categoryChoices, budgetChoices, thinking)
         }
         RuleSuggestionParser.parse(ReceiptParser.answerJson(body), batch, categoryChoices, budgetChoices)
+    }
+
+    /** Sends what [suggestRules] sends; returns an empty list without a request when there is nothing to choose. */
+    override suspend fun suggestCategories(
+        transactions: List<RuleCandidate>,
+        categories: List<String>,
+        budgets: List<String>,
+    ): List<CategorySuggestion> = withContext(ioDispatcher) {
+        val saved = storage { savedConfig() }
+        val modelId = saved.modelId ?: throw AiException.NotConfigured()
+        val batch = RuleBatch(transactions)
+        val categoryChoices = NameChoices(categories)
+        val budgetChoices = NameChoices(budgets)
+        if (batch.rows.isEmpty() || (categoryChoices.isEmpty && budgetChoices.isEmpty)) return@withContext emptyList()
+        val body = generateStructured(saved.key, modelId, canListInPrompt = true) { thinking, inPrompt ->
+            CategorySuggestions.request(
+                batch,
+                if (inPrompt) categoryChoices.listedInPrompt() else categoryChoices,
+                if (inPrompt) budgetChoices.listedInPrompt() else budgetChoices,
+                thinking,
+            )
+        }
+        CategorySuggestions.parse(ReceiptParser.answerJson(body), batch, categoryChoices, budgetChoices)
+    }
+
+    override suspend fun readMailPayments(text: String): List<MailPayment> = withContext(ioDispatcher) {
+        val saved = storage { savedConfig() }
+        val modelId = saved.modelId ?: throw AiException.NotConfigured()
+        val sent = MailPayments.masked(text)
+        val body = generateStructured(saved.key, modelId, canListInPrompt = false) { thinking, _ ->
+            MailPayments.request(sent, thinking)
+        }
+        MailPayments.parse(ReceiptParser.answerJson(body), sent)
     }
 
     /**

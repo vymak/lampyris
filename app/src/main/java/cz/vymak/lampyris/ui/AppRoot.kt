@@ -67,20 +67,24 @@ class AppViewModel(settingsRepository: SettingsRepository) : ViewModel() {
         val replaced = _pendingLaunch.getAndUpdate { launch }
         // Still waiting (the app stayed locked) and now replaced: nothing would open its shared file any more, and
         // repeated shares must not pile up in the cache.
-        replaced?.sharedFile()?.let { file -> viewModelScope.launch(Dispatchers.IO) { runCatching { file.delete() } } }
+        val files = replaced?.sharedFiles().orEmpty()
+        if (files.isNotEmpty()) viewModelScope.launch(Dispatchers.IO) { files.forEach { runCatching { it.delete() } } }
     }
 
     fun onLaunchHandled() {
         _pendingLaunch.value = null
     }
 
-    /** The Activity is gone for good with a share nobody opened. One unlink, so it runs here (the scope is cancelled). */
+    /** The Activity is gone for good with a share nobody opened. A few unlinks, so it runs here (the scope is cancelled). */
     override fun onCleared() {
-        _pendingLaunch.value?.sharedFile()?.let { file -> runCatching { file.delete() } }
+        _pendingLaunch.value?.sharedFiles().orEmpty().forEach { runCatching { it.delete() } }
     }
 
-    private fun PendingLaunch.sharedFile(): File? =
-        (request as? LaunchRequest.NewTransaction)?.shared?.file?.let(::File)
+    private fun PendingLaunch.sharedFiles(): List<File> = when (val request = request) {
+        is LaunchRequest.NewTransaction -> listOfNotNull(request.shared?.file)
+        is LaunchRequest.Receipts -> request.shared?.files.orEmpty().mapNotNull { it.file }
+        else -> emptyList()
+    }.map(::File)
 }
 
 /**

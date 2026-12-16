@@ -41,4 +41,11 @@
     <string name="insights_empty_expenses_message">There are no expenses in this period.</string>
     <string name="insights_empty_income_title">No income</string>
     <string name="insights_empty_income_message">There is no income in this period.</string>
+
+    <!-- Transactions behind a slice or a row -->
+    <string name="insights_show_transactions">Show transactions</string>
+    <!-- %1$s = a percentage. -->
+    <string name="insights_share_of_total">%1$s of the total</string>
+    <string name="insights_show_all">Show all</string>
+    <string name="insights_open_tag">Open tag</string>
 </resources>

@@ -1,11 +1,14 @@
 package cz.vymak.lampyris.ui.insights
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.mergePage
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
@@ -34,6 +37,13 @@ data class InsightsUiState(
     val isRefreshing: Boolean = false,
     val isUpdating: Boolean = false,
     val transientError: Throwable? = null,
+    /**
+     * What the user picked in the chart or the ranking ([InsightRow.key] or [OTHER_KEY]). Kept when the period changes,
+     * so the same merchant can be compared; it has no effect while the breakdown does not contain it.
+     */
+    val selectedKey: String? = null,
+    /** The transactions of the selected part; null while nothing (that the breakdown contains) is selected. */
+    val transactions: InsightTransactions? = null,
 )
 
 /** How a load presents itself (the same as on the category and budget screens). */
@@ -44,14 +54,25 @@ internal enum class InsightsLoadMode { INITIAL, REFRESH, UPDATE, SILENT }
  * walk every transaction of the range, PHASE4_NOTES C.5). Results are cached per (mode, period), so switching back
  * is instant; the cache is dropped on pull-to-refresh and whenever [FireflyRepository.changes] emits (a write
  * anywhere in the app), which also reloads the visible breakdown silently.
+ *
+ * Selecting a slice or a row loads the transactions behind it (see InsightsTransactions.kt). The period, the mode and
+ * the selection are kept in [savedState] too, so they survive a process death while a transaction is open.
  */
 class InsightsViewModel(
     private val extras: ExtrasRepository,
     private val repository: FireflyRepository,
+    private val management: ManagementRepository,
     today: () -> LocalDate = { LocalDate.now() },
+    private val savedState: SavedStateHandle? = null,
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(InsightsUiState(period = Period.thisMonth(today())))
+    private val _state = MutableStateFlow(
+        InsightsUiState(
+            period = restoredPeriod() ?: Period.thisMonth(today()),
+            mode = InsightsMode.entries.firstOrNull { it.name == savedState?.get<String>(KEY_MODE) } ?: InsightsMode.MERCHANTS,
+            selectedKey = savedState?.get<String>(KEY_SELECTION),
+        ),
+    )
     val state: StateFlow<InsightsUiState> = _state.asStateFlow()
 
     private data class CacheKey(val mode: InsightsMode, val period: Period)
@@ -63,6 +84,9 @@ class InsightsViewModel(
     private var shownKey: CacheKey? = null
 
     private var loadJob: Job? = null
+
+    /** Loads a page of [InsightsUiState.transactions]. */
+    private var listJob: Job? = null
 
     /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
     internal val changeGate: ChangeGate
@@ -77,14 +101,45 @@ class InsightsViewModel(
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
-        _state.update { it.copy(period = period) }
+        savedState?.set(KEY_START, period.start.toString())
+        savedState?.set(KEY_END, period.end.toString())
+        listJob?.cancel()
+        _state.update { it.copy(period = period, transactions = it.transactions?.copy(loadingMore = false)) }
         showOrLoad()
     }
 
     fun setMode(mode: InsightsMode) {
         if (mode == _state.value.mode) return
-        _state.update { it.copy(mode = mode) }
+        savedState?.set(KEY_MODE, mode.name)
+        savedState?.set(KEY_SELECTION, null)
+        listJob?.cancel()
+        // Another mode has other rows.
+        _state.update { it.copy(mode = mode, selectedKey = null, transactions = null) }
         showOrLoad()
+    }
+
+    /** Shows the transactions behind a row ([InsightRow.key]) or the [OTHER_KEY] slice; null shows the ranking again. */
+    fun select(key: String?) {
+        // The rows of an older breakdown (dimmed while another one loads) may belong to another mode.
+        if (key == _state.value.selectedKey || (key != null && !isShownCurrent())) return
+        savedState?.set(KEY_SELECTION, key)
+        _state.update { it.copy(selectedKey = key) }
+        showTransactions(keepItems = false)
+    }
+
+    /** Appends the next page of the selected transactions (called when the list nears its end). */
+    fun loadMoreTransactions() {
+        val current = _state.value.transactions ?: return
+        if (!current.canLoadMore || !isShownCurrent() || listJob?.isActive == true) return
+        loadTransactions(current.copy(loadingMore = true), pages = 1)
+    }
+
+    /** Repeats the page that failed. */
+    fun retryTransactions() {
+        val current = _state.value.transactions ?: return
+        if (current.error == null || !isShownCurrent()) return
+        val first = current.items.isEmpty()
+        loadTransactions(current.copy(error = null, loading = first, loadingMore = !first), pages = 1)
     }
 
     /** Pull-to-refresh: drops the cache and reloads the visible breakdown, keeping it on screen meanwhile. */
@@ -106,10 +161,76 @@ class InsightsViewModel(
             shownKey = CacheKey(s.mode, s.period)
             // The cancelled job may have been a pull-to-refresh: its indicator must not stay on.
             _state.update { it.copy(content = LoadState.Success(cached), isUpdating = false, isRefreshing = false) }
+            showTransactions(keepItems = false)
         } else {
             load(InsightsLoadMode.UPDATE)
         }
     }
+
+    /** The breakdown on screen belongs to the selected mode and period (not an older one while another loads). */
+    private fun isShownCurrent(): Boolean {
+        val s = _state.value
+        return s.content is LoadState.Success && shownKey == CacheKey(s.mode, s.period)
+    }
+
+    /**
+     * Applies the selected key to the breakdown that was just shown and loads its transactions from the start. With
+     * [keepItems] (a reload of the same breakdown) the pages loaded so far stay until the new ones arrive.
+     */
+    private fun showTransactions(keepItems: Boolean) {
+        listJob?.cancel()
+        val s = _state.value
+        val breakdown = (s.content as? LoadState.Success)?.data ?: return
+        val selection = breakdown.selectionOf(s.selectedKey)
+        if (selection == InsightSelection.All) {
+            _state.update { it.copy(transactions = null) }
+            return
+        }
+        val old = s.transactions?.takeIf { keepItems && it.items.isNotEmpty() }
+        if (old == null) {
+            loadTransactions(InsightTransactions(selection), pages = 1)
+        } else {
+            loadTransactions(
+                old.copy(selection = selection, loadingMore = false, reloading = true, error = null),
+                pages = (old.nextPage - 1).coerceIn(1, MAX_RELOADED_PAGES),
+                replace = true,
+            )
+        }
+    }
+
+    /**
+     * Shows [target] and loads [pages] more pages into it, starting over when [replace] (its old items stay until the
+     * new ones arrive, also when the reload fails).
+     */
+    private fun loadTransactions(target: InsightTransactions, pages: Int, replace: Boolean = false) {
+        listJob?.cancel()
+        val (period, mode) = _state.value.let { it.period to it.mode }
+        _state.update { it.copy(transactions = target) }
+        listJob = viewModelScope.launch {
+            try {
+                var items = if (replace) emptyList() else target.items
+                var next = if (replace) 1 else target.nextPage
+                var endReached = false
+                val last = next + pages - 1
+                while (next <= last && !endReached) {
+                    val page = loadInsightTransactions(repository, management, mode, target.selection, period, next)
+                    items = items.mergePage(page.items)
+                    next = page.nextPage
+                    endReached = page.endReached
+                }
+                updateTransactions(target.settled().copy(items = items, nextPage = next, endReached = endReached))
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                updateTransactions(target.settled().copy(error = e.takeUnless { replace }))
+            }
+        }
+    }
+
+    private fun InsightTransactions.settled() = copy(loading = false, loadingMore = false, reloading = false)
+
+    private fun updateTransactions(transactions: InsightTransactions) =
+        _state.update { it.copy(transactions = transactions) }
 
     private fun load(mode: InsightsLoadMode) {
         loadJob?.cancel()
@@ -141,6 +262,7 @@ class InsightsViewModel(
                 _state.update {
                     it.copy(content = LoadState.Success(breakdown), isRefreshing = false, isUpdating = false)
                 }
+                showTransactions(keepItems = mode == InsightsLoadMode.REFRESH || mode == InsightsLoadMode.SILENT)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -174,8 +296,22 @@ class InsightsViewModel(
         null
     }
 
+    private fun restoredPeriod(): Period? {
+        val start = savedState?.get<String>(KEY_START) ?: return null
+        val end = savedState.get<String>(KEY_END) ?: return null
+        return runCatching { Period(LocalDate.parse(start), LocalDate.parse(end)) }.getOrNull()
+    }
+
     private companion object {
         /** Breakdowns kept for instant switching (3 modes x a few periods). */
         const val CACHE_SIZE = 12
+
+        /** Pages of transactions reloaded after a write, so the scroll position survives an edit. */
+        const val MAX_RELOADED_PAGES = 4
+
+        const val KEY_MODE = "insights_mode"
+        const val KEY_START = "insights_start"
+        const val KEY_END = "insights_end"
+        const val KEY_SELECTION = "insights_selection"
     }
 }

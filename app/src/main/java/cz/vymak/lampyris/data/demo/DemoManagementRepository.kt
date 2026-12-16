@@ -100,8 +100,12 @@ class DemoManagementRepository(private val demo: DemoFireflyRepository) : Manage
         write { this.deleteTag(id) }
     }
 
-    override suspend fun tagTransactions(tagId: String, page: Int): Page<TransactionGroup> =
-        read { this.tagTransactions(tagId, page) }
+    override suspend fun tagTransactions(
+        tagId: String,
+        page: Int,
+        start: LocalDate?,
+        end: LocalDate?,
+    ): Page<TransactionGroup> = read { this.tagTransactions(tagId, page, start, end) }
 
     override suspend fun objectGroups(): List<ObjectGroup> = read { this.objectGroupList() }
 

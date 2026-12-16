@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The receipts batch (ui/receipts), prefix receipts_. -->
+<resources>
+    <!-- Screen and adding receipts -->
+    <string name="receipts_title">Účtenky</string>
+    <string name="receipts_more_description">Více účtenek najednou</string>
+    <string name="receipts_intro">Přidejte fotky nebo PDF účtenek. Když platba už ve Firefly III je, účtenka se k ní přiloží, jinak z ní vznikne nový výdaj. Nic se neuloží, dokud neklepnete na Uložit vybrané.</string>
+    <string name="receipts_formats">Obrázky a PDF do %1$s. Fotky se před odesláním do AI zmenší a takto zmenšené se i přiloží.</string>
+    <string name="receipts_take_photo">Vyfotit</string>
+    <string name="receipts_pick_photos">Fotky</string>
+    <string name="receipts_pick_files">Soubory</string>
+    <string name="receipts_no_photo_picker">Nenašla se žádná aplikace pro výběr fotek.</string>
+    <string name="receipts_no_file_picker">Nenašla se žádná aplikace pro výběr souborů.</string>
+    <string name="receipts_no_ai">AI není nastavená, údaje z účtenek vyplníte ručně. Aby je četla AI, nastavte ji v Nastavení.</string>
+    <string name="receipts_adding">Přidávám účtenky…</string>
+    <string name="receipts_rejected">Nepřidáno: %1$s</string>
+    <string name="receipts_reason_type">%1$s (není obrázek ani PDF)</string>
+    <string name="receipts_reason_size">%1$s (větší než %2$s)</string>
+    <string name="receipts_reason_empty">%1$s (prázdný soubor)</string>
+    <string name="receipts_reason_duplicate">%1$s (už je v seznamu)</string>
+    <string name="receipts_reason_unreadable">%1$s (nepodařilo se načíst)</string>
+    <string name="receipts_reason_limit">%1$s (najednou nejvýš %2$d účtenek)</string>
+    <string name="receipts_unnamed_file">Soubor</string>
+    <string name="receipts_discard_title">Zahodit účtenky?</string>
+    <string name="receipts_discard_text">Účtenky, které ještě nejsou uložené, zmizí ze seznamu.</string>
+    <string name="receipts_discard_confirm">Zahodit</string>
+    <string name="receipts_keep">Nechat je</string>
+    <!-- List -->
+    <string name="receipts_rows">Účtenky: %1$d</string>
+    <string name="receipts_select_all">Vybrat všechny</string>
+    <string name="receipts_reading_left">AI čte účtenky, zbývá %1$d</string>
+    <string name="receipts_stop">Zastavit</string>
+    <string name="receipts_stopping">Zastavuji…</string>
+    <string name="receipts_read_all">Vytěžit vše (%1$d)</string>
+    <string name="receipts_remove_saved">Odebrat uložené</string>
+    <string name="receipts_select_row">Vybrat účtenku %1$s</string>
+    <string name="receipts_edit_row">Upravit účtenku %1$s</string>
+    <string name="receipts_remove_row">Odebrat účtenku %1$s</string>
+    <string name="receipts_read_row">Vytěžit účtenku %1$s pomocí AI</string>
+    <string name="receipts_preview">Náhled účtenky %1$s</string>
+    <!-- State of a receipt -->
+    <string name="receipts_status_waiting">Čeká na AI</string>
+    <string name="receipts_status_manual">Vyplňte ručně</string>
+    <string name="receipts_status_ready">Připraveno</string>
+    <string name="receipts_status_not_read">Nepřečteno</string>
+    <string name="receipts_status_stored_twin">Možná už je uložená</string>
+    <string name="receipts_status_batch_duplicate">Stejná účtenka je v seznamu dvakrát</string>
+    <string name="receipts_status_match">Přiloží se k existující transakci</string>
+    <string name="receipts_status_maybe">Možná shoda, zkontrolujte ji</string>
+    <string name="receipts_status_attached">Přiloženo</string>
+    <string name="receipts_status_not_attached">Účtenka není přiložená</string>
+    <string name="receipts_missing">Chybí: %1$s</string>
+    <string name="receipts_problem_amount">částka</string>
+    <string name="receipts_problem_description">popis</string>
+    <string name="receipts_problem_account">účet</string>
+    <string name="receipts_foreign_amount">Na účtence %1$s %2$s</string>
+    <string name="receipts_match_link">Existující transakce: %1$s, %2$s · %3$s · %4$s</string>
+    <string name="receipts_match_has_attachment">Tato transakce už nějakou přílohu má.</string>
+    <string name="receipts_match_attach">Přiložit k existující</string>
+    <string name="receipts_match_new">Vytvořit novou</string>
+    <string name="receipts_open_transaction">Otevřít transakci</string>
+    <string name="receipts_fill_failed">Účtenka je přiložená, ale kategorii nebo rozpočet se nepodařilo doplnit.</string>
+    <string name="receipts_attachment_failed">Transakce je uložená, ale účtenku se nepodařilo přiložit. Další uložení už jen přiloží účtenku.</string>
+    <string name="receipts_save_failed">Neuloženo: %1$s</string>
+    <string name="receipts_save_unknown">Server neodpověděl, transakce tedy může být uložená. Další uložení to nejdřív ověří.</string>
+    <string name="receipts_file_missing">Soubor účtenky už v telefonu není. Účtenku odeberte a přidejte znovu.</string>
+    <!-- Saving -->
+    <string name="receipts_save_button">Uložit vybrané (%1$d)</string>
+    <string name="receipts_nothing_selected">Vyberte účtenky k uložení.</string>
+    <string name="receipts_checking">Hledám existující transakce…</string>
+    <string name="receipts_check_failed">Existující transakce se nepodařilo načíst, takže není jasné, jestli některá účtenka už svou transakci nemá. Uložení na ně čeká.</string>
+    <string name="receipts_progress">Ukládám %1$d z %2$d…</string>
+    <string name="receipts_confirm_title">Uložit transakce?</string>
+    <string name="receipts_confirm_title_attach">Přiložit účtenky?</string>
+    <string name="receipts_confirm_text">Vytvoří se nové výdaje (%1$d) za %2$s, každý s účtenkou jako přílohou.</string>
+    <string name="receipts_confirm_text_mixed">Vytvoří se nové výdaje (%1$d), každý s účtenkou jako přílohou.</string>
+    <string name="receipts_confirm_attach">K existujícím transakcím se přiloží účtenky (%1$d). Částky, data ani popisy se nezmění, doplní se jen prázdná kategorie a rozpočet.</string>
+    <string name="receipts_confirm_finish">Uložené transakce, ke kterým se jen přiloží účtenka: %1$d.</string>
+    <string name="receipts_result">Uloženo: %1$d.</string>
+    <string name="receipts_result_attached">Přiloženo k existujícím: %1$d.</string>
+    <string name="receipts_result_failed">Nedokončeno: %1$d – zůstaly vybrané.</string>
+    <!-- Editing one receipt -->
+    <string name="receipts_edit_title">Upravit účtenku</string>
+    <string name="receipts_amount_in">Částka v %1$s</string>
+    <string name="receipts_receipt_total">Na účtence (%1$s)</string>
+    <string name="receipts_open_file">Otevřít soubor</string>
+    <string name="receipts_open_file_failed">Tento soubor neumí otevřít žádná aplikace.</string>
+    <string name="receipts_no_accounts">Není tu žádný aktivní účet, ze kterého by se dalo platit.</string>
+    <plurals name="receipts_shared_added">
+        <item quantity="one">Ze sdílení přidána %d účtenka</item>
+        <item quantity="few">Ze sdílení přidány %d účtenky</item>
+        <item quantity="many">Ze sdílení přidáno %d účtenky</item>
+        <item quantity="other">Ze sdílení přidáno %d účtenek</item>
+    </plurals>
+</resources>

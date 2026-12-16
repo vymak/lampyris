@@ -3,6 +3,7 @@ package cz.vymak.lampyris.domain.ai
 import kotlinx.coroutines.flow.Flow
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.LocalTime
 
 /*
  * AI features through the Google Gemini API with the user's own Google AI Studio key (phase 3).
@@ -44,6 +45,16 @@ data class AiSettings(
      * the first chat message).
      */
     val chatConsentGiven: Boolean = false,
+    /**
+     * The user confirmed that "Doplnit přes AI" in the statement import sends the texts and amounts of the imported
+     * rows and the names of the user's categories and budgets to Google (shown once before the first use).
+     */
+    val importConsentGiven: Boolean = false,
+    /**
+     * The user confirmed that the text of payment e-mails picked by a "Jiná banka (přes AI)" rule is sent to Google on
+     * every sync. Without it such e-mails are not read.
+     */
+    val mailConsentGiven: Boolean = false,
     /**
      * A receipt photo or PDF shared to the app from another app is read by the AI at once (with [consentGiven], else
      * after asking for it). Off: the shared file is only attached and the user taps "Vytěžit" to send it, so no other
@@ -154,6 +165,22 @@ data class RuleSuggestion(
     val confidence: Double,
 )
 
+/** The AI's choice for an imported row ([id] = the candidate's): names from the lists sent, at least one of them. */
+data class CategorySuggestion(val id: String, val category: String?, val budget: String?)
+
+/** A card payment read from the text of a bank's e-mail. */
+data class MailPayment(
+    /** At the merchant, positive. */
+    val amount: BigDecimal,
+    val currency: String,
+    /** Taken from the account, when the e-mail gives it in another currency. */
+    val accountAmount: BigDecimal?,
+    val accountCurrency: String?,
+    val date: LocalDate?,
+    val time: LocalTime?,
+    val merchant: String?,
+)
+
 sealed class AiException(message: String, cause: Throwable? = null) : Exception(message, cause) {
     /** No key or no model saved yet, or the AI features are not unlocked ([AiSettings.unlocked]). */
     class NotConfigured : AiException("AI not configured")
@@ -210,6 +237,12 @@ interface AiRepository {
     /** Consent for the chat ([AiSettings.chatConsentGiven]); independent of the other consents. */
     suspend fun setChatConsent(given: Boolean)
 
+    /** Consent for the categories in the statement import ([AiSettings.importConsentGiven]). */
+    suspend fun setImportConsent(given: Boolean)
+
+    /** Consent for reading payment e-mails ([AiSettings.mailConsentGiven]). */
+    suspend fun setMailConsent(given: Boolean)
+
     /** Whether a shared receipt or PDF is read at once ([AiSettings.autoExtractShared]). */
     suspend fun setAutoExtractShared(enabled: Boolean)
 
@@ -228,6 +261,9 @@ interface AiRepository {
     companion object {
         const val RECEIPT_JPEG: String = "image/jpeg"
         const val RECEIPT_PDF: String = "application/pdf"
+
+        /** The most transactions of one [suggestCategories] call. */
+        const val MAX_CATEGORY_ROWS: Int = 100
     }
 
     /**
@@ -245,6 +281,19 @@ interface AiRepository {
         categories: List<String>,
         budgets: List<String>,
     ): List<RuleSuggestion>
+
+    /**
+     * Chooses a category and (for expenses) a budget for each transaction from the user's own names. At most
+     * [MAX_CATEGORY_ROWS] transactions per call; those without a usable answer are left out.
+     */
+    suspend fun suggestCategories(
+        transactions: List<RuleCandidate>,
+        categories: List<String>,
+        budgets: List<String>,
+    ): List<CategorySuggestion>
+
+    /** Reads every completed card payment in the text of a bank's e-mail (account numbers are masked first). */
+    suspend fun readMailPayments(text: String): List<MailPayment>
 
     /**
      * Sends [message] after [history] and lets the model call the read-only [toolbox] tools (several rounds, at most

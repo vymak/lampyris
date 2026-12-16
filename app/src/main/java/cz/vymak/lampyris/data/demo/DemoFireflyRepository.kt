@@ -1,5 +1,8 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.domain.BulkChange
+import cz.vymak.lampyris.domain.BulkOptions
+import cz.vymak.lampyris.domain.BulkResult
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
@@ -20,6 +23,7 @@ import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
+import cz.vymak.lampyris.domain.runBulk
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -142,15 +146,22 @@ class DemoFireflyRepository(
 
     /** Like [read], then notifies [changes] (only when [block] succeeded). Derived data is always rebuilt. */
     private suspend fun <T> write(block: DemoLedger.() -> T): T {
-        val result = read {
-            try {
-                block()
-            } finally {
-                invalidate()
-            }
-        }
-        mutableChanges.tryEmit(Unit)
+        val result = mutate(block)
+        notifyChanged()
         return result
+    }
+
+    /** Like [write] without the notification, for bulk edits (they emit once at the end). */
+    private suspend fun <T> mutate(block: DemoLedger.() -> T): T = read {
+        try {
+            block()
+        } finally {
+            invalidate()
+        }
+    }
+
+    private fun notifyChanged() {
+        mutableChanges.tryEmit(Unit)
     }
 
     /** Journal (split) ids of every demo transaction, for the demo attachments of deleted transactions or splits. */
@@ -213,6 +224,15 @@ class DemoFireflyRepository(
     override suspend fun deleteTransaction(id: String) {
         write { deleteGroup(id) }
     }
+
+    override suspend fun updateTransactions(
+        ids: List<String>,
+        change: BulkChange,
+        options: BulkOptions,
+    ): BulkResult = runBulk(ids, options, onMayHaveChanged = ::notifyChanged) { id -> mutate { bulkUpdate(id, change) } }
+
+    override suspend fun deleteTransactions(ids: List<String>, options: BulkOptions): BulkResult =
+        runBulk(ids, options, onMayHaveChanged = ::notifyChanged) { id -> mutate { bulkDelete(id) } }
 
     // ---- Dashboard data ----
 
