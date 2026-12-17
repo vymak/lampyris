@@ -137,8 +137,9 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Zásady ochrany soukromí jsou na [www.lampyris.app/privacy](https://www.lampyris.app/privacy), odkazuje na ně
   O aplikaci → Soukromí.
 - Personal Access Token je zašifrovaný klíčem z Android Keystore. Nikdy se nevypisuje ani nezálohuje.
-- Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek. Vypnutí zámku vyžaduje
-  stejné ověření a se zapnutým zámkem se aplikace neukazuje v přehledu nedávných aplikací (na Androidu 8–12 to
+- Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek. Ptá se znovu hned po
+  odchodu z aplikace, po 1 minutě (výchozí) nebo po 5 minutách. Vypnutí zámku, delší prodleva i otevření uložených
+  vlastních hlaviček vyžadují stejné ověření a se zapnutým zámkem se aplikace neukazuje v přehledu nedávných aplikací (na Androidu 8–12 to
   zároveň blokuje snímky obrazovky aplikace).
 - Odhlášení odstraní adresu serveru a token, přílohy, fotky účtenek a exporty v mezipaměti, údaje widgetu a prahy
   upozornění daného serveru, nedávná hledání a schránku pro e-mailové výpisy i s hesly. Nastavení AI zůstává, dokud
@@ -156,7 +157,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - AI chat nedostává čísla bankovních účtů ani IBANy: v popisech a názvech účtů se maskují.
 - Platby z oznámení čtou jen oznámení vybraných aplikací, platbu rozpoznají v telefonu a nic neodešlou, dokud
   transakci neuložíte.
-- Server v domácí síti funguje i přes `http://` a s vlastním certifikátem. Na Androidu 17 si aplikace řekne
+- Server v domácí síti funguje i přes `http://` a s vlastním certifikátem. U `http://` na adresu mimo místní síť se
+  aplikace před připojením zeptá ještě jednou: token i data by šly čitelně. Na Androidu 17 si aplikace řekne
   o oprávnění k místní síti.
 - Server za bránou typu Cloudflare Access může dostat vlastní HTTP hlavičky (service tokeny). Ukládají se šifrovaně
   stejně jako token a posílají se jen na váš server.

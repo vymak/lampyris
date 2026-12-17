@@ -19,6 +19,11 @@
     <string name="settings_app_lock_supporting_secure">Require a fingerprint, face or screen lock when the app starts and when you return to it. While it is on, screenshots of the app are blocked.</string>
     <string name="settings_app_lock_unavailable">Set up a screen lock on your phone</string>
     <string name="settings_app_lock_off_prompt">Turn off the app lock</string>
+    <string name="settings_app_lock_delay">Lock after leaving the app</string>
+    <string name="settings_app_lock_delay_immediately">Immediately</string>
+    <string name="settings_app_lock_delay_one_minute">After 1 minute</string>
+    <string name="settings_app_lock_delay_five_minutes">After 5 minutes</string>
+    <string name="settings_app_lock_delay_prompt">Lock the app later</string>
     <string name="settings_hide_amounts_supporting">Shows ••• instead of amounts. Handy in public.</string>
 
     <!-- Transactions -->

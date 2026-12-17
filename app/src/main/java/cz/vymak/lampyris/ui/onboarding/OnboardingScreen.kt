@@ -43,6 +43,7 @@ import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WifiLock
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -51,6 +52,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -251,6 +253,29 @@ internal fun OnboardingContent(
         ServerUrl.isLocalHost(normalizedUrl) -> CleartextWarning.Local
         else -> CleartextWarning.Public
     }
+    // http:// outside a home network sends the token and every figure readable over the internet: the banner under
+    // the field is easy to miss, so connecting asks once more.
+    var confirmCleartext by rememberSaveable { mutableStateOf(false) }
+    val connect = { if (warning == CleartextWarning.Public) confirmCleartext = true else onConnect() }
+    if (confirmCleartext) {
+        AlertDialog(
+            onDismissRequest = { confirmCleartext = false },
+            icon = { Icon(Icons.Rounded.Warning, contentDescription = null) },
+            title = { Text(stringResource(R.string.onboarding_cleartext_confirm_title)) },
+            text = { Text(stringResource(R.string.onboarding_cleartext_confirm_text)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmCleartext = false
+                        onConnect()
+                    },
+                ) { Text(stringResource(R.string.perm_local_network_connect_anyway)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmCleartext = false }) { Text(stringResource(R.string.common_cancel)) }
+            },
+        )
+    }
 
     Scaffold(
         modifier = modifier,
@@ -281,7 +306,7 @@ internal fun OnboardingContent(
                     onUrlChange = onUrlChange,
                     onTokenChange = onTokenChange,
                     onTokenPasted = onTokenPasted,
-                    onConnect = onConnect,
+                    onConnect = connect,
                     snackbarHostState = snackbarHostState,
                     headerActions = headerActions,
                 )

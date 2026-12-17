@@ -52,6 +52,7 @@ import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VpnKey
 import androidx.compose.material.icons.rounded.Watch
@@ -103,6 +104,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.billing.AiUnlockState
 import cz.vymak.lampyris.billing.PurchaseProblem
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.AppLockDelay
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.ThemeMode
@@ -172,6 +174,16 @@ fun SettingsScreen(
         subtitle = stringResource(R.string.lock_prompt_subtitle),
         onConfirmed = { viewModel.setAppLock(false) },
     )
+    // A longer delay weakens the lock too: the same verification. A shorter one is set at once.
+    var pendingLockDelay by remember { mutableStateOf<AppLockDelay?>(null) }
+    val confirmLongerLockDelay = rememberDeviceConfirmation(
+        title = stringResource(R.string.settings_app_lock_delay_prompt),
+        subtitle = stringResource(R.string.lock_prompt_subtitle),
+        onConfirmed = {
+            pendingLockDelay?.let(viewModel::setAppLockDelay)
+            pendingLockDelay = null
+        },
+    )
     val watchScope = rememberCoroutineScope()
     // Amounts on the watch despite the lock: the same verification, the watch has no lock of its own.
     val confirmWatchAmounts = rememberDeviceConfirmation(
@@ -191,6 +203,13 @@ fun SettingsScreen(
     }
 
     var headersOpen by rememberSaveable { mutableStateOf(false) }
+    // The sheet can show the stored values (service tokens of a gateway): an unlocked phone in another hand is not
+    // enough to read them.
+    val confirmOpenHeaders = rememberDeviceConfirmation(
+        title = stringResource(R.string.settings_headers_title),
+        subtitle = stringResource(R.string.lock_prompt_subtitle),
+        onConfirmed = { headersOpen = true },
+    )
     // The Watch section shows only while a paired watch has the Lampyris app.
     val watchAvailable by produceState(initialValue = false, container) { value = container.wearSync.hasWatch() }
     SettingsContent(
@@ -204,6 +223,14 @@ fun SettingsScreen(
         onThemeModeChange = viewModel::setThemeMode,
         onDynamicColorChange = viewModel::setDynamicColor,
         onAppLockChange = { enabled -> if (enabled) viewModel.setAppLock(true) else confirmAppLockOff() },
+        onAppLockDelayChange = { delay ->
+            if (delay.millis > (state.settings?.appLockDelay ?: AppLockDelay.ONE_MINUTE).millis) {
+                pendingLockDelay = delay
+                confirmLongerLockDelay()
+            } else {
+                viewModel.setAppLockDelay(delay)
+            }
+        },
         onHideAmountsChange = viewModel::setHideAmounts,
         onDefaultAccountChange = viewModel::setDefaultAccount,
         onRetryAccounts = viewModel::loadAccounts,
@@ -216,7 +243,7 @@ fun SettingsScreen(
         paymentsBlocked = paymentsBlocked,
         onOpenPayments = onOpenPayments,
         onOpenMailStatements = onOpenMailStatements,
-        onOpenCustomHeaders = { headersOpen = true },
+        onOpenCustomHeaders = confirmOpenHeaders,
         watchAvailable = watchAvailable,
         onWearSyncChange = { enabled -> watchScope.launch { runCatching { container.settingsRepository.setWearSync(enabled) } } },
         onWearAmountsWithLockChange = { enabled ->
@@ -274,6 +301,7 @@ internal fun SettingsContent(
     onWearSyncChange: (Boolean) -> Unit = {},
     onWearAmountsWithLockChange: (Boolean) -> Unit = {},
     openAtAi: Boolean = false,
+    onAppLockDelayChange: (AppLockDelay) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -321,6 +349,7 @@ internal fun SettingsContent(
     }
 
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    var showLockDelayDialog by rememberSaveable { mutableStateOf(false) }
     var showAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
     var showRemoveAiKeyDialog by rememberSaveable { mutableStateOf(false) }
@@ -368,6 +397,7 @@ internal fun SettingsContent(
                         onThemeClick = { showThemeDialog = true },
                         onDynamicColorChange = onDynamicColorChange,
                         onAppLockChange = onAppLockChange,
+                        onAppLockDelayClick = { showLockDelayDialog = true },
                         onHideAmountsChange = onHideAmountsChange,
                         onDefaultAccountClick = {
                             if (state.accounts is LoadState.Error) onRetryAccounts()
@@ -436,6 +466,16 @@ internal fun SettingsContent(
                 onThemeModeChange(mode)
             },
             onDismiss = { showThemeDialog = false },
+        )
+    }
+    if (showLockDelayDialog && settings != null) {
+        AppLockDelayDialog(
+            current = settings.appLockDelay,
+            onSelect = { delay ->
+                showLockDelayDialog = false
+                if (delay != settings.appLockDelay) onAppLockDelayChange(delay)
+            },
+            onDismiss = { showLockDelayDialog = false },
         )
     }
     if (showAccountDialog && settings != null) {
@@ -545,6 +585,7 @@ private fun SettingsList(
     onThemeClick: () -> Unit,
     onDynamicColorChange: (Boolean) -> Unit,
     onAppLockChange: (Boolean) -> Unit,
+    onAppLockDelayClick: () -> Unit,
     onHideAmountsChange: (Boolean) -> Unit,
     onDefaultAccountClick: () -> Unit,
     onRetryServerInfo: () -> Unit,
@@ -629,6 +670,14 @@ private fun SettingsList(
                     onCheckedChange = onAppLockChange,
                     enabled = lockEnabled,
                 )
+                if (settings.appLock) {
+                    SettingsItem(
+                        title = stringResource(R.string.settings_app_lock_delay),
+                        icon = Icons.Rounded.Timer,
+                        supporting = stringResource(appLockDelayLabelRes(settings.appLockDelay)),
+                        onClick = onAppLockDelayClick,
+                    )
+                }
                 SettingsSwitchItem(
                     title = stringResource(R.string.common_hide_amounts),
                     icon = Icons.Rounded.VisibilityOff,
@@ -936,6 +985,43 @@ private fun ThemeModeDialog(
                             text = stringResource(
                                 if (mode == ThemeMode.DARK) R.string.settings_theme_dark_default else themeLabelRes(mode),
                             ),
+                            style = MaterialTheme.typography.bodyLarge,
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
+}
+
+private fun appLockDelayLabelRes(delay: AppLockDelay): Int = when (delay) {
+    AppLockDelay.IMMEDIATELY -> R.string.settings_app_lock_delay_immediately
+    AppLockDelay.ONE_MINUTE -> R.string.settings_app_lock_delay_one_minute
+    AppLockDelay.FIVE_MINUTES -> R.string.settings_app_lock_delay_five_minutes
+}
+
+@Composable
+private fun AppLockDelayDialog(
+    current: AppLockDelay,
+    onSelect: (AppLockDelay) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Rounded.Timer, contentDescription = null) },
+        title = { Text(stringResource(R.string.settings_app_lock_delay)) },
+        text = {
+            Column(modifier = Modifier.selectableGroup()) {
+                AppLockDelay.entries.forEach { delay ->
+                    RadioRow(
+                        selected = delay == current,
+                        onClick = { onSelect(delay) },
+                    ) {
+                        Text(
+                            text = stringResource(appLockDelayLabelRes(delay)),
                             style = MaterialTheme.typography.bodyLarge,
                         )
                     }

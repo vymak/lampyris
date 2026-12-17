@@ -100,6 +100,23 @@ class MainActivity : FragmentActivity() {
         }
     }
 
+    /**
+     * A screen the app opens and waits for (the camera, a file picker, dictation) is told to the app lock, so that a
+     * short "lock after" does not lock the app in the middle of adding a receipt. Request code -1 is a plain
+     * startActivity (a browser, a viewer, the share sheet): leaving through it is an absence like any other.
+     */
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun startActivityForResult(intent: Intent, requestCode: Int, options: Bundle?) {
+        if (requestCode >= 0) AppLockController.get().awaitResult()
+        super.startActivityForResult(intent, requestCode, options)
+    }
+
+    @Suppress("OVERRIDE_DEPRECATION", "DEPRECATION")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        AppLockController.get().resultArrived()
+        super.onActivityResult(requestCode, resultCode, data)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)

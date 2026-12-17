@@ -2,7 +2,19 @@
 
 ## Unreleased
 
+### New
+
+- **App lock delay** (Settings → Privacy): the lock can ask again right after you leave the app, after 1 minute (as
+  before) or after 5 minutes. Taking a receipt photo or picking a file does not count as leaving. A longer delay needs
+  your fingerprint, face or screen lock, like turning the lock off.
+
 ### Changes
+
+- Connecting over `http://` to an address outside a local network asks once more: the token and your data would travel
+  unencrypted over the internet.
+- The stored custom headers open only after your fingerprint, face or screen lock.
+- Attachments that another app would run or install are not opened from the app: SVG and XML files and certificates,
+  besides app packages and web pages as before.
 
 - With the **app lock** on, notifications (payments due, budgets, low balances and payments offered from bank
   notifications) no longer show amounts, like the home screen widget.

@@ -19,6 +19,11 @@
     <string name="settings_app_lock_supporting_secure">Při spuštění a po návratu do aplikace ověřit otiskem, obličejem nebo zámkem obrazovky. Dokud je zapnutý, nejdou z aplikace pořizovat snímky obrazovky.</string>
     <string name="settings_app_lock_unavailable">Nastavte zámek obrazovky v telefonu</string>
     <string name="settings_app_lock_off_prompt">Vypnout zámek aplikace</string>
+    <string name="settings_app_lock_delay">Zamknout po odchodu z aplikace</string>
+    <string name="settings_app_lock_delay_immediately">Ihned</string>
+    <string name="settings_app_lock_delay_one_minute">Po 1 minutě</string>
+    <string name="settings_app_lock_delay_five_minutes">Po 5 minutách</string>
+    <string name="settings_app_lock_delay_prompt">Zamykat aplikaci později</string>
     <string name="settings_hide_amounts_supporting">Místo částek se zobrazí •••, hodí se na veřejnosti.</string>
 
     <!-- Transactions -->

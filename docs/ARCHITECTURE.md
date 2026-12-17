@@ -243,7 +243,10 @@ phones, navigation rail when the window is wide). The shell shows the bottom bar
   address. User CAs are trusted (self-signed home servers), except for `googleapis.com` (Gemini key and receipt
   photos): system CAs only, HTTPS only (res/xml/network_security_config.xml).
 - Optional app lock: `BiometricPrompt` with `BIOMETRIC_STRONG or DEVICE_CREDENTIAL` (on API < 30 use
-  `BIOMETRIC_WEAK or DEVICE_CREDENTIAL`); asks on cold start and after 60 s in background.
+  `BIOMETRIC_WEAK or DEVICE_CREDENTIAL`); asks on cold start and after `AppSettings.appLockDelay` in the background
+  (at once, 1 minute by default, or 5 minutes; a longer delay needs the device's verification). A screen the app
+  opens and waits for (camera, file picker, dictation) is no absence for up to 5 minutes: `MainActivity` tells
+  `AppLockController.awaitResult()` from `startActivityForResult`, so "at once" does not lock in the middle of a receipt.
   While locked the shell is not composed at all (`AppLockGate` keeps its saveable state and the ViewModels survive),
   so no dialog, sheet, menu or focusable view of the app can sit above or behind the lock screen.
   Turning the lock off asks for the same verification first (`ui/lock/rememberDeviceConfirmation`; without a screen

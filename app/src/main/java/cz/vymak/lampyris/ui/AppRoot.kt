@@ -164,6 +164,7 @@ fun AppRoot(
                                 AppLockGate(
                                     enabled = settings.appLock,
                                     controller = lockController,
+                                    delayMillis = settings.appLockDelay.millis,
                                 ) { unlocked ->
                                     // Android 17: a server in the local network needs ACCESS_LOCAL_NETWORK. Inside
                                     // the lock gate, so its dialog never shows above the lock screen.

@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
  *
  * - Starts locked (cold start = process start).
  * - Observes the process lifecycle ([ProcessLifecycleOwner]): when the app comes back to the foreground after at
- *   least [timeoutMillis] in the background, it locks again.
+ *   least the delay of [setTimeout] in the background, it locks again.
+ * - A screen the app opened itself and waits for (the camera, a file picker, dictation: [awaitResult]) is no absence:
+ *   with a short delay the app would lock in the middle of adding a receipt. After [RESULT_GRACE_MILLIS] it locks
+ *   like any other absence.
  * - [setEnabled] mirrors the "app lock" setting. Disabling unlocks immediately; enabling never locks immediately
  *   (the user just turned it on and is obviously present), only the next cold start or long background does.
  *
@@ -23,7 +26,7 @@ import kotlinx.coroutines.flow.asStateFlow
  */
 class AppLockController(
     lifecycle: Lifecycle,
-    private val timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
+    private var timeoutMillis: Long = DEFAULT_TIMEOUT_MILLIS,
     private val clock: () -> Long = { SystemClock.elapsedRealtime() },
 ) : DefaultLifecycleObserver {
 
@@ -38,6 +41,9 @@ class AppLockController(
     /** [clock] time when the whole app went to the background, null while in the foreground. */
     private var backgroundSince: Long? = null
 
+    /** The app started another screen and waits for its result. */
+    private var awaitingResult = false
+
     init {
         lifecycle.addObserver(this)
     }
@@ -49,9 +55,29 @@ class AppLockController(
     override fun onStart(owner: LifecycleOwner) {
         val since = backgroundSince ?: return
         backgroundSince = null
-        if (enabled && clock() - since >= timeoutMillis) {
+        val limit = if (awaitingResult) maxOf(timeoutMillis, RESULT_GRACE_MILLIS) else timeoutMillis
+        awaitingResult = false
+        if (enabled && clock() - since >= limit) {
             _locked.value = true
         }
+    }
+
+    /** Mirrors the "lock after" setting (milliseconds in the background; 0 = every time the app is left). */
+    fun setTimeout(millis: Long) {
+        timeoutMillis = millis
+    }
+
+    /** The app starts a screen it waits for (MainActivity.startActivityForResult). */
+    fun awaitResult() {
+        awaitingResult = true
+    }
+
+    /**
+     * The result came back. Clears what [onStart] did not: a picker shown above the app never sends it to the
+     * background, and the next real absence must not pass as a wait for it.
+     */
+    fun resultArrived() {
+        awaitingResult = false
     }
 
     /** Mirrors the app lock setting. */
@@ -68,6 +94,9 @@ class AppLockController(
     companion object {
         /** Lock again after this long in the background. */
         const val DEFAULT_TIMEOUT_MILLIS: Long = 60_000L
+
+        /** How long a screen the app waits for may take before the app locks after all. */
+        const val RESULT_GRACE_MILLIS: Long = 300_000L
 
         @Volatile
         private var instance: AppLockController? = null

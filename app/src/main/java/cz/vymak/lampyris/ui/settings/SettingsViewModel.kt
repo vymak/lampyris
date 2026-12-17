@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.domain.AppLockDelay
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyRepository
@@ -118,6 +119,8 @@ class SettingsViewModel(
     fun setDynamicColor(enabled: Boolean) = persist { settingsRepository.setDynamicColor(enabled) }
 
     fun setAppLock(enabled: Boolean) = persist { settingsRepository.setAppLock(enabled) }
+
+    fun setAppLockDelay(delay: AppLockDelay) = persist { settingsRepository.setAppLockDelay(delay) }
 
     fun setHideAmounts(enabled: Boolean) = persist { settingsRepository.setHideAmounts(enabled) }
 

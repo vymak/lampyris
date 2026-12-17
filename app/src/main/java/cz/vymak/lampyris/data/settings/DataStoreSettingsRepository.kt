@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import cz.vymak.lampyris.domain.AppSettings
+import cz.vymak.lampyris.domain.AppLockDelay
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.Credentials
 import cz.vymak.lampyris.domain.HttpHeader
@@ -99,6 +100,10 @@ class DataStoreSettingsRepository(
         dataStore.edit { it[APP_LOCK] = enabled }
     }
 
+    override suspend fun setAppLockDelay(delay: AppLockDelay) {
+        dataStore.edit { it[APP_LOCK_DELAY] = delay.name }
+    }
+
     override suspend fun setDefaultAccountId(id: String?) {
         dataStore.edit { if (id == null) it.remove(DEFAULT_ACCOUNT) else it[DEFAULT_ACCOUNT] = id }
     }
@@ -143,6 +148,7 @@ class DataStoreSettingsRepository(
         themeMode = this[THEME]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.DARK,
         dynamicColor = this[DYNAMIC_COLOR] ?: false,
         appLock = this[APP_LOCK] ?: false,
+        appLockDelay = this[APP_LOCK_DELAY]?.let { name -> AppLockDelay.entries.firstOrNull { it.name == name } } ?: AppLockDelay.ONE_MINUTE,
         defaultAccountId = this[DEFAULT_ACCOUNT],
         hideAmounts = this[HIDE_AMOUNTS] ?: false,
         aiTipDismissed = this[AI_TIP_DISMISSED] ?: false,
@@ -161,6 +167,7 @@ class DataStoreSettingsRepository(
         val THEME = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         val APP_LOCK = booleanPreferencesKey("app_lock")
+        val APP_LOCK_DELAY = stringPreferencesKey("app_lock_delay")
         val DEFAULT_ACCOUNT = stringPreferencesKey("default_account_id")
         val HIDE_AMOUNTS = booleanPreferencesKey("hide_amounts")
         val AI_TIP_DISMISSED = booleanPreferencesKey("ai_tip_dismissed")

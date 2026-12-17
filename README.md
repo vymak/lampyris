@@ -140,8 +140,9 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - The privacy policy is at [www.lampyris.app/en/privacy](https://www.lampyris.app/en/privacy); About → Privacy
   links to it.
 - The Personal Access Token is encrypted with a key from the Android Keystore. It is never displayed or backed up.
-- Optional app lock (fingerprint, face or device lock) and hiding of amounts. Turning the lock off needs the same
-  verification, and with the lock on the app does not show in the recent apps overview (on Android 8–12 this also
+- Optional app lock (fingerprint, face or device lock) and hiding of amounts. It asks again right after you leave the
+  app, after 1 minute (the default) or after 5 minutes. Turning the lock off, a longer delay and opening the stored
+  custom headers need the same verification, and with the lock on the app does not show in the recent apps overview (on Android 8–12 this also
   blocks screenshots of the app).
 - Signing out removes the server address and token, the cached attachments, receipt photos and exports, the widget's
   figures, the notification thresholds of that server, the recent searches and the mailbox for e-mail statements with
@@ -159,7 +160,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - The AI chat does not get bank account numbers or IBANs: they are masked in descriptions and account names.
 - Payments from notifications read only the notifications of the apps you pick, recognize the payment on your phone
   and send nothing until you save the transaction.
-- A server on your home network works over `http://` and with a self-signed certificate. On Android 17 the app asks
+- A server on your home network works over `http://` and with a self-signed certificate. For `http://` to an address
+  outside a local network the app asks once more before it connects: the token and the data would travel readable. On Android 17 the app asks
   for the local network permission.
 - A server behind a gateway such as Cloudflare Access can get custom HTTP headers (service tokens). They are stored
   encrypted like the token and sent only to your server.

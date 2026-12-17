@@ -328,9 +328,11 @@ object MediaFiles {
 
     /**
      * False for what must not be opened straight from an attachment: an app package (the viewer would be the system
-     * installer) and web pages or scripts (a browser would run them). Judged by the MIME type the server names and
-     * by the extension of [fileName], whichever is worse. A deny list on purpose: Firefly III stores any file type
-     * through its web UI, and documents, images, archives or plain text stay viewable.
+     * installer), web pages, scripts, SVG and XML (a browser would run the script in them) and certificates or key
+     * stores (the viewer would be the system's certificate installer, and the app trusts user-installed authorities).
+     * Judged by the MIME type the server names and by the extension of [fileName], whichever is worse. A deny list on
+     * purpose: Firefly III stores any file type through its web UI, and documents, images, archives or plain text
+     * stay viewable.
      */
     internal fun isViewableAttachment(mime: String?, fileName: String): Boolean {
         val type = mime?.substringBefore(';')?.trim()?.lowercase(Locale.ROOT).orEmpty()
@@ -346,12 +348,25 @@ object MediaFiles {
         "application/javascript",
         "application/x-javascript",
         "application/ecmascript",
+        "image/svg+xml",
+        "text/xml",
+        "application/xml",
+        "application/x-x509-ca-cert",
+        "application/x-x509-user-cert",
+        "application/x-x509-server-cert",
+        "application/pkix-cert",
+        "application/x-pem-file",
+        "application/x-pkcs12",
+        "application/pkcs12",
+        "application/x-pkcs7-certificates",
     )
 
     private val BLOCKED_VIEW_EXTENSIONS = setOf(
         "apk", "apks", "apkm", "xapk", "apex",
         "html", "htm", "shtml", "xhtml", "xht", "mht", "mhtml",
         "js", "mjs",
+        "svg", "svgz", "xml", "xsl", "xslt",
+        "crt", "cer", "der", "pem", "p7b", "p12", "pfx",
     )
 
     /**

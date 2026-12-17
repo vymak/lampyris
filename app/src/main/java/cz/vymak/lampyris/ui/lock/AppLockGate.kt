@@ -37,12 +37,14 @@ fun AppLockGate(
     enabled: Boolean,
     controller: AppLockController,
     modifier: Modifier = Modifier,
+    delayMillis: Long = AppLockController.DEFAULT_TIMEOUT_MILLIS,
     content: @Composable (unlocked: Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     val locked by controller.locked.collectAsState()
 
     LaunchedEffect(controller, enabled) { controller.setEnabled(enabled) }
+    LaunchedEffect(controller, delayMillis) { controller.setTimeout(delayMillis) }
 
     val wantsLock = enabled && locked
     // Re-checked every time the app locks: the user may have added or removed the screen lock meanwhile.

@@ -13,6 +13,8 @@
     <string name="onboarding_cleartext_local_title">Nešifrované spojení v místní síti</string>
     <string name="onboarding_cleartext_local_text">Adresa používá http://. V domácí síti je to obvykle v pořádku, mimo ni ale používejte https://.</string>
     <string name="onboarding_cleartext_public_title">Nezabezpečené spojení</string>
+    <string name="onboarding_cleartext_confirm_title">Připojit bez šifrování?</string>
+    <string name="onboarding_cleartext_confirm_text">Adresa používá http:// a není v místní síti. Přístupový token i všechna vaše finanční data by šla internetem čitelně a kdokoli po cestě by je mohl přečíst a data změnit. Pokud váš server nabízí https://, použijte ho.</string>
 
     <!-- Token -->
     <string name="onboarding_token_label">Přístupový token</string>

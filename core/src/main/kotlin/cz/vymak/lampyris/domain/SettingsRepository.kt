@@ -5,6 +5,9 @@ import java.math.BigDecimal
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** How long the app may be left before the app lock asks again ([AppSettings.appLockDelay]). */
+enum class AppLockDelay(val millis: Long) { IMMEDIATELY(0L), ONE_MINUTE(60_000L), FIVE_MINUTES(300_000L) }
+
 /** How the app reaches data: not set up yet, a real Firefly III server, or offline demo data. */
 enum class ConnectionMode { NONE, SERVER, DEMO }
 
@@ -18,6 +21,8 @@ data class AppSettings(
     val dynamicColor: Boolean = false,
     /** Ask for biometrics / device credential when the app starts or returns from background. */
     val appLock: Boolean = false,
+    /** With [appLock]: how long the app may stay in the background before it asks again. */
+    val appLockDelay: AppLockDelay = AppLockDelay.ONE_MINUTE,
     /** Asset account preselected as the source of a new withdrawal. */
     val defaultAccountId: String? = null,
     /** Hide amounts on the dashboard until tapped (privacy in public). */
@@ -121,6 +126,9 @@ interface SettingsRepository {
 
     /** [AppSettings.paceExcludesSubscriptions]; a no-op where it is not stored (test doubles). */
     suspend fun setPaceExcludesSubscriptions(enabled: Boolean) {}
+
+    /** [AppSettings.appLockDelay]; a no-op where it is not stored (test doubles). */
+    suspend fun setAppLockDelay(delay: AppLockDelay) {}
 
     /** [AppSettings.wearSync]; a no-op where it is not stored (test doubles). */
     suspend fun setWearSync(enabled: Boolean) {}

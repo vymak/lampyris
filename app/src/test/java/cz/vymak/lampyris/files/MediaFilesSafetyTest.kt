@@ -35,6 +35,20 @@ class MediaFilesSafetyTest {
     }
 
     @Test
+    fun picturesWithScriptsAndCertificatesAreNotHandedToAnotherApp() {
+        // A browser runs the script inside an SVG or XML file like the one of a web page.
+        assertFalse(MediaFiles.isViewableAttachment("image/svg+xml", "12-logo.png"))
+        assertFalse(MediaFiles.isViewableAttachment("application/octet-stream", "12-logo.SVG"))
+        assertFalse(MediaFiles.isViewableAttachment("text/xml", "12-vypis"))
+        assertFalse(MediaFiles.isViewableAttachment(null, "12-vypis.xml"))
+        // The viewer would be the system's certificate installer.
+        assertFalse(MediaFiles.isViewableAttachment("application/x-x509-ca-cert", "12-faktura.pdf"))
+        assertFalse(MediaFiles.isViewableAttachment(null, "12-faktura.crt"))
+        assertFalse(MediaFiles.isViewableAttachment(null, "12-klic.p12"))
+        assertFalse(MediaFiles.isViewableAttachment("application/x-pkcs12", "12-klic"))
+    }
+
+    @Test
     fun signingOutEmptiesTheCacheDirsWhateverTheAge(@TempDir cacheDir: File) {
         val fresh = File(cacheDir, "attachments/12-faktura.pdf").apply { parentFile!!.mkdirs(); writeText("pdf") }
         val export = File(cacheDir, "attachments/lampyris-transakce-2026-01-01-2026-12-31.csv").apply { writeText("csv") }
