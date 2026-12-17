@@ -1,6 +1,6 @@
-# Firefly III API notes (verified for v6.7.15, API changes up to v6.7.20 reviewed)
+# Firefly III API notes (verified for v6.7.15, API changes up to v6.7.21 reviewed)
 
-Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them. The sections right below list what changed in v6.7.16 to v6.7.20 (newest first); the topic sections are corrected where it matters.
+Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them. The sections right below list what changed in v6.7.16 to v6.7.21 (newest first); the topic sections are corrected where it matters.
 
 ## Reconciliation through the API
 
@@ -11,6 +11,14 @@ Verified with writes against a disposable v6.7.18 instance (2026-12-16, while bu
 - The API cannot create a reconciliation account (`type` is rejected). Only the web interface creates it, with the first correction of the account; `GET /accounts?type=reconciliation` lists them. The name is "<account> reconciliation (CZK)" in the language of that moment and keeps the account's name of that moment.
 - `GET /chart/account/overview` with `start` = `end` gives the balance at the end of that day, INCLUDING the account's virtual balance (code: `Steam`), which no bank statement has: subtract it.
 - `GET /accounts/{id}/transactions` works for a reconciliation account too (code: `ListController::transactions` takes any account), so its transactions say whose it is; the name is only the one of that moment.
+
+## Changes in v6.7.21
+
+Source: `git diff v6.7.20...v6.7.21` (20 commits, released 2026-12-17, read 2026-12-17) plus the release notes. Reviewed in code only; not probed against a live v6.7.21 server. The changed application code on the server is all about preference names (`Preference`, `Preferences`, `PreferencesController`, `PreferenceStoreRequest`); no other API controller or request and no transformer, enrichment, repository, route or migration changed. None of the changes needs a client change.
+
+- **Preferences** (security fix, accented names got around the filter of protected preferences): every read, write and delete and the `{preferenceName}` route binder pass the name through `Preference::normalizeName()`, which removes every character except `A-Z a-z 0-9 _ - .` and then lowercases. So `POST /preferences` stores a name with other characters (accents, spaces, `:`, `/`) without them, and a preference stored earlier under such a name can no longer be read by it. The names the server itself uses (`frontpageAccounts`, `viewRange`, `listPageSize`, `convert_to_primary`, ...) contain none of these characters, so page sizes, chart defaults and `left-to-spend` do not change. The app reads and writes no preferences.
+- **Web only:** the subscriptions page now converts the total of active subscriptions to the view range (issue 13470; before, a yearly subscription counted with its full amount every month). This is computed in the browser, not in the API. The app already normalises each subscription to one month, including `skip` (`Subscription.monthlyCost`). Other web changes: hiding charts on the dashboard, resetting the transaction form (issue 13465), a false split after "create another one" (issue 13467), cloning from search results (issue 13469).
+- **Dependencies:** laravel/framework 13.48.0, guzzlehttp/guzzle 7.19.1, symfony/* 8.2.2 and others; laravel/passport did not change. Only the release notes of Laravel and Guzzle were read; nothing in them concerns the endpoints the app calls.
 
 ## Changes in v6.7.20
 
