@@ -10,12 +10,14 @@ import androidx.compose.material.icons.rounded.AddLink
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Autorenew
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DocumentScanner
+import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Info
@@ -116,6 +118,7 @@ enum class SearchPage(
     BUDGETS("budgets", R.string.common_budgets, null, Icons.Rounded.PieChart),
     CHAT("chat", R.string.chat_title, null, Icons.Rounded.AutoAwesome, requiresAi = true),
     INSIGHTS("insights", R.string.more_insights, R.string.more_section_classification, Icons.Rounded.QueryStats),
+    MONTHLY("monthly", R.string.months_title, R.string.more_section_classification, Icons.Rounded.BarChart),
     CASH_FLOW("cash_flow", R.string.common_cash_flow, R.string.more_section_classification, Icons.Rounded.Waves),
     SPENDING_CALENDAR(
         "spending_calendar",
@@ -126,6 +129,7 @@ enum class SearchPage(
     CATEGORIES("categories", R.string.common_categories, R.string.more_section_classification, Icons.Rounded.Category),
     TAGS("tags", R.string.common_tags, R.string.more_section_classification, Icons.Rounded.Sell),
     OBJECT_GROUPS("groups", R.string.more_object_groups, R.string.more_section_classification, Icons.Rounded.Workspaces),
+    BUDGET_PLAN("budget_plan", R.string.plan_title, R.string.more_section_planning, Icons.Rounded.EditCalendar),
     PIGGY_BANKS("piggy_banks", R.string.common_piggy_banks, R.string.more_section_planning, Icons.Rounded.Savings),
     SUBSCRIPTIONS("subscriptions", R.string.more_subscriptions, R.string.more_section_planning, Icons.Rounded.EventRepeat),
     STATEMENT_IMPORT("statement_import", R.string.import_title, R.string.more_section_planning, Icons.Rounded.UploadFile),

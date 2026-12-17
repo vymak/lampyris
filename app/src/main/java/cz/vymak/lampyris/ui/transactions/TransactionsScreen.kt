@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.CalendarMonth
@@ -145,13 +146,14 @@ import java.time.LocalDate
  * sections with the day's net sum, infinite scrolling and pull-to-refresh. The FAB opens the editor; the overflow
  * menu of the top bar has the export to CSV or PDF (ui/export). A long press selects a transaction and starts the selection
  * mode: a tap then toggles, the top bar has the bulk edits (BulkEdit.kt) and back leaves it. [initialQuery] is
- * searched from the start.
+ * searched from the start. [onBack] shows the back arrow where the list is not the Transactions tab.
  */
 @Composable
 fun TransactionsScreen(
     onOpenTransaction: (transactionId: String) -> Unit,
     onAddTransaction: () -> Unit,
     initialQuery: String? = null,
+    onBack: (() -> Unit)? = null,
 ) {
     val container = LocalAppContainer.current
     val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel(container.repository, initialQuery) }
@@ -205,6 +207,7 @@ fun TransactionsScreen(
         onBulkEdit = viewModel::openBulkEdit,
         snackbarHostState = snackbarHostState,
         backgroundWork = exportState.backgroundWork,
+        onBack = onBack,
     )
 
     bulkEdit?.let { BulkEditDialog(state = it, controller = viewModel.bulkEditor) }
@@ -242,6 +245,7 @@ internal fun TransactionsContent(
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
     /** Work outside the list (an export in the background, saving a copy): shows the thin progress bar. */
     backgroundWork: Boolean = false,
+    onBack: (() -> Unit)? = null,
     today: LocalDate = LocalDate.now(),
 ) {
     val listState = rememberLazyListState()
@@ -322,6 +326,7 @@ internal fun TransactionsContent(
                 elevated = scrolled,
                 scrollBehavior = topBarScrollBehavior,
                 backgroundWork = backgroundWork,
+                onBack = onBack,
                 today = today,
                 onQueryChange = updateQuery,
                 onSearch = {
@@ -416,6 +421,7 @@ private fun TransactionsHeader(
     elevated: Boolean,
     scrollBehavior: TopAppBarScrollBehavior,
     backgroundWork: Boolean,
+    onBack: (() -> Unit)?,
     today: LocalDate,
     onQueryChange: (String) -> Unit,
     onSearch: () -> Unit,
@@ -447,6 +453,13 @@ private fun TransactionsHeader(
             } else {
                 TopAppBar(
                     title = { Text(stringResource(R.string.common_transactions)) },
+                    navigationIcon = {
+                        if (onBack != null) {
+                            IconButton(onClick = onBack) {
+                                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                            }
+                        }
+                    },
                     actions = { TransactionsOverflowMenu(onExport = onExport) },
                     colors = TopAppBarDefaults.topAppBarColors(
                         containerColor = Color.Transparent,

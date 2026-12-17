@@ -609,6 +609,8 @@ internal fun budgetsOf(
             autoBudgetPeriod = a.autoBudgetPeriod.blankToNull(),
             notes = a.notes.blankToNull(),
             order = a.order,
+            // The server fills a budget's currency from its auto-budget only.
+            autoBudgetCurrencyCode = a.currencyCode.blankToNull().takeIf { a.autoBudgetAmount.toDecimalOrNull() != null },
         )
     }
 }

@@ -354,4 +354,18 @@ class InsightsViewModelTest {
         assertEquals(InsightsMode.INCOME, restored.state.value.mode)
         assertEquals(listOf("30"), restored.shownIds())
     }
+
+    @Test
+    fun `opens on one row until the user picks something else`() {
+        val saved = SavedStateHandle()
+        fun open() = InsightsViewModel(
+            extras, repository, management, { today }, saved,
+            initialMode = InsightsMode.INCOME, initialPeriod = november, initialSelection = "id:9",
+        )
+        val viewModel = open()
+        assertEquals(Triple(InsightsMode.INCOME, november.start, november.end), extras.calls.single())
+        assertEquals(listOf("9/1"), repository.requests)
+        viewModel.select(null)
+        assertNull(open().state.value.selectedKey)
+    }
 }

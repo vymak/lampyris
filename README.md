@@ -30,6 +30,9 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   - upcoming payments and recent transactions.
 - Insights: expenses by merchant and tag and income by source, always for a chosen period. Tap a slice or a row to see
   the transactions behind it.
+- Monthly comparison (More → Monthly comparison): categories, budgets, merchants or tags over 3, 6 or 12 months with the
+  average and the sum, or as the change against the same month a year ago. Tap an amount for its transactions; the table
+  exports as CSV.
 - Quick search (the magnifier on the Overview): accounts, categories, budgets, tags, piggy banks, subscriptions, rules,
   transactions, screens and actions in one field.
 - Cash flow: a river chart of a chosen period. Income from its sources flows into what you saved, what you spent (by
@@ -69,6 +72,9 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 **Management**
 - Accounts of every type: asset, expense, revenue and liability.
 - Budgets and their limits, categories, tags and groups.
+- Budget planning (the calendar icon in Budgets, or More): the limits of the coming months, up to a year ahead, next to
+  what the budgets cost before. Fill a month by copying the one before or from the average spending and see what is left
+  to assign of the expected income. A list of the changes is shown for confirmation before anything is written.
 - Piggy banks, subscriptions and recurring transactions, including a "Create now" button.
 - Rules and rule groups: triggers, actions, a test against past transactions and manual runs.
 

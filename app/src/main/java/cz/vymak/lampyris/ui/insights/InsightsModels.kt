@@ -112,12 +112,12 @@ data class InsightsBreakdown(
 // ---------------------------------------------------------------------------------------------------------------
 // Calculations
 
-private fun Currency.sameAs(other: Currency?): Boolean =
+internal fun Currency.sameAs(other: Currency?): Boolean =
     other != null && (code.equals(other.code, ignoreCase = true) || (code.isBlank() && id == other.id))
 
-private fun Currency.label(): String = code.ifBlank { symbol }
+internal fun Currency.label(): String = code.ifBlank { symbol }
 
-private fun NamedAmount.isCashAccount(): Boolean = name.trim().equals(FIREFLY_CASH_ACCOUNT_NAME, ignoreCase = true)
+internal fun NamedAmount.isCashAccount(): Boolean = name.trim().equals(FIREFLY_CASH_ACCOUNT_NAME, ignoreCase = true)
 
 /**
  * Builds the breakdown of one [mode] from the repository rows ([items]: per object and currency, positive).

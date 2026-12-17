@@ -48,7 +48,7 @@ data class InsightTransactions(
 }
 
 internal const val OTHER_KEY = "other"
-private const val UNTAGGED_KEY = "untagged"
+internal const val UNTAGGED_KEY = "untagged"
 
 /** Identity of the row across reloads of the breakdown and across periods. */
 internal val InsightRow.key: String

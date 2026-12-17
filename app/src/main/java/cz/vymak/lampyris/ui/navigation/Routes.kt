@@ -136,8 +136,22 @@ import java.time.LocalDate
 @Serializable data class RecurrenceEditorRoute(val recurrenceId: String? = null)
 
 // ---- Phase 4 ----
-/** Extra charts: top merchants (expense accounts), tags and income sources. */
-@Serializable data object InsightsRoute
+/**
+ * Extra charts: top merchants (expense accounts), tags and income sources. [mode] (an InsightsMode name), [start] and
+ * [end] (ISO dates, both or neither) and [selected] (InsightRow.key) open it on the transactions of one row.
+ */
+@Serializable data class InsightsRoute(
+    val mode: String? = null,
+    val start: String? = null,
+    val end: String? = null,
+    val selected: String? = null,
+)
+/** "Měsíční srovnání": categories, budgets, merchants or tags by month. */
+@Serializable data object MonthlyRoute
+/** The transaction list with this search over another screen (Back returns there), not the Transactions tab. */
+@Serializable data class TransactionSearchRoute(val query: String)
+/** "Plánování rozpočtů": the limits of the coming months. */
+@Serializable data object BudgetPlanRoute
 /** AI rule suggestions for uncategorised transactions. */
 @Serializable data object RuleSuggestionsRoute
 /** "Peněžní tok": the river of income, savings and spending. */

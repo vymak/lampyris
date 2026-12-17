@@ -1033,6 +1033,7 @@ internal class DemoLedger {
             autoBudgetPeriod = if (auto) budget.autoPeriod.apiValue else null,
             notes = budget.notes,
             order = budget.order,
+            autoBudgetCurrencyCode = if (auto) budget.autoCurrency.code else null,
         )
     }
 

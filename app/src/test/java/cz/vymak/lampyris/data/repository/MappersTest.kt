@@ -329,6 +329,8 @@ class MappersTest {
         assertEquals(LocalDate.of(2026, 12, 31), household.limits[1].end)
         assertEquals(dec("6000.00"), household.autoBudgetAmount)
         assertEquals("reset", household.autoBudgetType)
+        assertEquals("CZK", household.autoBudgetCurrencyCode)
+        assertNull(budgets[1].autoBudgetCurrencyCode)
 
         assertTrue(budgets[1].spent.isEmpty())
         assertEquals(listOf("22"), budgets[1].limits.map { it.id })

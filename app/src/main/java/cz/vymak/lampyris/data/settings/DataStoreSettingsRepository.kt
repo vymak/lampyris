@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.math.BigDecimal
 
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -80,6 +81,7 @@ class DataStoreSettingsRepository(
             it.remove(SERVER_URL)
             it.remove(DEFAULT_ACCOUNT)
             it.remove(LOCAL_NETWORK_DECLINED)
+            it.remove(PLANNED_INCOME)
             it[MODE] = ConnectionMode.NONE.name
         }
         withContext(Dispatchers.IO) { cipher.deleteKey() }
@@ -121,6 +123,10 @@ class DataStoreSettingsRepository(
         dataStore.edit { it[WEAR_AMOUNTS_WITH_LOCK] = enabled }
     }
 
+    override suspend fun setPlannedIncome(amount: BigDecimal?) {
+        dataStore.edit { if (amount == null) it.remove(PLANNED_INCOME) else it[PLANNED_INCOME] = amount.toPlainString() }
+    }
+
     override suspend fun setLocalNetworkDeclinedFor(serverUrl: String?) {
         dataStore.edit {
             if (serverUrl == null) it.remove(LOCAL_NETWORK_DECLINED) else it[LOCAL_NETWORK_DECLINED] = serverUrl
@@ -144,6 +150,7 @@ class DataStoreSettingsRepository(
         wearSync = this[WEAR_SYNC] ?: true,
         wearAmountsWithLock = this[WEAR_AMOUNTS_WITH_LOCK] ?: false,
         localNetworkDeclinedFor = this[LOCAL_NETWORK_DECLINED],
+        plannedIncome = this[PLANNED_INCOME]?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 },
     )
 
     private companion object {
@@ -161,5 +168,6 @@ class DataStoreSettingsRepository(
         val WEAR_SYNC = booleanPreferencesKey("wear_sync")
         val WEAR_AMOUNTS_WITH_LOCK = booleanPreferencesKey("wear_amounts_with_lock")
         val LOCAL_NETWORK_DECLINED = stringPreferencesKey("local_network_declined_for")
+        val PLANNED_INCOME = stringPreferencesKey("planned_income")
     }
 }

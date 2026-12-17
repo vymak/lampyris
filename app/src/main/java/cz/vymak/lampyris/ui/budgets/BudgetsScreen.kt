@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.Edit
+import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Visibility
@@ -130,12 +131,14 @@ import java.time.LocalDate
 /**
  * Top-level "Rozpočty": the period, a summary of all limits (budgeted, spent, left, per-day allowance), an optional
  * donut of expenses by budget and the budgets with their progress. Tapping a budget opens its detail; the edit button
- * of a row (or "Nastavit limit") opens [BudgetLimitDialog] for the selected period; the FAB creates a new budget.
+ * of a row (or "Nastavit limit") opens [BudgetLimitDialog] for the selected period; the FAB creates a new budget and
+ * the calendar in the top bar opens the planning of the coming months.
  */
 @Composable
 fun BudgetsScreen(
     onOpenBudget: (budgetId: String) -> Unit,
     onAddBudget: () -> Unit,
+    onOpenPlan: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: BudgetsViewModel = viewModel { BudgetsViewModel(container.repository) }
@@ -158,6 +161,11 @@ fun BudgetsScreen(
         onAddBudget = onAddBudget,
         onEditLimit = { limitBudgetId = it },
         snackbarHostState = snackbarHostState,
+        topBarActions = {
+            IconButton(onClick = onOpenPlan) {
+                Icon(Icons.Rounded.EditCalendar, contentDescription = stringResource(R.string.plan_title))
+            }
+        },
     )
 
     val data = state.content.dataOrNull

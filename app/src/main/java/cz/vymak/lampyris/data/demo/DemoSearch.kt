@@ -81,6 +81,8 @@ internal object DemoSearch {
             "category", "category_is" -> matcher { _: TransactionGroup, split: TransactionSplit -> split.categoryName?.lowercase() == lower }
             "category_contains" -> matcher { _: TransactionGroup, split: TransactionSplit -> split.categoryName?.lowercase()?.contains(lower) == true }
             "budget", "budget_is" -> matcher { _: TransactionGroup, split: TransactionSplit -> split.budgetName?.lowercase() == lower }
+            "has_no_category" -> matcher { _: TransactionGroup, split: TransactionSplit -> split.categoryId == null }
+            "has_no_budget" -> matcher { _: TransactionGroup, split: TransactionSplit -> split.budgetId == null }
             "tag", "tag_is" -> matcher { _: TransactionGroup, split: TransactionSplit -> split.tags.any { it.lowercase() == lower } }
             "description_contains" -> matcher { _: TransactionGroup, split: TransactionSplit -> split.description.lowercase().contains(lower) }
             "notes_contains" -> matcher { _: TransactionGroup, split: TransactionSplit -> split.notes?.lowercase()?.contains(lower) == true }

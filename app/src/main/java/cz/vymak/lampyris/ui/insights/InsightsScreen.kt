@@ -146,7 +146,8 @@ import java.time.YearMonth
  * untagged rest. Only the primary currency is shown; other currencies are named.
  *
  * Tapping a slice or a row replaces the ranking with the transactions behind it (and a link to the account or tag);
- * "Zobrazit vše", the same slice again or back return to the ranking.
+ * "Zobrazit vše", the same slice again or back return to the ranking. [initialSelection] (with [initialMode] and
+ * [initialPeriod]) opens the screen on the transactions of one row.
  */
 @Composable
 fun InsightsScreen(
@@ -154,6 +155,9 @@ fun InsightsScreen(
     onOpenAccount: (accountId: String) -> Unit,
     onOpenTag: (tagId: String) -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
+    initialMode: InsightsMode? = null,
+    initialPeriod: Period? = null,
+    initialSelection: String? = null,
 ) {
     val container = LocalAppContainer.current
     val viewModel: InsightsViewModel = viewModel {
@@ -162,6 +166,9 @@ fun InsightsScreen(
             repository = container.repository,
             management = container.management,
             savedState = createSavedStateHandle(),
+            initialMode = initialMode,
+            initialPeriod = initialPeriod,
+            initialSelection = initialSelection,
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
@@ -181,6 +188,7 @@ fun InsightsScreen(
         onOpenAccount = onOpenAccount,
         onOpenTag = onOpenTag,
         onOpenTransaction = onOpenTransaction,
+        openedOn = initialSelection,
     )
 }
 
@@ -204,10 +212,13 @@ internal fun InsightsContent(
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    openedOn: String? = null,
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     TransientErrorEffect(state.transientError, snackbarHostState, onTransientErrorShown)
-    BackHandler(enabled = state.transactions != null && state.content is LoadState.Success) { onSelect(null) }
+    // Back from the row the screen was opened on leads to where the user came from, not to the ranking.
+    val selectedHere = state.transactions != null && state.selectedKey != openedOn
+    BackHandler(enabled = selectedHere && state.content is LoadState.Success) { onSelect(null) }
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),

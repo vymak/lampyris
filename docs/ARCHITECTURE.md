@@ -878,6 +878,21 @@ financial overview; its figures are loaded by `loadReport` and tested without dr
 
 **Insights**: a slice or a row narrows to its transactions (`InsightsTransactions.kt`), kept in `SavedStateHandle`.
 
+**Budget planning** (`BudgetPlanRoute`, `ui/plan`): `BudgetPlanLogic` (pure) is a port of Lampyris web's `planLogic.ts`; keep
+both the same. One month at a time (the web has a table on wide windows). A cell is a `Limit` with exactly the month's
+dates, or `Covered` by a limit with other dates (shown by its share, never edited: a monthly one on top would count twice).
+A monthly auto-budget is announced (`auto`) and counted for months that have not started. Typed texts live in `edits` by
+`cellKey`, also across months and process death. `confirm` reads the limits again (`changedElsewhere` refuses the whole
+save), writes them one by one with `setBudgetLimit`, puts each stored one into the shown plan and stays busy until the plan is read again; what is not stored stays
+typed in. The user's own expected income is `AppSettings.plannedIncome` (removed by signing out).
+
+**Monthly comparison** (`MonthlyRoute`, `ui/months`): `MonthlyLogic` (pure) is a port of `monthlyLogic.ts`. One insight
+request per month, kept in `MonthlyCache` until a write or a pull-to-refresh; last year is asked for only once it is shown.
+The running month and the empty months before the first data are in no average or comparison. The rows of the table share
+one horizontal `ScrollState`. `monthlyTarget` (ui/navigation) says where the transactions of an amount are: the category or
+budget detail, the statistics opened on a row (`InsightsRoute` arguments), or a search (`TransactionSearchRoute`: the
+transaction list over another screen, not its tab, so Back returns to the table).
+
 **Quick search** (`QuickSearchRoute`, `ui/search`, `data/search`): `SearchCache` keeps the records until the next
 write; recent items per data source in their own DataStore. A new screen of the app belongs to `SearchPage` too.
 
@@ -893,7 +908,14 @@ write; recent items per data source in their own DataStore. A new screen of the 
 @Composable fun ReconcileScreen(accountId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
     initialPeriod: Period? = null, initialClosing: BigDecimal? = null)
 // ui/accounts: AccountDetailScreen (+ onReconcile); the PDF overview from the quick search: AppContainer.pdfExportRequests
-// ui/dashboard (+ onOpenSearch), ui/more (+ onOpenStatementImport, onOpenReceipts), ui/settings (+ onOpenMailStatements)
+// ui/plan
+@Composable fun BudgetPlanScreen(onBack: () -> Unit)
+// ui/months
+@Composable fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit)
+// ui/transactions: TransactionsScreen (+ onBack)
+// ui/insights: InsightsScreen (+ initialMode, initialPeriod, initialSelection); ui/budgets: BudgetsScreen (+ onOpenPlan)
+// ui/dashboard (+ onOpenSearch), ui/more (+ onOpenStatementImport, onOpenReceipts, onOpenMonthly, onOpenBudgetPlan),
+// ui/settings (+ onOpenMailStatements)
 ```
 
-String prefixes: `import_`, `imap_`, `receipts_`, `search_`, `reconcile_`, `report_`, `pdf_`.
+String prefixes: `import_`, `imap_`, `receipts_`, `search_`, `reconcile_`, `report_`, `pdf_`, `plan_`, `months_`.

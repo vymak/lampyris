@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.domain
 
 import kotlinx.coroutines.flow.Flow
+import java.math.BigDecimal
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
@@ -38,6 +39,8 @@ data class AppSettings(
      * dialog is not shown on every start for it, only when the user asks for it from a network error.
      */
     val localNetworkDeclinedFor: String? = null,
+    /** Monthly income the budget planning counts with, in the primary currency; null = the average of the last months. */
+    val plannedIncome: BigDecimal? = null,
 ) {
     /**
      * Identifies the data source: the server URL, [DEMO_SOURCE_KEY] for demo data, null while not connected. Ids of
@@ -116,4 +119,7 @@ interface SettingsRepository {
 
     /** [AppSettings.wearAmountsWithLock]; a no-op where it is not stored (test doubles). */
     suspend fun setWearAmountsWithLock(enabled: Boolean) {}
+
+    /** [AppSettings.plannedIncome] (removed by [signOut]); a no-op where it is not stored (test doubles). */
+    suspend fun setPlannedIncome(amount: BigDecimal?) {}
 }

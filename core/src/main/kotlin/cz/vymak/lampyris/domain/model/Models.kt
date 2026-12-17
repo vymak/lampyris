@@ -239,6 +239,8 @@ data class Budget(
     val autoBudgetPeriod: String?,
     val notes: String?,
     val order: Int?,
+    /** Currency of the auto-budget; null when there is none or the source does not say. */
+    val autoBudgetCurrencyCode: String? = null,
 )
 
 data class BudgetLimit(

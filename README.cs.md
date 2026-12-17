@@ -28,6 +28,9 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   - nadcházející platby a poslední transakce.
 - Statistiky: výdaje podle obchodníků a štítků a příjmy podle zdrojů, vždy za zvolené období. Klepnutím na výseč nebo
   řádek zobrazíte transakce, které za ním jsou.
+- Měsíční srovnání (Více → Měsíční srovnání): kategorie, rozpočty, obchodníci nebo štítky za 3, 6 nebo 12 měsíců
+  s průměrem a součtem, nebo jako změna proti stejnému měsíci před rokem. Klepnutím na částku zobrazíte její transakce,
+  tabulku lze exportovat do CSV.
 - Rychlé hledání (lupa na Přehledu): účty, kategorie, rozpočty, štítky, pokladničky, pravidelné platby, pravidla,
   transakce, obrazovky i akce v jednom poli.
 - Peněžní tok: říční graf zvoleného období. Příjmy ze svých zdrojů tečou do toho, co jste ušetřili, utratili (podle
@@ -68,6 +71,9 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 **Správa**
 - Účty všech typů: majetek, výdaje, příjmy a závazky.
 - Rozpočty a jejich limity, kategorie, štítky a skupiny.
+- Plánování rozpočtů (ikona kalendáře v Rozpočtech nebo Více): limity na další měsíce až na rok dopředu vedle toho, co
+  rozpočty stály dřív. Měsíc vyplníte zkopírováním předchozího nebo podle průměru útrat a vidíte, kolik z očekávaného
+  příjmu zbývá rozdělit. Než se cokoli zapíše, potvrdíte seznam změn.
 - Pokladničky, pravidelné platby (předplatné) a opakované transakce, včetně tlačítka „Vytvořit teď“.
 - Pravidla a skupiny pravidel: podmínky, akce, test na historii a ruční spuštění.
 

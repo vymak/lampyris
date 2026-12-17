@@ -64,13 +64,18 @@ class InsightsViewModel(
     private val management: ManagementRepository,
     today: () -> LocalDate = { LocalDate.now() },
     private val savedState: SavedStateHandle? = null,
+    initialMode: InsightsMode? = null,
+    initialPeriod: Period? = null,
+    initialSelection: String? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(
         InsightsUiState(
-            period = restoredPeriod() ?: Period.thisMonth(today()),
-            mode = InsightsMode.entries.firstOrNull { it.name == savedState?.get<String>(KEY_MODE) } ?: InsightsMode.MERCHANTS,
-            selectedKey = savedState?.get<String>(KEY_SELECTION),
+            period = restoredPeriod() ?: initialPeriod ?: Period.thisMonth(today()),
+            mode = InsightsMode.entries.firstOrNull { it.name == savedState?.get<String>(KEY_MODE) }
+                ?: initialMode ?: InsightsMode.MERCHANTS,
+            // Once the user picked something else (or nothing), that holds.
+            selectedKey = if (savedState != null && KEY_SELECTION in savedState) savedState[KEY_SELECTION] else initialSelection,
         ),
     )
     val state: StateFlow<InsightsUiState> = _state.asStateFlow()

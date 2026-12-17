@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+Plan your **budgets for the months ahead** and see how your spending changes **from month to month**. Both come from
+Lampyris web 0.10.1.
+
+### New
+
+- **Budget planning** (the calendar icon in Budgets, or More → Budget planning): the limits of one month at a time, up to a
+  year ahead, next to what each budget cost last month and on average. Copy the month before or fill it in from the
+  average spending. What is left to assign of the expected income (the average of the last three whole months, or your
+  own number) follows the typing. Every change is listed before it is written, a limit changed elsewhere meanwhile is
+  not overwritten, and a limit the server refuses stays typed in.
+- **Monthly comparison** (More → Monthly comparison): categories, budgets, merchants or tags over 3, 6 or 12 months with the
+  average and the sum, or as the change against the same month a year ago. Months above a row's average stand out, a tap
+  on an amount leads to its transactions, and the table can be saved or shared as CSV.
+- The quick search finds both screens.
+
+### Changes
+
+- Signing out also forgets the expected income of the budget planning.
+
 ## 0.10.0 – 2026-12-16
 
 Lampyris can now **import bank statements** from a file or straight from your e-mail, work through a pile of receipts

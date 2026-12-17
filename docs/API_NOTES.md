@@ -1870,7 +1870,7 @@ SRC `routes/api.php` (`Budget\ShowController@index`), `app/Api/V1/Controllers/Mo
 | notes | string\|null |
 | auto_budget_type | `"reset"`\|`"rollover"`\|`"adjusted"`\|null |
 | auto_budget_period | string\|null (`daily`, `weekly`, `monthly`, `quarterly`, `half_year`, `yearly`; sample: `monthly`) |
-| auto_budget_amount | string\|null |
+| auto_budget_amount | string\|null; its currency is the budget's `currency_*` (null without an auto-budget) |
 | pc_auto_budget_amount | string\|null |
 | object_group_id | string\|null |
 | object_group_order | int\|null |

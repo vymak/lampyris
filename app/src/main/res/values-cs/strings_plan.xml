@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Plánování rozpočtů (prefix plan_). -->
+<resources>
+    <string name="plan_title">Plánování rozpočtů</string>
+    <string name="plan_more_description">Limity na další měsíce a kolik zbývá z příjmu</string>
+    <string name="plan_income">Očekávaný příjem za měsíc</string>
+    <string name="plan_income_average">Průměr (%1$s): %2$s</string>
+    <string name="plan_income_unknown">Z posledních měsíců ho nejde spočítat, zadejte ho ručně.</string>
+    <string name="plan_income_use_average">Použít průměr</string>
+    <string name="plan_earlier">Dřívější měsíc</string>
+    <string name="plan_later">Pozdější měsíc</string>
+    <string name="plan_fill">Vyplnit celý měsíc:</string>
+    <string name="plan_fill_previous">Zkopírovat %1$s</string>
+    <string name="plan_fill_average">Podle průměru útrat</string>
+    <string name="plan_fill_average_hint">Průměr (%1$s) zaokrouhlený nahoru</string>
+    <string name="plan_fill_nothing">Není co změnit.</string>
+    <string name="plan_limit_of">%1$s, limit na %2$s v %3$s</string>
+    <string name="plan_no_limit">bez limitu</string>
+    <string name="plan_auto">auto %1$s</string>
+    <string name="plan_spent_so_far">zatím %1$s</string>
+    <string name="plan_month_cost">%1$s: %2$s</string>
+    <string name="plan_average">Průměr: %1$s</string>
+    <string name="plan_planned">Limity celkem</string>
+    <string name="plan_left">Zbývá rozdělit</string>
+    <string name="plan_note_auto">auto = tento limit nastaví Firefly III sám na začátku měsíce, pokud žádný nezadáte.</string>
+    <string name="plan_note_covered">* Podíl z limitu na jiné období. Změníte ho v detailu rozpočtu.</string>
+    <string name="plan_note_carries">U rozpočtu, který si částku počítá z předchozího měsíce, ovlivní změna i další měsíc.</string>
+    <string name="plan_note_currencies">Limity v jiných měnách se do součtu nepočítají.</string>
+    <string name="plan_unsaved">Neuložené změny: %1$d</string>
+    <string name="plan_save">Uložit limity</string>
+    <string name="plan_saved">Uložené limity: %1$d</string>
+    <string name="plan_failed">Neuložené limity: %1$d</string>
+    <string name="plan_not_reloaded">Limity se nepodařilo znovu načíst, plán může být zastaralý. %1$s</string>
+    <string name="plan_confirm_title">Uložit limity do Firefly III?</string>
+    <string name="plan_confirm">Uložit (%1$d)</string>
+    <string name="plan_change">%1$s → %2$s</string>
+    <string name="plan_discard_text">Upravené limity nebudou uloženy.</string>
+    <string name="plan_nothing_saved">Nic se neuložilo</string>
+    <string name="plan_changed">Některý z limitů se mezitím změnil jinde. Zkontrolujte plán a uložte znovu.</string>
+</resources>

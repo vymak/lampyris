@@ -548,7 +548,7 @@ private fun LimitFigure(
  * is; other failures use the shared Czech error texts.
  */
 @Composable
-private fun limitErrorText(error: Throwable): String {
+internal fun limitErrorText(error: Throwable): String {
     if (error is FireflyException.Validation) {
         val fieldMessage = error.fieldErrors.values.flatten().firstOrNull { it.isNotBlank() }?.trim()
         if (fieldMessage != null) return stringResource(R.string.common_error_validation_with_message, fieldMessage)

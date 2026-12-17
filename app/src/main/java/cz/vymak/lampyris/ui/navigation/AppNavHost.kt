@@ -47,11 +47,14 @@ import cz.vymak.lampyris.ui.dashboard.DashboardScreen
 import cz.vymak.lampyris.ui.editor.TransactionEditorScreen
 import cz.vymak.lampyris.ui.groups.ObjectGroupDetailScreen
 import cz.vymak.lampyris.ui.groups.ObjectGroupsScreen
+import cz.vymak.lampyris.ui.insights.InsightsMode
 import cz.vymak.lampyris.ui.insights.InsightsScreen
+import cz.vymak.lampyris.ui.months.MonthlyScreen
 import cz.vymak.lampyris.ui.more.MoreScreen
 import cz.vymak.lampyris.ui.onboarding.OnboardingScreen
 import cz.vymak.lampyris.ui.piggybanks.PiggyBankEditorScreen
 import cz.vymak.lampyris.ui.piggybanks.PiggyBanksScreen
+import cz.vymak.lampyris.ui.plan.BudgetPlanScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceDetailScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceEditorScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrencesScreen
@@ -137,7 +140,7 @@ private fun AppNavGraph(navController: NavHostController) {
                     if (navController.isCurrent(entry)) navController.navigateToTopLevel(TransactionsRoute())
                 },
                 onOpenSubscriptions = { navController.navigateFrom(entry, SubscriptionsRoute) },
-                onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
+                onOpenInsights = { navController.navigateFrom(entry, InsightsRoute()) },
                 onOpenChat = { navController.navigateFrom(entry, ChatRoute) },
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
                 onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
@@ -164,6 +167,7 @@ private fun AppNavGraph(navController: NavHostController) {
             BudgetsScreen(
                 onOpenBudget = { id -> navController.navigateFrom(entry, BudgetDetailRoute(budgetId = id)) },
                 onAddBudget = { navController.navigateFrom(entry, BudgetEditorRoute()) },
+                onOpenPlan = { navController.navigateFrom(entry, BudgetPlanRoute) },
             )
         }
 
@@ -178,12 +182,14 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenRules = { navController.navigateFrom(entry, RulesRoute) },
                 onOpenSettings = { navController.navigateFrom(entry, SettingsRoute()) },
                 onOpenAbout = { navController.navigateFrom(entry, AboutRoute) },
-                onOpenInsights = { navController.navigateFrom(entry, InsightsRoute) },
+                onOpenInsights = { navController.navigateFrom(entry, InsightsRoute()) },
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
                 onOpenTemplates = { navController.navigateFrom(entry, TemplatesRoute) },
                 onOpenReceipts = { navController.navigateFrom(entry, ReceiptsRoute) },
                 onOpenStatementImport = { navController.navigateFrom(entry, StatementImportRoute()) },
                 onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
+                onOpenMonthly = { navController.navigateFrom(entry, MonthlyRoute) },
+                onOpenBudgetPlan = { navController.navigateFrom(entry, BudgetPlanRoute) },
             )
         }
 
@@ -392,13 +398,37 @@ private fun AppNavGraph(navController: NavHostController) {
         // ---- Insights (statistics) ----
 
         composable<InsightsRoute> { entry ->
+            val route = entry.toRoute<InsightsRoute>()
             InsightsScreen(
                 onBack = { navController.popFrom(entry) },
                 onOpenAccount = { id -> navController.navigateFrom(entry, AccountDetailRoute(accountId = id)) },
                 onOpenTag = { id -> navController.navigateFrom(entry, TagDetailRoute(tagId = id)) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                initialMode = InsightsMode.entries.firstOrNull { it.name == route.mode },
+                initialPeriod = routePeriod(route.start, route.end),
+                initialSelection = route.selected,
             )
         }
+
+        composable<MonthlyRoute> { entry ->
+            MonthlyScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenTransactions = { rows, row, period ->
+                    navController.navigateFrom(entry, monthlyTarget(rows, row, period))
+                },
+            )
+        }
+
+        sharedComposable<TransactionSearchRoute> { entry ->
+            TransactionsScreen(
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onAddTransaction = { navController.navigateFrom(entry, TransactionEditorRoute()) },
+                initialQuery = entry.toRoute<TransactionSearchRoute>().query,
+                onBack = { navController.popFrom(entry) },
+            )
+        }
+
+        composable<BudgetPlanRoute> { entry -> BudgetPlanScreen(onBack = { navController.popFrom(entry) }) }
 
         composable<SpendingCalendarRoute> { entry ->
             val route = entry.toRoute<SpendingCalendarRoute>()
