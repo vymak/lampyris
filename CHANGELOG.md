@@ -1,9 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.11.0 – 2026-12-17
 
-Plan your **budgets for the months ahead** and see how your spending changes **from month to month**. Both come from
-Lampyris web 0.10.1.
+Lampyris can now plan your **budgets for the months ahead** and show how your spending changes **from month to month**.
 
 ### New
 
@@ -20,6 +19,10 @@ Lampyris web 0.10.1.
 ### Changes
 
 - Signing out also forgets the expected income of the budget planning.
+
+### Upgrading
+
+- Nothing to do. Your server, token and settings are kept.
 
 ## 0.10.0 – 2026-12-16
 
