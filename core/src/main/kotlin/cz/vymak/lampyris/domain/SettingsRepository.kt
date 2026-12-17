@@ -54,8 +54,16 @@ data class AppSettings(
         }
 
     /**
-     * The watch gets no amounts: Hide amounts, or the app lock unless [wearAmountsWithLock] (the home screen widget
-     * hides them with the app lock always).
+     * No amounts outside the app (notifications, the home screen widget): Hide amounts, or the app lock. The lock is
+     * there for a phone that is unlocked and in someone else's hands, and that is where the notification shade and the
+     * home screen are open to read.
+     */
+    val hidesAmountsOutsideApp: Boolean
+        get() = hideAmounts || appLock
+
+    /**
+     * The watch gets no amounts: Hide amounts, or the app lock unless [wearAmountsWithLock] (notifications and the
+     * home screen widget hide them with the app lock always, [hidesAmountsOutsideApp]).
      */
     val watchHidesAmounts: Boolean
         get() = hideAmounts || (appLock && !wearAmountsWithLock)

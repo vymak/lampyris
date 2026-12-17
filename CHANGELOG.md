@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Changes
+
+- With the **app lock** on, notifications (payments due, budgets, low balances and payments offered from bank
+  notifications) no longer show amounts, like the home screen widget.
+- Before a text goes to the Google Gemini API (AI chat, card payments from bank e-mails, rule suggestions), account
+  numbers are found in more of the ways they are written: IBANs in small letters or split by hyphens and non-breaking
+  spaces, Czech account numbers written with spaces ("123 456 789 / 0800") and short ones ("12345/0800"). A whole card
+  number is hidden too. An amount right behind an IBAN is no longer hidden with it.
+
 ## 0.11.0 – 2026-12-17
 
 Lampyris can now plan your **budgets for the months ahead** and show how your spending changes **from month to month**.

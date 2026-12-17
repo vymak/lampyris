@@ -28,6 +28,7 @@ import java.util.Locale
  * Masks what must not leave the device in transaction texts (F2.2): IBANs, Czech account numbers, e-mail addresses and
  * digit runs with 6 or more digits (card numbers such as "516844******1234", variable symbols, phone numbers). Short
  * numbers ("ALBERT 0123") are kept, they often identify the merchant's branch.
+ * The same rules and test texts as privacyMask in the web app (ruleSuggestions.ts): change both together.
  *
  * The placeholders are in the UI language ("[účet]", "[číslo]" or "[account]", "[number]"); [ALL_TOKENS] lists those of
  * every language, so a value is recognised as masked whatever the language was when it was masked.
@@ -41,12 +42,24 @@ internal object PrivacyMask {
     /** The placeholders of both languages. */
     val ALL_TOKENS: List<String> = listOf(IBAN_TOKEN, "[účet]", "[e-mail]", "[číslo]", "[account]", "[email]", "[number]")
 
-    private val IBAN = Regex("\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]){10,30}\\b")
     /**
-     * "19-2000145399/0800", "2000145399/0800": a prefix or a base number of 6+ digits, so "10/2026" (a month) is not
-     * called an account; shorter numbers still fall under [DIGIT_RUN].
+     * An IBAN as people write it: capital or small letters, groups split by a space (also a non-breaking one) or a
+     * hyphen. The match may run on into the words or numbers behind the IBAN, see [maskIban].
      */
-    private val CZ_ACCOUNT = Regex("(?<!\\d)(?:\\d{1,6}-\\d{2,10}|\\d{6,10})/\\d{4}(?!\\d)")
+    private val IBAN = Regex("\\b[A-Z]{2}\\d{2}(?:[ \u00a0\u202f-]?[A-Z0-9]){10,30}\\b", RegexOption.IGNORE_CASE)
+    private const val IBAN_SEPARATORS = " \u00a0\u202f-"
+    /**
+     * "19-2000145399/0800", "2000145399/0800", "123 456 789 / 0800", "12345/0800": an optional prefix, the number
+     * (whole, or in groups of three) and the bank code, with spaces allowed around the hyphen and the slash. Whether a
+     * short number is an account decides [isCzAccount].
+     */
+    private val CZ_ACCOUNT = Regex(
+        "(?<!\\d)(?:(\\d{1,6})[ \u00a0\u202f]?-[ \u00a0\u202f]?)?(\\d{1,3}(?:[ \u00a0\u202f]\\d{3}){1,3}|\\d{2,10})" +
+            "[ \u00a0\u202f]?/[ \u00a0\u202f]?(\\d{4})(?!\\d)",
+    )
+    /** A whole card number: 13 to 19 digits, alone or in groups. Only one with a valid check digit is masked. */
+    private val CARD = Regex("(?<![\\d*])\\d(?:[ -]?\\d){12,18}(?![\\d*])")
+    private val YEAR = Regex("(?:19|20)\\d\\d")
     private val EMAIL = Regex("[\\w.+-]+@[\\w-]+\\.[\\w.]+")
     private val DIGIT_RUN = Regex("\\d[\\d *\\-/.]*\\d")
 
@@ -59,18 +72,66 @@ internal object PrivacyMask {
     }
 
     /**
-     * Masks only what identifies a bank account: IBANs and Czech account numbers. For the AI chat, which promises not
-     * to send account numbers but keeps the other numbers (variable symbols, order numbers, e-mails), so the user can
-     * still ask about them.
+     * Masks only what identifies a bank account or a card: IBANs, Czech account numbers and whole card numbers. For the
+     * AI chat and the bank e-mails, which promise not to send account numbers but keep the other numbers (variable
+     * symbols, order numbers, a card shown as "516844******1234"), so the user can still ask about them.
      */
     fun maskAccounts(text: String): String {
         val account = ACCOUNT_TOKEN
+        val number = NUMBER_TOKEN
         return text
-            // An IBAN is mostly digits; the guard keeps "CZ12 ALBERT VYSOCANY" from being swallowed.
-            .replace(IBAN) { if (it.value.count(Char::isDigit) >= 8) IBAN_TOKEN else it.value }
-            .replace(CZ_ACCOUNT) { account }
+            .replace(IBAN) { maskIban(it.value) }
+            .replace(CZ_ACCOUNT) { if (isCzAccount(it.groups[1]?.value, it.groupValues[2], it.groupValues[3])) account else it.value }
+            .replace(CARD) { if (luhnValid(it.value.filter(Char::isDigit))) number else it.value }
+    }
+
+    /**
+     * The IBAN at the start of [value] (a match of [IBAN]) masked, the rest kept. The IBAN is the longest run of whole
+     * groups with a valid check sum (ISO 13616, mod 97), so "CZ65 0800 … 5399 1 250,00" keeps its amount and small
+     * letters behind the IBAN are not swallowed. Without a valid check sum the old rule holds: capital letters with 8
+     * or more digits are masked whole (a mistyped IBAN), anything else is a word like "CZ12 ALBERT VYSOCANY".
+     */
+    private fun maskIban(value: String): String {
+        for (end in value.length downTo 1) {
+            if (end < value.length && value[end] !in IBAN_SEPARATORS) continue
+            val compact = value.substring(0, end).filter { it !in IBAN_SEPARATORS }
+            if (compact.length < 15) break
+            if (compact.length <= 34 && ibanCheckSumValid(compact)) return IBAN_TOKEN + value.substring(end)
+        }
+        return if (value == value.uppercase() && value.count(Char::isDigit) >= 8) IBAN_TOKEN else value
+    }
+
+    private fun ibanCheckSumValid(compact: String): Boolean {
+        val moved = (compact.substring(4) + compact.substring(0, 4)).uppercase()
+        var remainder = 0
+        for (char in moved) {
+            // A digit is itself, a letter is 10 to 35 (two digits).
+            remainder = if (char <= '9') (remainder * 10 + (char - '0')) % 97 else (remainder * 100 + (char - 'A' + 10)) % 97
+        }
+        return remainder == 1
+    }
+
+    /**
+     * Whether "prefix-base/code" is an account number. With a prefix or 6 and more digits always; a shorter number only
+     * when the code cannot be a year: "11/2026" is a month and "150/2026" an invoice, "12345/0800" an account.
+     */
+    private fun isCzAccount(prefix: String?, base: String, code: String): Boolean =
+        prefix != null || base.count(Char::isDigit) >= 6 || !YEAR.matches(code)
+
+    private fun luhnValid(digits: String): Boolean {
+        var sum = 0
+        for (i in digits.indices) {
+            var digit = digits[digits.length - 1 - i] - '0'
+            if (i % 2 == 1) {
+                digit *= 2
+                if (digit > 9) digit -= 9
+            }
+            sum += digit
+        }
+        return sum % 10 == 0
     }
 }
+
 /**
  * The candidates of one request: duplicates (same id), unknown types and rows without any text dropped, at most
  * [MAX_CANDIDATES] kept (the first ones: callers pass them newest first, as Firefly III lists them, so the oldest are

@@ -66,7 +66,7 @@ class NotificationCheck(
 
         val today = now.toLocalDate()
         val state = stored.source(source)
-        val texts = NotificationTexts(today, hideAmounts = app.hideAmounts, dataSourceKey = source)
+        val texts = NotificationTexts(today, hideAmounts = app.hidesAmountsOutsideApp, dataSourceKey = source)
         val alerts = ArrayList<AppNotification>()
         var failed = false
         var stillLow: Set<String>? = null

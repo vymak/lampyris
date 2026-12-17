@@ -308,4 +308,14 @@ class NotificationCheckTest {
         assertEquals(3, sink.posted.size)
         assertFalse(sink.posted.any { it.text.contains("Kč") || it.title.contains("Kč") }, sink.posted.toString())
     }
+
+    /** The app lock guards an unlocked phone in someone else's hands: the notification shade must not show amounts. */
+    @Test
+    fun appLockHidesAmountsInNotifications() = runTest {
+        settings.settings.value = settings.settings.value.copy(appLock = true)
+        check.run(manual = false)
+
+        assertEquals(3, sink.posted.size)
+        assertFalse(sink.posted.any { it.text.contains("Kč") || it.title.contains("Kč") }, sink.posted.toString())
+    }
 }

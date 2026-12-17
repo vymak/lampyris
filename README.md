@@ -147,7 +147,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   figures, the notification thresholds of that server, the recent searches and the mailbox for e-mail statements with
   its passwords. The AI setup stays until you remove the key.
 - Notifications ask only your own server. On the lock screen they show only the kind of alert when the system hides
-  sensitive content, and with hidden amounts they contain no amounts.
+  sensitive content, and with hidden amounts or the app lock on they contain no amounts.
 - The widget also asks only your own server; with hidden amounts or the app lock on it shows no amounts.
 - The purchase that unlocks the AI is handled entirely by Google Play: the app only asks the Play Store on the phone
   whether you own it and sends nothing about it anywhere.

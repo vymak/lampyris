@@ -538,7 +538,7 @@ the "Zadat větou" sheet, so the transcript lands in it.
 (`COMPACT` 110 × 72 dp: headline, amount, add button; `WIDE` 220 × 140 dp: also spent and income, New expense and, with
 the AI, Scan receipt). `WidgetModel.kt` is pure (tested): `WidgetSnapshot` (this month's `summaryData` of one data
 source; amounts as plain decimal strings) and `widgetView(settings, snapshot, now)` (not connected, no data for this
-source and month, or the figures; masked with `hideAmounts` or `appLock`). `WidgetUpdater` (`AppContainer.widgets`)
+source and month, or the figures; masked with `hideAmounts` or `appLock`, `AppSettings.hidesAmountsOutsideApp`, which the notifications follow too). `WidgetUpdater` (`AppContainer.widgets`)
 stores the snapshot in its own DataStore "widget" and redraws (`updateAll`); it loads only while a widget exists:
 hourly WorkManager work, also offline (scheduled in `onEnabled` and at start, cancelled in `onDisabled`, UPDATE; a failed
 request still redraws, which hides last month's figures in a new month), 10 s after a write (REPLACE), when the process

@@ -102,6 +102,6 @@ fun widgetView(
         earned = snapshot.earned?.toMoney(),
         updatedAt = LocalDateTime.ofInstant(Instant.ofEpochMilli(snapshot.updatedAt), zone),
         demo = settings.connectionMode == ConnectionMode.DEMO,
-        hidden = settings.hideAmounts || settings.appLock,
+        hidden = settings.hidesAmountsOutsideApp,
     )
 }

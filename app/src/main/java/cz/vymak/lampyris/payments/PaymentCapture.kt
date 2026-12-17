@@ -139,7 +139,7 @@ class PaymentCapture(
         val record = dedupeKey != null
         if (dedupeKey != null && !remember(dedupeKey, postedAt)) return false
         val key = "payment:$packageName:$postedAt"
-        sink.post(paymentOffer(draft, label, postedAt, hideAmounts = app.hideAmounts, key = key))
+        sink.post(paymentOffer(draft, label, postedAt, hideAmounts = app.hidesAmountsOutsideApp, key = key))
         if (record) {
             store.edit {
                 it[LAST_MATCH_AT] = postedAt

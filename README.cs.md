@@ -144,7 +144,7 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   upozornění daného serveru, nedávná hledání a schránku pro e-mailové výpisy i s hesly. Nastavení AI zůstává, dokud
   neodstraníte klíč.
 - Oznámení se ptají jen vašeho serveru. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý
-  obsah, a se skrytými částkami neobsahují částky.
+  obsah, a se skrytými částkami nebo zámkem aplikace neobsahují částky.
 - Widget se také ptá jen vašeho serveru; se skrytými částkami nebo zámkem aplikace částky neukazuje.
 - Nákup, který odemyká AI, celý vyřizuje Google Play: aplikace se jen ptá Obchodu Play v telefonu, zda nákup vlastníte,
   a nic o něm nikam neposílá.

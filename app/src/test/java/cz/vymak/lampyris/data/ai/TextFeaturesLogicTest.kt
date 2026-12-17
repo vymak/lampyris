@@ -291,6 +291,45 @@ class TextFeaturesLogicTest {
         assertEquals("Nájem [číslo]", PrivacyMask.mask("Nájem 11/2026"))
     }
 
+    // The same texts as in the web app (textLogic.test.ts): change both together.
+    @Test
+    fun `maskAccounts finds IBANs in small letters and with other separators, and stops where the IBAN ends`() {
+        assertEquals("iban [IBAN] konec", PrivacyMask.maskAccounts("iban cz65 0800 0000 1920 0014 5399 konec"))
+        assertEquals("[IBAN]", PrivacyMask.maskAccounts("cz6508000000192000145399"))
+        assertEquals("[IBAN]", PrivacyMask.maskAccounts("CZ65\u00a00800\u00a00000\u00a01920\u00a00014\u00a05399"))
+        assertEquals("[IBAN]", PrivacyMask.maskAccounts("CZ65-0800-0000-1920-0014-5399"))
+        assertEquals("[IBAN]", PrivacyMask.maskAccounts("DE89 3704 0044 0532 0130 00"))
+        assertEquals("[IBAN]", PrivacyMask.maskAccounts("GB82 WEST 1234 5698 7654 32"))
+        // The amount behind an IBAN stays (the e-mail payments are checked against the sent text).
+        assertEquals("IBAN [IBAN] 1 250,00 CZK", PrivacyMask.maskAccounts("IBAN CZ65 0800 0000 1920 0014 5399 1 250,00 CZK"))
+        // A mistyped IBAN in capitals is still masked whole; words that only begin like one are not.
+        assertEquals("[IBAN]", PrivacyMask.maskAccounts("CZ66 0800 0000 1920 0014 5399"))
+        assertEquals("ab12 cdefghijklmno pqrs", PrivacyMask.maskAccounts("ab12 cdefghijklmno pqrs"))
+    }
+
+    @Test
+    fun `maskAccounts finds account numbers written with spaces and short ones, but no months or invoice numbers`() {
+        assertEquals("Na účet [účet]", PrivacyMask.maskAccounts("Na účet 123 456 789 / 0800"))
+        assertEquals("Na účet [účet]", PrivacyMask.maskAccounts("Na účet 123456789 / 0100"))
+        assertEquals("Na účet [účet]", PrivacyMask.maskAccounts("Na účet 19 - 123 456 789 / 0800"))
+        assertEquals("Na účet [účet]", PrivacyMask.maskAccounts("Na účet 123\u00a0456\u00a0789/0800"))
+        assertEquals("Účet [účet]", PrivacyMask.maskAccounts("Účet 12345/0800"))
+        assertEquals("Účet 123/2010", PrivacyMask.maskAccounts("Účet 123/2010"))
+        assertEquals("Faktura 150/2026", PrivacyMask.maskAccounts("Faktura 150/2026"))
+        assertEquals("Platba 500 [účet]", PrivacyMask.maskAccounts("Platba 500 12345/0800"))
+    }
+
+    @Test
+    fun `maskAccounts hides a whole card number, not other long numbers`() {
+        assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 4111 1111 1111 1111"))
+        assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 4111-1111-1111-1111"))
+        assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 4111111111111111"))
+        assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 378282246310005"))
+        // No valid check digit: an order number.
+        assertEquals("Obj. 4111 1111 1111 1112", PrivacyMask.maskAccounts("Obj. 4111 1111 1111 1112"))
+        assertEquals("Částka 1 250 000,00 CZK", PrivacyMask.maskAccounts("Částka 1 250 000,00 CZK"))
+    }
+
     @Test
     fun `maskAccounts hides only IBANs and account numbers`() {
         assertEquals("Na účet [účet]", PrivacyMask.maskAccounts("Na účet 123-1234567890/0800"))
