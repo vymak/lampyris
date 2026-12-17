@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 – 2026-12-17
+
+Lampyris can now **lock again as soon as you leave it**, and it is hardened in the places a security review of the app
+found.
 
 ### New
 
@@ -15,7 +18,6 @@
 - The stored custom headers open only after your fingerprint, face or screen lock.
 - Attachments that another app would run or install are not opened from the app: SVG and XML files and certificates,
   besides app packages and web pages as before.
-
 - With the **app lock** on, notifications (payments due, budgets, low balances and payments offered from bank
   notifications) no longer show amounts, like the home screen widget.
 - Before a text goes to the Google Gemini API (AI chat, card payments from bank e-mails, rule suggestions), account
@@ -24,6 +26,11 @@
   number is hidden too. An amount right behind an IBAN is no longer hidden with it.
 - A crafted bank e-mail or statement file can no longer keep the import busy for minutes or run the app out of memory
   (the reading of HTML e-mails and of XML statements).
+
+### Upgrading
+
+Nothing to do. Your server, token and settings are kept. The app lock keeps asking after 1 minute until you choose
+another delay, and opening the stored custom headers now asks for your fingerprint, face or screen lock.
 
 ## 0.11.0 – 2026-12-17
 
