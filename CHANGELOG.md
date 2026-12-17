@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.12.1 – 2026-12-17
+
+Lampyris **asks for the right thing** again when Settings want your fingerprint, face or screen lock.
+
+### Changes
+
+- Every confirmation in Settings does its own action again: turning the app lock off, a longer lock delay, amounts on the
+  watch despite the lock and opening the custom headers. In 0.12.0 each of them opened the custom headers instead, so
+  the lock delay could not be made longer and the lock could not be turned off. In 0.10.0 and 0.11.0 turning the app
+  lock off turned on the amounts on the watch instead.
+
+### Upgrading
+
+Nothing to do. Your server, token and settings are kept. If you tried to turn the app lock off in 0.10.0 or 0.11.0, look
+at Settings → Watch: "Amounts despite the app lock" may be on without you having asked for it.
+
 ## 0.12.0 – 2026-12-17
 
 Lampyris can now **lock again as soon as you leave it**, and it is hardened in the places a security review of the app
