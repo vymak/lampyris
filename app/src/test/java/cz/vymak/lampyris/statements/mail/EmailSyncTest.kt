@@ -124,6 +124,27 @@ class EmailSyncTest {
         )
     }
 
+    // The same texts as in the web app (csobCardMail.test.ts): change both together.
+    @Test
+    fun `the text of an HTML e-mail drops comments and hidden elements, and leaves an opening without its end alone`() {
+        fun html(text: String) = MailText.of(MailBody(true, text))
+        assertEquals("a b c", html("a<!-- x -->b<!---->c"))
+        assertEquals("a c", html("<HEAD><title>T</title><style>p{}</style></HEAD >a<STYLE type=\"x\">b</style\n>c"))
+        assertEquals("123 4 5", html("1<span class=\"x\">2</span>3 <td>4</td>5"))
+        // No end: the text stays (only what looks like a tag goes).
+        assertEquals("a <!-- b", html("a <!-- b"))
+        assertEquals("a b", html("a <style>b"))
+        assertEquals("2 4", html("2 < 3 a 5 > 4"))
+        assertEquals("2 < 3", html("2 < 3"))
+    }
+
+    @Test
+    fun `a hostile megabyte of HTML is read at once`() {
+        val started = System.nanoTime()
+        for (piece in listOf("<!--", "<style ", "<b ", "<", "&amp")) MailText.of(MailBody(true, piece.repeat(1_000_000 / piece.length + 1)))
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 5_000)
+    }
+
     @Test
     fun `payments read by the AI become rows of the only account in the text`() {
         val text = "Platba 1 234,50 Kč. Účet 2801234567/2010."

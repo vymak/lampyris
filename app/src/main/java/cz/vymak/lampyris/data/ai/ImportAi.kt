@@ -137,7 +137,8 @@ internal object MailPayments {
 
     private const val LIST = "payments"
     private const val MAX_TEXT = 20_000
-    private val EMAIL = Regex("[\\w.+-]+@[\\w-]+(?:\\.[\\w-]+)+")
+    // Bounded parts (as long as an address may be): without them a megabyte of letters with no "@" took minutes.
+    private val EMAIL = Regex("[\\w.+-]{1,64}@[\\w-]{1,63}(?:\\.[\\w-]{1,63})+")
     private val NUMBER_RUN = Regex("\\d(?:[\\d.,]|[ \u00a0\u202f](?=\\d))*")
     private val SPACE = Regex("[ \u00a0\u202f]")
     private val THOUSANDS = Regex("[.,](?=\\d{3}(?!\\d))")

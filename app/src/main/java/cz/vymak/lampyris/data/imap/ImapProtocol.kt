@@ -273,10 +273,14 @@ internal object MimeText {
     fun text(bytes: ByteArray, charset: String?): String = String(bytes, charset(charset))
 
     /** For headers: what cannot be decoded is left out. One broken subject must not stop the scan of a mailbox. */
-    private fun lenientBase64(text: String): ByteArray = text.split('=')
-        .map { part -> part.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' } }
-        .map { if (it.length % 4 == 1) it.dropLast(1) else it }
-        .fold(ByteArray(0)) { all, part -> all + Base64.getDecoder().decode(part) }
+    private fun lenientBase64(text: String): ByteArray {
+        val out = ByteArrayOutputStream()
+        for (part in text.split('=')) {
+            val clean = part.filter { it in 'A'..'Z' || it in 'a'..'z' || it in '0'..'9' || it == '+' || it == '/' }
+            out.write(Base64.getDecoder().decode(if (clean.length % 4 == 1) clean.dropLast(1) else clean))
+        }
+        return out.toByteArray()
+    }
 
     /** For files: damaged data is refused, a statement must never be read in part. */
     private fun base64(bytes: ByteArray): ByteArray = try {

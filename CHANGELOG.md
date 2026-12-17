@@ -10,6 +10,8 @@
   numbers are found in more of the ways they are written: IBANs in small letters or split by hyphens and non-breaking
   spaces, Czech account numbers written with spaces ("123 456 789 / 0800") and short ones ("12345/0800"). A whole card
   number is hidden too. An amount right behind an IBAN is no longer hidden with it.
+- A crafted bank e-mail or statement file can no longer keep the import busy for minutes or run the app out of memory
+  (the reading of HTML e-mails and of XML statements).
 
 ## 0.11.0 – 2026-12-17
 

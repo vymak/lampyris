@@ -36,10 +36,15 @@ internal class XmlException(message: String) : Exception(message)
 internal object Xml {
 
     private const val MAX_DEPTH = 100
+
+    /**
+     * More elements than a statement of the largest accepted size has (10 MB of camt.053 is about 400 000). A file of
+     * nothing but "<a/>" would otherwise build millions of objects and run the app out of memory.
+     */
+    private const val MAX_ELEMENTS = 500_000
     private val ENTITIES = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'")
     private val ENTITY = Regex("&(#x[0-9a-fA-F]+|#\\d+|[a-zA-Z]+);")
     private val TAG_NAME = Regex("^\\s*([^\\s/>]+)")
-    private val ATTRIBUTE = Regex("([^\\s=]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')")
 
     private fun decode(text: String): String {
         if ('&' !in text) return text
@@ -59,6 +64,7 @@ internal object Xml {
         val stack = ArrayDeque<XmlElement>()
         var root: XmlElement? = null
         var position = 0
+        var elements = 0
 
         fun endOf(mark: String, from: Int): Int {
             val end = source.indexOf(mark, from)
@@ -93,6 +99,7 @@ internal object Xml {
                     val inner = source.substring(lt + 1, end)
                     val selfClosing = inner.endsWith('/')
                     val element = startTag(if (selfClosing) inner.dropLast(1) else inner)
+                    if (++elements > MAX_ELEMENTS) throw XmlException("Too many elements")
                     val parent = stack.lastOrNull()
                     when {
                         parent != null -> parent.children += element
@@ -138,10 +145,44 @@ internal object Xml {
 
     private fun startTag(inner: String): XmlElement {
         val name = TAG_NAME.find(inner) ?: throw XmlException("Tag without a name")
-        val attributes = ATTRIBUTE.findAll(inner, name.range.last + 1).associate { match ->
-            val value = match.groups[2]?.value ?: match.groups[3]?.value.orEmpty()
-            localName(match.groupValues[1]) to decode(value)
+        return XmlElement(localName(name.groupValues[1]), attributes(inner, name.range.last + 1))
+    }
+
+    private fun isSpace(c: Char) = c == ' ' || c in '\t'..'\r'
+
+    /**
+     * The attributes in the text of a start tag from [from] (behind its name): name="value" or name='value', anything
+     * else skipped. One pass; as the regular expression "([^\s=]+)\s*=\s*(…)" a long run without "=" was read again
+     * from each of its characters, and a crafted statement of a few megabytes kept the import busy for hours.
+     */
+    private fun attributes(text: String, from: Int): Map<String, String> {
+        val attributes = LinkedHashMap<String, String>()
+        val n = text.length
+        var i = from
+        while (i < n) {
+            if (isSpace(text[i]) || text[i] == '=') {
+                i++
+                continue
+            }
+            val nameStart = i
+            while (i < n && !isSpace(text[i]) && text[i] != '=') i++
+            var j = i
+            while (j < n && isSpace(text[j])) j++
+            // A name without a value.
+            if (j >= n || text[j] != '=') continue
+            j++
+            while (j < n && isSpace(text[j])) j++
+            if (j >= n) break
+            val quote = text[j]
+            if (quote != '"' && quote != '\'') {
+                i = j
+                continue
+            }
+            val end = text.indexOf(quote, j + 1)
+            if (end < 0) break
+            attributes[localName(text.substring(nameStart, i))] = decode(text.substring(j + 1, end))
+            i = end + 1
         }
-        return XmlElement(localName(name.groupValues[1]), attributes)
+        return attributes
     }
 }

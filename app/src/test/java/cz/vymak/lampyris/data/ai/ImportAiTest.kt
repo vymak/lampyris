@@ -78,6 +78,15 @@ class ImportAiTest {
         assertEquals(JsonPrimitive(false), MailPayments.request(sent, null)["store"])
     }
 
+    @Test
+    fun `a megabyte without an address is masked at once`() {
+        val started = System.nanoTime()
+        // Too long to send, which is found out only after masking.
+        assertThrows<AiException.Unreadable> { MailPayments.masked("x".repeat(1_000_000)) }
+        assertThrows<AiException.Unreadable> { MailPayments.masked("1 ".repeat(500_000)) }
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 5_000)
+    }
+
     private fun payment(amount: String, currency: String = "CZK", extra: String = "") =
         """{"amount":$amount,"currency":"$currency"$extra}"""
 

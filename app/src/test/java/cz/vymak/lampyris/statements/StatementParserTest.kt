@@ -241,4 +241,26 @@ class StatementParserTest {
         assertThrows<XmlException> { Xml.parse("<a><b></a>") }
         assertThrows<XmlException> { Xml.parse("<a>".repeat(500)) }
     }
+
+    // The same texts as in the web app (xml.test.ts): change both together.
+    @Test
+    fun `XML attributes in both kinds of quotes, with spaces around the equals sign, and nothing else`() {
+        val el = Xml.parse("""<a:Amt Ccy="CZK" xmlns:a = 'urn:x' flag b=c note = "1 &lt; 2" d='x"y'>5</a:Amt>""")
+        assertEquals("Amt", el.name)
+        assertEquals(mapOf("Ccy" to "CZK", "a" to "urn:x", "note" to "1 < 2", "d" to "x\"y"), el.attributes)
+        assertEquals("5", el.text)
+        assertEquals(mapOf("x" to "1", "y" to "2"), Xml.parse("""<a x="1"y="2"/>""").attributes)
+        // A quote that never ends is an unclosed tag, as before.
+        assertThrows<XmlException> { Xml.parse("""<a x="1/>""") }
+        assertEquals("&constructor;&nbsp;&#9999999;", Xml.parse("<a>&constructor;&nbsp;&#9999999;</a>").text)
+    }
+
+    @Test
+    fun `XML made to stall or to fill the memory is read at once or refused`() {
+        val started = System.nanoTime()
+        assertEquals(emptyMap<String, String>(), Xml.parse("<a ${"b".repeat(1_000_000)}>x</a>").attributes)
+        assertEquals("x", Xml.parse("<a ${"b = ".repeat(250_000)}>x</a>").text)
+        assertThrows<XmlException> { Xml.parse("<r>${"<a/>".repeat(500_001)}</r>") }
+        assertTrue((System.nanoTime() - started) / 1_000_000 < 5_000)
+    }
 }
