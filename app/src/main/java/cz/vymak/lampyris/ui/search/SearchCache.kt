@@ -4,6 +4,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
+import cz.vymak.lampyris.domain.TemplateRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.AccountType
@@ -17,6 +18,8 @@ import cz.vymak.lampyris.ui.components.accountRoleLabelRes
 import cz.vymak.lampyris.ui.components.accountTypeLabelRes
 import cz.vymak.lampyris.ui.components.liabilityTypeLabelRes
 import cz.vymak.lampyris.ui.components.repeatFrequencyLabelRes
+import cz.vymak.lampyris.ui.components.transactionTypeLabelRes
+import cz.vymak.lampyris.ui.format.formatDate
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
@@ -25,6 +28,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
@@ -57,6 +61,8 @@ class SearchCache(
     private val management: ManagementRepository,
     private val scope: CoroutineScope,
     private val today: () -> LocalDate = LocalDate::now,
+    /** The templates of this device; read again on every search (they change without [FireflyRepository.changes]). */
+    private val templates: TemplateRepository? = null,
 ) {
     private val lock = Any()
     private val entityLoads = HashMap<SearchEntityKind, Deferred<Result<List<SearchEntity>>>>()
@@ -89,7 +95,11 @@ class SearchCache(
 
     /** Every searchable record of [kind]. */
     internal suspend fun entities(kind: SearchEntityKind): List<SearchEntity> =
-        loadOnce(entityLoads, kind) { load(kind) }.await().getOrThrow()
+        if (kind == SearchEntityKind.TEMPLATE) {
+            load(kind)
+        } else {
+            loadOnce(entityLoads, kind) { load(kind) }.await().getOrThrow()
+        }
 
     /** The first page of the server's search for [query] (Firefly III search syntax works as typed). */
     suspend fun searchTransactions(query: String): Page<TransactionGroup> {
@@ -172,6 +182,54 @@ class SearchCache(
                     boost = boost(subscription.active),
                 )
             }
+        }
+
+        SearchEntityKind.RECURRENCE -> management.recurrences().map { recurrence ->
+            val next = recurrence.nextOccurrence.takeIf { recurrence.active }
+            val description = listOfNotNull(
+                AppTexts.string(transactionTypeLabelRes(recurrence.type)),
+                next?.let { AppTexts.string(R.string.search_next_on, formatDate(it)) },
+            ).joinToString(" · ")
+            SearchEntity(
+                kind = kind,
+                id = recurrence.id,
+                title = recurrence.title,
+                subtitle = subtitle(description, recurrence.active),
+                keywords = listOfNotNull(recurrence.description),
+                boost = boost(recurrence.active),
+            )
+        }
+
+        SearchEntityKind.TEMPLATE -> (templates?.templates?.first() ?: emptyList()).map { template ->
+            SearchEntity(
+                kind = kind,
+                id = template.id,
+                title = template.name,
+                subtitle = listOf(AppTexts.string(transactionTypeLabelRes(template.type)), template.description)
+                    .filter { it.isNotBlank() }
+                    .joinToString(" · "),
+                keywords = listOfNotNull(template.categoryName, template.otherAccountName),
+            )
+        }
+
+        SearchEntityKind.COUNTERPARTY -> coroutineScope {
+            val expense = async { repository.accounts(AccountListType.EXPENSE) }
+            val revenue = async { repository.accounts(AccountListType.REVENUE) }
+            (expense.await() + revenue.await()).map { account ->
+                SearchEntity(
+                    kind = kind,
+                    id = account.id,
+                    title = account.name,
+                    subtitle = subtitle(AppTexts.string(accountTypeLabelRes(account.type)), account.active),
+                    keywords = listOfNotNull(account.iban, account.accountNumber),
+                    icon = accountIcon(account),
+                    boost = boost(account.active),
+                )
+            }
+        }
+
+        SearchEntityKind.GROUP -> management.objectGroups().map { group ->
+            SearchEntity(kind = kind, id = group.id, title = group.title)
         }
 
         SearchEntityKind.RULE -> management.rules().map { rule ->

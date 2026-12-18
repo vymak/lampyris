@@ -32,7 +32,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Měsíční srovnání (Více → Měsíční srovnání): kategorie, rozpočty, obchodníci nebo štítky za 3, 6 nebo 12 měsíců
   s průměrem a součtem, nebo jako změna proti stejnému měsíci před rokem. Klepnutím na částku zobrazíte její transakce,
   tabulku lze exportovat do CSV.
-- Rychlé hledání (lupa na Přehledu): účty, kategorie, rozpočty, štítky, pokladničky, pravidelné platby, pravidla,
+- Rychlé hledání (lupa na Přehledu): účty, kategorie, rozpočty, štítky, pokladničky, pravidelné platby, opakované
+  transakce, šablony, skupiny, pravidla, obchodníci a plátci,
   transakce, obrazovky i akce v jednom poli.
 - Peněžní tok: říční graf zvoleného období. Příjmy ze svých zdrojů tečou do toho, co jste ušetřili, utratili (podle
   rozpočtů nebo kategorií), co ještě čeká na pravidelné platby a co zbývá v rozpočtech. Klepnutím na proud zobrazíte
@@ -128,9 +129,14 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   žádné částky neposílá; v telefonu v Nastavení → Hodinky posílání vypnete, nebo (po ověření) povolíte částky i se
   zámkem aplikace, protože hodinky pro Lampyris vlastní zámek nemají.
 
+**Vzhled**
+- Ve výchozím stavu tmavý motiv, nebo světlý či podle telefonu. Nastavení → Barva: barvy Lampyris nebo růžová,
+  oranžová, žlutá, zelená, modrá či fialová, v obou motivech i ve widgetu; na Androidu 12+ i barvy podle tapety
+  (Material You).
+
 **Jazyky**
 - Čeština a angličtina. Aplikace se řídí jazykem telefonu (pro jiné jazyky použije angličtinu), jazyk lze zvolit
-  v Nastavení, na první obrazovce nebo na Androidu 13+ v systémovém nastavení aplikace.
+  v Nastavení, vlaječkou na první obrazovce nebo na Androidu 13+ v systémovém nastavení aplikace.
 - Podle jazyka se řídí i formát částek a dat: „1 234,56 Kč“ a „9. 12. 2026“ v češtině, „$1,234.56“ a „Dec 9, 2026“
   v angličtině. Ukázková data i odpovědi AI jsou ve zvoleném jazyce, větu pro AI lze napsat v obou jazycích.
 

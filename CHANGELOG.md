@@ -1,5 +1,19 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Color** (Settings → Color): besides the Lampyris colors, rose, orange, yellow, green, blue or violet for buttons,
+  highlights and backgrounds, in the light and the dark theme and on the home screen widget. Material You (the
+  wallpaper's colors) still wins while it is on.
+- **Quick search** also finds recurring transactions (with their next date), templates (a tap starts a new transaction
+  from one), groups, and shops and payers (expense and revenue accounts).
+
+### Changes
+
+- The first screen offers the languages as small flags, and the language in Settings shows its flag too.
+
 ## 0.12.1 – 2026-12-17
 
 Lampyris **asks for the right thing** again when Settings want your fingerprint, face or screen lock.

@@ -19,6 +19,9 @@
 
     <!-- Added to the subtitle of an inactive account, subscription, rule or piggy bank -->
     <string name="search_inactive">inactive</string>
+    <string name="search_kind_counterparties">Expense and revenue accounts</string>
+    <!-- %1$s is a date: "next 18. 12. 2026" (a recurring transaction's next occurrence). -->
+    <string name="search_next_on">next %1$s</string>
 
     <!-- Transactions; %1$d = number of results, %1$s = the searched text -->
     <string name="search_show_all">Show all results</string>

@@ -8,8 +8,9 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import cz.vymak.lampyris.domain.AppSettings
+import cz.vymak.lampyris.domain.AccentColor
 import cz.vymak.lampyris.domain.AppLockDelay
+import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.Credentials
 import cz.vymak.lampyris.domain.HttpHeader
@@ -96,6 +97,10 @@ class DataStoreSettingsRepository(
         dataStore.edit { it[DYNAMIC_COLOR] = enabled }
     }
 
+    override suspend fun setAccentColor(accent: AccentColor) {
+        dataStore.edit { it[ACCENT_COLOR] = accent.name }
+    }
+
     override suspend fun setAppLock(enabled: Boolean) {
         dataStore.edit { it[APP_LOCK] = enabled }
     }
@@ -147,6 +152,7 @@ class DataStoreSettingsRepository(
         // Defaults (dark brand theme, no dynamic color) apply only while the user has never set these preferences.
         themeMode = this[THEME]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.DARK,
         dynamicColor = this[DYNAMIC_COLOR] ?: false,
+        accentColor = this[ACCENT_COLOR]?.let { name -> AccentColor.entries.firstOrNull { it.name == name } } ?: AccentColor.LAMPYRIS,
         appLock = this[APP_LOCK] ?: false,
         appLockDelay = this[APP_LOCK_DELAY]?.let { name -> AppLockDelay.entries.firstOrNull { it.name == name } } ?: AppLockDelay.ONE_MINUTE,
         defaultAccountId = this[DEFAULT_ACCOUNT],
@@ -166,6 +172,7 @@ class DataStoreSettingsRepository(
         val HEADERS = stringPreferencesKey("headers_encrypted")
         val THEME = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
+        val ACCENT_COLOR = stringPreferencesKey("accent_color")
         val APP_LOCK = booleanPreferencesKey("app_lock")
         val APP_LOCK_DELAY = stringPreferencesKey("app_lock_delay")
         val DEFAULT_ACCOUNT = stringPreferencesKey("default_account_id")

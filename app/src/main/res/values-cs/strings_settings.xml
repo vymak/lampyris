@@ -11,6 +11,16 @@
     <string name="settings_theme_dark_default">Tmavý (výchozí)</string>
     <string name="settings_dynamic_color">Barvy podle tapety (Material You)</string>
     <string name="settings_dynamic_color_supporting">Místo barev Lampyris použije barvy z tapety telefonu. Ve výchozím stavu vypnuto.</string>
+    <string name="settings_accent">Barva</string>
+    <string name="settings_accent_text">Barva tlačítek, zvýraznění a pozadí. Platí pro světlý i tmavý motiv i pro widget.</string>
+    <string name="settings_accent_dynamic_on">Barvy teď určuje tapeta (Material You).</string>
+    <string name="settings_accent_lampyris">Lampyris</string>
+    <string name="settings_accent_rose">Růžová</string>
+    <string name="settings_accent_orange">Oranžová</string>
+    <string name="settings_accent_yellow">Žlutá</string>
+    <string name="settings_accent_green">Zelená</string>
+    <string name="settings_accent_blue">Modrá</string>
+    <string name="settings_accent_violet">Fialová</string>
 
     <!-- Privacy -->
     <string name="settings_section_privacy">Soukromí</string>

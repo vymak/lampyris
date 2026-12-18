@@ -47,6 +47,7 @@ import androidx.glance.unit.ColorProvider
 import cz.vymak.lampyris.LampyrisApp
 import cz.vymak.lampyris.MainActivity
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.AccentColor
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.Money
@@ -59,8 +60,7 @@ import cz.vymak.lampyris.ui.format.formatMoney
 import cz.vymak.lampyris.ui.format.formatTime
 import cz.vymak.lampyris.ui.shell.AppShortcuts
 import cz.vymak.lampyris.ui.shell.LaunchRequest
-import cz.vymak.lampyris.ui.theme.LampyrisDarkColorScheme
-import cz.vymak.lampyris.ui.theme.LampyrisLightColorScheme
+import cz.vymak.lampyris.ui.theme.accentColorScheme
 import cz.vymak.lampyris.ui.theme.darkFinanceColors
 import cz.vymak.lampyris.ui.theme.lightFinanceColors
 import kotlinx.coroutines.flow.catch
@@ -113,7 +113,7 @@ class LampyrisWidget : GlanceAppWidget() {
             val texts = remember(redraw) { WidgetTexts.of(AppLanguage.wrap(context)) }
             val actions = WidgetActions(openApp = openApp, newExpense = newExpense, receipt = receipt.takeIf { aiReady })
             val dynamic = settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-            GlanceTheme(colors = if (dynamic) GlanceTheme.colors else brandColors(settings.themeMode)) {
+            GlanceTheme(colors = if (dynamic) GlanceTheme.colors else brandColors(settings.themeMode, settings.accentColor)) {
                 WidgetContent(view = view, texts = texts, actions = actions, money = moneyColors(settings.themeMode))
             }
         }
@@ -149,10 +149,15 @@ class LampyrisWidgetReceiver : GlanceAppWidgetReceiver() {
 }
 
 /** The brand colours of the theme the app uses (the widget follows the app, not only the system). */
-private fun brandColors(mode: ThemeMode): androidx.glance.color.ColorProviders = when (mode) {
-    ThemeMode.DARK -> ColorProviders(scheme = LampyrisDarkColorScheme)
-    ThemeMode.LIGHT -> ColorProviders(scheme = LampyrisLightColorScheme)
-    ThemeMode.SYSTEM -> ColorProviders(light = LampyrisLightColorScheme, dark = LampyrisDarkColorScheme)
+/** The app's colours (the brand colours, or another accent from Settings → Barva) for the theme the app uses. */
+private fun brandColors(mode: ThemeMode, accent: AccentColor): androidx.glance.color.ColorProviders {
+    val dark = accentColorScheme(accent, dark = true)
+    val light = accentColorScheme(accent, dark = false)
+    return when (mode) {
+        ThemeMode.DARK -> ColorProviders(scheme = dark)
+        ThemeMode.LIGHT -> ColorProviders(scheme = light)
+        ThemeMode.SYSTEM -> ColorProviders(light = light, dark = dark)
+    }
 }
 
 /** Income and expense colours (ui/theme FinanceColors) for the theme the app uses. */

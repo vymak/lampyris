@@ -19,6 +19,9 @@
 
     <!-- Za popisem neaktivního účtu, platby, pravidla nebo pokladničky -->
     <string name="search_inactive">neaktivní</string>
+    <string name="search_kind_counterparties">Výdajové a příjmové účty</string>
+    <!-- %1$s is a date: "další 18. 12. 2026" (the next occurrence of a recurring transaction). -->
+    <string name="search_next_on">další %1$s</string>
 
     <!-- Transakce; %1$d = počet výsledků, %1$s = hledaný text -->
     <string name="search_show_all">Zobrazit všechny výsledky</string>

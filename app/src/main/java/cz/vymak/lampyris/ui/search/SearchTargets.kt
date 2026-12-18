@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Storefront
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
@@ -152,6 +153,12 @@ enum class SearchEntityKind(val id: String, @param:StringRes val titleRes: Int, 
     TAG("tag", R.string.common_tags, Icons.Rounded.Sell),
     PIGGY_BANK("piggy", R.string.common_piggy_banks, Icons.Rounded.Savings),
     SUBSCRIPTION("subscription", R.string.more_subscriptions, Icons.Rounded.EventRepeat),
+    RECURRENCE("recurrence", R.string.more_recurrences, Icons.Rounded.Autorenew),
+    /** Opens a new transaction filled from the template. */
+    TEMPLATE("template", R.string.templates_title, Icons.Rounded.Bookmarks),
+    /** Expense and revenue accounts (shops, payees, payers): their transactions, no balance. */
+    COUNTERPARTY("counterparty", R.string.search_kind_counterparties, Icons.Rounded.Storefront),
+    GROUP("group", R.string.more_object_groups, Icons.Rounded.Workspaces),
     RULE("rule", R.string.more_rules, Icons.Rounded.AutoFixHigh),
 }
 

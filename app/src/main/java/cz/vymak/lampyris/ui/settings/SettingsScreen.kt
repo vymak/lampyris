@@ -84,6 +84,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
@@ -104,6 +105,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.billing.AiUnlockState
 import cz.vymak.lampyris.billing.PurchaseProblem
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.AccentColor
 import cz.vymak.lampyris.domain.AppLockDelay
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
@@ -222,6 +224,7 @@ fun SettingsScreen(
         onBack = onBack,
         onThemeModeChange = viewModel::setThemeMode,
         onDynamicColorChange = viewModel::setDynamicColor,
+        onAccentColorChange = viewModel::setAccentColor,
         onAppLockChange = { enabled -> if (enabled) viewModel.setAppLock(true) else confirmAppLockOff() },
         onAppLockDelayChange = { delay ->
             if (delay.millis > (state.settings?.appLockDelay ?: AppLockDelay.ONE_MINUTE).millis) {
@@ -290,6 +293,7 @@ internal fun SettingsContent(
     onSignOut: () -> Unit,
     onMessageShown: () -> Unit,
     modifier: Modifier = Modifier,
+    onAccentColorChange: (AccentColor) -> Unit = {},
     notificationPrefs: NotificationPrefs? = null,
     onOpenNotifications: () -> Unit = {},
     paymentSettings: PaymentCaptureSettings? = null,
@@ -349,6 +353,7 @@ internal fun SettingsContent(
     }
 
     var showThemeDialog by rememberSaveable { mutableStateOf(false) }
+    var showAccentDialog by rememberSaveable { mutableStateOf(false) }
     var showLockDelayDialog by rememberSaveable { mutableStateOf(false) }
     var showAccountDialog by rememberSaveable { mutableStateOf(false) }
     var showSignOutDialog by rememberSaveable { mutableStateOf(false) }
@@ -395,6 +400,7 @@ internal fun SettingsContent(
                         dynamicColorSupported = dynamicColorSupported,
                         appLockAvailable = appLockAvailable,
                         onThemeClick = { showThemeDialog = true },
+                        onAccentClick = { showAccentDialog = true },
                         onDynamicColorChange = onDynamicColorChange,
                         onAppLockChange = onAppLockChange,
                         onAppLockDelayClick = { showLockDelayDialog = true },
@@ -466,6 +472,14 @@ internal fun SettingsContent(
                 onThemeModeChange(mode)
             },
             onDismiss = { showThemeDialog = false },
+        )
+    }
+    if (showAccentDialog && settings != null) {
+        AccentColorDialog(
+            current = settings.accentColor,
+            dark = MaterialTheme.colorScheme.surface.luminance() < 0.5f,
+            onSelect = onAccentColorChange,
+            onDismiss = { showAccentDialog = false },
         )
     }
     if (showLockDelayDialog && settings != null) {
@@ -600,6 +614,7 @@ private fun SettingsList(
     onOpenMailStatements: () -> Unit,
     aiSection: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    onAccentClick: () -> Unit = {},
     onOpenCustomHeaders: () -> Unit = {},
     watchAvailable: Boolean = false,
     onWearSyncChange: (Boolean) -> Unit = {},
@@ -638,6 +653,17 @@ private fun SettingsList(
                     icon = themeIcon(settings.themeMode),
                     supporting = stringResource(themeLabelRes(settings.themeMode)),
                     onClick = onThemeClick,
+                )
+                // The wallpaper's colours (Material You) win over the accent while they are on.
+                val wallpaper = dynamicColorSupported && settings.dynamicColor
+                SettingsItem(
+                    title = stringResource(R.string.settings_accent),
+                    icon = Icons.Rounded.Palette,
+                    supporting = stringResource(
+                        if (wallpaper) R.string.settings_accent_dynamic_on else accentLabelRes(settings.accentColor),
+                    ),
+                    enabled = !wallpaper,
+                    onClick = onAccentClick,
                 )
                 if (dynamicColorSupported) {
                     SettingsSwitchItem(

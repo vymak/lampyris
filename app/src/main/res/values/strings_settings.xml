@@ -11,6 +11,16 @@
     <string name="settings_theme_dark_default">Dark (default)</string>
     <string name="settings_dynamic_color">Wallpaper colors (Material You)</string>
     <string name="settings_dynamic_color_supporting">Uses colors from your phone\'s wallpaper instead of the Lampyris colors. Off by default.</string>
+    <string name="settings_accent">Color</string>
+    <string name="settings_accent_text">The color of buttons, highlights and backgrounds, in the light and the dark theme and on the widget.</string>
+    <string name="settings_accent_dynamic_on">Your wallpaper sets the colors now (Material You).</string>
+    <string name="settings_accent_lampyris">Lampyris</string>
+    <string name="settings_accent_rose">Rose</string>
+    <string name="settings_accent_orange">Orange</string>
+    <string name="settings_accent_yellow">Yellow</string>
+    <string name="settings_accent_green">Green</string>
+    <string name="settings_accent_blue">Blue</string>
+    <string name="settings_accent_violet">Violet</string>
 
     <!-- Privacy -->
     <string name="settings_section_privacy">Privacy</string>

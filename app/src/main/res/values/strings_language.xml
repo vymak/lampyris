@@ -5,6 +5,4 @@
     <string name="settings_language">Language</string>
     <!-- %1$s is the name of the phone's language in that language: "Phone language (English)". -->
     <string name="settings_language_phone">Phone language (%1$s)</string>
-    <!-- TalkBack of the onboarding language chip: "Language: English". -->
-    <string name="settings_language_chip">Language: %1$s</string>
 </resources>

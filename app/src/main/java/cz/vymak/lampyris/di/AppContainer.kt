@@ -34,6 +34,7 @@ import cz.vymak.lampyris.data.repository.RoutingManagementRepository
 import cz.vymak.lampyris.data.search.DataStoreRecentSearchRepository
 import cz.vymak.lampyris.data.settings.DataStoreSettingsRepository
 import cz.vymak.lampyris.data.templates.DataStoreTemplateRepository
+import cz.vymak.lampyris.domain.AccentColor
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.AttachmentRepository
 import cz.vymak.lampyris.domain.ConnectionTester
@@ -201,7 +202,7 @@ class AppContainer(context: Context) {
     /** What was opened from the quick search, per data source, on the device only. */
     val recentSearches: RecentSearchRepository = DataStoreRecentSearchRepository(appContext, settingsRepository)
 
-    private val searchCacheLazy = lazy { SearchCache(repository, management, backgroundScope) }
+    private val searchCacheLazy = lazy { SearchCache(repository, management, backgroundScope, templates = templates) }
 
     /** The records and transaction searches of the quick search, kept until the next write. */
     val searchCache: SearchCache by searchCacheLazy
@@ -390,6 +391,7 @@ class AppContainer(context: Context) {
         val appLock: Boolean,
         val themeMode: ThemeMode,
         val dynamicColor: Boolean,
+        val accentColor: AccentColor,
         val aiReady: Boolean,
     ) {
         constructor(app: AppSettings, aiReady: Boolean) : this(
@@ -398,6 +400,7 @@ class AppContainer(context: Context) {
             appLock = app.appLock,
             themeMode = app.themeMode,
             dynamicColor = app.dynamicColor,
+            accentColor = app.accentColor,
             aiReady = aiReady,
         )
     }

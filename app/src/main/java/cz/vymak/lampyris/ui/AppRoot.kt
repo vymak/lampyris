@@ -109,7 +109,7 @@ fun AppRoot(
     val activity = LocalActivity.current
     val settingsRepository = LocalAppContainer.current.settingsRepository
     val scope = rememberCoroutineScope()
-    LampyrisTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor) {
+    LampyrisTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor, accentColor = settings.accentColor) {
         CompositionLocalProvider(LocalHideAmounts provides settings.hideAmounts) {
             HideFromRecents(hidden = settings.appLock && settings.connectionMode != ConnectionMode.NONE)
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

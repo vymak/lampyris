@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.settings
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.domain.AccentColor
 import cz.vymak.lampyris.domain.AppLockDelay
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
@@ -117,6 +118,8 @@ class SettingsViewModel(
     fun setThemeMode(mode: ThemeMode) = persist { settingsRepository.setThemeMode(mode) }
 
     fun setDynamicColor(enabled: Boolean) = persist { settingsRepository.setDynamicColor(enabled) }
+
+    fun setAccentColor(accent: AccentColor) = persist { settingsRepository.setAccentColor(accent) }
 
     fun setAppLock(enabled: Boolean) = persist { settingsRepository.setAppLock(enabled) }
 

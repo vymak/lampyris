@@ -551,7 +551,7 @@ readiness, language) just redraws. `LampyrisWidget` collects the settings, the A
 and `WidgetUpdater.redraws` (a counter of redraws) inside `provideContent`: while a Glance session lives, `updateAll`
 only recomposes it when a state it reads changes, so anything read before `provideContent` would stay stale and what no
 state holds (now, the language's texts) is remembered per redraw. Colours: the brand
-schemes of the app's `themeMode` (or the dynamic ones with Material You), money in `FinanceColors`; the add button is
+schemes of the app's `themeMode` and accent colour (or the dynamic ones with Material You), money in `FinanceColors`; the add button is
 `secondary` (Amber Gold, like the FAB). Texts `strings_widget.xml` (`widget_`), the rest reused.
 
 **Sharing** to Lampyris (`ACTION_SEND` and `ACTION_SEND_MULTIPLE` on `MainActivity`: `image/*`, `application/pdf`,
@@ -898,6 +898,17 @@ transaction list over another screen, not its tab, so Back returns to the table)
 
 **Quick search** (`QuickSearchRoute`, `ui/search`, `data/search`): `SearchCache` keeps the records until the next
 write; recent items per data source in their own DataStore. A new screen of the app belongs to `SearchPage` too.
+`SearchEntityKind` also covers recurrences (with the next date), templates (read from `TemplateRepository` on every
+search, never cached: they change without `changes`; a pick opens `TransactionEditorRoute(templateId)`), object groups
+and expense/revenue accounts (`COUNTERPARTY`, no balance, opens the account detail), as the web app's palette.
+
+**Accent colour** (Settings → Barva, `AppSettings.accentColor`, `ui/theme/AccentColors.kt`, `ui/settings/AccentSetting.kt`):
+`LAMPYRIS` keeps the brand schemes; another accent replaces the primary colours and tints the surfaces of the brand
+scheme with one OKLCH hue (the same values as the web app's `theme.css`; `AccentColorsTest` checks the contrast of
+every hue). Material You (`dynamicColor`) wins while it is on, and the Settings item says so. The widget follows the
+accent (`brandColors`). **Language flags** (`LanguageFlag`, drawn on a Canvas: emoji flags are not on every phone):
+the onboarding shows the languages as flag radio buttons (`LanguageFlags`), the language dialog and item show them
+beside the names.
 
 ```kotlin
 // ui/statements

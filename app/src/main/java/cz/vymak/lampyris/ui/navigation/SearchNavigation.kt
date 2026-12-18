@@ -51,6 +51,11 @@ internal fun NavController.openFromSearch(search: NavBackStackEntry, target: Sea
                 SearchEntityKind.CATEGORY -> CategoryDetailRoute(categoryId = target.id)
                 SearchEntityKind.BUDGET -> BudgetDetailRoute(budgetId = target.id)
                 SearchEntityKind.TAG -> TagDetailRoute(tagId = target.id)
+                SearchEntityKind.COUNTERPARTY -> AccountDetailRoute(accountId = target.id)
+                SearchEntityKind.RECURRENCE -> RecurrenceDetailRoute(recurrenceId = target.id)
+                SearchEntityKind.GROUP -> ObjectGroupDetailRoute(groupId = target.id)
+                // The template sets the type itself, as from a home screen shortcut.
+                SearchEntityKind.TEMPLATE -> TransactionEditorRoute(templateId = target.id)
                 // These have no detail screen.
                 SearchEntityKind.PIGGY_BANK -> PiggyBankEditorRoute(piggyBankId = target.id)
                 SearchEntityKind.SUBSCRIPTION -> SubscriptionEditorRoute(subscriptionId = target.id)

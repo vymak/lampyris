@@ -5,6 +5,9 @@ import java.math.BigDecimal
 
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
+/** The accent colour of the app (Settings → Barva): the Lampyris brand colours or one hue for the whole theme. */
+enum class AccentColor { LAMPYRIS, ROSE, ORANGE, YELLOW, GREEN, BLUE, VIOLET }
+
 /** How long the app may be left before the app lock asks again ([AppSettings.appLockDelay]). */
 enum class AppLockDelay(val millis: Long) { IMMEDIATELY(0L), ONE_MINUTE(60_000L), FIVE_MINUTES(300_000L) }
 
@@ -19,6 +22,8 @@ data class AppSettings(
     val themeMode: ThemeMode = ThemeMode.DARK,
     /** Material You colors from the wallpaper on Android 12+ instead of the brand colors (opt-in). */
     val dynamicColor: Boolean = false,
+    /** The accent colour; [dynamicColor] (where supported) wins over it. */
+    val accentColor: AccentColor = AccentColor.LAMPYRIS,
     /** Ask for biometrics / device credential when the app starts or returns from background. */
     val appLock: Boolean = false,
     /** With [appLock]: how long the app may stay in the background before it asks again. */
@@ -112,6 +117,7 @@ interface SettingsRepository {
 
     suspend fun setThemeMode(mode: ThemeMode)
     suspend fun setDynamicColor(enabled: Boolean)
+    suspend fun setAccentColor(accent: AccentColor) {}
     suspend fun setAppLock(enabled: Boolean)
     suspend fun setDefaultAccountId(id: String?)
     suspend fun setHideAmounts(enabled: Boolean)

@@ -34,8 +34,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Monthly comparison (More → Monthly comparison): categories, budgets, merchants or tags over 3, 6 or 12 months with the
   average and the sum, or as the change against the same month a year ago. Tap an amount for its transactions; the table
   exports as CSV.
-- Quick search (the magnifier on the Overview): accounts, categories, budgets, tags, piggy banks, subscriptions, rules,
-  transactions, screens and actions in one field.
+- Quick search (the magnifier on the Overview): accounts, categories, budgets, tags, piggy banks, subscriptions,
+  recurring transactions, templates, groups, rules, shops and payers, transactions, screens and actions in one field.
 - Cash flow: a river chart of a chosen period. Income from its sources flows into what you saved, what you spent (by
   budget or by category), the subscriptions still due and what is left in your budgets. Tap a stream for details.
 - Spending pace: this month's spending day by day against last month's, with or without subscription payments.
@@ -130,9 +130,14 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   no amounts at all; Settings → Watch on the phone turns the sending off, or (after verifying) sends the amounts
   despite the app lock, since the watch has no lock of its own for Lampyris.
 
+**Appearance**
+- Dark by default, or light, or following the phone. Settings → Color: the Lampyris colors or rose, orange, yellow,
+  green, blue or violet, in both themes and on the widget; on Android 12+ also the colors of your wallpaper (Material
+  You).
+
 **Languages**
 - English and Czech. The app follows the phone's language (English for any other language); you can pick one in
-  Settings, on the first screen or, on Android 13+, in the system settings of the app.
+  Settings, with the flags on the first screen or, on Android 13+, in the system settings of the app.
 - Amounts and dates follow the language too: "$1,234.56" and "Dec 9, 2026" in English, "1 234,56 Kč" and
   "9. 12. 2026" in Czech. Demo data and AI answers are in the chosen language; a sentence for the AI can be typed in
   either language.

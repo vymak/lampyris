@@ -18,11 +18,13 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
+import cz.vymak.lampyris.domain.AccentColor
 import cz.vymak.lampyris.domain.ThemeMode
 
 /**
  * App theme. By default the Lampyris brand: [LampyrisDarkColorScheme] (dark first) or [LampyrisLightColorScheme].
- * Material You dynamic colours from the wallpaper are an opt-in on Android 12+ ([dynamicColor]). Provides
+ * Material You dynamic colours from the wallpaper are an opt-in on Android 12+ ([dynamicColor]); otherwise
+ * [accentColor] may tint the brand schemes with another hue (AccentColors.kt). Provides
  * [LocalFinanceColors] (read it with `MaterialTheme.financeColors`), [LampyrisTypography] and [LampyrisShapes].
  *
  * Edge-to-edge is set up by `MainActivity.enableEdgeToEdge()` for the first frame; this applies it again with the
@@ -33,6 +35,7 @@ import cz.vymak.lampyris.domain.ThemeMode
 fun LampyrisTheme(
     themeMode: ThemeMode = ThemeMode.DARK,
     dynamicColor: Boolean = false,
+    accentColor: AccentColor = AccentColor.LAMPYRIS,
     content: @Composable () -> Unit,
 ) {
     val darkTheme = when (themeMode) {
@@ -41,11 +44,13 @@ fun LampyrisTheme(
         ThemeMode.DARK -> true
     }
     val context = LocalContext.current
-    val colorScheme = when {
-        dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        darkTheme -> LampyrisDarkColorScheme
-        else -> LampyrisLightColorScheme
+    // Remembered: a new scheme on every recomposition would also recompute the finance colours keyed on it.
+    val colorScheme = remember(dynamicColor, darkTheme, accentColor, context) {
+        when {
+            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
+                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            else -> accentColorScheme(accentColor, darkTheme)
+        }
     }
     val financeColors = remember(darkTheme, colorScheme) {
         if (darkTheme) darkFinanceColors(colorScheme) else lightFinanceColors(colorScheme)

@@ -116,7 +116,8 @@ class SearchViewModelTest {
         viewModel.onQueryChange("category:Potraviny")
         await { viewModel.settled() }
         source.changes.emit(Unit)
-        await { source.searches.size == 2 && source.accountCalls == 4 }
+        // Asset, liability, expense and revenue accounts (accounts and counterparties), loaded twice.
+        await { source.searches.size == 2 && source.accountCalls == 8 }
         assertEquals(listOf("category:Potraviny", "category:Potraviny"), source.searches)
     }
 
