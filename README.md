@@ -7,7 +7,8 @@ It has been verified against Firefly III v6.7.15, and the API changes up to v6.7
 compatibility. It is written in Kotlin (Jetpack Compose, Material 3). The user interface is available in English and
 Czech.
 
-Project website: [www.lampyris.app](https://www.lampyris.app)
+Project website: [www.lampyris.app](https://www.lampyris.app) · Web version (runs in Docker next to your server):
+[github.com/vymak/lampyris-web-app](https://github.com/vymak/lampyris-web-app)
 
 You can try the app without a server in **Demo** mode: the sample data lives only in memory and nothing is sent
 anywhere.
