@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 – 2026-12-21
+
+Lampyris can now **wear your color**: rose, orange, yellow, green, blue or violet instead of the Lampyris colors,
+and quick search finds recurring transactions, templates, groups, shops and payers.
 
 ### New
 
@@ -13,6 +16,15 @@
 ### Changes
 
 - The first screen offers the languages as small flags, and the language in Settings shows its flag too.
+- **Texts:** in Czech, subscriptions are now "pravidelné platby" everywhere, and the English texts read more naturally
+  ("email", American spelling). In English, the CSV export is named `lampyris-transactions-…` and the watch's
+  complication previews show English names and dollars.
+- **Compatibility:** the Firefly III API changes up to v6.7.23 have been reviewed. In Demo mode the "set amount" rule
+  action leaves reconciled transactions alone, as Firefly III does since v6.7.22.
+
+### Upgrading
+
+Nothing to do. Your server, token and settings are kept.
 
 ## 0.12.1 – 2026-12-17
 
