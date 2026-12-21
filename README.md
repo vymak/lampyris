@@ -3,7 +3,7 @@
 **English** | [Čeština](README.cs.md)
 
 A native Android app that connects to your own [Firefly III](https://firefly-iii.org) server through the REST API v1.
-It has been verified against Firefly III v6.7.15, and the API changes up to v6.7.21 have been reviewed for
+It has been verified against Firefly III v6.7.15, and the API changes up to v6.7.23 have been reviewed for
 compatibility. It is written in Kotlin (Jetpack Compose, Material 3). The user interface is available in English and
 Czech.
 

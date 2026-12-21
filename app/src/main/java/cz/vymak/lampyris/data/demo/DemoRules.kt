@@ -617,7 +617,8 @@ private fun DemoLedger.applyAction(action: RuleAction, split: TransactionSplit, 
         }
         "set_amount" -> {
             val amount = parseAmount(value)?.money()
-            if (amount == null || amount.signum() == 0 || isSplitGroup || split.foreignAmount != null) {
+            // Like Firefly III since v6.7.22 (issue 13485): a reconciled split keeps its amount.
+            if (amount == null || amount.signum() == 0 || isSplitGroup || split.foreignAmount != null || split.reconciled) {
                 ActionResult.Unchanged
             } else {
                 changedIf(split, split.copy(amount = amount))

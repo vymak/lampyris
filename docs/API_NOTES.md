@@ -1,6 +1,6 @@
-# Firefly III API notes (verified for v6.7.15, API changes up to v6.7.21 reviewed)
+# Firefly III API notes (verified for v6.7.15, API changes up to v6.7.23 reviewed)
 
-Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them. The sections right below list what changed in v6.7.16 to v6.7.21 (newest first); the topic sections are corrected where it matters.
+Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them. The sections right below list what changed in v6.7.16 to v6.7.23 (newest first); the topic sections are corrected where it matters.
 
 ## Reconciliation through the API
 
@@ -10,7 +10,22 @@ Verified with writes against a disposable v6.7.18 instance (2026-12-16, while bu
 - `POST /transactions` with `type: "reconciliation"` works only with BOTH account ids: the asset account and its reconciliation account. With one of them missing it fails (422 or 500).
 - The API cannot create a reconciliation account (`type` is rejected). Only the web interface creates it, with the first correction of the account; `GET /accounts?type=reconciliation` lists them. The name is "<account> reconciliation (CZK)" in the language of that moment and keeps the account's name of that moment.
 - `GET /chart/account/overview` with `start` = `end` gives the balance at the end of that day, INCLUDING the account's virtual balance (code: `Steam`), which no bank statement has: subtract it.
+- Since v6.7.22 the rule action `set_amount` leaves a reconciled split unchanged (it fails with `rules.is_reconciled`); other rule actions do not check the mark.
 - `GET /accounts/{id}/transactions` works for a reconciliation account too (code: `ListController::transactions` takes any account), so its transactions say whose it is; the name is only the one of that moment.
+
+## Changes in v6.7.22 and v6.7.23
+
+Source: `git diff v6.7.21...v6.7.22` (29 commits, released 2026-12-19) and `git diff v6.7.22...v6.7.23` (24 commits, released 2026-12-21), read 2026-12-21, plus the release notes and a sparse clone of v6.7.23 to find the callers. Reviewed in code only; not probed against a live v6.7.22 or v6.7.23 server. No API controller (the one change in `Autocomplete/AccountController` only names the arguments of `in_array`), request, transformer, enrichment, route or migration changed. None of the changes needs a client change; the demo mode follows the `set_amount` change.
+
+- **Rule action `set_amount`** (issue 13485, `SetAmount`): a reconciled split keeps its amount; the action fails for it with the rule error `rules.is_reconciled` instead of changing the amount behind the reconciliation. This applies wherever rules run: `POST /rules/{id}/trigger`, `POST /rule-groups/{id}/trigger` and rules on store or update. The audit log entry `update_amount` is still written. The demo mode (`DemoRules`) now skips reconciled splits the same way.
+- **Search operator `has_no_attachments`** (issue 13501, `AttachmentCollection::hasNoAttachments`, also `-has_attachments`): it now finds the transactions that have no attachment that is not deleted. Before it joined the attachment tables and missed some of them. Affects `GET /search/transactions` and the rule trigger `has_no_attachments`; the app sends this trigger only from the rule editor.
+- **Repository `find()` with huge ids** (`Account`, `Bill`, `Budget`, `ObjectGroup`): the id is clamped to 0 to 2 147 483 647, so an out-of-range id is "not found" instead of a database error. The app sends only ids it got from the server.
+- **Monthly overviews after a date change** (issue 13508, `JournalUpdateService`): moving a transaction to another day clears the cached period statistics of both days. Those statistics feed only the web period overviews (`PeriodOverview`), not the API.
+- **OAuth device code grant turned off** (`Passport::$deviceCodeGrantEnabled = false`, security): the `oauth/device/*` flow is gone. Personal Access Tokens, which the app uses, are not affected.
+- **Remote user guard**: a user found by e-mail must match the header exactly (accents). Only for installations behind an authenticating proxy; the API with a token is not affected.
+- **Preferences:** the binder of `{preferenceList}` uses `Preference::normalizeName()` like the rest since v6.7.21; `currencyPreference` is looked up in lowercase. The app reads no preferences.
+- **Web only:** uncategorised income counted twice in the default report (issue 13483, `Category\OperationsRepository::listIncome` skips the "no category" entry; all callers are web report and chart controllers, the API insight endpoints do not use it); bulk edit no longer fires "on create" rules (issue 13503, `BulkController`); subscription totals (issues 13481, 13496); object group name from the "create new" button (issue 13487); escaping of search terms, piggy bank names in the audit log and a sanitising fix in the rule expression engine (`RuleAction::getValue`).
+- **Dependencies:** only the frontend `package-lock.json`.
 
 ## Changes in v6.7.21
 
@@ -1574,7 +1589,7 @@ Related reads:
 | Amount | `amount_is` (`amount`, `amount_exactly`), `amount_more` (`more`), `amount_less` (`less`), `foreign_amount*`, `currency_is:CZK`, `foreign_currency_is` |
 | Date | `date_on` (`on`), `date_before` (`before`), `date_after` (`after`) |
 | Account | `account_id`, `source_account_id`, `destination_account_id`, `account_is`, `account_contains`, `source_account_is`, `destination_account_is`, `account_nr_*`, `account_is_cash:true` |
-| Category, budget, tag, subscription | `category_is` / `_contains`, `budget_is`, `tag_is` (`tag`), `subscription_is` (alias of `bill_is`), `has_any_category:true`, `has_no_category:true`, `has_any_budget`, `has_any_tag`, `has_attachments` |
+| Category, budget, tag, subscription | `category_is` / `_contains`, `budget_is`, `tag_is` (`tag`), `subscription_is` (alias of `bill_is`), `has_any_category:true`, `has_no_category:true`, `has_any_budget`, `has_any_tag`, `has_attachments`, `has_no_attachments` (reliable since v6.7.23) |
 | Text | `description_contains`, `description_is`, `notes_contain`, `external_id_is`, `internal_reference_is`, `id`, `journal_id` |
 
 **Date semantics:**

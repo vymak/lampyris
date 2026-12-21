@@ -3,7 +3,7 @@
 **Čeština** | [English](README.md)
 
 Nativní aplikace pro Android, která se připojuje k vlastnímu serveru [Firefly III](https://firefly-iii.org) přes
-REST API v1. Je ověřená proti Firefly III v6.7.15 a změny API až po v6.7.21 jsou prověřené z hlediska
+REST API v1. Je ověřená proti Firefly III v6.7.15 a změny API až po v6.7.23 jsou prověřené z hlediska
 kompatibility. Napsaná je v Kotlinu (Jetpack Compose, Material 3) a rozhraní je v češtině a angličtině.
 
 Webové stránky projektu: [www.lampyris.app](https://www.lampyris.app) · Webová verze (běží v Dockeru vedle vašeho

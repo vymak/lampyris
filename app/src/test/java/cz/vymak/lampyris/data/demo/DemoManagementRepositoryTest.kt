@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.domain.BulkChange
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.AccountDraft
 import cz.vymak.lampyris.domain.model.AccountListType
@@ -694,6 +695,31 @@ class DemoManagementRepositoryTest {
         )
         assertTrue(management.rules().none { it.groupId == defaults.id })
         assertTrue(management.testRuleGroup(newGroup.id, historyStart, today).isEmpty(), "no active rules")
+    }
+
+    @Test
+    fun `set_amount rule leaves reconciled splits alone`() = runTest {
+        val (demo, management) = fixture().let { it.demo to it.management }
+        val shopping = management.ruleGroups().single { it.title == DemoSeed.RULE_GROUP_SHOPPING }
+        val rule = management.createRule(
+            RuleDraft(
+                groupId = shopping.id,
+                title = "Pevná káva",
+                triggers = listOf(RuleTrigger("description_contains", "Káva")),
+                actions = listOf(RuleAction("set_amount", "42")),
+            ),
+        )
+        val matches = management.testRule(rule.id, historyStart, today)
+            .filter { group -> group.splits.size == 1 && group.splits.single().foreignAmount == null }
+        assertTrue(matches.size >= 2)
+        val reconciled = matches.first()
+        val split = reconciled.splits.single()
+        demo.updateTransactions(listOf(reconciled.id), BulkChange.SetReconciled(setOf(split.journalId), reconciled = true))
+
+        management.applyRule(rule.id, historyStart, today)
+        assertEquals(split.amount, demo.transaction(reconciled.id).first.amount, "reconciled amount is kept")
+        assertTrue(demo.transaction(reconciled.id).first.reconciled)
+        assertEquals(0, BigDecimal(42).compareTo(demo.transaction(matches[1].id).first.amount))
     }
 
     // ---------------------------------------------------------------------------------------------------------------
