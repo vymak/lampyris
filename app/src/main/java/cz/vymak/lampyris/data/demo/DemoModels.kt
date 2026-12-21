@@ -6,10 +6,9 @@ import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.ui.format.formatMoney
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.text.DecimalFormat
-import java.text.DecimalFormatSymbols
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
@@ -37,20 +36,11 @@ internal val ZERO_MONEY: BigDecimal = BigDecimal.ZERO.setScale(2)
 
 internal val CZECH: Locale = Locale.forLanguageTag("cs-CZ")
 
-/** Locale of the demo data in the UI language: sorting (the ledger's collator) and amounts in messages. */
-internal fun demoLocale(): Locale = if (AppTexts.isCzech) CZECH else Locale.UK
+/** Locale of the demo data in the UI language: sorting (the ledger's collator). */
+internal fun demoLocale(): Locale = if (AppTexts.isCzech) CZECH else Locale.US
 
-/** "1 234,50 Kč" in Czech (grouping and decimal comma), "1,234.50 Kč" in English. */
-internal fun formatDemoMoney(amount: BigDecimal, currency: Currency): String {
-    val format = if (AppTexts.isCzech) czechMoneyFormat else englishMoneyFormat
-    return "${format.get()!!.format(amount.money())} ${currency.symbol}"
-}
-
-private val czechMoneyFormat: ThreadLocal<DecimalFormat> =
-    ThreadLocal.withInitial { DecimalFormat("#,##0.00", DecimalFormatSymbols(CZECH)) }
-
-private val englishMoneyFormat: ThreadLocal<DecimalFormat> =
-    ThreadLocal.withInitial { DecimalFormat("#,##0.00", DecimalFormatSymbols(Locale.UK)) }
+/** Formats a demo amount in the UI language's style (e.g. "1 234,50 Kč", "$1,234.50", "1,234.50 Kč", with NBSP). */
+internal fun formatDemoMoney(amount: BigDecimal, currency: Currency): String = formatMoney(amount, currency)
 
 internal object DemoCurrencies {
     private fun currencies(czk: String, usd: String, gbp: String): List<Currency> = listOf(

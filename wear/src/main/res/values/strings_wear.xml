@@ -20,7 +20,7 @@
 
     <!-- States -->
     <string name="wear_waiting_title">Waiting for the phone</string>
-    <string name="wear_waiting_text">Open Lampyris on your phone. It sends this month’s figures to the watch.</string>
+    <string name="wear_waiting_text">Open Lampyris on your phone. It sends this month\'s figures to the watch.</string>
     <string name="wear_not_connected_title">Not connected</string>
     <string name="wear_not_connected_text">Connect your Firefly III server in Lampyris on your phone, or try the demo there.</string>
     <string name="wear_no_transactions">No recent transactions.</string>
@@ -33,7 +33,7 @@
     <string name="wear_no_piggy_banks">No active piggy banks.</string>
     <string name="wear_piggy_saved">Saved</string>
     <string name="wear_piggy_no_target">No target amount</string>
-    <string name="wear_piggy_left">%1$s left to reach the goal</string>
+    <string name="wear_piggy_left">%1$s left to goal</string>
     <string name="wear_piggy_reached">Goal reached</string>
     <string name="wear_piggy_target_date">Goal by %1$s</string>
     <string name="wear_payments">Upcoming payments</string>
@@ -53,6 +53,8 @@
     <string name="wear_complication_title_today">Today</string>
     <string name="wear_choose_budget">Choose a budget</string>
     <string name="wear_choose_account">Choose an account</string>
-    <string name="wear_choose_empty">Open Lampyris on your phone first, so the watch gets your budgets and accounts.</string>
+    <string name="wear_choose_empty">Open Lampyris on your phone first so the watch gets your budgets and accounts.</string>
     <string name="wear_continue">Continue</string>
+    <string name="wear_preview_budget">Groceries</string>
+    <string name="wear_preview_account">Checking account</string>
 </resources>

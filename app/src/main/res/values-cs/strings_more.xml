@@ -14,7 +14,7 @@
     <string name="more_object_groups_description">Seskupení účtů, pokladniček a plateb</string>
     <string name="more_piggy_banks_description">Spoření na konkrétní cíle</string>
     <string name="more_subscriptions">Pravidelné platby</string>
-    <string name="more_subscriptions_description">Předplatné a očekávané platby</string>
+    <string name="more_subscriptions_description">Splatné a očekávané platby</string>
     <string name="more_recurrences">Opakované transakce</string>
     <string name="more_recurrences_description">Transakce, které se vytvoří samy</string>
     <string name="more_rules">Pravidla</string>

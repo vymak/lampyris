@@ -32,14 +32,14 @@
     <string name="reconcile_leave_text">Dohledáte ho později.</string>
     <string name="reconcile_correct">Vyrovnat rozdíl %1$s</string>
     <string name="reconcile_correct_own">Zapíše se opravná transakce Firefly III. Do příjmů ani výdajů se nepočítá.</string>
-    <string name="reconcile_correct_deposit">Zapíše se jako běžný příjem a započítá se do příjmů. Opravnou transakci mimo příjmy umí Firefly III přes API jen u účtu, pro který už ji někdo vytvořil ve webu Firefly III.</string>
-    <string name="reconcile_correct_withdrawal">Zapíše se jako běžný výdaj a započítá se do výdajů. Opravnou transakci mimo výdaje umí Firefly III přes API jen u účtu, pro který už ji někdo vytvořil ve webu Firefly III.</string>
+    <string name="reconcile_correct_deposit">Zapíše se jako běžný příjem a započítá se do příjmů. Opravnou transakci mimo příjmy umí Firefly III přes API jen u účtu, pro který už ji někdo vytvořil ve webovém rozhraní Firefly III.</string>
+    <string name="reconcile_correct_withdrawal">Zapíše se jako běžný výdaj a započítá se do výdajů. Opravnou transakci mimo výdaje umí Firefly III přes API jen u účtu, pro který už ji někdo vytvořil ve webovém rozhraní Firefly III.</string>
     <string name="reconcile_correction_text">Vyrovnání zůstatku podle výpisu %1$s – %2$s</string>
     <string name="reconcile_correction_party">Vyrovnání zůstatku</string>
     <string name="reconcile_demo_account">%1$s – vyrovnání (%2$s)</string>
     <string name="reconcile_failed">Nepodařilo se označit transakce: %1$d. %2$s</string>
     <string name="reconcile_done">Účet je odsouhlasený k %1$s.</string>
-    <string name="reconcile_done_difference">Transakce jsou odsouhlasené, zbývá rozdíl %1$s.</string>
+    <string name="reconcile_done_difference">Transakce jsou odsouhlasené; zbývá rozdíl %1$s.</string>
     <string name="reconcile_pdf_title">Odsouhlasení účtu</string>
     <string name="reconcile_pdf_fits">Účet sedí s výpisem k %1$s.</string>
     <string name="reconcile_pdf_differs">Zbývá nevysvětlený rozdíl %1$s.</string>
@@ -51,7 +51,7 @@
     <string name="reconcile_fits_gap">Pohyby výpisu sedí, zůstatek účtu ale kvůli staršímu rozdílu ne.</string>
     <string name="reconcile_done_gap">Transakce výpisu do %1$s jsou odsouhlasené, zůstatek účtu se ale kvůli staršímu rozdílu liší.</string>
     <string name="reconcile_pdf_gap">Pohyby sedí, zůstatek se ale liší o %1$s z doby před výpisem.</string>
-    <string name="reconcile_changed">Transakce se mezitím změnily, nic se nezapsalo. Zkontrolujte rozdíl a potvrďte znovu.</string>
+    <string name="reconcile_changed">Transakce se mezitím změnily; nic se nezapsalo. Zkontrolujte rozdíl a potvrďte znovu.</string>
     <string name="reconcile_correct_action">Vyrovnat rozdíl</string>
     <string name="reconcile_no_balance">Firefly III nevrátil zůstatek účtu k %1$s.</string>
     <string name="reconcile_too_many">Období má příliš mnoho transakcí. Zvolte kratší.</string>

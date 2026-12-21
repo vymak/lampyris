@@ -13,9 +13,9 @@
 
     <!-- Transactions -->
     <string name="data_tx_type_not_creatable">Tento typ transakce nelze v aplikaci vytvořit.</string>
-    <string name="data_tx_no_splits">Transakce musí mít alespoň jednu položku.</string>
+    <string name="data_tx_no_splits">Transakce musí mít alespoň jednu část.</string>
     <string name="data_tx_split_title_required">Rozdělená transakce potřebuje název.</string>
-    <string name="data_tx_splits_not_saved">Server uložil jen %1$d z %2$d položek. Zkontrolujte účty u nových položek a uložte znovu.</string>
+    <string name="data_tx_splits_not_saved">Server uložil jen %1$d z %2$d částí. Zkontrolujte účty u nových částí a uložte znovu.</string>
     <string name="data_search_query_error">Vyhledávací dotaz se nepodařilo zpracovat. Zkontrolujte jeho zápis.</string>
 
     <!-- Rows without a category, budget or tag (insight charts) -->
@@ -29,10 +29,10 @@
     <string name="data_liability_type_required">Vyberte druh závazku.</string>
     <string name="data_liability_direction_required">Vyberte, kdo komu dluží.</string>
     <string name="data_credit_card_payment_date_required">Zadejte den splatnosti kreditní karty.</string>
-    <string name="data_opening_balance_positive">Zadejte kladnou částku, směr určuje, kdo komu dluží.</string>
+    <string name="data_opening_balance_positive">Zadejte kladnou částku; směr určuje, kdo komu dluží.</string>
     <string name="data_opening_balance_date_required">Zadejte datum počátečního zůstatku.</string>
     <string name="data_virtual_balance_positive">Virtuální zůstatek musí být kladný.</string>
-    <string name="data_interest_range">Úrok musí být mezi %1$d a %2$d %%.</string>
+    <string name="data_interest_range">Úrok musí být mezi %1$d a %2$d&#160;%%.</string>
 
     <!-- Budgets -->
     <string name="data_auto_budget_amount_required">Zadejte kladnou částku automatického rozpočtu.</string>
@@ -68,7 +68,7 @@
     <string name="data_rule_group_no_active_rules">Skupina nemá žádné aktivní pravidlo.</string>
 
     <!-- Recurring transactions -->
-    <string name="data_recurrence_web_only">Tuto opakovanou transakci (více opakování nebo položek) lze upravit jen ve webovém rozhraní.</string>
+    <string name="data_recurrence_web_only">Tuto opakovanou transakci (více opakování nebo částí) lze upravit jen ve webovém rozhraní.</string>
     <string name="data_recurrence_type_not_changeable">Typ opakované transakce nelze změnit. Smažte ji a vytvořte novou.</string>
     <string name="data_recurrence_changed">Opakovaná transakce se mezitím změnila. Načtěte ji znovu.</string>
     <string name="data_recurrence_type_invalid">Opakovaná transakce může být jen výdaj, příjem nebo převod.</string>
@@ -90,14 +90,14 @@
     <string name="data_link_same_journal">Transakci nelze propojit se sebou samou.</string>
     <string name="data_link_unknown_journal">Transakce k propojení neexistuje nebo byla smazána.</string>
     <string name="data_link_unknown_type">Tento typ propojení neexistuje. Načtěte prosím typy propojení znovu.</string>
-    <string name="data_link_notes_too_long">Poznámka k propojení může mít nejvýše 32 768 znaků.</string>
+    <string name="data_link_notes_too_long">Poznámka k propojení může mít nejvýše 32&#160;768 znaků.</string>
 
     <!-- Attachments -->
-    <string name="data_attachment_too_large">Soubor je větší než 20 MB. Vyberte prosím menší soubor.</string>
+    <string name="data_attachment_too_large">Soubor je větší než 20&#160;MB. Vyberte prosím menší soubor.</string>
     <string name="data_attachment_empty">Soubor je prázdný.</string>
     <string name="data_attachment_unreadable">Soubor se nepodařilo přečíst.</string>
     <string name="data_attachment_missing_journal">Chybí transakce, ke které se má soubor připojit.</string>
     <string name="data_attachment_rejected">Server soubor nepřijal. Firefly III přijímá obrázky (JPEG, PNG, WebP, GIF), PDF, textové soubory a kancelářské dokumenty.</string>
     <string name="data_attachment_server_too_large">Soubor je pro server příliš velký.</string>
-    <string name="data_attachment_demo_full">V ukázkovém režimu lze uložit nejvýše 10 MB příloh. Smažte nejdřív některou jinou přílohu.</string>
+    <string name="data_attachment_demo_full">V režimu demo lze uložit nejvýše 10&#160;MB příloh. Smažte nejdřív některou jinou přílohu.</string>
 </resources>

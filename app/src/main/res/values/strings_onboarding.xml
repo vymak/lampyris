@@ -14,7 +14,7 @@
     <string name="onboarding_cleartext_local_text">The address uses http://. That\'s usually fine on a home network, but use https:// anywhere else.</string>
     <string name="onboarding_cleartext_public_title">Insecure connection</string>
     <string name="onboarding_cleartext_confirm_title">Connect without encryption?</string>
-    <string name="onboarding_cleartext_confirm_text">The address uses http:// and is not in a local network. Your access token and all your financial data would travel readable over the internet, and anyone on the way could read them and change your data. If your server offers https://, use it.</string>
+    <string name="onboarding_cleartext_confirm_text">The address uses http:// and is not on a local network. Your access token and all your financial data would travel unencrypted over the internet, and anyone along the way could read them and change your data. If your server offers https://, use it.</string>
 
     <!-- Token -->
     <string name="onboarding_token_label">Access token</string>

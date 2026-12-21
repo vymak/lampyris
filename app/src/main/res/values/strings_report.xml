@@ -29,10 +29,10 @@
     <string name="report_col_change">Change</string>
     <string name="report_col_end">At the end</string>
     <string name="report_count">Items: %1$d</string>
-    <string name="report_truncated">The list is cut short, the period has too many transactions.</string>
+    <string name="report_truncated">The list is cut short; the period has too many transactions.</string>
     <string name="report_rest">All the rest</string>
-    <string name="report_mixed">Charts and rankings also include amounts in other currencies converted to the primary one, the totals above do not.</string>
-    <string name="report_running_period">The period is not over yet: income and expenses include transactions entered ahead.</string>
+    <string name="report_mixed">Charts and rankings also include amounts in other currencies converted to the primary one; the totals above do not.</string>
+    <string name="report_running_period">The period is not over yet: income and expenses include future-dated transactions.</string>
     <string name="report_flow_long">Income and expenses (months per bar: %1$d)</string>
     <string name="report_as_of">as of %1$s</string>
     <string name="report_hint">Income and expenses, categories, merchants, budgets and account balances. The PDF is made on the phone and goes nowhere until you share it.</string>

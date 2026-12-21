@@ -172,11 +172,11 @@ class StatementParserTest {
             failure(withLine(gpc, 1) { put(it, 49, "00000012A900") }).detail,
         )
         assertEquals(
-            "Řádek 2: neznámý kód účtování „3“ (čekáno 1, 2, 4 nebo 5)",
+            "Řádek 2: neznámý kód účtování „3“ (očekáváno 1, 2, 4 nebo 5)",
             failure(withLine(gpc, 1) { put(it, 61, "3") }).detail,
         )
         assertTrue(failure(withLine(gpc, 1) { put(it, 123, "311126") }).detail!!.startsWith("Řádek 2: pole „datum zaúčtování“"))
-        assertEquals("Řádek 1: záznam má 129 znaků, povoleno je nejvýš 128", failure(withLine(gpc, 0) { it + "X" }).detail)
+        assertEquals("Řádek 1: záznam má 129 znaků; povoleno je nejvýš 128", failure(withLine(gpc, 0) { it + "X" }).detail)
         assertEquals(
             "Řádek 2: účet 0000009999999999 se liší od účtu výpisu 0000000283746519",
             failure(withLine(gpc, 1) { put(it, 4, "0000009999999999") }).detail,
@@ -205,7 +205,7 @@ class StatementParserTest {
             failure(camt.replaceFirst("<CdtDbtInd>CRDT</CdtDbtInd><Sts>", "<CdtDbtInd>XX</CdtDbtInd><Sts>")).detail,
         )
         assertEquals(
-            "Položka 3: části hromadné platby dávají -501.00, platba je -500.00",
+            "Položka 3: části hromadné platby dávají -501.00, ale platba je -500.00",
             failure(camt.replace("<Amt Ccy=\"CZK\">350.00</Amt>", "<Amt Ccy=\"CZK\">351.00</Amt>")).detail,
         )
         assertTrue(failure(camt.replace(">38412.55<", ">38412.56<")).detail!!.contains("38412.56"))

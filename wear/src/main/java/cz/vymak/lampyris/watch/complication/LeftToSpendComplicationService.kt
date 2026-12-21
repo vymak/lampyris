@@ -11,7 +11,6 @@ import androidx.wear.watchface.complications.data.RangedValueComplicationData
 import androidx.wear.watchface.complications.data.ShortTextComplicationData
 import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
-import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.watch.MainActivity
 import cz.vymak.lampyris.watch.R
@@ -36,10 +35,10 @@ class LeftToSpendComplicationService : SuspendingComplicationDataSourceService()
     }
 
     override fun getPreviewData(type: ComplicationType): ComplicationData? {
-        val czk = Currency(id = "", code = "CZK", symbol = "Kč", decimals = 2)
+        WatchLanguage.init(this)
         val preview = WatchView.Ready(
             headline = WatchView.Headline.LEFT_TO_SPEND,
-            main = Money(BigDecimal("8343.60"), czk),
+            main = Money(BigDecimal("8343.60"), previewCurrency()),
             spent = null,
             earned = null,
             hidden = false,

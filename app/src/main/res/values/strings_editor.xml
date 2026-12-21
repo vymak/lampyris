@@ -86,7 +86,7 @@
     <string name="editor_receipt_hide">Hide</string>
     <string name="editor_ai_tip">AI can read receipts – set a key in Settings.</string>
     <string name="editor_ai_tip_dismiss">Dismiss tip</string>
-    <string name="editor_quick_action_ai_unavailable">The AI isn\'t set up. Set a key and a model in Settings to read receipts and dictate.</string>
+    <string name="editor_quick_action_ai_unavailable">AI isn\'t set up. Set a key and a model in Settings to read receipts and dictate.</string>
     <string name="editor_shared_attached">The shared file is attached to the transaction.</string>
     <string name="editor_shared_text_in_notes">The shared text is in the notes.</string>
     <string name="editor_shared_missing">The shared file is no longer available. Share it again.</string>
@@ -95,19 +95,19 @@
     <string name="editor_receipt_error_permission">The AI key lacks permission or is blocked. Check it in Google AI Studio.</string>
     <string name="editor_receipt_error_quota">The AI limit has been reached. Try again later.</string>
     <string name="editor_receipt_error_model">The selected AI model is no longer available. Choose another one in Settings.</string>
-    <string name="editor_receipt_error_blocked">The AI refused to process the receipt. Try a different photo.</string>
+    <string name="editor_receipt_error_blocked">AI refused to process the receipt. Try a different photo.</string>
     <string name="editor_receipt_error_unreadable">Couldn\'t read the receipt from the photo. Photograph the whole receipt, in focus.</string>
     <string name="editor_receipt_error_unreadable_detail">%1$s</string>
     <string name="editor_receipt_error_network">The AI service is unavailable. Check your internet connection.</string>
     <string name="editor_receipt_error_server">The AI service returned an error (HTTP %1$d). Try again later.</string>
     <string name="editor_receipt_error_server_unknown">The AI service returned an unexpected response. Try again later.</string>
-    <string name="editor_receipt_error_storage">Couldn\'t load the AI settings on this phone. Try again.</string>
+    <string name="editor_receipt_error_storage">Couldn\'t load AI settings on this phone. Try again.</string>
     <string name="editor_receipt_error_photo">Couldn\'t load the photo.</string>
     <string name="editor_receipt_error_generic">Couldn\'t read the receipt.</string>
 
     <!-- Sentence entry (AI): "Enter as a sentence", typed or dictated -->
     <string name="editor_sentence_label">Enter as a sentence</string>
-    <string name="editor_sentence_placeholder">E.g. yesterday gas 1,250 from card</string>
+    <string name="editor_sentence_placeholder">E.g. yesterday gas 45 on card</string>
     <string name="editor_sentence_hint">Google Gemini processes the text and the names of your accounts, categories and budgets.</string>
     <string name="editor_sentence_fill">Fill in</string>
     <string name="editor_sentence_voice">Use voice</string>
@@ -122,7 +122,7 @@
     <string name="editor_sentence_currency_foreign">The amount in the sentence is in %1$s, but the account uses %2$s. It was entered as a foreign currency – please add the amount in %2$s.</string>
     <string name="editor_sentence_currency_mismatch">The amount in the sentence is in %1$s, but the account uses %2$s. Please add the amount in %2$s.</string>
     <string name="editor_sentence_error_not_configured">AI isn\'t set up. Set an AI key in Settings.</string>
-    <string name="editor_sentence_error_blocked">The AI refused to process the sentence. Try phrasing it differently.</string>
+    <string name="editor_sentence_error_blocked">AI refused to process the sentence. Try phrasing it differently.</string>
     <string name="editor_sentence_error_unreadable">Couldn\'t extract anything from the sentence. Include at least the amount and what you paid for.</string>
     <string name="editor_sentence_error_generic">Couldn\'t process the sentence.</string>
     <string name="editor_voice_unavailable">Speech recognition isn\'t available on this phone. You can also dictate with the microphone on your keyboard.</string>
@@ -146,7 +146,7 @@
     <string name="editor_attachment_remove">Remove attachment %1$s</string>
     <!-- Reads an image or PDF attachment with the AI into the form. -->
     <string name="editor_attachment_extract">Extract</string>
-    <string name="editor_attachment_extract_label">Fill in from attachment %1$s with the AI</string>
+    <string name="editor_attachment_extract_label">Fill in from attachment %1$s with AI</string>
     <string name="editor_attachment_extracting">Reading attachment %1$s</string>
     <string name="editor_attachment_receipt_switch">Attach a photo of the receipt</string>
     <string name="editor_attachment_error">Couldn\'t add the file.</string>

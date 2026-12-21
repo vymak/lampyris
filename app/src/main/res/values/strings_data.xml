@@ -65,7 +65,7 @@
     <string name="data_rule_action_active_required">At least one action must be active.</string>
     <string name="data_rule_trigger_value_required">Enter a trigger value.</string>
     <string name="data_rule_value_too_long">The value can have at most %1$d characters.</string>
-    <string name="data_rule_group_no_active_rules">The group has no active rule.</string>
+    <string name="data_rule_group_no_active_rules">The group has no active rules.</string>
 
     <!-- Recurring transactions -->
     <string name="data_recurrence_web_only">This recurring transaction (several repetitions or splits) can only be edited in the web interface.</string>

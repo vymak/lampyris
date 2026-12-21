@@ -23,7 +23,7 @@
     <string name="cashflow_projected_explanation">Co zbude z příjmů po výdajích, naplánovaných platbách a zbytku rozpočtů.</string>
     <string name="cashflow_deficit_explanation">Výdaje převýšily příjmy; rozdíl šel z úspor nebo zůstatků na účtech.</string>
     <string name="cashflow_not_covered_explanation">Výdaje, naplánované platby a zbytek rozpočtů převyšují dosud přijaté příjmy.</string>
-    <string name="cashflow_planned_explanation">Pravidelné platby, které se ještě čekají od dneška do konce období, v průměrné výši.</string>
+    <string name="cashflow_planned_explanation">Pravidelné platby, které se ještě očekávají od dneška do konce období, v průměrné výši.</string>
     <string name="cashflow_left_explanation">Kolik vám rozpočty s limitem ještě dovolí v tomto období utratit.</string>
     <string name="cashflow_planned_overlap_note">Naplánované platby už mohou být součástí některého rozpočtu.</string>
     <string name="cashflow_tap_hint">Klepnutím na proud zobrazíte podrobnosti</string>
@@ -33,7 +33,7 @@
     <string name="cashflow_section_by_category">Utraceno podle kategorií</string>
     <string name="cashflow_section_planned">Naplánované platby</string>
     <string name="cashflow_breakdown_unavailable">Tento rozpis se nepodařilo načíst.</string>
-    <string name="cashflow_incomplete">Některé části se nepodařilo načíst. Stáhněte dolů a zkuste to znovu.</string>
+    <string name="cashflow_incomplete">Některé části se nepodařilo načíst. Potáhněte dolů a zkuste to znovu.</string>
     <string name="cashflow_empty_title">Zatím nic neteklo</string>
     <string name="cashflow_empty_message">V tomto období nejsou žádné příjmy ani výdaje.</string>
     <string name="cashflow_future_title">Toto období ještě nezačalo</string>

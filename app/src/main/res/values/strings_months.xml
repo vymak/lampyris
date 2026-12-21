@@ -2,7 +2,7 @@
 <!-- Monthly comparison (prefix months_). -->
 <resources>
     <string name="months_title">Monthly comparison</string>
-    <string name="months_more_description">Categories, budgets and merchants by month and against last year</string>
+    <string name="months_more_description">Categories, budgets and merchants by month and compared to last year</string>
     <string name="months_view_amounts">Amounts</string>
     <string name="months_view_yoy">Year on year</string>
     <string name="months_count_3">3 months</string>
@@ -10,7 +10,7 @@
     <string name="months_count_12">12 months</string>
     <string name="months_csv">Export as CSV</string>
     <string name="months_caption">Amounts in %1$s</string>
-    <string name="months_caption_yoy">Change against the same month a year ago</string>
+    <string name="months_caption_yoy">Change compared to the same month a year ago</string>
     <string name="months_average">Average</string>
     <string name="months_expenses">Total expenses</string>
     <string name="months_income">Income</string>
@@ -24,7 +24,7 @@
     <string name="months_legend_above">above the row\'s average</string>
     <string name="months_legend_worse">worse than a year ago</string>
     <string name="months_legend_better">better than a year ago</string>
-    <string name="months_legend_running">* the month is still running, left out of the average and the comparison</string>
+    <string name="months_legend_running">* the month is still in progress; left out of the average and the comparison</string>
     <string name="months_year_ago">A year ago: %1$s</string>
     <string name="months_year_ago_change">A year ago: %1$s · %2$s</string>
     <string name="months_year_ago_whole">A year ago: %1$s (the whole month)</string>

@@ -9,9 +9,9 @@
     <string name="ai_unlock_buy">Buy on Google Play</string>
     <string name="ai_unlock_checking">Checking your purchase on Google Play…</string>
     <string name="ai_unlock_pending">Payment in progress</string>
-    <string name="ai_unlock_pending_supporting">Google Play is still waiting for the payment to complete. The AI features unlock as soon as it confirms it.</string>
+    <string name="ai_unlock_pending_supporting">Google Play is still waiting for the payment to complete. AI features unlock as soon as it confirms it.</string>
     <string name="ai_unlock_not_offered">Only in the Google Play version</string>
-    <string name="ai_unlock_not_offered_supporting">The AI features are unlocked by a one-time purchase in the app installed from Google Play. Google Play doesn\'t sell it to this copy of the app (installed from elsewhere, or there\'s no Play Store on the phone).</string>
+    <string name="ai_unlock_not_offered_supporting">AI features are unlocked by a one-time purchase in the app installed from Google Play. Google Play doesn\'t sell it to this copy of the app (installed from elsewhere, or there\'s no Play Store on the phone).</string>
     <string name="ai_unlock_unreachable">Can\'t check the purchase</string>
     <string name="ai_unlock_unreachable_supporting">Google Play isn\'t responding right now. Tap to try again.</string>
     <string name="ai_unlock_retry">Check again</string>
@@ -21,14 +21,14 @@
     <string name="ai_unlock_debug_lock">Lock AI features (debug build)</string>
     <string name="ai_unlock_debug_lock_supporting">Debug builds only: forgets the simulated purchase, so you can try unlocking.</string>
     <string name="ai_add_key">Add Google AI Studio key</string>
-    <string name="ai_add_key_supporting">Lampyris can fill in a transaction from a photo of a receipt. You need your own API key from Google AI Studio.</string>
+    <string name="ai_add_key_supporting">Lampyris can read receipts, turn sentences into transactions, suggest rules and answer questions in chat. You need your own API key from Google AI Studio.</string>
     <string name="ai_get_key">Get a key in Google AI Studio</string>
     <string name="ai_get_key_supporting" translatable="false">aistudio.google.com/apikey</string>
     <string name="ai_open_studio">Open Google AI Studio in browser</string>
     <string name="ai_key_saved">Key is saved</string>
     <string name="ai_key_saved_supporting">It\'s stored encrypted on your phone. You can\'t view it, only change or remove it.</string>
     <string name="ai_change_model">Change model</string>
-    <string name="ai_model_missing">No model selected, so receipt scanning doesn\'t work</string>
+    <string name="ai_model_missing">No model selected; AI features won\'t work</string>
     <string name="ai_change_key">Change key</string>
     <string name="ai_change_key_supporting">The new key is verified before it\'s saved.</string>
     <string name="ai_remove_key">Remove key</string>
@@ -45,10 +45,10 @@
     <string name="ai_text_consent">Consent to sending entered text to Google</string>
     <string name="ai_text_consent_on">A sentence typed or dictated in the transaction editor is sent to the Google Gemini API to fill in the form.</string>
     <string name="ai_text_consent_off">The app will ask before the first sentence or voice entry.</string>
-    <string name="ai_chat_consent">Consent to the AI chat</string>
-    <string name="ai_chat_consent_on">Your chat questions and the data the AI reads to answer them are sent to the Google Gemini API.</string>
+    <string name="ai_chat_consent">Consent to AI chat</string>
+    <string name="ai_chat_consent_on">Your chat questions and the data AI reads to answer them are sent to the Google Gemini API.</string>
     <string name="ai_chat_consent_off">The app will ask before the first chat message.</string>
-    <string name="ai_privacy_note">Only what you actually use is sent to the Google Gemini API under your key: when scanning or extracting an attachment, the receipt photo or PDF (and possibly the names of your categories and the account currency); with sentence entry, the text of the sentence along with the names of your accounts, categories, and budgets; with rule suggestions, the descriptions, counterparties, and amounts of the selected uncategorized transactions along with the names of categories and budgets; the same for imported transactions when filling in categories in the statement import; for payment e-mails picked by a rule with the AI, the text of the e-mail without account numbers; in the chat, your questions and the data from Firefly III that the AI reads to answer them. For users in the EEA, including Czechia, Google\'s terms apply the rules of paid services even to the free quota: content isn\'t used to improve Google products, but Google retains it for 55 days to detect abuse. The Gemini API terms require you to be at least 18 years old.</string>
+    <string name="ai_privacy_note">Only what you actually use is sent to the Google Gemini API under your key: when scanning or extracting an attachment, the receipt photo or PDF (and possibly the names of your categories and the account currency); with sentence entry, the text of the sentence along with the names of your accounts, categories, and budgets; with rule suggestions, the descriptions, counterparties, and amounts of the selected uncategorized transactions along with the names of categories and budgets; the same for imported transactions when filling in categories in the statement import; for payment emails picked by a rule with AI, the text of the email without account numbers; in the chat, your questions and the data from Firefly III that AI reads to answer them. For users in the EEA, including Czechia, Google\'s terms apply the rules of paid services even to the free quota: content isn\'t used to improve Google products, but Google retains it for 55 days to detect abuse. The Gemini API terms require you to be at least 18 years old.</string>
     <string name="ai_terms_link">Gemini API terms</string>
     <string name="ai_open_terms">Open Gemini API terms in browser</string>
 
@@ -63,7 +63,7 @@
 
     <!-- Consent dialog (before the first chat message; separate from the other features) -->
     <string name="ai_chat_consent_title">Send questions and data to Google?</string>
-    <string name="ai_chat_consent_text">Your questions are sent to the Google Gemini API for processing under your API key. To answer them, the AI reads data from Firefly III through the app, and that data is sent too: names and balances of accounts (including loans, debts, shops, and payers), transactions with dates, descriptions, amounts, counterparties, categories, budgets, and tags, and totals of categories, budgets, subscriptions, and piggy banks. Account numbers and notes are not sent. Names and descriptions may contain personal names.\n\nThe AI can only read your data. It can\'t create, change, or delete anything.\n\nFor users in the EEA (including Czechia), Switzerland, and the United Kingdom, Google\'s terms apply the rules of paid services even to the free quota: submitted content and responses are not used to improve Google products. However, Google retains them for 55 days to detect abuse. Outside these countries, on the free tier Google may use content to improve its products, and human reviewers may read it.\n\nThe Gemini API terms require you to be at least 18 years old. Answers can be wrong: check important figures in the app.</string>
+    <string name="ai_chat_consent_text">Your questions are sent to the Google Gemini API for processing under your API key. To answer them, AI reads data from Firefly III through the app, and that data is sent too: names and balances of accounts (including loans, debts, shops, and payers), transactions with dates, descriptions, amounts, counterparties, categories, budgets, and tags, and totals of categories, budgets, subscriptions, and piggy banks. Account numbers and notes are not sent. Names and descriptions may contain personal names.\n\nAI can only read your data. It can\'t create, change, or delete anything.\n\nFor users in the EEA (including Czechia), Switzerland, and the United Kingdom, Google\'s terms apply the rules of paid services even to the free quota: submitted content and responses are not used to improve Google products. However, Google retains them for 55 days to detect abuse. Outside these countries, on the free tier Google may use content to improve its products, and human reviewers may read it.\n\nThe Gemini API terms require you to be at least 18 years old. Answers can be wrong: check important figures in the app.</string>
 
     <!-- Sheet: add / change key, pick model -->
     <string name="ai_sheet_add_title">Google AI Studio key</string>
@@ -71,7 +71,7 @@
     <string name="ai_sheet_change_model_title">Change model</string>
     <string name="ai_sheet_step_key">Step 1 of 2: paste and verify the key</string>
     <string name="ai_sheet_step_model">Step 2 of 2: select a model</string>
-    <string name="ai_sheet_model_subtitle">Model for reading receipts</string>
+    <string name="ai_sheet_model_subtitle">Model for AI features</string>
     <string name="ai_key_intro">Create a key in Google AI Studio and paste it here. It\'s stored encrypted, and you won\'t be able to view it afterward, only change it.</string>
     <string name="ai_open_studio_button">Open Google AI Studio</string>
     <string name="ai_key_label">API key</string>
@@ -120,15 +120,15 @@
     <string name="ai_error_server_unavailable">The Google AI service is temporarily unavailable or overloaded (HTTP %1$d). Try again later or choose a different model.</string>
     <string name="ai_error_server">The Google AI service returned an error (HTTP %1$d).</string>
     <string name="ai_error_server_unknown">The Google AI service returned an unexpected response.</string>
-    <string name="ai_error_storage">Couldn\'t save or load the AI settings on your phone. Try again, or remove the key and enter it again.</string>
+    <string name="ai_error_storage">Couldn\'t save or load AI settings on your phone. Try again, or remove the key and enter it again.</string>
     <string name="ai_import_consent">Consent to sending imported transactions to Google</string>
-    <string name="ai_import_consent_on">The “Fill in with AI” button of the import sends texts and amounts of transactions to the Google Gemini API.</string>
+    <string name="ai_import_consent_on">The “Fill in with AI” button in statement import sends transaction descriptions and amounts to the Google Gemini API.</string>
     <string name="ai_import_consent_off">The app asks before it first fills in categories in the import.</string>
     <string name="ai_import_consent_title">Send transactions to Google?</string>
-    <string name="ai_import_consent_text">When you press “Fill in with AI”, the descriptions, counterparties, amounts and types of the imported transactions without a category or budget, and the names of your categories and budgets, are sent to the Google Gemini API under your API key. Dates and notes are not sent; account numbers and long numbers are hidden. Descriptions may contain names.\n\nFor users in the EEA (including Czechia), Switzerland, and the United Kingdom, Google\'s terms apply the rules of paid services even to the free quota: submitted content and responses are not used to improve Google products. However, Google retains them for 55 days to detect abuse. Outside these countries, on the free tier Google may use content to improve its products, and human reviewers may read it.\n\nThe Gemini API terms require you to be at least 18 years old. You can withdraw the consent at any time in Settings → Artificial intelligence.</string>
-    <string name="ai_mail_consent">Consent to sending payment e-mails to Google</string>
-    <string name="ai_mail_consent_on">Texts of e-mails picked by “Another bank (with AI)” rules are sent to the Google Gemini API.</string>
-    <string name="ai_mail_consent_off">Payments from other banks’ e-mails are not read with the AI.</string>
-    <string name="ai_mail_consent_title">Send payment e-mails to Google?</string>
-    <string name="ai_mail_consent_text">On every sync the text of the e-mails picked by “Another bank (with AI)” rules is sent to the Google Gemini API under your API key: amounts, dates, merchants and everything else the e-mail says. The app hides account numbers and e-mail addresses first and sends no attachments.\n\nFor users in the EEA (including Czechia), Switzerland, and the United Kingdom, Google\'s terms apply the rules of paid services even to the free quota: submitted content and responses are not used to improve Google products. However, Google retains them for 55 days to detect abuse. Outside these countries, on the free tier Google may use content to improve its products, and human reviewers may read it.\n\nThe Gemini API terms require you to be at least 18 years old. You can withdraw the consent at any time in Settings → Artificial intelligence.</string>
+    <string name="ai_import_consent_text">When you tap “Fill in with AI”, the descriptions, counterparties, amounts and types of the imported transactions without a category or budget, and the names of your categories and budgets, are sent to the Google Gemini API under your API key. Dates and notes are not sent; account numbers and long numbers are hidden. Descriptions may contain names.\n\nFor users in the EEA (including Czechia), Switzerland, and the United Kingdom, Google\'s terms apply the rules of paid services even to the free quota: submitted content and responses are not used to improve Google products. However, Google retains them for 55 days to detect abuse. Outside these countries, on the free tier Google may use content to improve its products, and human reviewers may read it.\n\nThe Gemini API terms require you to be at least 18 years old. You can withdraw your consent at any time in Settings → Artificial intelligence.</string>
+    <string name="ai_mail_consent">Consent to sending payment emails to Google</string>
+    <string name="ai_mail_consent_on">Texts of emails picked by “Another bank (with AI)” rules are sent to the Google Gemini API.</string>
+    <string name="ai_mail_consent_off">Payments from other banks\' emails are not read with AI.</string>
+    <string name="ai_mail_consent_title">Send payment emails to Google?</string>
+    <string name="ai_mail_consent_text">On every sync the text of the emails picked by “Another bank (with AI)” rules is sent to the Google Gemini API under your API key: amounts, dates, merchants and everything else the email says. The app hides account numbers and email addresses first and sends no attachments.\n\nFor users in the EEA (including Czechia), Switzerland, and the United Kingdom, Google\'s terms apply the rules of paid services even to the free quota: submitted content and responses are not used to improve Google products. However, Google retains them for 55 days to detect abuse. Outside these countries, on the free tier Google may use content to improve its products, and human reviewers may read it.\n\nThe Gemini API terms require you to be at least 18 years old. You can withdraw your consent at any time in Settings → Artificial intelligence.</string>
 </resources>

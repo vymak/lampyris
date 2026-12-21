@@ -7,14 +7,14 @@ You need a Firefly III 6.x server (verified against v6.7.15) and a Personal Acce
 DASHBOARD AND CHARTS
 • Net worth, this month's income and expenses, what is left in your budgets and the payments still due
 • A 6-month income and expense chart, spending by category and top merchants
-• Cash flow: a river chart from your income sources to what you saved, spent and still owe
-• Spending pace against last month and a spending calendar coloured by amount
+• Cash flow: a Sankey flow chart from your income sources to what you saved, spent and still owe
+• Spending pace against last month and a spending calendar colored by amount
 • Balance history of each account
 
 TRANSACTIONS
-• Withdrawals, deposits and transfers, including split transactions and foreign currency
+• Expenses, income and transfers, including split transactions and foreign currency
 • Create, edit, duplicate and delete; search, filters and daily totals
-• Amount fields count for you: type 120+85.50 or use the + − × ÷ keys
+• Amount fields do the math for you: type 120+85.50 or use the + − × ÷ keys
 • Templates for the transactions you enter often, also as home screen shortcuts
 • Attachments: take a photo or pick a file
 • CSV export for a chosen period
@@ -27,7 +27,7 @@ MANAGE YOUR FIREFLY III
 WIDGET, SHARING AND NOTIFICATIONS
 • A home screen widget with this month's figures and a New expense button
 • Share a receipt or an invoice from another app to Lampyris to start a new expense
-• A Quick Settings tile and app shortcuts for a quick entry
+• A Quick Settings tile and app shortcuts for fast entry
 • Optional payments from notifications: when the bank or wallet apps you pick announce a card payment, Lampyris offers to add it (recognized on your phone)
 • Optional alerts for upcoming subscription payments, budgets at 80% or exceeded, low balances and a daily reminder
 
@@ -35,18 +35,18 @@ WEAR OS WATCH APP
 • This month's figures and today's spending, account balances and recent transactions on your wrist
 • Budgets and piggy banks with their progress as a ring around the screen
 • Upcoming subscription payments
-• Two tiles: this month's figures and the balances of your first accounts
+• Two tiles: this month's figures and the balances of your top accounts
 • Complications for your watch face: left to spend, one budget, one account's balance and today's spending
 • The watch gets its data from the phone app and never talks to your server; it needs the phone app
 
 ARTIFICIAL INTELLIGENCE (OPTIONAL, ONE-TIME PURCHASE)
-A one-time in-app purchase unlocks the AI features, which then run on your own Google AI Studio key: Lampyris can read receipts from a photo or a PDF, turn a sentence such as "yesterday gas 1,250 from card" into a transaction, suggest rules for transactions without a category and answer questions about your finances in a chat that can only read your data. The purchase belongs to your Google account, so it comes back on a new phone. Each feature asks for your consent first, and only what you use is sent to the Google Gemini API. Everything else in Lampyris is free.
+A one-time in-app purchase unlocks AI features, which then run on your own Google AI Studio key: Lampyris can read receipts from a photo or a PDF, turn a sentence such as "yesterday gas 45 on card" into a transaction, suggest rules for transactions without a category and answer questions about your finances in a chat that can only read your data. The purchase belongs to your Google account, so it restores on a new phone. Each feature asks for your consent first, and only what you use is sent to the Google Gemini API. Everything else in Lampyris is free.
 
 PRIVACY AND SECURITY
 • The app talks only to your Firefly III server, plus Google AI if you use the optional AI features; the purchase is handled entirely by Google Play
 • The access token is encrypted with a key from the Android Keystore and never backed up
-• Optional app lock (fingerprint, face or device lock) and hiding of amounts
-• A server on your home network works over http:// and with a self-signed certificate; a server behind a gateway such as Cloudflare Access can get custom headers
+• Optional app lock (fingerprint, face or device lock) and amount hiding
+• A server on your home network works over http:// and with a self-signed certificate; a server behind a gateway such as Cloudflare Access supports custom headers
 
 Lampyris is available in English and Czech and needs Android 8.0 or newer. The watch app needs Wear OS 4 or newer.
 

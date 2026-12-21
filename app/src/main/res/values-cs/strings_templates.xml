@@ -18,7 +18,7 @@
     <string name="templates_row">Šablony</string>
     <string name="templates_sheet_title">Vyplnit ze šablony</string>
     <string name="templates_applied">Vyplněno ze šablony „%1$s“</string>
-    <string name="templates_applied_missing">Vyplněno ze šablony „%1$s“. Některý její účet, kategorie, rozpočet nebo štítek už neexistuje; zkontrolujte formulář.</string>
+    <string name="templates_applied_missing">Vyplněno ze šablony „%1$s“. Část údajů (účet, kategorie, rozpočet nebo štítek) už neexistuje; zkontrolujte formulář.</string>
     <string name="templates_missing">Tato šablona už neexistuje.</string>
     <string name="templates_no_amount">Bez částky</string>
 
@@ -28,7 +28,7 @@
     <string name="templates_rename">Přejmenovat</string>
     <string name="templates_rename_title">Přejmenovat šablonu</string>
     <string name="templates_delete_title">Smazat šablonu?</string>
-    <string name="templates_delete_text">Šablona „%1$s“ se smaže. Transakce zadané z ní zůstanou.</string>
+    <string name="templates_delete_text">Šablona „%1$s“ se smaže. Transakce vytvořené podle ní zůstanou.</string>
     <string name="templates_pin">Přidat na plochu</string>
     <string name="templates_pin_unsupported">Vaše domovská obrazovka neumí přidávat zkratky.</string>
 

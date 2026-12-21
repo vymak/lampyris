@@ -1,14 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="import_title">Import výpisu</string>
-    <string name="import_more_description">CSV z KB+ a ČSOB, XML výpis camt.053 (SEPA XML) nebo GPC</string>
+    <string name="import_more_description">XML camt.053 a GPC z jakékoli banky, CSV z KB+ a ČSOB, platební e-maily (přes AI všechny banky)</string>
     <string name="import_intro">Vyberte výpis z banky. Lampyris najde transakce, které ve Firefly III ještě nejsou, rozpozná převody mezi vašimi účty a navrhne kategorie a rozpočty. Nic se nezapíše, dokud import nepotvrdíte.</string>
-    <string name="import_formats">Podporované formáty: CSV z KB+ a ČSOB, XML výpisy ISO 20022 camt.053 (například elektronické výpisy „SEPA XML“ z internetového bankovnictví ČSOB) a výpisy GPC (ABO). Soubor se čte jen v telefonu.</string>
+    <string name="import_formats">Podporované formáty: standardní XML výpisy ISO 20022 camt.053 (například „SEPA XML“) a výpisy GPC (ABO) z jakékoli banky a CSV z KB+ a ČSOB. Ze schránky lze číst i platební e-maily (ČSOB bez AI, jakákoli jiná banka přes AI). Soubor výpisu se čte jen v telefonu.</string>
     <string name="import_pick">Vybrat soubor</string>
     <string name="import_reading">Načítám výpis…</string>
-    <string name="import_error_unknown">Tento soubor neznám. Podporované jsou CSV z KB+ a ČSOB, XML výpisy camt.053 a výpisy GPC.</string>
+    <string name="import_error_unknown">Tento soubor neznám. Podporované jsou standardní XML výpisy camt.053 a GPC (z jakékoli banky) a CSV z KB+ a ČSOB.</string>
     <string name="import_error_empty">Ve výpisu nejsou žádné zaúčtované transakce.</string>
-    <string name="import_error_malformed">Soubor neodpovídá očekávanému formátu, nic se neimportovalo. %1$s</string>
+    <string name="import_error_malformed">Soubor neodpovídá očekávanému formátu; nic se neimportovalo. %1$s</string>
     <string name="import_error_read">Soubor se nepodařilo přečíst.</string>
     <string name="import_format_kb">KB+ (CSV)</string>
     <string name="import_format_csob">ČSOB (CSV)</string>
@@ -45,14 +45,14 @@
     <string name="import_suggested_rule">podle pravidla</string>
     <string name="import_suggested_history">podle dřívějších transakcí</string>
     <string name="import_suggested_ai">navrhla AI</string>
-    <string name="import_ai_text">Vybraných řádků bez kategorie nebo rozpočtu: %1$d. AI je může doplnit podle názvu transakce.</string>
+    <string name="import_ai_text">Vybraných řádků bez kategorie nebo rozpočtu: %1$d. AI je může doplnit podle popisu transakce.</string>
     <string name="import_ai_button">Doplnit přes AI</string>
     <string name="import_ai_running">AI vybírá kategorie a rozpočty…</string>
     <string name="import_ai_done">AI doplnila kategorie: %1$d, rozpočty: %2$d. Před importem je zkontrolujte.</string>
     <string name="import_ai_none">AI pro zbývající řádky nenašla vhodnou kategorii ani rozpočet.</string>
     <string name="import_edit_row">Upravit řádek: %1$s</string>
     <string name="import_edit_title">Upravit transakci</string>
-    <string name="import_field_transfer">Převod s vlastním účtem</string>
+    <string name="import_field_transfer">Převod mezi vlastními účty</string>
     <string name="import_not_transfer">Není převod</string>
     <string name="import_field_counterparty">Protistrana</string>
     <string name="import_bank_details">Z výpisu: %1$s</string>
@@ -64,7 +64,7 @@
     <string name="import_confirm">Importovat</string>
     <string name="import_progress">Zapisuji %1$d z %2$d…</string>
     <string name="import_result_ok">Importováno: %1$d.</string>
-    <string name="import_result_failed">Nepodařilo se: %1$d. Řádky s chybou zůstaly vybrané, můžete je upravit a zkusit znovu.</string>
+    <string name="import_result_failed">Nepodařilo se: %1$d. Řádky s chybou zůstaly vybrané; můžete je upravit a zkusit znovu.</string>
     <string name="import_balance">Zůstatek účtu ve Firefly III: %1$s. Konečný zůstatek podle výpisu: %2$s.</string>
     <string name="import_balance_match">Zůstatek účtu sedí s výpisem.</string>
     <string name="import_balance_mismatch">Zůstatek účtu se od výpisu liší o %1$s.</string>
@@ -81,16 +81,16 @@
     <string name="import_csv_other_account">účet %1$s se liší od účtu výpisu %2$s</string>
     <string name="import_camt_field">prvek %1$s má neplatnou hodnotu „%2$s“</string>
     <string name="import_camt_batch_amount">část %1$d hromadné platby nemá částku</string>
-    <string name="import_camt_batch_total">části hromadné platby dávají %1$s, platba je %2$s</string>
+    <string name="import_camt_batch_total">části hromadné platby dávají %1$s, ale platba je %2$s</string>
     <string name="import_camt_balance">počáteční zůstatek %1$s a pohyby %2$s nedávají konečný zůstatek %3$s</string>
-    <string name="import_gpc_length">záznam má %1$d znaků, povoleno je nejvýš %2$d</string>
+    <string name="import_gpc_length">záznam má %1$d znaků; povoleno je nejvýš %2$d</string>
     <string name="import_gpc_field">pole „%1$s“ má neplatnou hodnotu „%2$s“</string>
-    <string name="import_gpc_code">neznámý kód účtování „%1$s“ (čekáno 1, 2, 4 nebo 5)</string>
+    <string name="import_gpc_code">neznámý kód účtování „%1$s“ (očekáváno 1, 2, 4 nebo 5)</string>
     <string name="import_gpc_account">účet %1$s se liší od účtu výpisu %2$s</string>
     <string name="import_gpc_no_header">položka 075 před hlavičkou 074</string>
     <string name="import_gpc_orphan">doplňující záznam bez předchozí položky 075</string>
     <string name="import_gpc_record">neznámý typ záznamu „%1$s“</string>
-    <string name="import_gpc_balance">výpis č. %1$s: počáteční zůstatek %2$s a položky %3$s nedávají konečný zůstatek %4$s</string>
+    <string name="import_gpc_balance">výpis č.&#160;%1$s: počáteční zůstatek %2$s a položky %3$s nedávají konečný zůstatek %4$s</string>
     <string name="import_gpc_reversal">Storno</string>
     <string name="import_gpc_f_account">číslo účtu</string>
     <string name="import_gpc_f_old_balance">starý zůstatek</string>
@@ -104,7 +104,7 @@
     <string name="import_gpc_f_currency">měna</string>
     <string name="import_gpc_f_booking_date">datum zaúčtování</string>
     <string name="import_gpc_f_date">datum</string>
-    <string name="import_gpc_turnover">výpis č. %1$s: výdaje položek %2$s ≠ debetní obrat %3$s nebo příjmy položek %4$s ≠ kreditní obrat %5$s</string>
+    <string name="import_gpc_turnover">výpis č.&#160;%1$s: výdaje položek %2$s ≠ debetní obrat %3$s nebo příjmy položek %4$s ≠ kreditní obrat %5$s</string>
     <string name="import_file_input">Soubor výpisu</string>
     <string name="import_select_all">Vybrat všechny nové</string>
     <string name="import_clear_all">Zrušit výběr</string>

@@ -16,7 +16,7 @@
     <!-- Dialog: export running -->
     <string name="export_running_title">Probíhá export…</string>
     <string name="export_running_period">Období: %1$s</string>
-    <string name="export_running_hint">Dialog můžete skrýt, export poběží dál. Až bude soubor hotový, dáme vědět.</string>
+    <string name="export_running_hint">Dialog můžete skrýt; export poběží dál. Až bude soubor hotový, dáme vědět.</string>
     <string name="export_running_progress">Probíhá export</string>
     <string name="export_hide">Skrýt</string>
     <string name="export_cancel">Zrušit export</string>

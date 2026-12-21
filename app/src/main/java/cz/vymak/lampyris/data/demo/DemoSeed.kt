@@ -157,7 +157,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         includeInNetWorth = false,
         notes = t(
             "Úroková sazba 4,59 % p. a., fixace na 5 let. Nezapočítává se do čistého jmění (byt není evidovaný).",
-            "Interest rate 4.59% p.a., fixed for 5 years. Not included in net worth (the flat itself is not tracked).",
+            "Interest rate 4.59% p.a., fixed for 5 years. Not included in net worth (the apartment itself is not tracked).",
         ),
         order = 1,
     )
@@ -185,7 +185,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
     }
 
     // ---- Revenue accounts ----
-    private val employer = ledger.addAccount(t("Zaměstnavatel s.r.o.", "Employer Ltd."), AccountType.REVENUE)
+    private val employer = ledger.addAccount(t("Zaměstnavatel s. r. o.", "Employer Ltd."), AccountType.REVENUE)
     private val bankInterest = ledger.addAccount(t("Úroky banky", "Bank interest"), AccountType.REVENUE)
     private val bazaar = ledger.addAccount(t("Prodej na bazaru", "Second-hand sales"), AccountType.REVENUE)
 
@@ -224,7 +224,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
     }
 
     private val budgetFood = ledger.addBudget(
-        DemoSeed.BUDGET_FOOD, BigDecimal("9000"), t("Nákupy potravin, pečivo a kavárny.", "Groceries, bread and cafes."),
+        DemoSeed.BUDGET_FOOD, BigDecimal("9000"), t("Nákupy potravin, pečivo a kavárny.", "Groceries, baked goods and cafes."),
     )
     private val budgetTransport = ledger.addBudget(
         DemoSeed.BUDGET_TRANSPORT, BigDecimal("3500"), t("Pohonné hmoty a parkování.", "Fuel and parking."),
@@ -366,7 +366,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         )
         rule(
             defaults, DemoSeed.SUBSCRIPTION_PHONE,
-            t("Spáruje platbu s předplatným Mobilní tarif.", "Links the payment to the Mobile plan subscription."),
+            t("Spáruje platbu s pravidelnou platbou Mobilní tarif.", "Links the payment to the Mobile plan subscription."),
             triggers = listOf(trigger("destination_account_is", phoneOperator.name)),
             actions = listOf(
                 action("set_category", DemoSeed.CAT_SUBSCRIPTIONS),
@@ -383,7 +383,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
             defaults, DemoSeed.RULE_SMALL_PURCHASES,
             t(
                 "Výdaje do 200 Kč bez kategorie zařadí do kategorie Ostatní.",
-                "Files uncategorised expenses under CZK 200 in the Other category.",
+                "Files uncategorized expenses under CZK 200 in the Other category.",
             ),
             triggers = listOf(
                 trigger("has_no_category", "true"),

@@ -11,6 +11,7 @@ import androidx.wear.watchface.complications.datasource.ComplicationRequest
 import androidx.wear.watchface.complications.datasource.SuspendingComplicationDataSourceService
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.ui.format.formatMoney
 import cz.vymak.lampyris.ui.format.formatPercent
 import cz.vymak.lampyris.watch.AccountRow
@@ -34,7 +35,11 @@ import java.time.LocalDateTime
  * A watch face shows them to anyone who looks: with hidden amounts they show "•••" (and no gauge).
  */
 
-private val czk = Currency(id = "", code = "CZK", symbol = "Kč", decimals = 2)
+internal fun previewCurrency(): Currency = if (AppTexts.isCzech) {
+    Currency(id = "", code = "CZK", symbol = "Kč", decimals = 2)
+} else {
+    Currency(id = "", code = "USD", symbol = "$", decimals = 2)
+}
 
 private fun previewView(
     budgets: List<BudgetRow> = emptyList(),
@@ -111,8 +116,11 @@ class BudgetComplicationService : SnapshotComplicationService() {
         }
     }
 
-    override fun getPreviewData(type: ComplicationType): ComplicationData =
-        data(this, type, previewView(budgets = listOf(BudgetRow("Jídlo", 0.62, null, null))), choice = null)
+    override fun getPreviewData(type: ComplicationType): ComplicationData {
+        WatchLanguage.init(this)
+        val name = getString(R.string.wear_preview_budget)
+        return data(this, type, previewView(budgets = listOf(BudgetRow(name, 0.62, null, null))), choice = null)
+    }
 }
 
 /** One account's balance: SHORT_TEXT compact, LONG_TEXT in full, with the account's name as the title. */
@@ -145,12 +153,16 @@ class AccountBalanceComplicationService : SnapshotComplicationService() {
         }
     }
 
-    override fun getPreviewData(type: ComplicationType): ComplicationData = data(
-        this,
-        type,
-        previewView(accounts = listOf(AccountRow("Běžný účet", Money(BigDecimal("24310.55"), czk)))),
-        choice = null,
-    )
+    override fun getPreviewData(type: ComplicationType): ComplicationData {
+        WatchLanguage.init(this)
+        val name = getString(R.string.wear_preview_account)
+        return data(
+            this,
+            type,
+            previewView(accounts = listOf(AccountRow(name, Money(BigDecimal("24310.55"), previewCurrency())))),
+            choice = null,
+        )
+    }
 }
 
 /** Spent today (SHORT_TEXT, compact). */
@@ -173,8 +185,10 @@ class SpentTodayComplicationService : SnapshotComplicationService() {
             .build()
     }
 
-    override fun getPreviewData(type: ComplicationType): ComplicationData =
-        data(this, type, previewView(spentToday = Money(BigDecimal("842.50"), czk)), choice = null)
+    override fun getPreviewData(type: ComplicationType): ComplicationData {
+        WatchLanguage.init(this)
+        return data(this, type, previewView(spentToday = Money(BigDecimal("842.50"), previewCurrency())), choice = null)
+    }
 }
 
 private const val MASKED = "•••"

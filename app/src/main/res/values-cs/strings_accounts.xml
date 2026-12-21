@@ -127,11 +127,11 @@
 
     <!-- Editor: balances -->
     <string name="accounts_editor_opening_balance">Počáteční zůstatek</string>
-    <string name="accounts_editor_opening_balance_hint">Volitelné. Zůstatek ke dni níže, může být i záporný.</string>
+    <string name="accounts_editor_opening_balance_hint">Volitelné. Zůstatek ke dni níže; může být i záporný.</string>
     <string name="accounts_editor_opening_balance_removed">Uložením se smaže transakce počátečního zůstatku a změní se zůstatek účtu.</string>
     <string name="accounts_editor_opening_balance_date">Ke dni</string>
     <string name="accounts_editor_liability_amount">Počáteční výše</string>
-    <string name="accounts_editor_liability_amount_hint">Volitelné. Kladná částka, kdo komu dluží, určuje směr.</string>
+    <string name="accounts_editor_liability_amount_hint">Volitelné. Kladná částka; směr určuje, kdo komu dluží.</string>
     <string name="accounts_editor_liability_date">Datum počátku</string>
     <string name="accounts_editor_virtual_balance">Virtuální zůstatek</string>
     <string name="accounts_editor_virtual_balance_hint">Volitelné, větší než nula (např. úvěrový rámec karty).</string>
@@ -173,14 +173,14 @@
         <item quantity="other">Na účtu je %d transakcí.</item>
     </plurals>
     <string name="accounts_editor_delete_transfers">Převody z tohoto účtu a na něj zmizí i z druhých účtů, takže se změní i jejich zůstatky.</string>
-    <string name="accounts_editor_delete_piggy">Přijdou o něj i pokladničky: %1$s. Pokladnička navázaná jen na tento účet zmizí.</string>
+    <string name="accounts_editor_delete_piggy">Přijdou o něj i pokladničky: %1$s. Pokladnička navázaná jen na tento účet se smaže.</string>
     <string name="accounts_editor_delete_hint">Pokud účet jen nepoužíváte, stačí vypnout přepínač Aktivní.</string>
 
     <!-- Editor: field errors -->
     <string name="accounts_error_name_required">Zadejte název účtu.</string>
     <string name="accounts_error_too_long">Text je příliš dlouhý.</string>
     <string name="accounts_error_payment_date_required">Vyberte datum splátky.</string>
-    <string name="accounts_error_amount_invalid">Zadejte platnou částku, např. 1 250,50.</string>
+    <string name="accounts_error_amount_invalid">Zadejte platnou částku, např. 1&#160;250,50.</string>
     <string name="accounts_error_amount_positive">Zadejte kladnou částku.</string>
     <string name="accounts_error_virtual_positive">Virtuální zůstatek musí být větší než nula.</string>
     <string name="accounts_error_liability_type_required">Vyberte druh závazku.</string>
@@ -188,6 +188,6 @@
     <string name="accounts_error_interest_invalid">Zadejte úrok v procentech, např. 4,5.</string>
     <string name="accounts_error_interest_range" formatted="false">Úrok musí být mezi 0 a 100&#160;%.</string>
     <string name="accounts_error_iban_chars">IBAN smí obsahovat jen písmena bez diakritiky a číslice.</string>
-    <string name="accounts_error_iban_invalid">Tohle není platný IBAN, zkontrolujte ho prosím.</string>
+    <string name="accounts_error_iban_invalid">Tohle není platný IBAN. Zkontrolujte ho prosím.</string>
     <string name="accounts_error_bic_invalid">BIC má 8 nebo 11 znaků, např. GIBACZPX.</string>
 </resources>

@@ -15,8 +15,8 @@
     <string name="budgets_no_limits_note">Žádný rozpočet nemá v tomto období limit.</string>
     <string name="budgets_unlimited_note">Dalších %1$s v rozpočtech bez limitu</string>
     <string name="budgets_other_currencies">Další měny: %1$s</string>
-    <string name="budgets_ring_spent">Vyčerpáno %1$d %%</string>
-    <string name="budgets_ring_overspent">Překročeno, vyčerpáno %1$d %%</string>
+    <string name="budgets_ring_spent">Vyčerpáno %1$d&#160;%%</string>
+    <string name="budgets_ring_overspent">Překročeno, vyčerpáno %1$d&#160;%%</string>
 
     <!-- Days left in the current period -->
     <plurals name="budgets_days_left_per_day">
@@ -73,8 +73,8 @@
     <string name="budgets_limit_one_day">Limit musí trvat alespoň dva dny. Vyberte delší období.</string>
     <string name="budgets_limit_overlap">V tomto období platí i jiný limit (%1$s). Firefly III oba limity sčítá.</string>
     <string name="budgets_limit_overlap_new">V tomto období už platí jiný limit (%1$s). Nový limit se k němu přičte.</string>
-    <string name="budgets_limit_auto_note">Rozpočet má automatickou částku (%1$s, %2$s %3$s). Změna platí jen pro toto období, další období nastaví server automaticky.</string>
-    <string name="budgets_limit_auto_note_short">Rozpočet má automatickou částku (%1$s). Změna platí jen pro toto období, další období nastaví server automaticky.</string>
+    <string name="budgets_limit_auto_note">Rozpočet má automatickou částku (%1$s, %2$s %3$s). Změna platí jen pro toto období; další období nastaví server automaticky.</string>
+    <string name="budgets_limit_auto_note_short">Rozpočet má automatickou částku (%1$s). Změna platí jen pro toto období; další období nastaví server automaticky.</string>
     <string name="budgets_limit_auto_carry">Ovlivní ale i výpočet částky pro příští období.</string>
 
     <!-- Amount checks (limit sheet and editor) -->

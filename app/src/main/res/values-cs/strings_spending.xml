@@ -7,10 +7,10 @@
     <string name="spending_pace_calendar">Kalendář</string>
     <string name="spending_pace_more">O %1$s víc než ke stejnému dni minulý měsíc</string>
     <string name="spending_pace_less">O %1$s míň než ke stejnému dni minulý měsíc</string>
-    <string name="spending_pace_same">Stejně jako ke stejnému dni minulý měsíc</string>
+    <string name="spending_pace_same">Stejně jako k tomuto dni minulý měsíc</string>
     <string name="spending_pace_this_month">Tento měsíc</string>
     <string name="spending_pace_last_month">Minulý měsíc</string>
-    <string name="spending_pace_without_subscriptions">Bez předplatného</string>
+    <string name="spending_pace_without_subscriptions">Bez pravidelných plateb</string>
     <string name="spending_pace_empty">Tento ani minulý měsíc žádné výdaje.</string>
     <string name="spending_pace_note">Jen výdaje; vrácené peníze se neodečítají.</string>
     <string name="spending_incomplete">Načetla se jen část transakcí, čísla proto mohou být nižší.</string>

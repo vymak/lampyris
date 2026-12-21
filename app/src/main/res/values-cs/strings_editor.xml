@@ -43,9 +43,9 @@
 
     <!-- Splits -->
     <string name="editor_split">Rozdělit transakci</string>
-    <string name="editor_add_split">Přidat položku</string>
-    <string name="editor_split_title">Položka %1$d</string>
-    <string name="editor_remove_split">Odebrat položku %1$d</string>
+    <string name="editor_add_split">Přidat část</string>
+    <string name="editor_split_title">Část %1$d</string>
+    <string name="editor_remove_split">Odebrat část %1$d</string>
     <string name="editor_group_title">Název skupiny</string>
     <string name="editor_group_title_placeholder">Např. Nákup v Albertu</string>
     <string name="editor_total_of_type">%1$s celkem</string>
@@ -58,7 +58,7 @@
 
     <!-- Validation -->
     <string name="editor_fix_errors">Zkontrolujte zvýrazněná pole.</string>
-    <string name="editor_save_outcome_unknown">Server uložení nepotvrdil, transakce se možná přesto uložila. Když ji uložíte znovu beze změn, duplicitní transakce nevznikne.</string>
+    <string name="editor_save_outcome_unknown">Server uložení nepotvrdil; transakce se možná přesto uložila. Když ji uložíte znovu beze změn, duplicitní transakce nevznikne.</string>
     <string name="editor_error_amount_required">Zadejte částku</string>
     <string name="editor_error_amount_invalid">Neplatná částka</string>
     <string name="editor_error_amount_positive">Částka musí být větší než nula</string>
@@ -81,7 +81,7 @@
     <string name="editor_receipt_reading_hint">Obvykle to trvá několik sekund.</string>
     <string name="editor_receipt_filled_title">Vyplněno z účtenky</string>
     <string name="editor_receipt_filled_text">Zkontrolujte údaje, než transakci uložíte.</string>
-    <string name="editor_receipt_currency_mismatch">Účtenka je v %1$s, účet ale vede %2$s. Částka se nepřepočítala – upravte ji, nebo ji zadejte jako cizí měnu.</string>
+    <string name="editor_receipt_currency_mismatch">Účtenka je v %1$s, účet ale používá %2$s. Částka se nepřepočítala – upravte ji, nebo ji zadejte jako cizí měnu.</string>
     <string name="editor_receipt_undo">Vrátit</string>
     <string name="editor_receipt_hide">Skrýt</string>
     <string name="editor_ai_tip">Účtenky může číst AI – nastavte klíč v Nastavení.</string>
@@ -92,7 +92,7 @@
     <string name="editor_shared_missing">Sdílený soubor už není k dispozici. Sdílejte ho znovu.</string>
     <string name="editor_receipt_error_not_configured">Čtení účtenek není nastavené. Nastavte klíč pro AI v Nastavení.</string>
     <string name="editor_receipt_error_invalid_key">Klíč pro AI je neplatný. Změňte ho v Nastavení.</string>
-    <string name="editor_receipt_error_permission">Klíč pro AI nemá oprávnění nebo je zablokovaný. Zkontrolujte ho v Google AI Studiu.</string>
+    <string name="editor_receipt_error_permission">Klíč pro AI nemá oprávnění nebo je zablokovaný. Zkontrolujte ho v Google AI Studio.</string>
     <string name="editor_receipt_error_quota">Limit pro AI je vyčerpaný. Zkuste to později.</string>
     <string name="editor_receipt_error_model">Zvolený model AI už není dostupný. Vyberte jiný v Nastavení.</string>
     <string name="editor_receipt_error_blocked">AI odmítla účtenku zpracovat. Zkuste jinou fotku.</string>
@@ -107,11 +107,11 @@
 
     <!-- Sentence entry (AI): "Zadat větou", typed or dictated -->
     <string name="editor_sentence_label">Zadat větou</string>
-    <string name="editor_sentence_placeholder">Např. včera benzín 1 250 z karty</string>
+    <string name="editor_sentence_placeholder">Např. včera benzín 1&#160;250 z karty</string>
     <string name="editor_sentence_hint">Text a názvy vašich účtů, kategorií a rozpočtů zpracuje Google Gemini.</string>
     <string name="editor_sentence_fill">Vyplnit</string>
     <string name="editor_sentence_voice">Zadat hlasem</string>
-    <string name="editor_sentence_voice_prompt">Řekněte transakci</string>
+    <string name="editor_sentence_voice_prompt">Popište transakci</string>
     <string name="editor_sentence_parsing">Zpracovávám…</string>
     <plurals name="editor_sentence_too_long">
         <item quantity="one">Zkraťte text na nejvýše %d znak.</item>
@@ -121,8 +121,8 @@
     </plurals>
     <string name="editor_sentence_filled_title">Vyplněno z věty</string>
     <string name="editor_sentence_skipped_tags">Štítky, které zatím neexistují, nebyly přidány: %1$s</string>
-    <string name="editor_sentence_currency_foreign">Částka ve větě je v %1$s, účet ale vede %2$s. Zadala se jako cizí měna – doplňte prosím částku v %2$s.</string>
-    <string name="editor_sentence_currency_mismatch">Částka ve větě je v %1$s, účet ale vede %2$s. Doplňte prosím částku v %2$s.</string>
+    <string name="editor_sentence_currency_foreign">Částka ve větě je v %1$s, účet ale používá %2$s. Byla zadána jako cizí měna – doplňte prosím částku v %2$s.</string>
+    <string name="editor_sentence_currency_mismatch">Částka ve větě je v %1$s, účet ale používá %2$s. Doplňte prosím částku v %2$s.</string>
     <string name="editor_sentence_error_not_configured">AI není nastavená. Nastavte klíč pro AI v Nastavení.</string>
     <string name="editor_sentence_error_blocked">AI odmítla větu zpracovat. Zkuste ji napsat jinak.</string>
     <string name="editor_sentence_error_unreadable">Z věty se nepodařilo nic vyčíst. Uveďte aspoň částku a za co jste platili.</string>
@@ -168,5 +168,5 @@
         <item quantity="many">Transakce je uložená, ale %d přílohy se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
         <item quantity="other">Transakce je uložená, ale %d příloh se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
     </plurals>
-    <string name="editor_reconciled">Transakce je odsouhlasená s bankovním výpisem. Změna částky, data nebo účtu odsouhlasení rozbije.</string>
+    <string name="editor_reconciled">Transakce je odsouhlasená s bankovním výpisem. Změna částky, data nebo účtu odsouhlasení zruší.</string>
 </resources>

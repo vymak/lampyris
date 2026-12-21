@@ -84,7 +84,7 @@
     <string name="recur_weekday_in_5">v pátek</string>
     <string name="recur_weekday_in_6">v sobotu</string>
     <string name="recur_weekday_in_7">v neděli</string>
-    <string name="recur_rep_ndom">N-tý den v měsíci</string>
+    <string name="recur_rep_ndom">N-tý den týdne v měsíci</string>
     <string name="recur_interval_day_1">Každý den</string>
     <string name="recur_interval_day_n">Každý %1$d. den</string>
     <string name="recur_interval_week_1">Každý týden</string>

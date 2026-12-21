@@ -3,15 +3,15 @@
 <resources>
     <!-- Screen and adding receipts -->
     <string name="receipts_title">Receipts</string>
-    <string name="receipts_more_description">Many receipts at once</string>
-    <string name="receipts_intro">Add photos or PDFs of receipts. When the payment is already in Firefly III, the receipt is attached to it, otherwise it becomes a new expense. Nothing is saved until you tap Save selected.</string>
-    <string name="receipts_formats">Images and PDFs up to %1$s. Photos are downscaled before they are sent to the AI and attached downscaled as well.</string>
+    <string name="receipts_more_description">Multiple receipts at once</string>
+    <string name="receipts_intro">Add photos or PDFs of receipts. When the payment is already in Firefly III, the receipt is attached to it; otherwise it becomes a new expense. Nothing is saved until you tap “Save selected”.</string>
+    <string name="receipts_formats">Images and PDFs up to %1$s. Photos are downscaled before they are sent to AI and attached downscaled as well.</string>
     <string name="receipts_take_photo">Take photo</string>
     <string name="receipts_pick_photos">Photos</string>
     <string name="receipts_pick_files">Files</string>
     <string name="receipts_no_photo_picker">No app for picking photos was found.</string>
     <string name="receipts_no_file_picker">No app for picking files was found.</string>
-    <string name="receipts_no_ai">The AI is not set up, so you fill in the receipts by hand. Set it up in Settings to have it read them.</string>
+    <string name="receipts_no_ai">AI is not set up, so you fill in the receipts manually. Set it up in Settings to have it read them.</string>
     <string name="receipts_adding">Adding receipts…</string>
     <string name="receipts_rejected">Not added: %1$s</string>
     <string name="receipts_reason_type">%1$s (not an image or PDF)</string>
@@ -28,7 +28,7 @@
     <!-- List -->
     <string name="receipts_rows">Receipts: %1$d</string>
     <string name="receipts_select_all">Select all</string>
-    <string name="receipts_reading_left">The AI is reading receipts, %1$d left</string>
+    <string name="receipts_reading_left">AI is reading receipts, %1$d left</string>
     <string name="receipts_stop">Stop</string>
     <string name="receipts_stopping">Stopping…</string>
     <string name="receipts_read_all">Read all (%1$d)</string>
@@ -36,17 +36,17 @@
     <string name="receipts_select_row">Select receipt %1$s</string>
     <string name="receipts_edit_row">Edit receipt %1$s</string>
     <string name="receipts_remove_row">Remove receipt %1$s</string>
-    <string name="receipts_read_row">Read receipt %1$s with the AI</string>
+    <string name="receipts_read_row">Read receipt %1$s with AI</string>
     <string name="receipts_preview">Preview of receipt %1$s</string>
     <!-- State of a receipt -->
-    <string name="receipts_status_waiting">Waiting for the AI</string>
-    <string name="receipts_status_manual">Fill in by hand</string>
+    <string name="receipts_status_waiting">Waiting for AI</string>
+    <string name="receipts_status_manual">Fill in manually</string>
     <string name="receipts_status_ready">Ready</string>
     <string name="receipts_status_not_read">Not read</string>
     <string name="receipts_status_stored_twin">May already be saved</string>
     <string name="receipts_status_batch_duplicate">The same receipt is in the list twice</string>
     <string name="receipts_status_match">Will be attached to an existing transaction</string>
-    <string name="receipts_status_maybe">Possible match, please check it</string>
+    <string name="receipts_status_maybe">Possible match; please check it</string>
     <string name="receipts_status_attached">Attached</string>
     <string name="receipts_status_not_attached">Receipt not attached</string>
     <string name="receipts_missing">Missing: %1$s</string>
@@ -72,7 +72,7 @@
     <string name="receipts_progress">Saving %1$d of %2$d…</string>
     <string name="receipts_confirm_title">Save the transactions?</string>
     <string name="receipts_confirm_title_attach">Attach the receipts?</string>
-    <string name="receipts_confirm_text">New expenses (%1$d) totalling %2$s will be created, each with its receipt attached.</string>
+    <string name="receipts_confirm_text">New expenses (%1$d) totaling %2$s will be created, each with its receipt attached.</string>
     <string name="receipts_confirm_text_mixed">New expenses (%1$d) will be created, each with its receipt attached.</string>
     <string name="receipts_confirm_attach">Receipts to attach to existing transactions: %1$d. Amounts, dates and descriptions stay; only an empty category and budget are filled in.</string>
     <string name="receipts_confirm_finish">Saved transactions that only get their receipt: %1$d.</string>

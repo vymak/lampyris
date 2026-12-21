@@ -18,7 +18,7 @@
     <string name="templates_row">Templates</string>
     <string name="templates_sheet_title">Fill from a template</string>
     <string name="templates_applied">Filled from “%1$s”</string>
-    <string name="templates_applied_missing">Filled from “%1$s”. Some of its accounts, category, budget or tags no longer exist; check the form.</string>
+    <string name="templates_applied_missing">Filled from “%1$s”. Some items from this template (accounts, category, budget or tags) no longer exist; check the form.</string>
     <string name="templates_missing">This template no longer exists.</string>
     <string name="templates_no_amount">No amount</string>
 

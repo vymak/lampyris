@@ -125,7 +125,7 @@
     <string name="subs_editor_rule_preview_amount">Částka je od %1$s do %2$s</string>
     <string name="subs_editor_rule_preview_amount_missing">Částka se od platby liší nejvýše o 1 procento</string>
     <string name="subs_editor_rule_preview_link">Propojí transakci s platbou „%1$s“</string>
-    <string name="subs_editor_rule_footnote">Firefly III samo transakce s pravidelnými platbami nepáruje. Pravidlo propojí nově uložené transakce, jejichž popis obsahuje zadaný text a částka se od platby liší nejvýše o 1 procento. Starší transakce nezmění. Najdete ho pak v sekci Pravidla.</string>
+    <string name="subs_editor_rule_footnote">Firefly III sám transakce s pravidelnými platbami nepáruje. Pravidlo propojí nově uložené transakce, jejichž popis obsahuje zadaný text a částka se od platby liší nejvýše o 1 procento. Starší transakce nezmění. Najdete ho pak v sekci Pravidla.</string>
     <!-- Title of the rule stored on the server; %1$s = subscription name. -->
     <string name="subs_editor_rule_title_format">Pravidelná platba: %1$s</string>
     <!-- Description of the rule stored on the server (no quotes, ampersands or angle brackets). -->
@@ -142,7 +142,7 @@
     <string name="subs_editor_delete">Smazat pravidelnou platbu</string>
     <string name="subs_editor_delete_title">Smazat pravidelnou platbu?</string>
     <!-- %1$s = subscription name. -->
-    <string name="subs_editor_delete_text">Pravidelná platba „%1$s“ se smaže. Transakce zůstanou zachované. U dříve spárovaných transakcí může Firefly III dál uvádět název smazané platby. Pravidla, která k ní transakce přiřazují, zůstanou, ale přestanou fungovat, smažte je případně v sekci Pravidla. Tuto akci nelze vrátit.</string>
+    <string name="subs_editor_delete_text">Pravidelná platba „%1$s“ se smaže. Transakce zůstanou zachované. U dříve spárovaných transakcí může Firefly III dál uvádět název smazané platby. Pravidla, která k ní transakce přiřazují, zůstanou, ale přestanou fungovat; smažte je případně v sekci Pravidla. Tuto akci nelze vrátit.</string>
     <string name="subs_editor_discard_title">Zahodit změny?</string>
     <string name="subs_editor_discard_text">Provedené úpravy nebudou uloženy.</string>
     <string name="subs_editor_discard_confirm">Zahodit</string>

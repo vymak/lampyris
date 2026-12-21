@@ -49,7 +49,7 @@
     <string name="groups_delete">Smazat skupinu</string>
     <string name="groups_delete_title">Smazat skupinu?</string>
     <string name="groups_delete_text">Skupina „%1$s“ se zruší. Položky v ní (%2$d) zůstanou zachované, jen budou bez skupiny. Akci nelze vrátit zpět.</string>
-    <string name="groups_delete_text_empty">Skupina „%1$s“ se smaže. Je prázdná, nic dalšího se nezmění.</string>
+    <string name="groups_delete_text_empty">Skupina „%1$s“ se smaže. Je prázdná; nic dalšího se nezmění.</string>
     <string name="groups_deleted">Skupina byla smazána</string>
     <string name="groups_delete_failed">Skupinu se nepodařilo smazat. Některé položky už mohou být bez skupiny. %1$s</string>
 </resources>

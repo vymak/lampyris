@@ -21,7 +21,7 @@
     <!-- Upcoming payments -->
     <string name="notif_section_subscriptions">Blížící se platby</string>
     <string name="notif_subscriptions_switch">Upozornit na platby</string>
-    <string name="notif_subscriptions_supporting">Předplatné z Firefly III, které ještě není zaplacené.</string>
+    <string name="notif_subscriptions_supporting">Pravidelné platby z Firefly III, které ještě nejsou zaplacené.</string>
     <string name="notif_lead_days">Kdy upozornit</string>
     <string name="notif_lead_0">V den splatnosti</string>
     <string name="notif_lead_1">Den předem</string>
@@ -30,7 +30,7 @@
     <!-- Budgets -->
     <string name="notif_section_budgets">Rozpočty</string>
     <string name="notif_budgets_switch">Upozornit na čerpání rozpočtu</string>
-    <string name="notif_budgets_supporting" formatted="false">Při 80 % a po překročení limitu.</string>
+    <string name="notif_budgets_supporting" formatted="false">Při 80&#160;% a po překročení limitu.</string>
 
     <!-- Low balance -->
     <string name="notif_section_low_balance">Nízký zůstatek</string>
@@ -49,7 +49,7 @@
     <!-- The check of the server -->
     <string name="notif_section_check">Kontrola na serveru</string>
     <string name="notif_check_info">Lampyris se na server podívá zhruba každých 6 hodin a krátce po zápisu v aplikaci, jen když je server dosažitelný. Mezi 21. a 8. hodinou oznámení nechodí.</string>
-    <string name="notif_check_info_demo">V ukázkovém režimu se kontroluje jen tlačítkem níže.</string>
+    <string name="notif_check_info_demo">V režimu demo se kontroluje jen tlačítkem níže.</string>
     <string name="notif_check_last">Poslední kontrola</string>
     <string name="notif_check_never">Zatím neproběhla</string>
     <string name="notif_check_last_ok">%1$s, v pořádku</string>
@@ -89,9 +89,9 @@
 
     <!-- Channels (system settings of the app's notifications) -->
     <string name="notif_channel_subscriptions">Blížící se platby</string>
-    <string name="notif_channel_subscriptions_text">Předplatné splatné v příštích dnech</string>
+    <string name="notif_channel_subscriptions_text">Pravidelné platby splatné v příštích dnech</string>
     <string name="notif_channel_budgets">Rozpočty</string>
-    <string name="notif_channel_budgets_text" formatted="false">Rozpočet na 80 % a po jeho překročení</string>
+    <string name="notif_channel_budgets_text" formatted="false">Rozpočet na 80&#160;% a po jeho překročení</string>
     <string name="notif_channel_low_balance">Nízký zůstatek</string>
     <string name="notif_channel_low_balance_text">Účet klesl pod nastavenou částku</string>
     <string name="notif_channel_reminder">Denní připomínka</string>

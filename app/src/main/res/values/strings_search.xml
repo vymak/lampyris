@@ -36,7 +36,7 @@
 
     <string name="search_no_results">Nothing found</string>
     <string name="search_no_results_text">Try another word. Transactions also take the Firefly III search syntax, e.g. category:Groceries or amount_more:1000.</string>
-    <string name="search_type_more">Transactions are searched from 2 characters.</string>
+    <string name="search_type_more">Enter at least 2 characters to search transactions.</string>
 
     <!-- Read by a screen reader -->
     <plurals name="search_result_count">

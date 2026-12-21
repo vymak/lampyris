@@ -34,7 +34,7 @@
     <string name="tags_editor_new_title">Nový štítek</string>
     <string name="tags_editor_edit_title">Upravit štítek</string>
     <string name="tags_editor_new_subtitle">Štítky třídí transakce napříč kategoriemi.</string>
-    <string name="tags_field_description">Popis (volitelné)</string>
+    <string name="tags_field_description">Popis (volitelný)</string>
     <string name="tags_field_date">Datum (volitelné)</string>
     <string name="tags_field_date_clear">Odebrat datum</string>
     <string name="tags_field_date_hint">Hodí se pro události, třeba dovolenou.</string>

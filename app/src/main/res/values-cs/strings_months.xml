@@ -26,11 +26,11 @@
     <string name="months_legend_above">nad průměrem řádku</string>
     <string name="months_legend_worse">horší než před rokem</string>
     <string name="months_legend_better">lepší než před rokem</string>
-    <string name="months_legend_running">* měsíc ještě běží, do průměru a srovnání se nepočítá</string>
+    <string name="months_legend_running">* měsíc ještě běží; do průměru a srovnání se nepočítá</string>
     <string name="months_year_ago">Před rokem: %1$s</string>
     <string name="months_year_ago_change">Před rokem: %1$s · %2$s</string>
     <string name="months_year_ago_whole">Před rokem: %1$s (celý měsíc)</string>
-    <string name="months_no_year_ago">Z doby před rokem tu nejsou žádná data, není s čím srovnávat.</string>
+    <string name="months_no_year_ago">Z doby před rokem tu nejsou žádná data; není s čím srovnávat.</string>
     <string name="months_no_year_ago_month">Z doby před rokem tu nejsou data.</string>
     <string name="months_transactions">Zobrazit transakce</string>
 </resources>

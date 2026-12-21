@@ -13,7 +13,7 @@
     <string name="spending_pace_without_subscriptions">Without subscriptions</string>
     <string name="spending_pace_empty">No spending this month or last month.</string>
     <string name="spending_pace_note">Expenses only; refunds are not deducted.</string>
-    <string name="spending_incomplete">Only part of the transactions could be read, so the figures may be too low.</string>
+    <string name="spending_incomplete">Only some of the transactions could be loaded, so the figures may be too low.</string>
 
     <!-- Calendar -->
     <string name="spending_calendar_title">Spending calendar</string>

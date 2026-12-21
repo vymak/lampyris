@@ -32,10 +32,11 @@ fun exportPeriod(preset: ExportPeriodPreset, today: LocalDate, custom: Period?):
 
 /**
  * Our own name of the exported file (the server's Content-Disposition name is a timestamp):
- * `lampyris-transakce-2026-12-01-2026-12-31.csv`. ASCII only, so every app and file system accepts it.
+ * `lampyris-transakce-2026-12-01-2026-12-31.csv` / `lampyris-transactions-2026-12-01-2026-12-31.csv`. ASCII only, so
+ * every app and file system accepts it.
  */
 fun exportFileName(period: Period, kind: ExportKind = ExportKind.CSV): String = when (kind) {
-    ExportKind.CSV -> "lampyris-transakce-${period.start}-${period.end}.csv"
+    ExportKind.CSV -> "lampyris-${AppTexts.pick("transakce", "transactions")}-${period.start}-${period.end}.csv"
     ExportKind.PDF -> "lampyris-${AppTexts.pick("prehled", "overview")}-${period.start}-${period.end}.pdf"
 }
 

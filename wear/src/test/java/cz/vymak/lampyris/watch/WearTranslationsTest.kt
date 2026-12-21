@@ -45,7 +45,7 @@ class WearTranslationsTest {
     }
 
     @Test
-    fun `texts use the typographic apostrophe`() {
-        for ((key, text) in strings("values")) assertTrue(!text.contains("\\'"), key)
+    fun `texts use escaped straight apostrophe`() {
+        for ((key, text) in strings("values")) assertTrue(!text.contains('’'), key)
     }
 }

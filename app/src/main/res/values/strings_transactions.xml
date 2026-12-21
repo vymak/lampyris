@@ -140,12 +140,12 @@
     <string name="tx_bulk_budget">Set budget</string>
     <string name="tx_bulk_add_tags">Add tags</string>
     <string name="tx_bulk_remove_tags">Remove tags</string>
-    <string name="tx_bulk_new_category">New category, Firefly III will create it</string>
-    <string name="tx_bulk_category_text">The category “%1$s” will be set on the selected transactions (%2$d), on every part of split ones.</string>
+    <string name="tx_bulk_new_category">New category; Firefly III will create it</string>
+    <string name="tx_bulk_category_text">The category “%1$s” will be set on the selected transactions (%2$d), on every split of split ones.</string>
     <string name="tx_bulk_category_remove_text">The category will be removed from the selected transactions (%1$d). Leave the field empty only if that is what you want.</string>
-    <string name="tx_bulk_budget_text">The budget “%1$s” will be set on the withdrawals among the selected transactions (%2$d of %3$d).</string>
-    <string name="tx_bulk_budget_remove_text">The budget will be removed from the withdrawals among the selected transactions (%1$d of %2$d).</string>
-    <string name="tx_bulk_budget_note">Budgets apply to withdrawals only: deposits and transfers are skipped.</string>
+    <string name="tx_bulk_budget_text">The budget “%1$s” will be set on the expenses among the selected transactions (%2$d of %3$d).</string>
+    <string name="tx_bulk_budget_remove_text">The budget will be removed from the expenses among the selected transactions (%1$d of %2$d).</string>
+    <string name="tx_bulk_budget_note">Budgets apply to expenses only: income and transfers are skipped.</string>
     <string name="tx_bulk_add_tags_text">The tags %1$s will be added to the selected transactions (%2$d). Existing tags stay.</string>
     <string name="tx_bulk_remove_tags_text">The tags %1$s will be removed from the selected transactions (%2$d). Other tags stay.</string>
     <string name="tx_bulk_quoted_tag">“%1$s”</string>
@@ -154,7 +154,7 @@
     <string name="tx_bulk_remove_tags_none">The selected transactions have no tags.</string>
     <string name="tx_bulk_one_by_one">Firefly III has no bulk API, so the transactions are changed one by one, without running rules. You can stop the run; changes already saved stay.</string>
     <string name="tx_bulk_delete_title">Delete the selected transactions (%1$d)?</string>
-    <string name="tx_bulk_delete_text">The selected transactions will be deleted permanently, split ones with all their parts and attachments. Account balances are recalculated. This cannot be undone.</string>
+    <string name="tx_bulk_delete_text">The selected transactions will be deleted permanently, split ones with all their splits and attachments. Account balances are recalculated. This cannot be undone.</string>
     <string name="tx_bulk_delete_one_by_one">The transactions are deleted one by one. You can stop the run, but transactions already deleted do not come back.</string>
     <string name="tx_bulk_progress">Processed %1$d of %2$d</string>
     <string name="tx_bulk_stop">Stop</string>
@@ -169,7 +169,7 @@
     <string name="tx_bulk_result_cancelled">Not processed (stopped): %1$d</string>
     <string name="tx_bulk_result_problems">Not applied</string>
     <string name="tx_bulk_result_kept_selected">Failed and unprocessed transactions stay selected so you can try again.</string>
-    <string name="tx_bulk_reason_no_withdrawal">not a withdrawal, no budget</string>
+    <string name="tx_bulk_reason_no_withdrawal">not an expense, no budget</string>
     <string name="tx_bulk_reason_already_deleted">already deleted</string>
     <string name="tx_bulk_reason_cancelled">stopped before it was processed</string>
     <string name="tx_bulk_category_remove">Remove category</string>

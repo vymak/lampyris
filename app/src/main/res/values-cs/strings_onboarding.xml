@@ -43,7 +43,7 @@
 
     <!-- Error hints -->
     <string name="onboarding_error_show_help">Zobrazit návod</string>
-    <string name="onboarding_error_not_firefly_hint">Tip: přihlašovací brána musí cestu /api/ propustit bez přihlášení (v Authelia pravidlem s policy bypass). Aplikace se prokazuje tokenem.</string>
+    <string name="onboarding_error_not_firefly_hint">Tip: přihlašovací brána musí cestu /api/ propustit bez přihlášení (v bráně Authelia pravidlem s politikou bypass). Aplikace se prokazuje tokenem.</string>
     <!-- Custom HTTP headers (also used by Settings → Custom headers) -->
     <string name="onboarding_headers_title">Pokročilé: vlastní hlavičky</string>
     <string name="onboarding_headers_text">Jen pro server za bránou, která pouští aplikace podle HTTP hlaviček, například se service tokenem Cloudflare Access (CF-Access-Client-Id a CF-Access-Client-Secret). Ukládají se šifrovaně a posílají se jen na váš server.</string>

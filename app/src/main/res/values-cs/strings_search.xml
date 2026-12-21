@@ -32,7 +32,7 @@
     <string name="search_transactions_failed">Transakce se nepodařilo vyhledat: %1$s</string>
 
     <string name="search_loading">Načítám data…</string>
-    <string name="search_load_failed">Některá data se nepodařilo načíst, hledání v nich chybí.</string>
+    <string name="search_load_failed">Některá data se nepodařilo načíst a v hledání chybí.</string>
 
     <string name="search_no_results">Nic nenalezeno</string>
     <string name="search_no_results_text">Zkuste jiné slovo. V transakcích funguje i vyhledávání Firefly III, např. category:Potraviny nebo amount_more:1000.</string>

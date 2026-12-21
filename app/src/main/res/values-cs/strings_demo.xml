@@ -8,7 +8,7 @@
     <string name="demo_category_not_found">Kategorie %1$s neexistuje.</string>
     <string name="demo_tag_not_found">Štítek %1$s neexistuje.</string>
     <string name="demo_object_group_not_found">Skupina %1$s neexistuje.</string>
-    <string name="demo_subscription_not_found">Předplatné %1$s neexistuje.</string>
+    <string name="demo_subscription_not_found">Pravidelná platba %1$s neexistuje.</string>
     <string name="demo_piggy_bank_not_found">Pokladnička %1$s neexistuje.</string>
     <string name="demo_recurrence_not_found">Opakovaná transakce %1$s neexistuje.</string>
     <string name="demo_rule_group_not_found">Skupina pravidel %1$s neexistuje.</string>
@@ -29,7 +29,7 @@
     <string name="demo_accounts_must_differ">Zdrojový a cílový účet musí být různé.</string>
     <string name="demo_budget_unknown">Vybraný rozpočet neexistuje.</string>
     <string name="demo_category_unknown">Vybraná kategorie neexistuje.</string>
-    <string name="demo_subscription_unknown">Vybrané předplatné neexistuje.</string>
+    <string name="demo_subscription_unknown">Vybraná pravidelná platba neexistuje.</string>
     <!-- %1$s = account name -->
     <string name="demo_account_not_source">Účet „%1$s“ nemůže být zdrojem této transakce.</string>
     <string name="demo_account_not_destination">Účet „%1$s“ nemůže být cílem této transakce.</string>
@@ -38,11 +38,11 @@
     <string name="demo_account_id_not_found">Účet s ID %1$s neexistuje.</string>
 
     <!-- Transactions -->
-    <string name="demo_transaction_type_unsupported">Tento typ transakce nelze v ukázkovém režimu vytvořit.</string>
-    <string name="demo_transaction_no_splits">Transakce musí mít alespoň jednu položku.</string>
+    <string name="demo_transaction_type_unsupported">Tento typ transakce nelze v režimu demo vytvořit.</string>
+    <string name="demo_transaction_no_splits">Transakce musí mít alespoň jednu část.</string>
     <string name="demo_transaction_split_title_missing">Rozdělená transakce musí mít název.</string>
-    <string name="demo_transaction_splits_same_source">Všechny položky musí mít stejný zdrojový účet.</string>
-    <string name="demo_transaction_splits_same_destination">Všechny položky musí mít stejný cílový účet.</string>
+    <string name="demo_transaction_splits_same_source">Všechny části musí mít stejný zdrojový účet.</string>
+    <string name="demo_transaction_splits_same_destination">Všechny části musí mít stejný cílový účet.</string>
     <string name="demo_foreign_amount_not_positive">Částka v cizí měně musí být větší než nula.</string>
     <string name="demo_foreign_currency_missing">Vyberte cizí měnu.</string>
     <string name="demo_foreign_currency_same">Cizí měna se musí lišit od měny účtu.</string>
@@ -57,15 +57,15 @@
     <string name="demo_piggy_not_enough_free">Na účtu „%1$s“ není dost volných peněz (volných %2$s).</string>
 
     <!-- Accounts -->
-    <string name="demo_account_type_unsupported">Tento typ účtu nelze vytvořit. Vyberte účet, výdajový nebo příjmový účet, nebo závazek.</string>
+    <string name="demo_account_type_unsupported">Tento typ účtu nelze vytvořit. Vyberte účet aktiv, výdajový nebo příjmový účet, nebo závazek.</string>
     <string name="demo_account_name_missing">Vyplňte název účtu.</string>
     <string name="demo_account_name_taken">Účet s tímto názvem už existuje.</string>
-    <string name="demo_account_role_missing">Vyberte roli účtu.</string>
+    <string name="demo_account_role_missing">Vyberte druh účtu.</string>
     <string name="demo_credit_card_payment_date_missing">Zadejte datum splátky kreditní karty.</string>
     <string name="demo_virtual_balance_not_positive">Virtuální zůstatek musí být větší než nula.</string>
     <string name="demo_liability_type_missing">Vyberte druh závazku.</string>
     <string name="demo_liability_direction_missing">Vyberte, kdo komu dluží.</string>
-    <string name="demo_interest_range" formatted="false">Úrok musí být mezi 0 a 100 %.</string>
+    <string name="demo_interest_range" formatted="false">Úrok musí být mezi 0 a 100&#160;%.</string>
     <string name="demo_currency_linked_piggy">Měnu účtu propojeného s pokladničkou nelze změnit.</string>
     <string name="demo_iban_invalid">Neplatný IBAN.</string>
     <string name="demo_iban_taken">Tento IBAN už používá jiný účet.</string>
@@ -85,7 +85,7 @@
     <string name="demo_period_start_after_end">Začátek období musí být před jeho koncem.</string>
 
     <!-- Subscriptions -->
-    <string name="demo_subscription_name_missing">Vyplňte název předplatného.</string>
+    <string name="demo_subscription_name_missing">Vyplňte název pravidelné platby.</string>
     <string name="demo_subscription_min_over_max">Minimální částka nesmí být větší než maximální.</string>
     <string name="demo_subscription_end_before_first">Konec musí být po datu první platby.</string>
     <string name="demo_subscription_extension_before_first">Datum prodloužení musí být po datu první platby.</string>
@@ -93,7 +93,7 @@
     <!-- Piggy banks (%1$s = currency code) -->
     <string name="demo_piggy_name_missing">Vyplňte název pokladničky.</string>
     <string name="demo_piggy_accounts_missing">Vyberte alespoň jeden účet.</string>
-    <string name="demo_piggy_account_type">Pokladničku lze propojit jen s účtem nebo závazkem.</string>
+    <string name="demo_piggy_account_type">Pokladničku lze propojit jen s účtem aktiv nebo se závazkem.</string>
     <string name="demo_piggy_accounts_currency">Všechny účty pokladničky musí být ve stejné měně jako pokladnička (%1$s).</string>
     <string name="demo_piggy_target_negative">Cílová částka nesmí být záporná.</string>
     <string name="demo_piggy_target_date_before_start">Cílové datum musí být po datu začátku.</string>
@@ -106,7 +106,7 @@
     <string name="demo_recurrence_moment_invalid">Neplatný den opakování.</string>
     <string name="demo_recurrence_transaction_description_missing">Vyplňte popis transakce.</string>
     <string name="demo_recurrence_transfer_currencies">Opakovaný převod mezi účty v různých měnách potřebuje i částku v cílové měně; nastavte ho ve webovém rozhraní Firefly III.</string>
-    <string name="demo_recurrence_complex">Opakovanou transakci s více opakováními nebo položkami lze upravit jen ve webovém rozhraní Firefly III.</string>
+    <string name="demo_recurrence_complex">Opakovanou transakci s více opakováními nebo částmi lze upravit jen ve webovém rozhraní Firefly III.</string>
     <string name="demo_trigger_date_range">Datum musí být mezi 3.&#160;1.&#160;1970 a 16.&#160;1.&#160;2038.</string>
     <!-- Notes of a transaction created from a recurrence (%1$s = recurrence title, %2$s = recurrence id) -->
     <string name="demo_recurrence_created_notes">Vytvořeno z opakované transakce „%1$s“ (#%2$s)</string>
@@ -127,6 +127,6 @@
     <string name="demo_rule_value_too_long">Hodnota může mít nejvýše 255 znaků.</string>
     <!-- %1$s = the name given in the action -->
     <string name="demo_rule_budget_not_found">Rozpočet „%1$s“ neexistuje.</string>
-    <string name="demo_rule_subscription_not_found">Předplatné „%1$s“ neexistuje.</string>
+    <string name="demo_rule_subscription_not_found">Pravidelná platba „%1$s“ neexistuje.</string>
     <string name="demo_rule_piggy_bank_not_found">Pokladnička „%1$s“ neexistuje.</string>
 </resources>

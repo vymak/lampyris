@@ -144,8 +144,8 @@
     <string name="tx_bulk_budget">Nastavit rozpočet</string>
     <string name="tx_bulk_add_tags">Přidat štítky</string>
     <string name="tx_bulk_remove_tags">Odebrat štítky</string>
-    <string name="tx_bulk_new_category">Nová kategorie, Firefly III ji vytvoří</string>
-    <string name="tx_bulk_category_text">Kategorie „%1$s“ se nastaví u vybraných transakcí (%2$d), u rozdělených u všech částí.</string>
+    <string name="tx_bulk_new_category">Nová kategorie; Firefly III ji vytvoří</string>
+    <string name="tx_bulk_category_text">Kategorie „%1$s“ se nastaví u vybraných transakcí (%2$d), u rozdělených pak pro všechny jejich části.</string>
     <string name="tx_bulk_category_remove_text">Kategorie se odebere u vybraných transakcí (%1$d). Pole nechte prázdné jen tehdy, když to chcete.</string>
     <string name="tx_bulk_budget_text">Rozpočet „%1$s“ se nastaví u výdajů mezi vybranými transakcemi (%2$d z %3$d).</string>
     <string name="tx_bulk_budget_remove_text">Rozpočet se odebere u výdajů mezi vybranými transakcemi (%1$d z %2$d).</string>
@@ -153,10 +153,10 @@
     <string name="tx_bulk_add_tags_text">Štítky %1$s se přidají k vybraným transakcím (%2$d). Stávající štítky zůstanou.</string>
     <string name="tx_bulk_remove_tags_text">Štítky %1$s se odeberou z vybraných transakcí (%2$d). Ostatní štítky zůstanou.</string>
     <string name="tx_bulk_quoted_tag">„%1$s“</string>
-    <string name="tx_bulk_tags_empty">Přidejte aspoň jeden štítek.</string>
+    <string name="tx_bulk_tags_empty">Přidejte alespoň jeden štítek.</string>
     <string name="tx_bulk_remove_tags_pick">Vyberte štítky, které se mají odebrat.</string>
     <string name="tx_bulk_remove_tags_none">Vybrané transakce nemají žádné štítky.</string>
-    <string name="tx_bulk_one_by_one">Firefly III nemá hromadné API, transakce se proto upraví jedna po druhé a pravidla se při tom nespouštějí. Průběh můžete zastavit, už uložené změny zůstanou.</string>
+    <string name="tx_bulk_one_by_one">Firefly III nemá hromadné API, transakce se proto upraví jedna po druhé a pravidla se při tom nespouštějí. Průběh můžete zastavit; už uložené změny zůstanou.</string>
     <string name="tx_bulk_delete_title">Smazat vybrané transakce (%1$d)?</string>
     <string name="tx_bulk_delete_text">Vybrané transakce se trvale smažou, rozdělené i se všemi částmi a přílohami. Zůstatky účtů se přepočítají. Tuto akci nelze vrátit zpět.</string>
     <string name="tx_bulk_delete_one_by_one">Transakce se mažou jedna po druhé. Průběh můžete zastavit, už smazané transakce se ale nevrátí.</string>
@@ -172,7 +172,7 @@
     <string name="tx_bulk_result_failed">Chyba: %1$d</string>
     <string name="tx_bulk_result_cancelled">Nezpracováno (zastaveno): %1$d</string>
     <string name="tx_bulk_result_problems">Co se neprovedlo</string>
-    <string name="tx_bulk_result_kept_selected">Transakce s chybou a nezpracované zůstaly vybrané, můžete to zkusit znovu.</string>
+    <string name="tx_bulk_result_kept_selected">Transakce s chybou a nezpracované zůstaly vybrané; můžete to zkusit znovu.</string>
     <string name="tx_bulk_reason_no_withdrawal">není výdaj, rozpočet se nenastavuje</string>
     <string name="tx_bulk_reason_already_deleted">už byla smazaná</string>
     <string name="tx_bulk_reason_cancelled">zastaveno před zpracováním</string>

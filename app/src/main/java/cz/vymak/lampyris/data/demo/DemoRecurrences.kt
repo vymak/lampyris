@@ -200,7 +200,7 @@ internal object DemoSchedule {
             }
             RepetitionType.YEARLY -> {
                 val monthDay = parseYearly(moment) ?: return prefix("year")
-                "${prefix("year")} on ${monthDay.dayOfMonth} ${monthDay.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)}"
+                "${prefix("year")} on ${monthDay.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${monthDay.dayOfMonth}"
             }
         }
     }

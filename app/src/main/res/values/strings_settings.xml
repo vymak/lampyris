@@ -57,7 +57,7 @@
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_signing_out">Signing out…</string>
     <string name="settings_sign_out_title">Sign out?</string>
-    <string name="settings_sign_out_text">The app will forget the server address, the access token and the mailbox for e-mail statements. Data on the server stays unchanged. You\'ll need a token to connect again.</string>
+    <string name="settings_sign_out_text">The app will forget the server address, the access token and the mailbox for email statements. Data on the server stays unchanged. You\'ll need a token to connect again.</string>
     <string name="settings_demo_title">Demo mode</string>
     <string name="settings_demo_text">You\'re viewing sample data stored only on your phone. Changes are lost when you close the app.</string>
     <string name="settings_connect_own_server">Connect your own server</string>
@@ -72,7 +72,7 @@
     <!-- The Lampyris watch app -->
     <string name="settings_section_watch">Watch</string>
     <string name="settings_watch_sync">Send data to the watch</string>
-    <string name="settings_watch_sync_supporting">This month’s figures, recent transactions and budgets for the Lampyris watch app. Amounts follow Hide amounts and the app lock.</string>
+    <string name="settings_watch_sync_supporting">This month\'s figures, recent transactions and budgets for the Lampyris watch app. Amounts follow Hide amounts and the app lock.</string>
     <string name="settings_watch_amounts_with_lock">Amounts despite the app lock</string>
     <string name="settings_watch_amounts_with_lock_supporting">The watch has no lock of its own for Lampyris: anyone holding it can see the amounts. Hide amounts still applies.</string>
     <string name="settings_watch_amounts_with_lock_prompt">Send amounts to the watch</string>

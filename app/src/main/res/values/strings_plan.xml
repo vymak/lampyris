@@ -5,7 +5,7 @@
     <string name="plan_more_description">Limits of the coming months and what is left of the income</string>
     <string name="plan_income">Expected monthly income</string>
     <string name="plan_income_average">Average (%1$s): %2$s</string>
-    <string name="plan_income_unknown">It can\'t be worked out from the last months, enter it yourself.</string>
+    <string name="plan_income_unknown">It can\'t be worked out from the last months; enter it yourself.</string>
     <string name="plan_income_use_average">Use the average</string>
     <string name="plan_earlier">Earlier month</string>
     <string name="plan_later">Later month</string>
@@ -30,7 +30,7 @@
     <string name="plan_save">Save limits</string>
     <string name="plan_saved">Limits saved: %1$d</string>
     <string name="plan_failed">Limits not saved: %1$d</string>
-    <string name="plan_not_reloaded">The limits could not be loaded again, the plan may be out of date. %1$s</string>
+    <string name="plan_not_reloaded">The limits could not be loaded again; the plan may be out of date. %1$s</string>
     <string name="plan_confirm_title">Save the limits to Firefly III?</string>
     <string name="plan_confirm">Save (%1$d)</string>
     <string name="plan_change">%1$s → %2$s</string>

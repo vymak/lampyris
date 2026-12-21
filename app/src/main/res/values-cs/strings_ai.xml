@@ -21,13 +21,13 @@
     <string name="ai_unlock_debug_lock">Zamknout AI funkce (ladicí verze)</string>
     <string name="ai_unlock_debug_lock_supporting">Jen v ladicí verzi: zapomene simulovaný nákup, abyste mohli vyzkoušet odemčení.</string>
     <string name="ai_add_key">Přidat klíč Google AI Studio</string>
-    <string name="ai_add_key_supporting">Lampyris umí z fotky účtenky vyplnit transakci. Potřebujete vlastní API klíč z Google AI Studio.</string>
+    <string name="ai_add_key_supporting">Lampyris umí číst účtenky, převádět věty na transakce, navrhovat pravidla a odpovídat v chatu. Potřebujete vlastní API klíč z Google AI Studio.</string>
     <string name="ai_get_key">Získat klíč v Google AI Studio</string>
     <string name="ai_open_studio">Otevřít Google AI Studio v prohlížeči</string>
     <string name="ai_key_saved">Klíč je uložený</string>
     <string name="ai_key_saved_supporting">Je v telefonu uložený šifrovaně. Zobrazit ho nelze, jen změnit nebo odebrat.</string>
     <string name="ai_change_model">Změnit model</string>
-    <string name="ai_model_missing">Model není vybraný, čtení účtenek nefunguje</string>
+    <string name="ai_model_missing">Model není vybraný; AI funkce nefungují</string>
     <string name="ai_change_key">Změnit klíč</string>
     <string name="ai_change_key_supporting">Nový klíč se před uložením ověří.</string>
     <string name="ai_remove_key">Odebrat klíč</string>
@@ -47,7 +47,7 @@
     <string name="ai_chat_consent">Souhlas s chatem s AI</string>
     <string name="ai_chat_consent_on">Otázky z chatu a data, která si AI k odpovědi přečte, se odesílají do Google Gemini API.</string>
     <string name="ai_chat_consent_off">Před první zprávou v chatu se aplikace zeptá.</string>
-    <string name="ai_privacy_note">Do Google Gemini API se pod vaším klíčem odesílá jen to, co právě použijete: při skenování nebo vytěžení přílohy fotka nebo PDF účtenky (případně i názvy vašich kategorií a měna účtu), při zadání větou text věty s názvy vašich účtů, kategorií a rozpočtů, při návrzích pravidel popisy, protistrany a částky vybraných transakcí bez kategorie s názvy kategorií a rozpočtů, totéž u importovaných transakcí při doplnění kategorií v importu výpisu, u platebních e-mailů vybraných pravidlem s AI text e-mailu bez čísel účtů, v chatu vaše otázky a data z Firefly III, která si AI k odpovědi přečte. Pro uživatele v EHP včetně Česka platí podle podmínek Google i u bezplatné kvóty pravidla placených služeb: obsah se nepoužívá ke zlepšování produktů Google, kvůli odhalování zneužití ho ale Google uchovává 55 dní. Podmínky Gemini API vyžadují věk alespoň 18 let.</string>
+    <string name="ai_privacy_note">Do Google Gemini API se pod vaším klíčem odesílá jen to, co právě použijete: při skenování nebo vytěžení přílohy fotka nebo PDF účtenky (případně i názvy vašich kategorií a měna účtu); při zadání větou text věty s názvy vašich účtů, kategorií a rozpočtů; při návrzích pravidel popisy, protistrany a částky vybraných transakcí bez kategorie s názvy kategorií a rozpočtů; totéž u importovaných transakcí při doplnění kategorií v importu výpisu; u platebních e-mailů vybraných pravidlem s AI text e-mailu bez čísel účtů; v chatu vaše otázky a data z Firefly III, která si AI k odpovědi přečte. Pro uživatele v EHP včetně Česka platí podle podmínek Google i u bezplatné kvóty pravidla placených služeb: obsah se nepoužívá ke zlepšování produktů Google, kvůli odhalování zneužití ho ale Google uchovává 55 dní. Podmínky Gemini API vyžadují věk alespoň 18 let.</string>
     <string name="ai_terms_link">Podmínky Gemini API</string>
     <string name="ai_open_terms">Otevřít podmínky Gemini API v prohlížeči</string>
 
@@ -70,7 +70,7 @@
     <string name="ai_sheet_change_model_title">Změnit model</string>
     <string name="ai_sheet_step_key">Krok 1 ze 2: vložte a ověřte klíč</string>
     <string name="ai_sheet_step_model">Krok 2 ze 2: vyberte model</string>
-    <string name="ai_sheet_model_subtitle">Model pro čtení účtenek</string>
+    <string name="ai_sheet_model_subtitle">Model pro AI funkce</string>
     <string name="ai_key_intro">Klíč vytvoříte v Google AI Studio a vložíte sem. Uloží se šifrovaně a pak už ho nepůjde zobrazit, jen změnit.</string>
     <string name="ai_open_studio_button">Otevřít Google AI Studio</string>
     <string name="ai_key_label">API klíč</string>
@@ -110,7 +110,7 @@
     <string name="ai_error_invalid_key">Google klíč nepřijal. Zkontrolujte, že jste z Google AI Studio zkopírovali celý klíč.</string>
     <string name="ai_error_permission">Google klíč odmítl. Klíč může být zablokovaný nebo nahlášený jako uniklý, projekt nemusí být ověřený nebo má potíže s fakturací. Zkuste v Google AI Studio vytvořit nový klíč.</string>
     <string name="ai_error_with_detail">%1$s\nOdpověď Googlu: %2$s</string>
-    <string name="ai_error_quota">Limit nebo kredit Google AI je vyčerpaný. Limity platí pro celý projekt v Google AI Studio, denní limit se obnovuje o půlnoci tichomořského času (u nás kolem 9:00). Zkuste to později.</string>
+    <string name="ai_error_quota">Limit nebo kredit Google AI je vyčerpaný. Limity platí pro celý projekt v Google AI Studio; denní limit se obnovuje o půlnoci tichomořského času (u nás kolem 9:00). Zkuste to později.</string>
     <string name="ai_error_model_not_found">Model %1$s už není dostupný. Vyberte jiný.</string>
     <string name="ai_error_blocked">Google požadavek nezpracoval (důvod: %1$s).</string>
     <string name="ai_error_unreadable">Odpověď modelu se nepodařilo přečíst. Zkuste to znovu nebo zvolte jiný model.</string>
@@ -124,10 +124,10 @@
     <string name="ai_import_consent_on">Tlačítko „Doplnit přes AI“ v importu odesílá texty a částky transakcí do Google Gemini API.</string>
     <string name="ai_import_consent_off">Před prvním doplněním kategorií v importu se aplikace zeptá.</string>
     <string name="ai_import_consent_title">Odesílat transakce do Googlu?</string>
-    <string name="ai_import_consent_text">Po klepnutí na „Doplnit přes AI“ se popisy, protistrany, částky a typy importovaných transakcí bez kategorie nebo rozpočtu a názvy vašich kategorií a rozpočtů odešlou ke zpracování do služby Google Gemini API pod vaším API klíčem. Data a poznámky se neposílají, čísla účtů a dlouhá čísla aplikace skryje. Popisy mohou obsahovat jména.\n\nPro uživatele v EHP (včetně Česka), ve Švýcarsku a ve Spojeném království platí podle podmínek Google i pro bezplatnou kvótu pravidla placených služeb: odeslaný obsah a odpovědi se nepoužívají ke zlepšování produktů Google. Google je však kvůli odhalování zneužití uchovává 55 dní. Mimo tyto země může Google u bezplatné úrovně obsah používat ke zlepšování svých produktů a mohou ho číst lidští hodnotitelé.\n\nPodmínky Gemini API vyžadují věk alespoň 18 let. Souhlas můžete kdykoli odvolat v Nastavení → Umělá inteligence.</string>
+    <string name="ai_import_consent_text">Po klepnutí na „Doplnit přes AI“ se popisy, protistrany, částky a typy importovaných transakcí bez kategorie nebo rozpočtu a názvy vašich kategorií a rozpočtů odešlou ke zpracování do služby Google Gemini API pod vaším API klíčem. Datumy transakcí a poznámky se neposílají; čísla účtů a dlouhá čísla aplikace skryje. Popisy mohou obsahovat jména.\n\nPro uživatele v EHP (včetně Česka), ve Švýcarsku a ve Spojeném království platí podle podmínek Google i pro bezplatnou kvótu pravidla placených služeb: odeslaný obsah a odpovědi se nepoužívají ke zlepšování produktů Google. Google je však kvůli odhalování zneužití uchovává 55 dní. Mimo tyto země může Google u bezplatné úrovně obsah používat ke zlepšování svých produktů a mohou ho číst lidští hodnotitelé.\n\nPodmínky Gemini API vyžadují věk alespoň 18 let. Souhlas můžete kdykoli odvolat v Nastavení → Umělá inteligence.</string>
     <string name="ai_mail_consent">Souhlas s odesíláním platebních e-mailů do Googlu</string>
     <string name="ai_mail_consent_on">Texty e-mailů vybraných pravidly „Jiná banka (přes AI)“ se odesílají do Google Gemini API.</string>
     <string name="ai_mail_consent_off">Platby z e-mailů jiných bank se přes AI nečtou.</string>
     <string name="ai_mail_consent_title">Odesílat platební e-maily do Googlu?</string>
-    <string name="ai_mail_consent_text">Při každé synchronizaci se text e-mailů vybraných pravidly „Jiná banka (přes AI)“ odešle ke zpracování do služby Google Gemini API pod vaším API klíčem: částky, data, obchodníci a vše ostatní, co v e-mailu stojí. Čísla účtů a e-mailové adresy aplikace předem skryje, přílohy neodesílá.\n\nPro uživatele v EHP (včetně Česka), ve Švýcarsku a ve Spojeném království platí podle podmínek Google i pro bezplatnou kvótu pravidla placených služeb: odeslaný obsah a odpovědi se nepoužívají ke zlepšování produktů Google. Google je však kvůli odhalování zneužití uchovává 55 dní. Mimo tyto země může Google u bezplatné úrovně obsah používat ke zlepšování svých produktů a mohou ho číst lidští hodnotitelé.\n\nPodmínky Gemini API vyžadují věk alespoň 18 let. Souhlas můžete kdykoli odvolat v Nastavení → Umělá inteligence.</string>
+    <string name="ai_mail_consent_text">Při každé synchronizaci se text e-mailů vybraných pravidly „Jiná banka (přes AI)“ odešle ke zpracování do služby Google Gemini API pod vaším API klíčem: částky, data, obchodníci a vše ostatní, co v e-mailu stojí. Čísla účtů a e-mailové adresy aplikace předem skryje; přílohy neodesílá.\n\nPro uživatele v EHP (včetně Česka), ve Švýcarsku a ve Spojeném království platí podle podmínek Google i pro bezplatnou kvótu pravidla placených služeb: odeslaný obsah a odpovědi se nepoužívají ke zlepšování produktů Google. Google je však kvůli odhalování zneužití uchovává 55 dní. Mimo tyto země může Google u bezplatné úrovně obsah používat ke zlepšování svých produktů a mohou ho číst lidští hodnotitelé.\n\nPodmínky Gemini API vyžadují věk alespoň 18 let. Souhlas můžete kdykoli odvolat v Nastavení → Umělá inteligence.</string>
 </resources>

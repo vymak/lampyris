@@ -57,7 +57,7 @@
     <string name="piggy_editor_accounts_hint">Peníze zůstávají na vybraných účtech, pokladnička je jen vyčlení. Všechny účty musí být v jedné měně.</string>
     <!-- %1$s = currency code, e.g. "CZK". -->
     <string name="piggy_editor_accounts_currency">Kombinovat lze jen účty v měně %1$s.</string>
-    <string name="piggy_editor_no_accounts">Nemáte žádný aktivní účet aktiv. Pokladničku lze propojit jen s účtem, nejdřív si ho založte v sekci Účty.</string>
+    <string name="piggy_editor_no_accounts">Nemáte žádný aktivní účet aktiv. Pokladničku lze propojit jen s účtem; nejdřív si ho založte v sekci Účty.</string>
     <!-- %1$s = account names, %2$s = amount saved on them. -->
     <string name="piggy_editor_accounts_removed_warning">Odebrané účty (%1$s) mají v pokladničce naspořeno %2$s. Po uložení tato částka z pokladničky zmizí, peníze na účtech ale zůstanou.</string>
     <string name="piggy_editor_section_goal">Cíl</string>
@@ -74,7 +74,7 @@
     <string name="piggy_editor_target_below_saved">V pokladničce je naspořeno %1$s. Po uložení Firefly III přebytek %2$s z pokladničky odebere, peníze na účtech zůstanou.</string>
     <string name="piggy_editor_section_saved">Naspořeno</string>
     <string name="piggy_editor_saved_removed">Po uložení se odebere</string>
-    <string name="piggy_editor_saved_hint">Peníze přidáte nebo vyberete na seznamu pokladniček.</string>
+    <string name="piggy_editor_saved_hint">Peníze přidáte nebo vyberete v seznamu pokladniček.</string>
     <string name="piggy_editor_section_other">Další nastavení</string>
 
     <!-- Editor: confirmations -->
@@ -82,12 +82,12 @@
     <!-- %1$s = account names, %2$s = amount. -->
     <string name="piggy_editor_confirm_removed">Účty %1$s se z pokladničky odeberou a naspořených %2$s na nich přestane být vyčleněno.</string>
     <!-- %1$s = amount above the new target. -->
-    <string name="piggy_editor_confirm_excess">Cílová částka je nižší než naspořeno. Firefly III přebytek %1$s z pokladničky odebere.</string>
+    <string name="piggy_editor_confirm_excess">Cílová částka je nižší než naspořená částka. Firefly III přebytek %1$s z pokladničky odebere.</string>
     <string name="piggy_editor_confirm_money_stays">Peníze na účtech zůstanou, změní se jen to, co pokladnička vyčleňuje.</string>
     <string name="piggy_editor_delete">Smazat pokladničku</string>
     <string name="piggy_editor_delete_title">Smazat pokladničku?</string>
     <!-- %1$s = piggy bank name. -->
-    <string name="piggy_editor_delete_text">Pokladnička „%1$s“ se smaže, peníze na účtech zůstanou.</string>
+    <string name="piggy_editor_delete_text">Pokladnička „%1$s“ se smaže; peníze na účtech zůstanou.</string>
     <!-- %1$s = saved amount. -->
     <string name="piggy_editor_delete_text_saved">Naspořených %1$s přestane být vyčleněno.</string>
     <string name="piggy_editor_delete_text_end">Smaže se i historie vkladů a výběrů pokladničky. Tuto akci nelze vrátit.</string>
@@ -104,7 +104,7 @@
     <string name="piggy_editor_error_accounts_currency">Všechny účty musí být v jedné měně</string>
     <string name="piggy_editor_error_target_required">Zadejte cílovou částku, nebo cíl vypněte</string>
     <string name="piggy_editor_error_target_too_large">Částka je příliš velká</string>
-    <string name="piggy_editor_error_date_range">Zvolte datum mezi 2. 1. 1970 a 16. 1. 2038</string>
+    <string name="piggy_editor_error_date_range">Zvolte datum mezi 2.&#160;1.&#160;1970 a 16.&#160;1.&#160;2038</string>
     <string name="piggy_editor_error_target_date_after_start">Cílové datum musí být po začátku spoření</string>
     <string name="piggy_editor_error_notes_too_long">Poznámka je příliš dlouhá</string>
 

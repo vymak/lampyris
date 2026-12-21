@@ -26,7 +26,7 @@
     <string name="payments_section_offers">Nabídky</string>
     <string name="payments_enabled">Nabízet zápis plateb</string>
     <string name="payments_enabled_supporting">Po platbě přijde oznámení Lampyris, které otevře předvyplněnou transakci</string>
-    <string name="payments_notifications_blocked">Oznámení Lampyris jsou vypnutá, nabídka by se neukázala. Klepnutím otevřete jejich nastavení.</string>
+    <string name="payments_notifications_blocked">Oznámení Lampyris jsou vypnutá; nabídka by se nezobrazila. Klepnutím otevřete jejich nastavení.</string>
     <string name="payments_section_apps">Aplikace</string>
     <string name="payments_apps_empty">Zatím žádná. Vyberte aplikaci banky nebo peněženky, třeba Peněženku Google.</string>
     <string name="payments_add_app">Přidat aplikaci</string>
@@ -35,9 +35,9 @@
     <string name="payments_picker_search">Hledat aplikaci</string>
     <string name="payments_picker_empty">Žádná aplikace neodpovídá</string>
     <string name="payments_section_test">Vyzkoušet</string>
-    <string name="payments_sample">Ukázat ukázkovou nabídku</string>
+    <string name="payments_sample">Zobrazit ukázkovou nabídku</string>
     <string name="payments_sample_supporting">Pošle nabídku ukázkové platby kartou</string>
-    <string name="payments_sample_failed">Nabídka se nedá ukázat: nejdřív povolte oznámení Lampyris.</string>
+    <string name="payments_sample_failed">Nabídku nelze zobrazit: nejdřív povolte oznámení Lampyris.</string>
     <!-- %1$s = název aplikace, %2$s = datum a čas. -->
     <string name="payments_last_match">Naposledy rozpoznáno: %1$s, %2$s</string>
     <string name="payments_last_none">Zatím žádná rozpoznaná platba</string>
