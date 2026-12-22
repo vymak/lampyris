@@ -34,9 +34,15 @@ class HouseholdsTest {
                 'H' -> result += Household(value)
                 'E' -> {
                     val (date, type, party, description, amount) = value.split(';')
-                    val income = type == "D"
-                    val payment = entry(date, amount, party, if (income) TransactionType.DEPOSIT else TransactionType.WITHDRAWAL, description = description)
-                    result.last().entries += if (income && party.isEmpty()) payment.copy(sourceId = null, sourceName = null) else payment
+                    val income = type != "W"
+                    val kind = when (type) {
+                        "W" -> TransactionType.WITHDRAWAL
+                        "D" -> TransactionType.DEPOSIT
+                        else -> TransactionType.OPENING_BALANCE
+                    }
+                    var payment = entry(date, amount, party, if (income) TransactionType.DEPOSIT else kind, description = description).copy(type = kind)
+                    if (income && party.isEmpty()) payment = payment.copy(sourceId = null, sourceName = null)
+                    result.last().entries += payment
                 }
                 else -> result.last().expected += line
             }
@@ -47,7 +53,7 @@ class HouseholdsTest {
     @Test
     fun `both apps say the same about whole households`() {
         val households = households()
-        assertEquals(8, households.size)
+        assertEquals(12, households.size)
         for (household in households) {
             val source = OutlookSource(history(household.entries), listOf(account("a", "0")), emptyList(), emptyList(), CZK)
             val outlook = checkNotNull(outlook(source, checkNotNull(outlookScope(source.accounts, "a", CZK)), 90))

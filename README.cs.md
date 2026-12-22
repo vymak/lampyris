@@ -49,7 +49,7 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Výhled zůstatku: jak mohou vaše běžné účty nebo jeden účet vypadat v příštích 30, 60 nebo 90 dnech. Počítá
   s pravidelnými platbami, opakovanými transakcemi, s platbami, které se ve vašich transakcích opakují, s platbami
   zadanými dopředu a s obvyklým utrácením. Ukáže nejnižší bod i pravděpodobné rozpětí. Vyzkoušíte si „Co když si něco
-  koupím?“, aniž by se cokoli uložilo, a uvidíte, jak by se výhled trefil v minulých měsících. Potřebuje 13 týdnů
+  koupím?“, aniž by se cokoli uložilo, a uvidíte, jak by se výhled trefil v minulých měsících. Potřebuje 8 týdnů
   transakcí; je to odhad, jednorázové výdaje a nepravidelné příjmy počítá
   průměrem. Když nepozná žádný pravidelný příjem, řekne to.
 - Hlídač plateb: změny cen pravidelných plateb i s rozdílem za rok, platby, které nepřišly, a platby, které se opakují

@@ -6,12 +6,14 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.history.HistoryEntry
 import java.math.BigDecimal
+import java.math.MathContext
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 import java.util.TreeMap
 import kotlin.math.abs
+import kotlin.math.sqrt
 
 /*
  * Payments that repeat in the transaction history, and changes of their price. Pure; the rules and the examples of the
@@ -69,6 +71,8 @@ data class PaymentSeries(
     /** False once a payment did not come in time: the series has ended. */
     val active: Boolean,
     val priceChange: PriceChange?,
+    /** How much the amount usually differs (a standard deviation); 0 with one price. */
+    val deviation: Double = 0.0,
 ) {
     val last: HistoryEntry get() = payments.last()
     /** The other side; an income without a named payer goes by its description. */
@@ -120,8 +124,18 @@ private val INCOME_SPREAD = BigDecimal("0.35")
 /** Amounts of one income differ less than this many times; a larger step separates a salary from an allowance or a bonus. */
 private val INCOME_STEP = BigDecimal("1.35")
 
-/** Two payments a month apart are an income (a new job) when they differ at most by this share. */
-private val NEW_INCOME_SPREAD = BigDecimal("0.10")
+/** Two payments this many days apart and much the same are an income too: the user has just started. */
+private val NEW_INCOME_GAP = 20..45
+
+/** Payments with a rhythm have to be this share of what a payer sends; a yearly bonus may stay aside. */
+private val INCOME_EXPLAINED = BigDecimal("0.7")
+
+/** An income by months looks at so many of the last ones, comes hardly ever more than once in one. */
+private const val INCOME_MONTHS = 6
+private const val INCOME_ONCE = 1.34
+
+/** Two months of a payer are an income when one is at most this many times the other. */
+private val NEW_INCOME_STEP = BigDecimal(2)
 
 /** A payment that is late once still has one price, comes so many times and is at most so many days off. */
 private const val LATE_AT_LEAST = 5
@@ -245,35 +259,91 @@ private fun findIncomes(deposits: List<HistoryEntry>, asOf: LocalDate): List<Pay
     return result + rest.flatMap { (key, payments) -> incomeSeries(key, payments.sortedBy { it.date }, asOf) }
 }
 
-/** The incomes of one payer: all its payments, else each kind of them (a salary, an allowance, a bonus) on its own. */
+/**
+ * The incomes of one payer: all its payments, else each kind of them (a salary, an allowance, a bonus) on its own. They
+ * have to explain most of what the payer sends, else its months do, else it counts only on average.
+ */
 private fun incomeSeries(key: String, payments: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
-    incomeSeriesOf(key, payments, asOf)?.let { return listOf(it) }
-    val kinds = ArrayList<MutableList<HistoryEntry>>()
-    for (payment in payments.sortedBy { it.amount }) {
-        val last = kinds.lastOrNull()?.last()
-        if (last != null && payment.amount <= last.amount * INCOME_STEP) kinds.last() += payment else kinds += mutableListOf(payment)
+    val series = incomeSeriesOf(key, payments, asOf).ifEmpty {
+        val kinds = ArrayList<MutableList<HistoryEntry>>()
+        for (payment in payments.sortedBy { it.amount }) {
+            val last = kinds.lastOrNull()?.last()
+            if (last != null && payment.amount <= last.amount * INCOME_STEP) kinds.last() += payment else kinds += mutableListOf(payment)
+        }
+        kinds.flatMap { kind ->
+            val sorted = kind.sortedBy { it.date }
+            incomeSeriesOf("$key|${sorted.first().amount.wholeUnits()}", sorted, asOf)
+        }
     }
-    return kinds.mapNotNull { kind ->
-        val sorted = kind.sortedBy { it.date }
-        incomeSeriesOf("$key|${sorted.first().amount.wholeUnits()}", sorted, asOf)
-    }
+    val explained = series.flatMap { it.payments }.total()
+    if (explained >= payments.total() * INCOME_EXPLAINED) return series
+    return listOfNotNull(incomeByMonths(key, payments, asOf))
 }
 
-private fun incomeSeriesOf(key: String, payments: List<HistoryEntry>, asOf: LocalDate): PaymentSeries? {
-    seriesOf(key, payments, asOf)?.let { return it }
-    onceAMonth(payments, atLeast = 3, INCOME_DAYS_OFF, INCOME_SPREAD)
-        ?.let { return series(key, it.payments, asOf, SeriesFrequency.MONTHLY, it.day) }
-    if (!isNewIncome(payments)) return null
-    return series(key, payments, asOf, SeriesFrequency.MONTHLY, typicalDay(payments.map { it.date }))
+private fun List<HistoryEntry>.total(): BigDecimal = fold(BigDecimal.ZERO) { sum, entry -> sum + entry.amount }
+
+/** Every monthly income in [payments]: after the first one the rest is tried again (an advance and the rest of a salary). */
+private fun incomeSeriesOf(key: String, payments: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
+    seriesOf(key, payments, asOf)?.let { return listOf(it) }
+    val result = ArrayList<PaymentSeries>()
+    var rest = payments
+    while (true) {
+        val month = onceAMonth(rest, atLeast = 3, INCOME_DAYS_OFF, INCOME_SPREAD) ?: break
+        result += series(if (result.isEmpty()) key else "$key|${month.day}", month.payments, asOf, SeriesFrequency.MONTHLY, month.day)
+        val used = month.payments.mapTo(HashSet()) { it.journalId }
+        rest = rest.filter { it.journalId !in used }
+    }
+    if (result.isEmpty() && isNewIncome(payments)) {
+        result += series(key, payments, asOf, SeriesFrequency.MONTHLY, typicalDay(payments.map { it.date }))
+    }
+    return result
 }
 
-/** Two payments are an income too when they are a month apart and nearly the same: a new job. */
+/** Two payments are an income too when they are about a month apart and much the same: the user has just started. */
 private fun isNewIncome(payments: List<HistoryEntry>): Boolean {
     if (payments.size != 2) return false
-    val (first, second) = payments
-    return ChronoUnit.DAYS.between(first.date, second.date).toInt() in SeriesFrequency.MONTHLY.gaps &&
-        (second.amount - first.amount).abs() <= first.amount * NEW_INCOME_SPREAD
+    val (less, more) = payments.map { it.amount }.sorted()
+    return ChronoUnit.DAYS.between(payments[0].date, payments[1].date).toInt() in NEW_INCOME_GAP && more <= less * INCOME_STEP
 }
+
+/**
+ * What a payer sends in a month, whatever the amount and the day: invoices of one client. Null when the payer skips more
+ * than a quarter of the last months, has paid in one only, or pays several times in them on any day (that has no day).
+ */
+private fun incomeByMonths(key: String, payments: List<HistoryEntry>, asOf: LocalDate): PaymentSeries? {
+    if (payments.size < 2) return null
+    val last = YearMonth.from(payments.last().date)
+    val span = (ChronoUnit.MONTHS.between(YearMonth.from(payments.first().date), last) + 1).coerceAtMost(INCOME_MONTHS.toLong()).toInt()
+    val inMonth = (span - 1 downTo 0).map { back -> payments.filter { YearMonth.from(it.date) == last.minusMonths(back.toLong()) } }
+    val paid = inMonth.filter { it.isNotEmpty() }
+    if (paid.size < 2 || paid.size * 4 < span * 3 || paid.sumOf { it.size } > paid.size * INCOME_ONCE) return null
+    var sums = inMonth.map { it.total() }
+    // The running month may still get the rest.
+    if (span > 2 && last == YearMonth.from(asOf) && sums.last() < sums.dropLast(1).lowerMedian()) sums = sums.dropLast(1)
+    if (sums.size == 2 && sums.max() > sums.min() * NEW_INCOME_STEP) return null
+    val day = paid.map { month -> month.maxBy { it.amount }.date.dayOfMonth }.lowerMedian()
+    val series = series(key, payments, asOf, SeriesFrequency.MONTHLY, day)
+    // The payment of the last month is there: the next one is due a month later, wherever in the month it came.
+    val next = last.plusMonths(1).atDayClamped(day)
+    return series.copy(
+        next = next,
+        expected = sums.lowerMedian(),
+        deviation = sums.deviation(),
+        priceChange = null,
+        active = !asOf.isAfter(next.plusDays(SeriesFrequency.MONTHLY.grace)),
+    )
+}
+
+/** Sample standard deviation. */
+internal fun List<BigDecimal>.deviation(): Double {
+    if (size < 2) return 0.0
+    val mean = fold(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal(size), MathContext.DECIMAL64)
+    return sqrt(sumOf { value -> (value - mean).toDouble().let { it * it } } / (size - 1))
+}
+
+/** How much [amounts] usually differ: not at all while the last two are one price or after a [change] of it. */
+internal fun usualDeviation(amounts: List<BigDecimal>, change: PriceChange?): Double =
+    if (change != null || amounts.size < 2 || samePrice(amounts[amounts.size - 2], amounts.last())) 0.0 else amounts.takeLast(6).deviation()
 
 /** One payment of every month and the [day] they are nearest to. */
 private class OnceAMonth(val payments: List<HistoryEntry>, val day: Int)
@@ -350,6 +420,7 @@ private fun series(key: String, payments: List<HistoryEntry>, asOf: LocalDate, f
         typicalDay = typicalDay,
         active = !asOf.isAfter(next.plusDays(frequency.grace)),
         priceChange = change,
+        deviation = usualDeviation(payments.map { it.amount }, change),
     )
 }
 

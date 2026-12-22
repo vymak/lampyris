@@ -130,11 +130,19 @@ private fun LazyListScope.outlookItems(view: OutlookView, state: OutlookUiState,
     }
     val trial = state.trial
     val shown = trial ?: plain
-    if (!plain.hasIncome) {
-        item(key = "noIncome") {
-            InfoBanner(text = stringResource(R.string.outlook_no_income), tone = BannerTone.Warning) {
-                TextButton(onClick = onAddIncome) { Text(stringResource(R.string.outlook_no_income_action)) }
-            }
+    when (plain.incomeKind) {
+        IncomeKind.REGULAR -> Unit
+        IncomeKind.AVERAGE -> item(key = "averageIncome") {
+            InfoBanner(text = stringResource(R.string.outlook_income_average, moneyString(plain.usual.incomePerMonth, plain.currency)))
+        }
+        IncomeKind.NONE -> item(key = "noIncome") {
+            InfoBanner(
+                text = stringResource(R.string.outlook_no_income),
+                tone = BannerTone.Warning,
+                actionBelow = {
+                    TextButton(onClick = onAddIncome) { Text(stringResource(R.string.outlook_no_income_action)) }
+                },
+            )
         }
     }
     item(key = "hero") { Hero(shown) }
@@ -181,17 +189,32 @@ private fun Hero(outlook: Outlook) {
         MoneyText(lowest.balance, outlook.currency, style = MaterialTheme.typography.amountHero)
         Text(formatDate(lowest.date), style = MaterialTheme.typography.bodyLarge)
         Spacer(Modifier.height(16.dp))
-        ValueRow(
-            label = stringResource(R.string.outlook_end, formatDate(end.date)),
-            supporting = stringResource(R.string.outlook_likely) + ": " +
+        ValueRow(label = stringResource(R.string.outlook_end, formatDate(end.date))) {
+            MoneyText(end.balance, outlook.currency, style = MaterialTheme.typography.amountListItem)
+        }
+        Text(
+            text = stringResource(R.string.outlook_likely) + ": " +
                 stringResource(R.string.outlook_range, moneyString(end.low, outlook.currency), moneyString(end.high, outlook.currency)),
-        ) { MoneyText(end.balance, outlook.currency, style = MaterialTheme.typography.amountListItem) }
-        ValueRow(label = stringResource(R.string.outlook_income)) {
-            MoneyText(outlook.income, outlook.currency, style = MaterialTheme.typography.amountListItem, showPlusSign = true)
+            style = MaterialTheme.typography.bodySmall,
+        )
+        Spacer(Modifier.height(16.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            HeroFigure(R.string.outlook_income, Modifier.weight(1f)) {
+                MoneyText(outlook.income, outlook.currency, style = MaterialTheme.typography.amountListItem, showPlusSign = true)
+            }
+            HeroFigure(R.string.outlook_spending, Modifier.weight(1f)) {
+                MoneyText(outlook.spending.negate(), outlook.currency, style = MaterialTheme.typography.amountListItem)
+            }
         }
-        ValueRow(label = stringResource(R.string.outlook_spending)) {
-            MoneyText(outlook.spending.negate(), outlook.currency, style = MaterialTheme.typography.amountListItem)
-        }
+    }
+}
+
+/** A small label above its amount, for two of them side by side. */
+@Composable
+private fun HeroFigure(@StringRes label: Int, modifier: Modifier, amount: @Composable () -> Unit) {
+    Column(modifier = modifier.semantics(mergeDescendants = true) {}) {
+        Text(stringResource(label), style = MaterialTheme.typography.bodySmall)
+        amount()
     }
 }
 

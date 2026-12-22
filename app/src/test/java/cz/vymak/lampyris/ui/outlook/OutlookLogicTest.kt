@@ -23,6 +23,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 
 class OutlookLogicTest {
 
@@ -63,23 +64,68 @@ class OutlookLogicTest {
         payments.map { (date, amount) -> entry(date, amount, "Employer", TransactionType.DEPOSIT) }
 
     @Test
-    fun `a salary that is never the same counts, invoices count on average with a warning`() {
+    fun `a salary that is never the same counts, scattered payments count on average`() {
         val salary = source(shopping("700", 14) + income("2026-09-10" to "41200", "2026-10-09" to "44100", "2026-11-10" to "42800", "2026-12-10" to "43950"))
         val regular = checkNotNull(outlook(salary, everyday(salary), 30))
         assertEquals(listOf(day("2027-01-10")), regular.events.map { it.date })
         assertAmount("42800", regular.income)
         assertAmount("3000", regular.spending)
-        assertTrue(regular.hasIncome)
+        assertEquals(IncomeKind.REGULAR, regular.incomeKind)
 
-        val invoices = source(shopping("700", 14) + income("2026-09-25" to "14000", "2026-10-14" to "28000", "2026-11-26" to "14000", "2026-12-03" to "28000"))
-        val average = checkNotNull(outlook(invoices, everyday(invoices), 28))
+        val tips = source(
+            shopping("700", 14) + income(
+                "2026-09-25" to "14000", "2026-10-02" to "9000", "2026-10-14" to "28000", "2026-11-05" to "5000", "2026-11-26" to "14000", "2026-12-03" to "14000",
+            ),
+        )
+        val average = checkNotNull(outlook(tips, everyday(tips), 28))
         assertEquals(emptyList<OutlookEvent>(), average.events)
-        assertFalse(average.hasIncome)
-        // 84 000 in thirteen weeks.
+        assertEquals(IncomeKind.AVERAGE, average.incomeKind)
+        // 84 000 in 13 weeks, the best one of them cut to the edge of the usual ones.
         assertEquals(13, average.usual.weeks)
-        assertAmount("25846.15", average.income)
+        assertAmount("23269.23", average.income)
+
+        val nothing = source(shopping("700", 14))
+        assertEquals(IncomeKind.NONE, checkNotNull(outlook(nothing, everyday(nothing), 30)).incomeKind)
         // A single account may well have none.
-        assertTrue(checkNotNull(outlook(invoices, checkNotNull(outlookScope(invoices.accounts, "a", CZK)), 28)).hasIncome)
+        assertEquals(IncomeKind.REGULAR, checkNotNull(outlook(nothing, checkNotNull(outlookScope(nothing.accounts, "a", CZK)), 30)).incomeKind)
+    }
+
+    @Test
+    fun `17 two months of life after an old opening balance`() {
+        val life = (0 until 36).map { i ->
+            entry(TODAY.minusDays((i * 7 / 4).toLong()).toString(), (300 + i * 613 % 1900).toString(), listOf("Albert", "Lidl", "Shell", "Bistro")[i % 4])
+        }
+        val incomes = income("2026-11-05" to "128000", "2026-12-11" to "146000") +
+            listOf("2026-11-12" to "450", "2026-11-26" to "1200", "2026-12-03" to "300")
+                .mapIndexed { i, (date, amount) -> entry(date, amount, listOf("Eshop", "Insurer", "Shoes")[i], TransactionType.DEPOSIT) }
+        val opening = entry("2025-12-31", "50000", "Opening", TransactionType.OPENING_BALANCE).copy(sourceId = "x", destinationId = "a")
+        for (old in listOf(opening, entry("2026-01-15", "900", "Gift"))) {
+            val source = source(life + incomes + old)
+            val outlook = checkNotNull(outlook(source, everyday(source), 30))
+            assertEquals(8, outlook.usual.weeks)
+            assertAmount("128000", outlook.events.single().effect)
+            assertEquals(IncomeKind.REGULAR, outlook.incomeKind)
+            assertTrue(outlook.usual.perWeek > big("4000"))
+        }
+    }
+
+    @Test
+    fun `the accounts are used since the last long silence`() {
+        fun every(days: Long, count: Int, until: LocalDate = TODAY) = (count - 1 downTo 0).map { until.minusDays(days * it) }
+        assertEquals(TODAY.minusDays(57), activeSince(listOf(day("2025-12-31")) + every(3, 20), TODAY))
+        // A month abroad, and an account with a payment a quarter.
+        assertEquals(TODAY.minusDays(154), activeSince(every(3, 20, TODAY.minusDays(97)) + every(3, 20), TODAY))
+        assertEquals(TODAY.minusDays(273), activeSince(every(91, 4), TODAY))
+    }
+
+    @Test
+    fun `payments that vary make the range wider`() {
+        val calm = UsualSpending(big("0"), big("0"), big("0"), 0.0, big("0"), 52)
+        val event = OutlookEvent(TODAY.plusDays(10), "Client", OutlookEventKind.FOUND, big("30000"), deviation = 5000.0)
+        val days = outlookDays(big("0"), TODAY, 30, listOf(event), calm, 2)
+        assertAmount("0", days[8].high)
+        assertAmount("36400", days[9].high)
+        assertAmount("23600", days[29].low)
     }
 
     @Test
@@ -111,14 +157,14 @@ class OutlookLogicTest {
     }
 
     @Test
-    fun `fewer than thirteen weeks are no history`() {
-        val short = source(shopping("700", 12) + entry("2026-09-24", "700", "Shop"))
+    fun `fewer than eight weeks are no history`() {
+        val short = source(shopping("700", 7) + entry("2026-10-29", "700", "Shop"))
         assertNull(outlook(short, everyday(short), 30))
-        // 91 days including today are exactly thirteen weeks.
-        val enough = source(shopping("700", 12) + entry("2026-09-23", "700", "Shop"))
+        // 56 days including today are exactly eight weeks.
+        val enough = source(shopping("700", 7) + entry("2026-10-28", "700", "Shop"))
         assertAmount("700", checkNotNull(outlook(enough, everyday(enough), 30)).usual.perWeek)
         // Payments of other accounts are no history of these.
-        val other = source(shopping("700", 12) + entry("2026-06-01", "50", "Shop", account = "b"))
+        val other = source(shopping("700", 7) + entry("2026-06-01", "50", "Shop", account = "b"))
         assertNull(outlook(other, everyday(other), 30))
     }
 
@@ -183,7 +229,7 @@ class OutlookLogicTest {
         // Then 10000 + 4000 + 3000 (rent) + the shopping since; expected without the repair.
         assertTrue(checks[0].expected.balance > checks[0].actual + big("3500"))
         assertFalse(checks[0].inRange)
-        // The history must reach thirteen weeks before the day.
-        assertEquals(1, lookBack(source(shopping("700", 28), from = "2026-08-10"), everyday(source)).size)
+        // The history must reach eight weeks before the day.
+        assertEquals(1, lookBack(source(shopping("700", 28), from = "2026-09-20"), everyday(source)).size)
     }
 }

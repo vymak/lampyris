@@ -59,6 +59,8 @@ data class RegularPayment(
     val partyName: String? = null,
     val foreignAmount: BigDecimal? = null,
     val foreignCurrency: Currency? = null,
+    /** How much one payment usually differs from [amount]. */
+    val deviation: Double = 0.0,
 ) {
     /** False for a subscription without any payment in the history: nobody knows which account pays it. */
     val hasOwnAccount: Boolean get() = if (type == TransactionType.DEPOSIT) destinationId != null else sourceId != null
@@ -203,7 +205,9 @@ private fun Subscription.toRegular(payments: List<HistoryEntry>, asOf: LocalDate
     val last = payments.lastOrNull()
     // Without any linked payment it may well be paid, only not linked.
     val late = last != null && open.any { !it.isAfter(asOf) && it.isAfter(last.date) }
-    val amount = if (payments.isEmpty()) averageAmount() else expectedAmount(payments.comparable().map { it.amount }, priceChange(payments, asOf))
+    val amounts = payments.comparable().map { it.amount }
+    val change = priceChange(payments, asOf)
+    val amount = if (payments.isEmpty()) averageAmount() else expectedAmount(amounts, change)
     return RegularPayment(
         source = RegularSource.SUBSCRIPTION,
         id = id,
@@ -219,6 +223,7 @@ private fun Subscription.toRegular(payments: List<HistoryEntry>, asOf: LocalDate
         partyName = last?.destinationName ?: name,
         foreignAmount = last?.foreignAmount.takeIf { last?.amount == amount },
         foreignCurrency = last?.foreignCurrency,
+        deviation = usualDeviation(amounts, change),
     )
 }
 
@@ -237,6 +242,7 @@ private fun PaymentSeries.toRegular(asOf: LocalDate, until: LocalDate) = Regular
     partyName = last.partyName,
     foreignAmount = last.foreignAmount.takeIf { last.amount == expected },
     foreignCurrency = last.foreignCurrency,
+    deviation = deviation,
 )
 
 /** The dates after [asOf]; [late]: what should have come already is expected on the first of them. */

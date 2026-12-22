@@ -89,6 +89,8 @@ class RecurrenceEditorViewModel(
     private val management: ManagementRepository,
     private val recurrenceId: String?,
     private val today: () -> LocalDate = { LocalDate.now() },
+    /** What a new recurrence starts as; one of [RECURRENCE_TYPES]. */
+    private val newType: TransactionType = TransactionType.WITHDRAWAL,
 ) : ViewModel(), RecurrenceEditorActions {
 
     private val isNew = recurrenceId == null
@@ -125,7 +127,7 @@ class RecurrenceEditorViewModel(
 
     private fun initialState(): RecurrenceEditorUiState {
         // A new recurrence must start in the future (the web UI enforces it too); tomorrow is the earliest.
-        val form = RecurrenceForm(firstDate = today().plusDays(1))
+        val form = RecurrenceForm(type = newType.takeIf { it in RECURRENCE_TYPES } ?: TransactionType.WITHDRAWAL, firstDate = today().plusDays(1))
         return if (isNew) {
             baseline = form
             RecurrenceEditorUiState(isNew = true, load = LoadState.Success(Unit), form = form)

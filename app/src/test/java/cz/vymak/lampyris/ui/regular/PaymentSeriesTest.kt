@@ -149,9 +149,13 @@ class PaymentSeriesTest {
     }
 
     @Test
-    fun `15 invoices without a rhythm are no regular income`() {
+    fun `15 one invoice a month, and an advance with the rest of a salary`() {
+        // December (33) still runs and has less than usual: the lower median of 38, 52, 21, 47 and 0 thousand.
         val invoices = income("2026-07-03" to "38000", "2026-08-21" to "52000", "2026-09-09" to "21000", "2026-10-30" to "47000", "2026-12-04" to "33000")
-        assertEquals(emptyList<Any>(), incomes(invoices))
+        assertEquals(listOf("38000" to "2027-01-09"), incomes(invoices))
+        val advance = income("2026-09-05" to "20000", "2026-10-06" to "21000", "2026-11-05" to "20000", "2026-12-07" to "20500")
+        val rest = income("2026-09-22" to "25000", "2026-10-20" to "26500", "2026-11-23" to "24000", "2026-12-21" to "25500")
+        assertEquals(listOf("20500", "25000"), incomes(advance + rest).map { it.first })
     }
 
     @Test

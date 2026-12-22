@@ -30,6 +30,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.accounts.AccountDetailScreen
 import cz.vymak.lampyris.ui.accounts.AccountEditorScreen
 import cz.vymak.lampyris.ui.accounts.AccountsScreen
@@ -418,7 +419,7 @@ private fun AppNavGraph(navController: NavHostController) {
         composable<OutlookRoute> { entry ->
             OutlookScreen(
                 onBack = { navController.popFrom(entry) },
-                onAddIncome = { navController.navigateFrom(entry, RecurrenceEditorRoute()) },
+                onAddIncome = { navController.navigateFrom(entry, RecurrenceEditorRoute(type = TransactionType.DEPOSIT.name)) },
             )
         }
 
@@ -626,6 +627,7 @@ private fun AppNavGraph(navController: NavHostController) {
             val route = entry.toRoute<RecurrenceEditorRoute>()
             RecurrenceEditorScreen(
                 recurrenceId = route.recurrenceId,
+                newType = TransactionType.entries.firstOrNull { it.name == route.type } ?: TransactionType.WITHDRAWAL,
                 onClose = { navController.popFrom(entry) },
                 onSaved = { savedId ->
                     navController.closeEditorAfterSave(

@@ -123,6 +123,7 @@ fun RecurrenceEditorScreen(
     onClose: () -> Unit,
     onSaved: (recurrenceId: String) -> Unit,
     onDeleted: () -> Unit,
+    newType: TransactionType = TransactionType.WITHDRAWAL,
 ) {
     val container = LocalAppContainer.current
     val viewModel: RecurrenceEditorViewModel = viewModel(key = "recurrence-editor-${recurrenceId ?: "new"}") {
@@ -130,6 +131,7 @@ fun RecurrenceEditorScreen(
             repository = container.repository,
             management = container.management,
             recurrenceId = recurrenceId,
+            newType = newType,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

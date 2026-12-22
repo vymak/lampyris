@@ -350,7 +350,7 @@ enum class BannerTone { Info, Success, Warning, Error }
 
 /**
  * A tonal inline message (e.g. the warning about an unencrypted http:// server). [icon] defaults to an icon matching
- * the [tone]; [action] is an optional trailing button.
+ * the [tone]; [action] is an optional trailing button, [actionBelow] one under a longer text.
  */
 @Composable
 fun InfoBanner(
@@ -359,6 +359,7 @@ fun InfoBanner(
     icon: ImageVector? = null,
     tone: BannerTone = BannerTone.Info,
     title: String? = null,
+    actionBelow: (@Composable () -> Unit)? = null,
     action: (@Composable () -> Unit)? = null,
 ) {
     val finance = MaterialTheme.financeColors
@@ -392,6 +393,7 @@ fun InfoBanner(
                     Text(text = title, style = MaterialTheme.typography.titleSmall)
                 }
                 Text(text = text, style = MaterialTheme.typography.bodyMedium)
+                if (actionBelow != null) actionBelow()
             }
             if (action != null) action()
         }

@@ -49,7 +49,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Balance outlook: what your everyday accounts, or one account, may look like in the next 30, 60 or 90 days. It counts
   with subscriptions, recurring transactions, payments that repeat in your transactions, payments entered ahead and your
   usual spending, and shows the lowest point and a likely range. Try "What if I buy something?" without saving anything,
-  and see how the outlook would have done in the past months. It needs 13 weeks of transactions; it is an estimate that
+  and see how the outlook would have done in the past months. It needs 8 weeks of transactions; it is an estimate that
   counts one-off expenses and irregular income on average, and it says when it recognizes no regular income.
 - Payment monitor: price changes of regular payments with the difference per year, payments that did not come, and
   payments that repeat without being a subscription, which you can add in one tap or hide.

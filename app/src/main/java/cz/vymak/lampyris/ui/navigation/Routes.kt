@@ -170,7 +170,8 @@ import java.time.LocalDate
 @Serializable data class RuleTestRoute(val ruleId: String? = null, val groupId: String? = null)
 @Serializable data object RecurrencesRoute
 @Serializable data class RecurrenceDetailRoute(val recurrenceId: String)
-@Serializable data class RecurrenceEditorRoute(val recurrenceId: String? = null)
+/** [type] (a TransactionType name) preselects what a new recurring transaction is; a withdrawal without it. */
+@Serializable data class RecurrenceEditorRoute(val recurrenceId: String? = null, val type: String? = null)
 
 // ---- Phase 4 ----
 /**

@@ -65,9 +65,17 @@ transfer both are own). A withdrawal whose party is Firefly III's cash account o
 1. Group by party and currency; without a party (or from the cash account) by the description without numbers.
 2. Try the whole group, then each kind of payment in it: sorted by amount, a new kind begins where an amount is more than
    1.35 times the one before it (a salary, an allowance, a bonus).
-3. Try means: a series by the table; else **once a month** with at least 3 months, at most 12 days off, a spread of 35 %;
-   else exactly two payments 25 to 36 days apart that differ by at most 10 % of the first one (a new job).
-4. The deposits left over are grouped by the description without numbers and tried the same way (a payer whose name
+3. Try means: a series by the table; else **once a month** with at least 3 months, at most 12 days off, a spread of 35 %,
+   again and again on what is left (an advance and the rest of a salary); else exactly two payments 20 to 45 days apart of
+   which the larger is at most 1.35 times the smaller (the user or the job has just started).
+4. What was found has to explain at least 70 % of all the group has sent. Otherwise the group counts **by months**: the sums
+   of the last months (at most 6) from its first payment to its last one, empty ones too. At least 2 and three quarters
+   of them have to be paid, with at most 1.34 payments in a paid one (several scattered over a month have no day). A
+   running month with less than the lower median of the others is left out when there are more than 2; of exactly 2 sums the
+   larger is at most twice the smaller. Expected is the lower median of the sums, the day the lower median of the days of
+   the largest payment of each month, the next date that day of the month after the last payment. When that fails too,
+   nothing of the group is regular and it counts on average.
+5. The deposits left over are grouped by the description without numbers and tried the same way (a payer whose name
    differs every month), unless step 1 already had that group.
 
 **Once a month**: for each day of the month 1–31 the payments within the spread of the lower median amount are put to the
@@ -106,6 +114,9 @@ still do not count as usual spending.
 
 **Expected amount**: the last amount when the last two differ by at most 2 % of the earlier one or when there is a price
 change (2.2), else the lower median of the last 6.
+
+**Deviation**: 0 while the last two amounts are the same or after a price change, else the sample standard deviation of the
+last 6 amounts (of an income by months: of its sums).
 
 **Key** (for hiding a series): the group key, for a cluster followed by `|` and its smallest amount rounded DOWN to whole
 units.
@@ -181,13 +192,17 @@ Above them the total: yearly cost of all regular withdrawals of 2.3 in the prima
   `balance - virtualBalance`. **Horizon** 30, 60 or 90 days (30 at first).
 - **What is not regular**: entries up to `asOf` that belong to no regular payment (no `subscriptionId`, not in any series of
   2.1, active or ended, not of any recurrence, active or not: same type and party), by week. Weeks are 7 days long and go
-  back from `asOf`: as many whole ones as fit since the first entry with a non-zero effect on the scope, at most 52;
-  entries before them are ignored. Fewer than 13: "not enough history", no outlook. With less, a monthly salary has only
-  two payments, is hardly a series yet, and the outlook would fall far below zero.
+  back from `asOf`: as many whole ones as fit since the accounts are really used, at most 52; entries before them are
+  ignored. Fewer than 8: "not enough history", no outlook.
+  - **Really used** since the first withdrawal, deposit or transfer with a non-zero effect on the scope after the last long
+    silence: more than 42 days without one, at least 5 of them later, and more than 4 times their average spacing. An
+    opening balance does not count. Otherwise two months of life after an old opening balance would be spread over a year of
+    empty weeks, whose usual spending is then 0.
   - Spending `S`: withdrawals and transfers by `-effect` (a transfer into the scope lowers it). Income `I`: deposits.
   - **Usual spending**: the average of `S` clamped to `[Q1 - 1.5 IQR, Q3 + 1.5 IQR]` (quartiles by linear interpolation at
     `(n - 1) × p`).
-  - **One-off expenses**: the average of what is above that range, of one week at most 4 × usual spending. What is above
+  - **One-off expenses**: the average of what is above that range, of one week at most 4 × usual spending. When usual spending
+    is 0 (most weeks are quiet) the limit is the upper edge of the usual range of the weeks with an expense, with at least 4. What is above
     even that is shown as left out: one car must not weigh on a whole year.
   - **Irregular income**: the average of `I`, of one week at most the upper edge of the usual range of the weeks with an
     income when there are at least 4 of them, else 4 × usual spending.
@@ -200,11 +215,12 @@ Above them the total: yearly cost of all regular withdrawals of 2.3 in the prima
   date is dropped when a payment entered ahead has the same type and party (or subscription) within 5 days. A payment
   without a known own account counts only in "Everyday accounts"; a single account says how many were left out.
 - **Balance** of day `d` (1..horizon): `start + events up to d - m × w`, `w = d / 7`, rounded to the currency's decimals.
-  **Range**: ± `1.28 × s × sqrt(w + w² / n)`, in floating point and rounded likewise. The second part is how little is known
-  about the average itself. Meant for 8 of 10 cases; see 4.1 for what was measured.
+  **Range**: ± `1.28 × sqrt(s² × (w + w² / n) + v)`, in floating point and rounded likewise; `w² / n` is how little is known
+  about the average itself, `v` the sum of the squared deviations (2.1) of the events up to that day. Meant for 8 of 10 cases; see 4.1 for what was measured.
 - **Expected income and spending** until the end: the positive and the negative events and the averages for the whole time.
-- **No regular income**: the everyday accounts have no regular deposit (2.3) with a positive effect. The screen says so and
-  offers to enter the salary as a recurring transaction, instead of quietly showing a falling line.
+- **What it says about income** for the everyday accounts: nothing with a regular deposit (2.3) that has a positive effect;
+  with irregular income that makes the expected income at least half of the expected spending, that it counts with an
+  average; else a warning with a button that opens a new recurring transaction of the type DEPOSIT.
 - **Lowest point**: the first day with the lowest balance. **Below zero**: the first day the balance is negative, else the
   first day the lower edge of the range is ("could").
 - **What if**: an amount and a day; subtracts the amount from that day on. Never stored.
@@ -217,19 +233,22 @@ Above them the total: yearly cost of all regular withdrawals of 2.3 in the prima
 The first version passed all its hand-made examples and still lost most real incomes: 8 of 10 usual forms of a salary (a
 bonus or an allowance from the same employer, a week late, no payer in an import) were no series, and an unrecognized
 income just vanished while unrecognized spending counted. Since then Lampyris web measures the calculation on made-up
-households with a known future (`src/screens/history/households.ts`, `src/screens/outlook/accuracy.test.ts`; 8 ways of
-earning, 320 households not used while tuning). Error in months of spending, and how often the range was right:
+households with a known future (`src/screens/history/households.ts`, `src/screens/outlook/accuracy.test.ts`; 10 ways of
+earning, 300 households). Error in months of spending, and how often the range was right:
 
-| After | first version (200 households) | now |
-|---|---|---|
-| 30 days | 0.70, 24 % | 0.27, 81 % |
-| 60 days | 1.27, 15 % | 0.43, 73 % |
-| 90 days | 2.01, 19 % | 0.56, 72 % |
+| After | first version, 400 days of history | now, 400 days | now, 60 days |
+|---|---|---|---|
+| 30 days | 0.70, 24 % | 0.34, 75 % | 0.45, 82 % |
+| 60 days | 1.27, 15 % | 0.47, 70 % | 0.70, 81 % |
+| 90 days | 2.01, 19 % | 0.59, 71 % | 0.92, 84 % |
 
-Weak spots: invoices without a rhythm (error 1.5 after 90 days), payments seen only once (a yearly insurance in the first
+(The first version was measured on 8 of the ways; without invoices, advances and freelancers the error now is 0.21 after 30
+days.)
+
+Weak spots: invoices and freelance work (error about 1 after 90 days), payments seen only once (a yearly insurance in the first
 year), and a salary that moves around the last day. The payment monitor found all regular payments of these households
 and one wrong in about 30 of them (before: more than one in each). Real data differ; measure again after every change of
-the rules. `app/src/test/resources/outlook/households.txt` holds 8 households with the web's results, which the Android app
+the rules. `app/src/test/resources/outlook/households.txt` holds 12 households with the web's results, which the Android app
 has to repeat to the cent.
 
 ## 5. Year in review
@@ -284,7 +303,11 @@ Amounts in CZK. `asOf` = 2026-12-22 unless given.
     days and a bonus of 15000 on 2026-11-25 → two series, 1800 and 42800, next 2027-01-10. The same salary without a payer
     ("Mzda 08/2026" …) or with another payer's name every month ("Mzda") → one series. 42000 on the 10th, once on the 17th →
     one series. 42000 and 43000 on 2026-11-10 and 12-10 → a series, 42000 and 9000 → none. 38000 on 07-03, 52000 on 08-21,
-    21000 on 09-09, 47000 on 10-30, 33000 on 12-04 → none.
+    21000 on 09-09, 47000 on 10-30, 33000 on 12-04 → by months, 38000, next 2027-01-09. About 20500 around the 5th and
+    25000 around the 21st of Sep–Dec → two series.
 16. A shop visited 8 times a month with one equal price a month → no series. Google 199 on the 4th (249 from November) and
     59 on the 20th → 249 with a price change and 59. "SPOTIFY P1000", "P1001" … 199 monthly → one series. 299 on the 5th,
     once on the 13th → one series. 1000 on 2025-12-01 and 1100 on 2026-12-17, or 1300 on 2026-12-02 → none.
+17. A real case: an opening balance on 2025-12-31, everyday spending for the last 9 weeks, invoices of 128000 on 2026-11-05 and
+    146000 on 2026-12-11 and three small refunds → 8 weeks, a regular income of 128000; the first version had 51 weeks, no
+    usual spending and no regular income.
