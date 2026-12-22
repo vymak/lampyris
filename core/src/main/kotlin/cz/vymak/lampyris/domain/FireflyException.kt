@@ -50,6 +50,9 @@ sealed class FireflyException(message: String, cause: Throwable? = null) : Excep
             /** The change could not be stored (e.g. a full storage) and was taken back. */
             NOT_SAVED,
 
+            /** One attachment is missing or damaged; the rest of the data is fine. */
+            FILE_UNREADABLE,
+
             /** The offline mode does not have this function. */
             NOT_AVAILABLE,
         }

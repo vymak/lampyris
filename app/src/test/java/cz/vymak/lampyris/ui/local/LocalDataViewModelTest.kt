@@ -2,7 +2,6 @@ package cz.vymak.lampyris.ui.local
 
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.local.BackupException
-import cz.vymak.lampyris.data.local.LocalBackup
 import cz.vymak.lampyris.data.local.LocalBackupStatus
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -33,18 +32,16 @@ class LocalDataViewModelTest {
         override suspend fun check() = Unit
         override suspend fun start(currencyCode: String) { calls += "start $currencyCode" }
         override suspend fun resume() { calls += "resume" }
-        override suspend fun exportBackup(password: String) = LocalBackup(password.toByteArray(), Instant.EPOCH, 0)
-        override suspend fun markBackedUp(backup: LocalBackup) { calls += "marked" }
-        override suspend fun restore(file: ByteArray, password: String) {
+        override suspend fun backUp(uri: String, password: String) {
+            if (writeFails) throw IOException()
+            calls += "backed up $uri"
+        }
+        override suspend fun isBackup(uri: String) = uri != "photo"
+        override suspend fun restore(uri: String, password: String) {
             if (password != "right") throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED)
-            calls += "restored ${String(file)}"
+            calls += "restored $uri"
         }
         override suspend fun deleteAll() { calls += "deleted" }
-        override suspend fun readFile(uri: String) = uri.toByteArray()
-        override suspend fun writeFile(uri: String, bytes: ByteArray) {
-            if (writeFails) throw IOException()
-            calls += "wrote $uri"
-        }
     }
 
     private val actions = Fake()
@@ -80,15 +77,18 @@ class LocalDataViewModelTest {
         actions.writeFails = false
         viewModel.backupPasswordEntered("password")
         viewModel.backupTo("place")
-        assertEquals(listOf("wrote place", "marked"), actions.calls)
+        assertEquals(listOf("backed up place"), actions.calls)
         // Cancelled, or the password was lost with the process: nothing is written.
         viewModel.backupTo("other")
         assertEquals(LocalDialog.BackupPassword, viewModel.state.value.dialog)
-        assertEquals(2, actions.calls.size)
+        assertEquals(1, actions.calls.size)
     }
 
     @Test
     fun `a wrong password asks again and warns about replaced data`() {
+        viewModel.restoreFrom("photo")
+        assertEquals(R.string.local_message_not_a_backup, viewModel.state.value.message?.text)
+        assertNull(viewModel.state.value.dialog)
         actions.data = true
         viewModel.restoreFrom("file")
         assertEquals(LocalDialog.RestorePassword(replaces = true), viewModel.state.value.dialog)

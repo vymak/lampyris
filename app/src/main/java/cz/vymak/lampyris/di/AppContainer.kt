@@ -26,7 +26,7 @@ import cz.vymak.lampyris.data.imap.ImapClient
 import cz.vymak.lampyris.data.imap.MailImportStore
 import cz.vymak.lampyris.data.imap.MailboxClient
 import cz.vymak.lampyris.data.local.LocalAttachmentRepository
-import cz.vymak.lampyris.data.local.LocalExtrasRepository
+import cz.vymak.lampyris.data.local.LocalFiles
 import cz.vymak.lampyris.data.local.LocalFireflyRepository
 import cz.vymak.lampyris.data.local.LocalManagementRepository
 import cz.vymak.lampyris.data.local.SqliteLocalStore
@@ -84,6 +84,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStream
 import java.time.LocalDate
 
 /** Manual dependency container, created once in [cz.vymak.lampyris.LampyrisApp]. */
@@ -101,7 +103,10 @@ class AppContainer(context: Context) {
     private val demoRepository = DemoFireflyRepository()
 
     /** The offline mode: the user's own data, encrypted and only in this phone. */
-    val localRepository: LocalFireflyRepository = LocalFireflyRepository(SqliteLocalStore(appContext))
+    val localRepository: LocalFireflyRepository = LocalFireflyRepository(
+        store = SqliteLocalStore(appContext),
+        files = LocalFiles(File(appContext.filesDir, "local_attachments")),
+    )
 
     /** Fires after the user switched the UI language: every screen reloads its texts. */
     private val languageChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -121,7 +126,7 @@ class AppContainer(context: Context) {
         remote = RemoteAttachmentRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG),
         // The demo ledger maps a transaction group to its journal ids.
         demo = DemoAttachmentRepository(demoRepository),
-        local = LocalAttachmentRepository(),
+        local = LocalAttachmentRepository(localRepository),
     )
 
     /** Transaction links, extra insight charts and CSV export (phase 4). */
@@ -129,7 +134,7 @@ class AppContainer(context: Context) {
         settings = settingsRepository,
         remote = RemoteExtrasRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG),
         demo = DemoExtrasRepository(demoRepository),
-        local = LocalExtrasRepository(DemoExtrasRepository(localRepository)),
+        local = DemoExtrasRepository(localRepository),
     )
 
     /** Work that outlives every screen (scheduling, receivers, Google Play checks): lives as long as the process. */
@@ -305,7 +310,7 @@ class AppContainer(context: Context) {
     }
 
     /** Replaces the offline data with a backup and switches to the offline mode. */
-    suspend fun restoreLocal(file: ByteArray, password: String) {
+    suspend fun restoreLocal(file: InputStream, password: String) {
         localRepository.restore(file, password)
         // The default account of the replaced data may be another account now, or none.
         val defaultId = settingsRepository.settings.first().defaultAccountId

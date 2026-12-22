@@ -45,6 +45,7 @@
     <string name="local_error_title">Data in the phone</string>
     <string name="local_error_unreadable">The data stored in this phone can\'t be decrypted or read. Nothing has been deleted. You can restore a backup in Settings.</string>
     <string name="local_error_not_saved">The change could not be saved to the phone, so it was not made. Check the free space.</string>
+    <string name="local_error_file_unreadable">This attachment is missing in the phone or damaged. Your other data is fine.</string>
     <string name="local_error_not_available">This isn\'t available without a server.</string>
     <string name="local_no_attachments">Files are not saved without a server. The file will only be used to fill in the transaction.</string>
     <string name="local_notif_check_info">Without a server the check runs only with the button above.</string>

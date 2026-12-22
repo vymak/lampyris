@@ -19,8 +19,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -33,10 +31,10 @@ import java.time.temporal.ChronoUnit
 import java.util.Locale
 
 /**
- * [ExtrasRepository] of the offline demo, on the ledger of [demo].
+ * [ExtrasRepository] of the demo and of the offline mode, on the ledger of [demo].
  *
  * - Link types are the four that Firefly III seeds (Related, Refund, Paid, Reimbursement; not editable). Links are
- *   kept in memory (lost when the process ends; none are seeded) and join demo JOURNAL ids like on the server: one
+ *   kept in the ledger (none are seeded) and join JOURNAL ids like on the server: one
  *   link per pair of journals, in either direction. A link whose transaction (or split) was deleted is no longer
  *   listed, as the server deletes it together with the journal.
  * - Insight charts follow the server's rules (conversion off): withdrawals or deposits only, positive amounts per
@@ -48,12 +46,6 @@ import java.util.Locale
  */
 class DemoExtrasRepository(private val demo: LedgerFireflyRepository) : ExtrasRepository {
 
-    private val mutex = Mutex()
-
-    private val links = LinkedHashMap<String, TransactionLink>()
-
-    private var lastLinkId = 0L
-
     private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 
     override val changes: SharedFlow<Unit> = mutableChanges.asSharedFlow()
@@ -64,10 +56,10 @@ class DemoExtrasRepository(private val demo: LedgerFireflyRepository) : ExtrasRe
 
     override suspend fun linksOfJournal(journalId: String): List<TransactionLink> {
         val id = journalId.trim()
-        val existing = demo.journalIds()
-        if (id !in existing) throw FireflyException.NotFound()
-        return mutex.withLock {
-            links.values.filter { link ->
+        return demo.readLedger {
+            val existing = journals()
+            if (id !in existing) throw FireflyException.NotFound()
+            links.filter { link ->
                 (link.inwardJournalId == id || link.outwardJournalId == id) &&
                     link.inwardJournalId in existing && link.outwardJournalId in existing
             }
@@ -91,31 +83,33 @@ class DemoExtrasRepository(private val demo: LedgerFireflyRepository) : ExtrasRe
         if (DEMO_LINK_TYPES.none { it.id == type }) throw ExtrasRules.unknownLinkType()
         val inward = request.inwardId.toString()
         val outward = request.outwardId.toString()
-        val existing = demo.journalIds()
-        val errors = LinkedHashMap<String, List<String>>()
-        if (inward !in existing) errors[ExtrasRules.FIELD_INWARD] = listOf(ExtrasRules.UNKNOWN_JOURNAL)
-        if (outward !in existing) errors[ExtrasRules.FIELD_OUTWARD] = listOf(ExtrasRules.UNKNOWN_JOURNAL)
-        if (errors.isNotEmpty()) throw ExtrasRules.validation(errors)
-        val link = mutex.withLock {
+        val link = demo.writeLedger {
+            val existing = journals()
+            val errors = LinkedHashMap<String, List<String>>()
+            if (inward !in existing) errors[ExtrasRules.FIELD_INWARD] = listOf(ExtrasRules.UNKNOWN_JOURNAL)
+            if (outward !in existing) errors[ExtrasRules.FIELD_OUTWARD] = listOf(ExtrasRules.UNKNOWN_JOURNAL)
+            if (errors.isNotEmpty()) throw ExtrasRules.validation(errors)
             // Journal ids are never reused, so links of deleted journals cannot match.
-            if (links.values.any { it.connects(inward, outward) }) throw ExtrasRules.alreadyLinked()
-            lastLinkId++
+            if (links.any { it.connects(inward, outward) }) throw ExtrasRules.alreadyLinked()
             TransactionLink(
-                id = lastLinkId.toString(),
+                id = nextId(DemoLedger.KIND_LINK),
                 linkTypeId = type,
                 inwardJournalId = inward,
                 outwardJournalId = outward,
                 notes = request.notes,
-            ).also { links[it.id] = it }
+            ).also { links += it }
         }
         mutableChanges.tryEmit(Unit)
         return link
     }
 
     override suspend fun deleteLink(linkId: String) {
-        mutex.withLock { links.remove(linkId.trim()) } ?: throw FireflyException.NotFound()
+        demo.writeLedger { if (!links.removeAll { it.id == linkId.trim() }) throw FireflyException.NotFound() }
         mutableChanges.tryEmit(Unit)
     }
+
+    private fun DemoLedger.journals(): Set<String> =
+        groups.flatMapTo(HashSet()) { group -> group.splits.map { it.journalId } }
 
     // ---- Insight charts ----
 

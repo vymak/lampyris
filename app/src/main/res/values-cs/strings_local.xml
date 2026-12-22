@@ -45,6 +45,7 @@
     <string name="local_error_title">Data v telefonu</string>
     <string name="local_error_unreadable">Data uložená v telefonu nejde dešifrovat nebo přečíst. Nic se nesmazalo. V Nastavení můžete obnovit zálohu.</string>
     <string name="local_error_not_saved">Změnu se nepodařilo uložit do telefonu, proto se neprovedla. Zkontrolujte volné místo.</string>
+    <string name="local_error_file_unreadable">Tato příloha v telefonu chybí nebo je poškozená. Ostatní data jsou v pořádku.</string>
     <string name="local_error_not_available">Bez serveru tato funkce není k dispozici.</string>
     <string name="local_no_attachments">Bez serveru se soubory neukládají. Soubor poslouží jen k vyplnění transakce.</string>
     <string name="local_notif_check_info">Bez serveru se kontroluje jen tlačítkem výše.</string>

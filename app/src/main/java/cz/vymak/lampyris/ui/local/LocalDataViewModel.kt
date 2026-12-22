@@ -8,9 +8,7 @@ import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.local.BackupException
 import cz.vymak.lampyris.data.local.BackupFile
-import cz.vymak.lampyris.data.local.LocalBackup
 import cz.vymak.lampyris.data.local.LocalBackupStatus
-import cz.vymak.lampyris.data.local.readAtMost
 import cz.vymak.lampyris.di.AppContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +22,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.FileNotFoundException
 import java.io.IOException
+import java.io.InputStream
+import java.security.DigestOutputStream
+import java.security.MessageDigest
 
 /** What the offline mode's screens need from the app ([AppContainer]); a fake in tests. */
 internal interface LocalDataActions {
@@ -36,16 +37,16 @@ internal interface LocalDataActions {
 
     /** Switches to the data that is in the phone already. */
     suspend fun resume()
-    suspend fun exportBackup(password: String): LocalBackup
-    suspend fun markBackedUp(backup: LocalBackup)
-    suspend fun restore(file: ByteArray, password: String)
+
+    /** Writes a backup and reads it back: it counts only when the file really holds it. Throws [IOException]. */
+    suspend fun backUp(uri: String, password: String)
+
+    /** Whether the file is a Lampyris backup. Throws [IOException]. */
+    suspend fun isBackup(uri: String): Boolean
+
+    /** Throws [BackupException], [IOException] or FireflyException.LocalData; then nothing has changed. */
+    suspend fun restore(uri: String, password: String)
     suspend fun deleteAll()
-
-    /** Throws [IOException]. */
-    suspend fun readFile(uri: String): ByteArray
-
-    /** Writes the file and reads it back: throws [IOException] unless it holds exactly [bytes]. */
-    suspend fun writeFile(uri: String, bytes: ByteArray)
 }
 
 internal class ContainerLocalDataActions(private val container: AppContainer) : LocalDataActions {
@@ -59,33 +60,49 @@ internal class ContainerLocalDataActions(private val container: AppContainer) : 
     }
     override suspend fun start(currencyCode: String) = container.startLocal(currencyCode)
     override suspend fun resume() = container.settingsRepository.enableLocal()
-    override suspend fun exportBackup(password: String) = local.exportBackup(password)
-    override suspend fun markBackedUp(backup: LocalBackup) = local.markBackedUp(backup)
-    override suspend fun restore(file: ByteArray, password: String) = container.restoreLocal(file, password)
     override suspend fun deleteAll() = container.deleteLocalData()
 
-    override suspend fun readFile(uri: String): ByteArray = withContext(Dispatchers.IO) { read(uri) }
-
-    override suspend fun writeFile(uri: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
-        io {
-            // "wt": a shorter file must not keep the end of the one it replaces.
-            val stream = context.contentResolver.openOutputStream(Uri.parse(uri), "wt") ?: throw FileNotFoundException()
-            stream.use { it.write(bytes) }
+    override suspend fun backUp(uri: String, password: String) = withContext(Dispatchers.IO) {
+        val written = MessageDigest.getInstance("SHA-256")
+        // "wt": a shorter file must not keep the end of the one it replaces.
+        val target = provider { context.contentResolver.openOutputStream(Uri.parse(uri), "wt") }
+        val backup = target.use { stream ->
+            val out = DigestOutputStream(stream.buffered(), written)
+            io { local.exportBackup(out, password) }.also { io { out.flush() } }
         }
-        if (!read(uri).contentEquals(bytes)) throw IOException("the written file differs")
+        val stored = MessageDigest.getInstance("SHA-256")
+        openInput(uri).use { input ->
+            val buffer = ByteArray(64 * 1024)
+            while (true) {
+                val count = io { input.read(buffer) }
+                if (count < 0) break
+                stored.update(buffer, 0, count)
+            }
+        }
+        if (!written.digest().contentEquals(stored.digest())) throw IOException("the written file differs")
+        local.markBackedUp(backup)
     }
 
-    private fun read(uri: String): ByteArray = io {
-        val stream = context.contentResolver.openInputStream(Uri.parse(uri)) ?: throw FileNotFoundException()
-        stream.use { it.readAtMost(BackupFile.MAX_FILE_BYTES) }
+    override suspend fun isBackup(uri: String): Boolean =
+        withContext(Dispatchers.IO) { openInput(uri).use { io { BackupFile.isBackup(it) } } }
+
+    override suspend fun restore(uri: String, password: String) = withContext(Dispatchers.IO) {
+        openInput(uri).buffered().use { container.restoreLocal(it, password) }
     }
 
-    /** A document provider is another app: it can fail with anything. */
+    private fun openInput(uri: String): InputStream = provider { context.contentResolver.openInputStream(Uri.parse(uri)) }
+
+    private inline fun <T : Any> provider(open: () -> T?): T = io { open() ?: throw FileNotFoundException() }
+
+    /** A document provider is another app: opening and using its files can fail with more than an [IOException]. */
     private inline fun <T> io(block: () -> T): T = try {
         block()
-    } catch (e: IOException) {
-        throw e
-    } catch (e: RuntimeException) {
+    } catch (e: SecurityException) {
+        throw IOException(e)
+    } catch (e: IllegalArgumentException) {
+        throw IOException(e)
+    } catch (e: IllegalStateException) {
+        if (e is CancellationException) throw e
         throw IOException(e)
     }
 }
@@ -115,8 +132,8 @@ internal data class LocalDataUiState(
 )
 
 /**
- * Start, backup, restore and deletion of the offline mode, used by onboarding and by Settings. Passwords and the
- * content of files stay in memory only: after a process death the user simply starts again.
+ * Start, backup, restore and deletion of the offline mode, used by onboarding and by Settings. Passwords stay in memory
+ * only: after a process death the user simply starts again.
  */
 internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewModel() {
 
@@ -126,7 +143,7 @@ internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewM
     val backupStatus: Flow<LocalBackupStatus?> = actions.backupStatus
 
     private var backupPassword: String? = null
-    private var restoreFile: ByteArray? = null
+    private var restoreFile: String? = null
 
     /** Settings: finds out whether the data can be read (and fills [backupStatus]). */
     fun check() {
@@ -174,11 +191,7 @@ internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewM
         }
         run {
             // Leaving the screen must not leave half a file behind.
-            withContext(NonCancellable) {
-                val backup = actions.exportBackup(password)
-                actions.writeFile(uri, backup.bytes)
-                actions.markBackedUp(backup)
-            }
+            withContext(NonCancellable) { actions.backUp(uri, password) }
             show(R.string.local_message_backed_up)
         }
     }
@@ -187,7 +200,8 @@ internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewM
     fun restoreFrom(uri: String?) {
         if (uri == null) return
         run {
-            restoreFile = actions.readFile(uri)
+            if (!actions.isBackup(uri)) throw BackupException(BackupException.Reason.NOT_A_BACKUP)
+            restoreFile = uri
             val replaces = actions.hasData()
             _state.update { it.copy(dialog = LocalDialog.RestorePassword(replaces)) }
         }

@@ -2,6 +2,7 @@ package cz.vymak.lampyris.data.demo
 
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.TransactionLink
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.AccountSuggestion
@@ -72,6 +73,12 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
      */
     val triggeredOccurrences = HashMap<String, LocalDate>()
 
+    /** Links between transactions, by journal ids. Those of deleted journals go with [dropOrphans]. */
+    val links = mutableListOf<TransactionLink>()
+
+    /** Attachments of the offline mode (the demo keeps its own in memory). */
+    val attachments = mutableListOf<LedgerAttachment>()
+
     /** First day of the generated history. */
     var historyStart: LocalDate = LocalDate.of(2000, 1, 1)
 
@@ -119,6 +126,14 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         for ((kind, last) in previous.sequences) {
             sequences[kind] = maxOf(sequences[kind] ?: 0, last)
         }
+    }
+
+    /** Removes links and attachments whose transaction or split is gone, like the server does with the journal. */
+    fun dropOrphans() {
+        if (links.isEmpty() && attachments.isEmpty()) return
+        val journals = groups.flatMapTo(HashSet()) { group -> group.splits.map { it.journalId } }
+        links.removeAll { it.inwardJournalId !in journals || it.outwardJournalId !in journals }
+        attachments.removeAll { it.attachment.journalId !in journals }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -1401,6 +1416,8 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         const val KIND_TAG = "tag"
         const val KIND_GROUP = "transaction_group"
         const val KIND_JOURNAL = "transaction_journal"
+        const val KIND_LINK = "transaction_link"
+        const val KIND_ATTACHMENT = "attachment"
         const val KIND_OBJECT_GROUP = "object_group"
         const val KIND_RULE_GROUP = "rule_group"
         const val KIND_RULE = "rule"

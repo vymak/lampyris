@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.domain.Attachment
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.RuleAction
@@ -14,6 +15,9 @@ import java.time.LocalDate
  * Internal records of the demo data for the management features (phase 2): object groups, rules and recurring
  * transactions. Like the other demo records they hold ids, never copies of names, so renames show up everywhere.
  */
+
+/** An attachment of the offline mode: its description and where its sealed content is ([file], [key]; data/local). */
+internal data class LedgerAttachment(val attachment: Attachment, val file: String, val key: String)
 
 /** Object group ("Skupina") of accounts, categories, piggy banks and subscriptions. */
 internal data class DemoObjectGroup(val id: String, val title: String, val order: Int)

@@ -11,6 +11,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.io.OutputStream
 import java.time.Clock
 import java.time.Instant
 
@@ -23,15 +27,18 @@ data class LocalBackupStatus(val lastBackup: Instant?, val changes: Int)
  * would; every write is stored before it is reported as done. A write that cannot be stored throws
  * [FireflyException.LocalData] and the ledger is read from the store again, so the screens never show what is not saved.
  *
- * Budgets, piggy banks, subscriptions, rules and recurring transactions do not exist here (see
- * [LocalManagementRepository]). Data that cannot be read is never replaced or deleted without the user asking for it.
+ * Data that cannot be read is never replaced or deleted without the user asking for it.
  */
 class LocalFireflyRepository internal constructor(
     private val store: LocalStore,
+    internal val files: LocalFiles,
     clock: Clock = Clock.systemDefaultZone(),
 ) : LedgerFireflyRepository(clock) {
 
-    private class Opened(val ledger: DemoLedger, val stored: StoredState, var backup: BackupMeta)
+    private class Opened(val ledger: DemoLedger, val stored: StoredState, var backup: BackupMeta) {
+        /** Names of the attachments' files that belong to the stored records. */
+        var fileNames: Set<String> = ledger.fileNames()
+    }
 
     /** Null until first use and after a failed write. Guarded by [mutex]. */
     private var opened: Opened? = null
@@ -50,12 +57,16 @@ class LocalFireflyRepository internal constructor(
         } catch (e: Exception) {
             throw FireflyException.LocalData(FireflyException.LocalData.Reason.UNREADABLE, e)
         }
-        return opened(records).also(::show)
+        return opened(records).also {
+            show(it)
+            // What an interrupted write or deletion left behind; only now it is certain what belongs to the data.
+            files.retain(it.fileNames)
+        }
     }
 
     private fun opened(records: List<StoredRecord>): Opened = try {
         val ledger = LedgerRecords.ledgerOf(records)
-        Opened(ledger, StoredState.of(ledger), LedgerRecords.backupMetaOf(records))
+        Opened(ledger, StoredState.of(ledger, records), LedgerRecords.backupMetaOf(records))
     } catch (e: UnreadableStoreException) {
         throw FireflyException.LocalData(FireflyException.LocalData.Reason.UNREADABLE, e)
     }
@@ -73,17 +84,16 @@ class LocalFireflyRepository internal constructor(
     override fun commit(ledger: DemoLedger) {
         val current = checkNotNull(opened)
         try {
-            // The store has no shape for these; losing them silently would be worse than failing.
-            check(
-                ledger.budgets.isEmpty() && ledger.piggyBanks.isEmpty() && ledger.subscriptions.isEmpty() &&
-                    ledger.rules.isEmpty() && ledger.ruleGroups.isEmpty() && ledger.recurrences.isEmpty(),
-            ) { "objects the offline mode does not store" }
+            ledger.dropOrphans()
             val changes = current.stored.changes(ledger)
             if (changes.isEmpty) return
             val backup = current.backup.copy(changes = current.backup.changes + 1)
             store.apply(changes.upserts + LedgerRecords.backupMeta(backup), changes.deletes)
             changes.accept()
             current.backup = backup
+            val fileNames = ledger.fileNames()
+            files.delete(current.fileNames - fileNames)
+            current.fileNames = fileNames
             publishStatus(backup)
         } catch (e: Exception) {
             opened = null // the next read takes the last stored state
@@ -110,15 +120,27 @@ class LocalFireflyRepository internal constructor(
         replaceWith(LedgerRecords.all(LedgerRecords.newLedger(primaryCurrencyCode)) + LedgerRecords.backupMeta(BackupMeta()))
     }
 
-    /** The whole content as an encrypted backup file and the time of its making for [markBackedUp]. */
-    suspend fun exportBackup(password: String): LocalBackup {
+    /**
+     * Writes the whole content as an encrypted backup into [out] (which stays open). Returns what [markBackedUp] needs.
+     * The app can be used meanwhile: the backup holds the state of its beginning.
+     */
+    suspend fun exportBackup(out: OutputStream, password: String): LocalBackup {
         val at = Instant.now(clock)
-        val (records, writes) = locked {
-            val current = open()
-            LedgerRecords.all(current.ledger) + LedgerRecords.backupMeta(BackupMeta(at.toString())) to current.backup.changes
+        files.hold()
+        try {
+            var backup = LocalBackup(at, 0)
+            var names = emptyList<String>()
+            val records = locked {
+                val current = open()
+                backup = LocalBackup(at, current.backup.changes)
+                names = current.fileNames.toList()
+                LedgerRecords.all(current.ledger) + LedgerRecords.backupMeta(BackupMeta(at.toString()))
+            }
+            withContext(Dispatchers.IO) { BackupFile.write(out, password, records, names, files::sealedContent) }
+            return backup
+        } finally {
+            files.release()
         }
-        val bytes = withContext(Dispatchers.Default) { BackupFile.write(records, password) }
-        return LocalBackup(bytes, at, writes)
     }
 
     /** [backup] has been written to its place: remembers it. Writes made meanwhile still count as not backed up. */
@@ -135,20 +157,71 @@ class LocalFireflyRepository internal constructor(
     }
 
     /**
-     * Replaces everything with the content of a backup file. It is decrypted and read in full first, so a wrong
-     * password or a damaged file changes nothing. Throws [BackupException] or [FireflyException.LocalData].
+     * Replaces everything with the content of a backup. It is read in full first, so a wrong password or a damaged file
+     * changes nothing. Throws [BackupException] or [FireflyException.LocalData], and IOException when [input] fails.
      */
-    suspend fun restore(file: ByteArray, password: String) {
-        val records = withContext(Dispatchers.Default) {
-            val records = BackupFile.read(file, password)
-            try {
+    suspend fun restore(input: InputStream, password: String) = withContext(Dispatchers.IO) {
+        val content = RestoredContent()
+        try {
+            val missing = BackupFile.read(input, password, content)
+            if (!content.files.containsAll(content.expected - missing)) {
+                throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED)
+            }
+            replaceWith(content.records)
+        } finally {
+            withContext(NonCancellable) {
+                files.settle(content.files)
+                // After a success the replaced data's files go, after a failure the ones just written.
+                locked { opened?.let { files.retain(it.fileNames) } }
+            }
+        }
+    }
+
+    /** Takes a backup in: the records are only checked and kept, the files are written next to the present ones. */
+    private inner class RestoredContent : BackupFile.Reader {
+        var records: List<StoredRecord> = emptyList()
+            private set
+
+        /** The files the records speak of. */
+        var expected: Set<String> = emptySet()
+            private set
+        val files = HashSet<String>()
+
+        override suspend fun records(records: List<StoredRecord>) {
+            val ledger = try {
                 LedgerRecords.ledgerOf(records)
             } catch (e: UnreadableStoreException) {
                 throw BackupException(BackupException.Reason.TOO_NEW, e)
             }
-            records
+            expected = ledger.fileNames()
+            this.records = records
         }
-        replaceWith(records)
+
+        override suspend fun file(name: String, content: InputStream) {
+            if (name !in expected) return
+            files += name
+            val source = SourceStream(content)
+            try {
+                this@LocalFireflyRepository.files.putSealed(name, source)
+            } catch (e: IOException) {
+                // Reading the backup or writing to the phone? Only the latter is about free space.
+                if (source.failed) throw e
+                throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
+            }
+        }
+    }
+
+    /** Remembers whether reading [source] failed, to tell it from a failed write of what was read. */
+    private class SourceStream(source: InputStream) : FilterInputStream(source) {
+        var failed = false
+            private set
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int = try {
+            super.read(b, off, len)
+        } catch (e: IOException) {
+            failed = true
+            throw e
+        }
     }
 
     private suspend fun replaceWith(records: List<StoredRecord>) {
@@ -172,6 +245,7 @@ class LocalFireflyRepository internal constructor(
             opened = null
             mutableBackupStatus.value = null
             store.destroy()
+            files.deleteAll()
         }
     }
 
@@ -181,5 +255,7 @@ class LocalFireflyRepository internal constructor(
     private suspend fun <T> locked(block: () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }
 }
 
-/** A finished backup file ([bytes]) with the state it holds. */
-class LocalBackup internal constructor(val bytes: ByteArray, internal val at: Instant, internal val writes: Int)
+/** A finished backup: when it was made and how many writes it covers. */
+class LocalBackup internal constructor(internal val at: Instant, internal val writes: Int)
+
+private fun DemoLedger.fileNames(): Set<String> = attachments.mapTo(HashSet()) { it.file }

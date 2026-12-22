@@ -65,6 +65,7 @@ fun errorMessage(resources: Resources, error: Throwable): String = when (error) 
         when (error.reason) {
             FireflyException.LocalData.Reason.UNREADABLE -> R.string.local_error_unreadable
             FireflyException.LocalData.Reason.NOT_SAVED -> R.string.local_error_not_saved
+            FireflyException.LocalData.Reason.FILE_UNREADABLE -> R.string.local_error_file_unreadable
             FireflyException.LocalData.Reason.NOT_AVAILABLE -> R.string.local_error_not_available
         },
     )

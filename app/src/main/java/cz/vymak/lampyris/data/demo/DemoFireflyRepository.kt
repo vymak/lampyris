@@ -101,6 +101,7 @@ class DemoFireflyRepository(
             val previous = currentLedger ?: return
             val fresh = DemoSeed.create(today(), clock.zone)
             fresh.continueIdsAfter(previous)
+            fresh.links += previous.links
             fresh.index // derived data now, not on the first read after the reload
             currentLedger = fresh
         }
