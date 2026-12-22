@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 – 2026-12-22
 
 Lampyris now also looks **ahead**: an outlook of your balance, a monitor of regular payments, an emergency fund and your
 year in review. And a **full review of the app** found mistakes in amounts, imports and writes with a bad connection;
@@ -11,8 +11,7 @@ they are fixed.
 - **Balance outlook** (More): what your balance may look like in the next 30, 60 or 90 days, from your subscriptions,
   recurring transactions, payments that repeat on their own and your usual spending. It shows the lowest point, a likely
   range and what it counts with, lets you try "What if I buy something?" and tells how it would have done in the past
-  months. It needs 8 weeks of transactions and says when it recognizes no regular
-  income.
+  months. It needs 8 weeks of transactions and says when it recognizes no regular income.
 - **Payment monitor** (More, or Subscriptions): regular payments that got dearer or cheaper and what that makes in a year,
   payments that did not come, and payments that repeat in your transactions without being a subscription. "Add" opens a
   filled-in subscription, "Hide" puts a payment aside.
