@@ -1,0 +1,156 @@
+package cz.vymak.lampyris.ui.outlook
+
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.Recurrence
+import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.history.CZK
+import cz.vymak.lampyris.ui.history.EUR
+import cz.vymak.lampyris.ui.history.HistoryEntry
+import cz.vymak.lampyris.ui.history.TODAY
+import cz.vymak.lampyris.ui.history.account
+import cz.vymak.lampyris.ui.history.assertAmount
+import cz.vymak.lampyris.ui.history.big
+import cz.vymak.lampyris.ui.history.day
+import cz.vymak.lampyris.ui.history.entry
+import cz.vymak.lampyris.ui.history.history
+import cz.vymak.lampyris.ui.history.monthly
+import cz.vymak.lampyris.ui.history.recurrence
+import cz.vymak.lampyris.ui.history.subscription
+import cz.vymak.lampyris.ui.history.transfer
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+class OutlookLogicTest {
+
+    /** Every time another shop, so nothing repeats: [perWeek] a week for [weeks] weeks back from [TODAY]. */
+    private fun shopping(perWeek: String, weeks: Int): List<HistoryEntry> = (0 until weeks).map { week ->
+        entry(TODAY.minusDays(7L * week + listOf(0, 4, 2, 6, 1, 5, 3)[week % 7]).toString(), perWeek, "Shop $week")
+    }
+
+    private fun source(
+        entries: List<HistoryEntry>,
+        accounts: List<Account> = listOf(account("a", "10000")),
+        subscriptions: List<Subscription> = emptyList(),
+        recurrences: List<Recurrence> = emptyList(),
+        from: String = "2025-11-17",
+    ) = OutlookSource(history(entries, from), accounts, subscriptions, recurrences, CZK)
+
+    private fun everyday(source: OutlookSource) = checkNotNull(outlookScope(source.accounts, null, CZK))
+
+    @Test
+    fun `9 an unusual week is cut to the usual bound`() {
+        val usual = usualSpending(listOf("1000", "1200", "1100", "900", "1300", "1000", "1100", "9000").map(::big))
+        assertAmount("1145.3125", usual.perWeek)
+        assertAmount("7437.5", usual.leftOut)
+        assertTrue(usual.deviation > 0)
+    }
+
+    @Test
+    fun `10 the balance day by day and its lowest point`() {
+        val source = source(
+            entries = shopping("700", 14),
+            recurrences = listOf(
+                recurrence("r", "Rent", "8000", TODAY.plusDays(5).dayOfMonth),
+                recurrence("s", "Salary", "30000", TODAY.plusDays(10).dayOfMonth, type = TransactionType.DEPOSIT),
+            ),
+        )
+        val outlook = checkNotNull(outlook(source, everyday(source), 30))
+        fun balance(day: Int) = outlook.days[day - 1].balance
+        assertAmount("1500", balance(5))
+        assertAmount("1100", balance(9))
+        assertAmount("31000", balance(10))
+        assertAmount("29000", balance(30))
+        assertEquals(TODAY.plusDays(9), outlook.lowest.date)
+        assertAmount("29000", outlook.end.low)
+        assertAmount("29000", outlook.end.high)
+        assertNull(outlook.belowZero)
+        assertNull(outlook.couldDrop)
+        assertEquals(listOf(OutlookEventKind.RECURRENCE), outlook.events.map { it.kind }.distinct())
+
+        val trial = outlook.withPurchase(big("1200"), TODAY.plusDays(3))
+        assertAmount("9800", trial.days[1].balance)
+        assertAmount("-100", trial.lowest.balance)
+        assertEquals(TODAY.plusDays(9), trial.belowZero)
+    }
+
+    @Test
+    fun `fewer than thirteen weeks are no history`() {
+        val short = source(shopping("700", 12) + entry("2026-09-24", "700", "Shop"))
+        assertNull(outlook(short, everyday(short), 30))
+        // 91 days including today are exactly thirteen weeks.
+        val enough = source(shopping("700", 12) + entry("2026-09-23", "700", "Shop"))
+        assertAmount("700", checkNotNull(outlook(enough, everyday(enough), 30)).usual.perWeek)
+        // Payments of other accounts are no history of these.
+        val other = source(shopping("700", 12) + entry("2026-06-01", "50", "Shop", account = "b"))
+        assertNull(outlook(other, everyday(other), 30))
+    }
+
+    @Test
+    fun `a subscription without a known account is only in the everyday accounts`() {
+        val source = source(shopping("700", 14), subscriptions = listOf(subscription("s", "Gym", "2026-01-15", "890")))
+        val everyday = checkNotNull(outlook(source, everyday(source), 30))
+        assertEquals(listOf(day("2027-01-15")), everyday.events.map { it.date })
+        assertAmount("-890", everyday.events.single().effect)
+        assertEquals(0, everyday.unassigned)
+        val single = checkNotNull(outlook(source, checkNotNull(outlookScope(source.accounts, "a", CZK)), 30))
+        assertEquals(emptyList<OutlookEvent>(), single.events)
+        assertEquals(1, single.unassigned)
+    }
+
+    @Test
+    fun `a payment entered ahead stands for the regular one`() {
+        val rent = monthly("2026-08", 28, "8000", "8000", "8000", "8000", party = "Landlord")
+        val source = source(shopping("700", 14) + rent + entry("2026-12-30", "8200", "Landlord", description = "Rent with heating"))
+        val events = checkNotNull(outlook(source, everyday(source), 60)).events
+        assertEquals(listOf("2026-12-30", "2027-01-28"), events.map { it.date.toString() })
+        assertEquals(listOf(OutlookEventKind.PLANNED, OutlookEventKind.FOUND), events.map { it.kind })
+        assertEquals("Rent with heating", events.first().name)
+        assertAmount("-8200", events.first().effect)
+    }
+
+    @Test
+    fun `the everyday accounts are without savings, single ones in their own currency`() {
+        val accounts = listOf(
+            account("a", "10000", virtual = "2000"), account("c", "-3000", role = "ccAsset"), account("s", "90000", role = "savingAsset"),
+            account("e", "500", currency = EUR), account("n", "1", inNetWorth = false), account("x", "1", active = false),
+        )
+        val everyday = checkNotNull(outlookScope(accounts, null, CZK))
+        assertEquals(setOf("a", "c"), everyday.accountIds)
+        assertAmount("5000", everyday.start)
+        assertEquals("EUR", outlookScope(accounts, "e", CZK)?.currency?.code)
+        assertNull(outlookScope(accounts, "x", CZK))
+        assertEquals(setOf("s"), outlookScope(accounts.filter { it.id == "s" }, null, CZK)?.accountIds)
+        assertNull(outlookScope(emptyList(), null, CZK))
+    }
+
+    @Test
+    fun `a transfer inside the scope changes nothing, one out of it is spending`() {
+        val accounts = listOf(account("a", "10000"), account("b", "0"), account("s", "0", role = "savingAsset"))
+        val payments = shopping("700", 14) + transfer("2026-12-20", "300", "a", "b") + transfer("2026-12-19", "400", "a", "s")
+        val source = source(payments, accounts)
+        val scope = everyday(source)
+        val regular = cz.vymak.lampyris.ui.regular.regularPayments(source.history.entries, emptyList(), emptyList(), TODAY, TODAY)
+        val weeks = weeklySpending(source.history.entries, source.history.from, TODAY, scope, regular)
+        assertAmount("1100", weeks.first())
+        assertAmount("700", weeks[1])
+    }
+
+    @Test
+    fun `the look back compares with what really happened`() {
+        val rent = monthly("2026-06", 28, "3000", "3000", "3000", "3000", "3000", "3000", party = "Landlord")
+        // Something nobody could know: a repair three weeks ago.
+        val source = source(shopping("700", 28) + rent + entry("2026-12-01", "4000", "Repair"))
+        val checks = lookBack(source, everyday(source))
+        assertEquals(listOf("2026-12-22", "2026-11-22", "2026-10-23"), checks.map { it.date.toString() })
+        assertAmount("10000", checks[0].actual)
+        // Then 10000 + 4000 + 3000 (rent) + the shopping since; expected without the repair.
+        assertTrue(checks[0].expected.balance > checks[0].actual + big("3500"))
+        assertFalse(checks[0].inRange)
+        // The history must reach thirteen weeks before the day.
+        assertEquals(1, lookBack(source(shopping("700", 28), from = "2026-08-10"), everyday(source)).size)
+    }
+}

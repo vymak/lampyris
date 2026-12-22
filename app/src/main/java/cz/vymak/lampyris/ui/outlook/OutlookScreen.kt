@@ -1,0 +1,343 @@
+package cz.vymak.lampyris.ui.outlook
+
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CalendarToday
+import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.ui.charts.ChartLegend
+import cz.vymak.lampyris.ui.charts.LegendItem
+import cz.vymak.lampyris.ui.charts.LineBand
+import cz.vymak.lampyris.ui.charts.LineChart
+import cz.vymak.lampyris.ui.charts.LineSeries
+import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
+import cz.vymak.lampyris.ui.common.dataOrNull
+import cz.vymak.lampyris.ui.components.BannerTone
+import cz.vymak.lampyris.ui.components.EmptyState
+import cz.vymak.lampyris.ui.components.HeroCard
+import cz.vymak.lampyris.ui.components.InfoBanner
+import cz.vymak.lampyris.ui.components.LocalHideAmounts
+import cz.vymak.lampyris.ui.components.MoneyText
+import cz.vymak.lampyris.ui.components.SingleDatePickerDialog
+import cz.vymak.lampyris.ui.components.moneyString
+import cz.vymak.lampyris.ui.format.amountInputFilter
+import cz.vymak.lampyris.ui.format.currencySymbol
+import cz.vymak.lampyris.ui.format.formatDate
+import cz.vymak.lampyris.ui.format.formatDateShort
+import cz.vymak.lampyris.ui.format.formatMaskedMoney
+import cz.vymak.lampyris.ui.format.formatMoney
+import cz.vymak.lampyris.ui.format.formatMoneyCompact
+import cz.vymak.lampyris.ui.history.InsightCard
+import cz.vymak.lampyris.ui.history.InsightScreen
+import cz.vymak.lampyris.ui.history.NoteText
+import cz.vymak.lampyris.ui.history.OptionSegments
+import cz.vymak.lampyris.ui.history.ValueRow
+import cz.vymak.lampyris.ui.theme.amountHero
+import cz.vymak.lampyris.ui.theme.amountListItem
+import java.math.BigDecimal
+import java.time.LocalDate
+
+/** "Výhled zůstatku": the balance of the coming weeks with its range, lowest point and what it is made of. */
+@Composable
+fun OutlookScreen(onBack: () -> Unit) {
+    val container = LocalAppContainer.current
+    val viewModel: OutlookViewModel = viewModel {
+        OutlookViewModel(container.repository, container.management, container.history, createSavedStateHandle())
+    }
+    ReloadOnChangesWhileVisible(viewModel.changeGate)
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    val accounts = state.content.dataOrNull?.accounts.orEmpty()
+    InsightScreen(
+        title = stringResource(R.string.outlook_title),
+        content = state.content,
+        refreshing = state.refreshing,
+        reloadError = state.reloadError,
+        snackbarHostState = remember { SnackbarHostState() },
+        onBack = onBack,
+        onRefresh = viewModel::refresh,
+        onRetry = viewModel::retry,
+        onReloadErrorShown = viewModel::onReloadErrorShown,
+        header = {
+            item(key = "choice") {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (accounts.isNotEmpty()) AccountChips(accounts, state.accountId, viewModel::setAccount)
+                    val label = stringResource(R.string.outlook_horizon)
+                    OptionSegments(
+                        options = OUTLOOK_HORIZONS.map { it to pluralStringResource(R.plurals.outlook_days, it, it) },
+                        selected = state.horizon,
+                        onSelect = viewModel::setHorizon,
+                        modifier = Modifier.semantics { contentDescription = label },
+                    )
+                }
+            }
+        },
+    ) { view -> outlookItems(view, state, onPurchase = viewModel::setPurchase) }
+}
+
+private fun LazyListScope.outlookItems(view: OutlookView, state: OutlookUiState, onPurchase: (Purchase) -> Unit) {
+    val plain = view.outlook
+    if (plain == null) {
+        item(key = "empty") {
+            EmptyState(
+                icon = Icons.Rounded.Timeline,
+                title = stringResource(R.string.outlook_no_history_title),
+                message = stringResource(if (view.hasScope) R.string.outlook_no_history_message else R.string.outlook_no_accounts),
+            )
+        }
+        return
+    }
+    val trial = state.trial
+    val shown = trial ?: plain
+    item(key = "hero") { Hero(shown) }
+    val belowZero = shown.belowZero
+    val couldDrop = shown.couldDrop
+    if (belowZero != null || couldDrop != null) {
+        item(key = "warning") {
+            if (belowZero != null) {
+                InfoBanner(text = stringResource(R.string.outlook_below_zero, formatDate(belowZero)), tone = BannerTone.Warning)
+            } else if (couldDrop != null) {
+                InfoBanner(text = stringResource(R.string.outlook_could_drop, formatDate(couldDrop)))
+            }
+        }
+    }
+    item(key = "chart") { OutlookChart(plain, trial) }
+    item(key = "whatIf") { WhatIf(plain, state, onPurchase) }
+    item(key = "events") { Events(plain) }
+    if (view.checks.isNotEmpty()) item(key = "checks") { Checks(view.checks, plain) }
+}
+
+@Composable
+private fun AccountChips(accounts: List<Account>, selected: String?, onSelect: (String?) -> Unit) {
+    val label = stringResource(R.string.outlook_scope)
+    Row(
+        modifier = Modifier
+            .horizontalScroll(rememberScrollState())
+            .semantics { contentDescription = label },
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilterChip(selected = selected == null, onClick = { onSelect(null) }, label = { Text(stringResource(R.string.outlook_everyday)) })
+        accounts.forEach { account ->
+            FilterChip(selected = selected == account.id, onClick = { onSelect(account.id) }, label = { Text(account.name, maxLines = 1) })
+        }
+    }
+}
+
+@Composable
+private fun Hero(outlook: Outlook) {
+    val lowest = outlook.lowest
+    val end = outlook.end
+    HeroCard(modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.outlook_lowest), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        MoneyText(lowest.balance, outlook.currency, style = MaterialTheme.typography.amountHero)
+        Text(formatDate(lowest.date), style = MaterialTheme.typography.bodyLarge)
+        Spacer(Modifier.height(16.dp))
+        ValueRow(
+            label = stringResource(R.string.outlook_end, formatDate(end.date)),
+            supporting = stringResource(R.string.outlook_likely) + ": " +
+                stringResource(R.string.outlook_range, moneyString(end.low, outlook.currency), moneyString(end.high, outlook.currency)),
+        ) { MoneyText(end.balance, outlook.currency, style = MaterialTheme.typography.amountListItem) }
+    }
+}
+
+@Composable
+private fun OutlookChart(plain: Outlook, trial: Outlook?) {
+    val hidden = LocalHideAmounts.current
+    val resources = LocalResources.current
+    val currency = plain.currency
+    val shown = trial ?: plain
+    val expectedLabel = stringResource(R.string.outlook_expected)
+    val likelyLabel = stringResource(R.string.outlook_likely)
+    val lineColor = MaterialTheme.colorScheme.primary
+    val plainColor = MaterialTheme.colorScheme.outline
+    fun money(value: Double): String =
+        if (hidden) formatMaskedMoney(currency) else formatMoney(BigDecimal.valueOf(value), currency)
+
+    // Today with the real balance, then the days of the outlook.
+    val dates = remember(plain) { listOf(plain.asOf) + plain.days.map { it.date } }
+    fun line(outlook: Outlook, value: (OutlookDay) -> BigDecimal) =
+        listOf(outlook.scope.start.toDouble()) + outlook.days.map { value(it).toDouble() }
+
+    val series = remember(plain, trial, lineColor, plainColor) {
+        val line = LineSeries(expectedLabel, lineColor, line(shown) { it.balance })
+        if (trial == null) listOf(line) else listOf(LineSeries("", plainColor, line(plain) { it.balance }), line)
+    }
+    val band = remember(shown, lineColor, hidden) {
+        val low = line(shown) { it.low }
+        val high = line(shown) { it.high }
+        LineBand(likelyLabel, lineColor, low, high) { index ->
+            resources.getString(R.string.outlook_range, if (hidden) "•••" else formatMoneyCompact(low[index]), if (hidden) "•••" else formatMoneyCompact(high[index]))
+        }
+    }
+    InsightCard(title = expectedLabel, note = stringResource(R.string.outlook_estimate)) {
+        LineChart(
+            series = series,
+            dates = dates,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(240.dp),
+            yLabelFormatter = { if (hidden) "" else formatMoneyCompact(it) },
+            tooltipFormatter = ::money,
+            showArea = false,
+            band = band,
+        )
+        ChartLegend(
+            items = listOf(LegendItem(expectedLabel, lineColor), LegendItem(likelyLabel, lineColor.copy(alpha = 0.3f))),
+            horizontal = true,
+        )
+    }
+}
+
+@Composable
+private fun WhatIf(plain: Outlook, state: OutlookUiState, onPurchase: (Purchase) -> Unit) {
+    var picking by rememberSaveable { mutableStateOf(false) }
+    val day = state.purchaseDay ?: plain.days.first().date
+    InsightCard(title = stringResource(R.string.outlook_what_if), note = stringResource(R.string.outlook_what_if_note)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = state.purchase.amount,
+                onValueChange = { onPurchase(state.purchase.copy(amount = amountInputFilter(it))) },
+                modifier = Modifier.weight(1f),
+                label = { Text(stringResource(R.string.outlook_what_if_amount)) },
+                suffix = { Text(currencySymbol(plain.currency)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+            )
+            val dayLabel = stringResource(R.string.outlook_what_if_day) + ": " + formatDate(day)
+            OutlinedButton(onClick = { picking = true }, modifier = Modifier.semantics { contentDescription = dayLabel }) {
+                Icon(Icons.Rounded.CalendarToday, contentDescription = null)
+                Text(" " + formatDateShort(day))
+            }
+        }
+        val trial = state.trial
+        if (trial != null) {
+            Text(
+                text = stringResource(
+                    R.string.outlook_what_if_result,
+                    moneyString(trial.lowest.balance, trial.currency),
+                    formatDate(trial.lowest.date),
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                color = if (trial.belowZero != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+        if (state.purchase.amount.isNotEmpty()) {
+            TextButton(onClick = { onPurchase(Purchase()) }) { Text(stringResource(R.string.outlook_what_if_clear)) }
+        }
+    }
+    if (picking) {
+        SingleDatePickerDialog(
+            initial = day,
+            onDismiss = { picking = false },
+            onConfirm = { picked: LocalDate ->
+                picking = false
+                onPurchase(state.purchase.copy(day = picked))
+            },
+        )
+    }
+}
+
+@Composable
+private fun Events(outlook: Outlook) {
+    InsightCard(title = stringResource(R.string.outlook_events)) {
+        if (outlook.events.isEmpty()) NoteText(stringResource(R.string.outlook_events_empty))
+        outlook.events.forEach { event ->
+            val kind = stringResource(
+                when (event.kind) {
+                    OutlookEventKind.SUBSCRIPTION -> R.string.outlook_kind_subscription
+                    OutlookEventKind.RECURRENCE -> R.string.outlook_kind_recurrence
+                    OutlookEventKind.FOUND -> R.string.outlook_kind_found
+                    OutlookEventKind.PLANNED -> R.string.outlook_kind_planned
+                },
+            )
+            val date = if (event.late) stringResource(R.string.outlook_late) else formatDate(event.date)
+            ValueRow(label = event.name, supporting = "$date · $kind") {
+                MoneyText(
+                    event.effect, outlook.currency,
+                    style = MaterialTheme.typography.amountListItem, colorBySign = true, showPlusSign = true,
+                )
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        val perWeek = outlook.usual.perWeek
+        ValueRow(
+            label = stringResource(R.string.outlook_usual),
+            supporting = stringResource(R.string.outlook_usual_per_week, moneyString(perWeek, outlook.currency)),
+        ) {
+            MoneyText(
+                // From the start to the end without the events: what the outlook really subtracts.
+                amount = outlook.end.balance - outlook.scope.start - outlook.events.fold(BigDecimal.ZERO) { sum, event -> sum + event.effect },
+                currency = outlook.currency,
+                style = MaterialTheme.typography.amountListItem,
+                colorBySign = true,
+            )
+        }
+        if (outlook.usual.leftOut.signum() > 0) {
+            NoteText(stringResource(R.string.outlook_left_out, moneyString(outlook.usual.leftOut, outlook.currency)))
+        }
+        if (outlook.unassigned > 0) {
+            NoteText(pluralStringResource(R.plurals.outlook_unassigned, outlook.unassigned, outlook.unassigned))
+        }
+    }
+}
+
+@Composable
+private fun Checks(checks: List<LookBack>, outlook: Outlook) {
+    InsightCard(title = stringResource(R.string.outlook_check), note = stringResource(R.string.outlook_check_note)) {
+        checks.forEach { check ->
+            ValueRow(
+                label = stringResource(R.string.outlook_check_day, formatDate(check.date)),
+                supporting = stringResource(R.string.outlook_check_predicted, moneyString(check.expected.balance, outlook.currency)) + "\n" +
+                    stringResource(R.string.outlook_check_actual, moneyString(check.actual, outlook.currency)),
+            ) {
+                Text(
+                    stringResource(if (check.inRange) R.string.outlook_check_in else R.string.outlook_check_out),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (check.inRange) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}

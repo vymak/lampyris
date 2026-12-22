@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Emergency fund (prefix reserve_). Rules: docs/OUTLOOK_NOTES.md. -->
+<resources>
+    <string name="reserve_title">Emergency fund</string>
+    <string name="reserve_more_description">How long you would manage without an income</string>
+    <string name="reserve_lasts">Without an income you would manage</string>
+    <string name="reserve_lasts_regular">With regular payments only: %1$s</string>
+    <string name="reserve_empty_fund">The chosen accounts hold no money.</string>
+    <string name="reserve_fund">Money in the fund</string>
+    <string name="reserve_expenses">Expenses per month</string>
+    <string name="reserve_expenses_note">Average of the last whole months (6 at most)</string>
+    <string name="reserve_regular">Regular payments</string>
+    <string name="reserve_variable">Everything else</string>
+    <string name="reserve_split">What your expenses consist of</string>
+    <string name="reserve_goal">Goal</string>
+    <string name="reserve_goal_reached">You have reached this goal.</string>
+    <string name="reserve_goal_missing">%1$s to go</string>
+    <string name="reserve_goal_not_growing">You have not been saving lately, so the fund is not growing.</string>
+    <string name="reserve_savings">Share of income saved</string>
+    <string name="reserve_savings_average">Average over %2$s: %1$s</string>
+    <string name="reserve_savings_none">There was no income in the last months.</string>
+    <string name="reserve_accounts">Which accounts count</string>
+    <string name="reserve_accounts_none">Choose at least one account.</string>
+    <string name="reserve_other_currencies">Only accounts and amounts in %1$s count.</string>
+    <string name="reserve_no_data_title">Not enough data yet</string>
+    <string name="reserve_no_data_message">The fund needs at least one whole month with transactions.</string>
+    <!-- A number with a decimal part, e.g. 6.5 -->
+    <string name="reserve_months_decimal">%1$s months</string>
+    <plurals name="reserve_goal_months">
+        <item quantity="one">%1$d month</item>
+        <item quantity="other">%1$d months</item>
+    </plurals>
+    <plurals name="reserve_goal_in">
+        <item quantity="one">At your current pace in %1$d month</item>
+        <item quantity="other">At your current pace in %1$d months</item>
+    </plurals>
+</resources>

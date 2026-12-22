@@ -60,6 +60,8 @@ class SubscriptionEditorViewModel(
     private val subscriptionId: String?,
     private val ruleTexts: MatchingRuleTexts,
     private val today: () -> LocalDate = { LocalDate.now() },
+    /** New subscriptions only: the form starts filled in; leaving it as it is loses nothing. */
+    private val prefill: SubscriptionPrefill? = null,
 ) : ViewModel(), SubscriptionEditorActions {
 
     private val isNew = subscriptionId == null
@@ -109,7 +111,8 @@ class SubscriptionEditorViewModel(
         val currencies = async { management.currencies() }
         val primary = repository.primaryCurrency()
         val list = withCurrency(currencies.await(), primary)
-        val form = SubscriptionForm(date = today(), currencyCode = primary.code)
+        val empty = SubscriptionForm(date = today(), currencyCode = primary.code)
+        val form = prefill?.let { empty.filledFrom(it, list) } ?: empty
         _state.update {
             it.copy(load = LoadState.Success(Unit), form = form, initialForm = form, currencies = list).withErrors()
         }

@@ -13,6 +13,10 @@ import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Celebration
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Radar
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dashboard
@@ -120,6 +124,7 @@ enum class SearchPage(
     CHAT("chat", R.string.chat_title, null, Icons.Rounded.AutoAwesome, requiresAi = true),
     INSIGHTS("insights", R.string.more_insights, R.string.more_section_classification, Icons.Rounded.QueryStats),
     MONTHLY("monthly", R.string.months_title, R.string.more_section_classification, Icons.Rounded.BarChart),
+    YEAR("year", R.string.year_title, R.string.more_section_classification, Icons.Rounded.Celebration),
     CASH_FLOW("cash_flow", R.string.common_cash_flow, R.string.more_section_classification, Icons.Rounded.Waves),
     SPENDING_CALENDAR(
         "spending_calendar",
@@ -130,9 +135,12 @@ enum class SearchPage(
     CATEGORIES("categories", R.string.common_categories, R.string.more_section_classification, Icons.Rounded.Category),
     TAGS("tags", R.string.common_tags, R.string.more_section_classification, Icons.Rounded.Sell),
     OBJECT_GROUPS("groups", R.string.more_object_groups, R.string.more_section_classification, Icons.Rounded.Workspaces),
+    OUTLOOK("outlook", R.string.outlook_title, R.string.more_section_planning, Icons.Rounded.Timeline),
     BUDGET_PLAN("budget_plan", R.string.plan_title, R.string.more_section_planning, Icons.Rounded.EditCalendar),
     PIGGY_BANKS("piggy_banks", R.string.common_piggy_banks, R.string.more_section_planning, Icons.Rounded.Savings),
     SUBSCRIPTIONS("subscriptions", R.string.more_subscriptions, R.string.more_section_planning, Icons.Rounded.EventRepeat),
+    PAYMENT_MONITOR("payment_monitor", R.string.regular_title, R.string.more_section_planning, Icons.Rounded.Radar),
+    RESERVE("reserve", R.string.reserve_title, R.string.more_section_planning, Icons.Rounded.HealthAndSafety),
     STATEMENT_IMPORT("statement_import", R.string.import_title, R.string.more_section_planning, Icons.Rounded.UploadFile),
     MAIL_STATEMENTS("mail_statements", R.string.imap_sync, R.string.import_title, Icons.Rounded.Email),
     RECEIPTS("receipts", R.string.receipts_title, R.string.more_section_planning, Icons.AutoMirrored.Rounded.ReceiptLong),

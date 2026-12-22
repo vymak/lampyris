@@ -143,6 +143,7 @@ fun SubscriptionEditorScreen(
     onClose: () -> Unit,
     onSaved: (subscriptionId: String) -> Unit,
     onDeleted: () -> Unit,
+    prefill: SubscriptionPrefill? = null,
 ) {
     val container = LocalAppContainer.current
     val resources = LocalResources.current
@@ -157,6 +158,7 @@ fun SubscriptionEditorScreen(
                 groupTitle = resources.getString(R.string.subs_editor_rule_group_title),
                 groupDescription = resources.getString(R.string.subs_editor_rule_group_description),
             ),
+            prefill = prefill,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

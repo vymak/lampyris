@@ -41,6 +41,21 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Tempo výdajů: výdaje tohoto měsíce den po dni proti minulému měsíci, s platbami předplatného i bez nich.
 - Kalendář výdajů: měsíc denních výdajů obarvený podle částky; klepnutím na den zobrazíte jeho výdaje.
 - U účtu je vývoj zůstatku v čase.
+- Rok v číslech (Více → Rok v číslech): příjmy, výdaje a úspory za rok, měsíc po měsíci a proti předchozímu roku,
+  největší kategorie a obchody, největší platba, dny bez utrácení a další, i s obrázkem ke sdílení, ve kterém nejsou
+  částky, účty ani obchody.
+
+**Pohled dopředu**
+- Výhled zůstatku: jak mohou vaše běžné účty nebo jeden účet vypadat v příštích 30, 60 nebo 90 dnech. Počítá
+  s pravidelnými platbami, opakovanými transakcemi, s platbami, které se ve vašich transakcích opakují, s platbami
+  zadanými dopředu a s obvyklým utrácením. Ukáže nejnižší bod i pravděpodobné rozpětí. Vyzkoušíte si „Co když si něco
+  koupím?“, aniž by se cokoli uložilo, a uvidíte, jak by se výhled trefil v minulých měsících. Potřebuje 13 týdnů
+  transakcí; je to odhad a jednorázové výdaje předem nepozná.
+- Hlídač plateb: změny cen pravidelných plateb i s rozdílem za rok, platby, které nepřišly, a platby, které se opakují
+  a mezi pravidelnými platbami chybí. Ty jedním klepnutím přidáte, nebo skryjete.
+- Finanční rezerva: kolik měsíců vydržíte bez příjmu, se všemi výdaji nebo jen s pravidelnými platbami, jak daleko máte
+  k cíli a jakou část příjmů ušetříte. Účty, které se počítají, si vyberete.
+- Všechno se počítá v telefonu z vašich vlastních dat, do Firefly III se nic nezapisuje a nikam jinam se nic neodesílá.
 
 **Transakce**
 - Výdaje, příjmy a převody, včetně rozdělených transakcí (splitů) a cizí měny. Lze je zakládat, upravovat, duplikovat
@@ -227,6 +242,8 @@ Pro AI funkce (odemyká je jednorázový nákup ve verzi z Google Play) vytvořt
   detaily Firefly III API.
 - [docs/AI_ATTACHMENTS_NOTES.md](docs/AI_ATTACHMENTS_NOTES.md) a [docs/PHASE4_NOTES.md](docs/PHASE4_NOTES.md):
   Gemini, přílohy, propojení, statistiky, export a opakované transakce.
+- [docs/OUTLOOK_NOTES.md](docs/OUTLOOK_NOTES.md): pravidla výhledu zůstatku, hlídače plateb, finanční rezervy a roku
+  v číslech, společná s webovou aplikací.
 - [docs/UI_KIT.md](docs/UI_KIT.md): vizuální identita a komponenty.
 
 Testy:

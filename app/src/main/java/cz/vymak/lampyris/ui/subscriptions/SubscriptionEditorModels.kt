@@ -16,6 +16,7 @@ import cz.vymak.lampyris.domain.model.RuleTriggerMoment
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.format.formatAmountPlain
 import cz.vymak.lampyris.ui.format.parseAmount
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -75,6 +76,35 @@ data class SubscriptionForm(
 ) {
     /** The maximum as sent: the minimum for a fixed amount. */
     val effectiveAmountMax: String get() = if (fixedAmount) amountMin else amountMax
+}
+
+/** What a new subscription starts with when it is made from a payment that repeats (the payment monitor). */
+@Immutable
+data class SubscriptionPrefill(
+    val name: String,
+    val amount: BigDecimal,
+    val currencyCode: String?,
+    /** The next payment. */
+    val date: LocalDate,
+    val frequency: RepeatFrequency,
+    val every: Int = 1,
+)
+
+/** This empty form with [prefill]; [currencies] are the ones that can be chosen. */
+internal fun SubscriptionForm.filledFrom(prefill: SubscriptionPrefill, currencies: List<Currency>): SubscriptionForm {
+    val currency = currencies.firstOrNull { it.code.equals(prefill.currencyCode, ignoreCase = true) }
+    val amount = formatAmountPlain(prefill.amount, currency?.decimals ?: 2)
+    val name = prefill.name.trim().take(MAX_NAME_LENGTH)
+    return copy(
+        name = name,
+        amountMin = amount,
+        amountMax = amount,
+        currencyCode = currency?.code ?: currencyCode,
+        date = prefill.date,
+        frequency = prefill.frequency,
+        every = prefill.every.coerceIn(1, MAX_EVERY),
+        ruleText = name,
+    )
 }
 
 /** The subscription was created but its matching rule failed; the user can retry or continue without it. */

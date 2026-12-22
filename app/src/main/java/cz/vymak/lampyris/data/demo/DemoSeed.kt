@@ -113,7 +113,13 @@ private class PlannedSubscription(
     val payFrom: DemoAccount,
     val description: String,
     val category: String,
-)
+    /** Payments before [newPriceFrom] cost this much. */
+    val oldPrice: BigDecimal? = null,
+    val newPriceFrom: LocalDate? = null,
+) {
+    fun priceOn(day: LocalDate): BigDecimal =
+        oldPrice?.takeIf { newPriceFrom != null && day.isBefore(newPriceFrom) } ?: subscription.amountMax
+}
 
 private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId) {
 
@@ -256,6 +262,9 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
             payFrom = card,
             description = t("Předplatné streamovací služby", "Streaming subscription"),
             category = DemoSeed.CAT_SUBSCRIPTIONS,
+            // It got dearer last month, for the payment monitor.
+            oldPrice = BigDecimal("229"),
+            newPriceFrom = today.withDayOfMonth(1).minusMonths(1),
         ),
         PlannedSubscription(
             subscription = ledger.addSubscription(
@@ -679,7 +688,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         for ((planned, dates) in subscriptionDates) {
             if (day in dates) {
                 withdrawal(
-                    at(day, 6, 30), planned.subscription.amountMax, planned.description, planned.payFrom, planned.merchant,
+                    at(day, 6, 30), planned.priceOn(day), planned.description, planned.payFrom, planned.merchant,
                     planned.category, subscription = planned.subscription,
                 )
             }

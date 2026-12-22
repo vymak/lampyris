@@ -53,6 +53,19 @@ data class LineSeries(
 )
 
 /**
+ * A range drawn behind the lines of a [LineChart], e.g. how much a forecast may be off. [low] and [high] share the x
+ * indices of the series. [format] writes the range at an index for the tooltip.
+ */
+@Immutable
+data class LineBand(
+    val label: String,
+    val color: Color,
+    val low: List<Double>,
+    val high: List<Double>,
+    val format: (index: Int) -> String,
+)
+
+/**
  * Line chart with a monotone smooth curve (never overshoots the data), optional gradient area, rounded Y ticks,
  * an emphasised zero line when the range crosses zero, an animated draw-in and touch scrubbing.
  *
@@ -72,6 +85,7 @@ data class LineSeries(
  * @param animate animate the draw-in on first composition and when [series] changes.
  * @param onPointSelected called when the user selects a point (tap or scrub).
  * @param emptyText shown when there is no finite value.
+ * @param band a range behind the lines; it belongs to the scale of the Y axis.
  */
 @Composable
 fun LineChart(
@@ -85,6 +99,7 @@ fun LineChart(
     animate: Boolean = true,
     onPointSelected: ((index: Int) -> Unit)? = null,
     emptyText: String = stringResource(R.string.charts_empty),
+    band: LineBand? = null,
 ) {
     val hasData = remember(series) { series.any { s -> s.values.any { it.isFinite() } } }
     if (!hasData) {
@@ -100,6 +115,7 @@ fun LineChart(
             showArea = showArea,
             animate = animate,
             onPointSelected = onPointSelected,
+            band = band,
         )
     }
 }
@@ -124,6 +140,7 @@ fun LineChart(
     animate: Boolean = true,
     onPointSelected: ((index: Int) -> Unit)? = null,
     emptyText: String = stringResource(R.string.charts_empty),
+    band: LineBand? = null,
 ) {
     val axisLabel: (Int) -> String = remember(dates, dateLabelFormatter) {
         { index -> dates.getOrNull(index)?.let(dateLabelFormatter).orEmpty() }
@@ -142,6 +159,7 @@ fun LineChart(
         animate = animate,
         onPointSelected = onPointSelected,
         emptyText = emptyText,
+        band = band,
     )
 }
 
@@ -186,11 +204,12 @@ private fun LineChartContent(
     showArea: Boolean,
     animate: Boolean,
     onPointSelected: ((index: Int) -> Unit)?,
+    band: LineBand?,
 ) {
     val pointCount = remember(series) { series.maxOf { it.values.size } }
     val stats = remember(series) { series.map { finiteStats(it.values) } }
-    val ticks = remember(stats) {
-        val finite = stats.filterNotNull()
+    val ticks = remember(stats, band) {
+        val finite = stats.filterNotNull() + listOfNotNull(band?.let { finiteStats(it.low) }, band?.let { finiteStats(it.high) })
         niceTicks(finite.minOf { it.min }, finite.maxOf { it.max }, maxTicks = 5)
     }
     val textMeasurer = rememberTextMeasurer(32)
@@ -357,6 +376,15 @@ private fun LineChartContent(
                     SeriesPaths(s.color, line, area, brush, isolated, lastPoint)
                 }
 
+                val bandPath = band?.takeIf { it.low.size == it.high.size && it.low.size > 1 }?.let { range ->
+                    Path().apply {
+                        moveTo(xOf(0), yOf(range.high[0]))
+                        for (index in 1 until range.high.size) lineTo(xOf(index), yOf(range.high[index]))
+                        for (index in range.low.indices.reversed()) lineTo(xOf(index), yOf(range.low[index]))
+                        close()
+                    }
+                }
+
                 onDrawBehind {
                     // Grid and Y labels.
                     for (k in ticks.indices) {
@@ -387,6 +415,7 @@ private fun LineChartContent(
                     val p = progress.value
                     val revealStart = plotLeft - dotInset
                     clipRect(left = 0f, top = 0f, right = revealStart + (size.width - revealStart) * p, bottom = size.height) {
+                        if (bandPath != null) drawPath(bandPath, band.color, alpha = 0.2f)
                         for (paths in seriesPaths) {
                             if (paths.areaBrush != null) drawPath(paths.area, paths.areaBrush, alpha = p)
                         }
@@ -413,6 +442,9 @@ private fun LineChartContent(
                             drawCircle(s.color.copy(alpha = 0.24f), haloRadius, center)
                             drawCircle(s.color, dotRadius, center)
                             entries += TooltipEntry(s.color, s.label, tooltipFormatter(value))
+                        }
+                        if (band != null && index in band.low.indices) {
+                            entries += TooltipEntry(band.color.copy(alpha = 0.4f), band.label, band.format(index))
                         }
                         drawChartTooltip(
                             textMeasurer = textMeasurer,

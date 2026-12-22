@@ -54,7 +54,12 @@ import cz.vymak.lampyris.ui.more.MoreScreen
 import cz.vymak.lampyris.ui.onboarding.OnboardingScreen
 import cz.vymak.lampyris.ui.piggybanks.PiggyBankEditorScreen
 import cz.vymak.lampyris.ui.piggybanks.PiggyBanksScreen
+import cz.vymak.lampyris.ui.outlook.OutlookScreen
 import cz.vymak.lampyris.ui.plan.BudgetPlanScreen
+import cz.vymak.lampyris.ui.regular.PaymentMonitorScreen
+import cz.vymak.lampyris.ui.regular.toPrefill
+import cz.vymak.lampyris.ui.reserve.ReserveScreen
+import cz.vymak.lampyris.ui.year.YearScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceDetailScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceEditorScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrencesScreen
@@ -190,6 +195,10 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
                 onOpenMonthly = { navController.navigateFrom(entry, MonthlyRoute) },
                 onOpenBudgetPlan = { navController.navigateFrom(entry, BudgetPlanRoute) },
+                onOpenYear = { navController.navigateFrom(entry, YearRoute) },
+                onOpenOutlook = { navController.navigateFrom(entry, OutlookRoute) },
+                onOpenReserve = { navController.navigateFrom(entry, ReserveRoute) },
+                onOpenPaymentMonitor = { navController.navigateFrom(entry, RegularRoute) },
             )
         }
 
@@ -381,6 +390,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onEditSubscription = { id ->
                     navController.navigateFrom(entry, SubscriptionEditorRoute(subscriptionId = id))
                 },
+                onOpenMonitor = { navController.navigateFrom(entry, RegularRoute) },
             )
         }
 
@@ -389,9 +399,37 @@ private fun AppNavGraph(navController: NavHostController) {
             val route = entry.toRoute<SubscriptionEditorRoute>()
             SubscriptionEditorScreen(
                 subscriptionId = route.subscriptionId,
+                prefill = route.prefill(),
                 onClose = { navController.popFrom(entry) },
                 onSaved = { navController.closeEditorAfterSave(editor = entry, detailOfNew = null) },
                 onDeleted = { navController.closeEditorAfterDelete(entry) { false } },
+            )
+        }
+
+        composable<RegularRoute> { entry ->
+            PaymentMonitorScreen(
+                onBack = { navController.popFrom(entry) },
+                onAddSubscription = { navController.navigateFrom(entry, SubscriptionEditorRoute.forNew(it.toPrefill())) },
+            )
+        }
+
+        composable<ReserveRoute> { entry -> ReserveScreen(onBack = { navController.popFrom(entry) }) }
+
+        composable<OutlookRoute> { entry -> OutlookScreen(onBack = { navController.popFrom(entry) }) }
+
+        composable<YearRoute> { entry ->
+            YearScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenCategory = { id, period ->
+                    navController.navigateFrom(entry, CategoryDetailRoute(id, period.start.toString(), period.end.toString()))
+                },
+                onOpenMerchant = { merchant, period ->
+                    navController.navigateFrom(
+                        entry,
+                        InsightsRoute(InsightsMode.MERCHANTS.name, period.start.toString(), period.end.toString(), "id:${merchant.id}"),
+                    )
+                },
+                onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
             )
         }
 

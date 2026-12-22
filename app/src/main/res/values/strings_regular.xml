@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Payment monitor (prefix regular_). Rules: docs/OUTLOOK_NOTES.md. -->
+<resources>
+    <string name="regular_title">Payment monitor</string>
+    <string name="regular_more_description">Price increases, missing payments and forgotten subscriptions</string>
+    <string name="regular_total">Regular payments cost you</string>
+    <string name="regular_per_year">%1$s a year</string>
+    <string name="regular_per_month">%1$s a month</string>
+    <string name="regular_changes">Price changes</string>
+    <string name="regular_dearer">%1$s more since %2$s</string>
+    <string name="regular_cheaper">%1$s less since %2$s</string>
+    <string name="regular_from_to">%1$s → %2$s</string>
+    <string name="regular_dearer_year">%1$s more a year</string>
+    <string name="regular_cheaper_year">%1$s less a year</string>
+    <string name="regular_missing">Payments that did not come</string>
+    <string name="regular_missing_expected">Expected on %1$s</string>
+    <string name="regular_missing_note">It may be late, cancelled or not entered yet.</string>
+    <string name="regular_found">Not among your subscriptions</string>
+    <string name="regular_found_note">Payments that repeat in your transactions. Add them as subscriptions and Lampyris will remind you of them.</string>
+    <string name="regular_next">Next around %1$s</string>
+    <string name="regular_add">Add</string>
+    <string name="regular_add_label">Add %1$s as a subscription</string>
+    <string name="regular_hide">Hide</string>
+    <string name="regular_hide_label">Hide %1$s</string>
+    <string name="regular_hidden_done">%1$s is hidden</string>
+    <string name="regular_restore">Show again</string>
+    <string name="regular_freq_weekly">weekly</string>
+    <string name="regular_freq_biweekly">every 2 weeks</string>
+    <string name="regular_freq_monthly">monthly</string>
+    <string name="regular_freq_quarterly">quarterly</string>
+    <string name="regular_freq_half_year">every 6 months</string>
+    <string name="regular_freq_yearly">yearly</string>
+    <string name="regular_all_good_title">Everything looks fine</string>
+    <string name="regular_all_good_message">No price changes, no missing payments and nothing repeating outside your subscriptions.</string>
+    <string name="regular_incomplete">Only part of the transactions was loaded, so some payments may be missing here.</string>
+    <string name="regular_open">Check prices and forgotten payments</string>
+    <plurals name="regular_hidden">
+        <item quantity="one">Hidden (%1$d)</item>
+        <item quantity="other">Hidden (%1$d)</item>
+    </plurals>
+</resources>

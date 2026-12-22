@@ -1,0 +1,320 @@
+package cz.vymak.lampyris.ui.outlook
+
+import androidx.compose.runtime.Immutable
+import cz.vymak.lampyris.domain.matching.sameParty
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Recurrence
+import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.history.HistoryEntry
+import cz.vymak.lampyris.ui.history.TransactionHistory
+import cz.vymak.lampyris.ui.history.effect
+import cz.vymak.lampyris.ui.insights.sameAs
+import cz.vymak.lampyris.ui.regular.RegularPayment
+import cz.vymak.lampyris.ui.regular.RegularPayments
+import cz.vymak.lampyris.ui.regular.RegularSource
+import cz.vymak.lampyris.ui.regular.regularPayments
+import java.math.BigDecimal
+import java.math.MathContext
+import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+import kotlin.math.abs
+import kotlin.math.sqrt
+
+/*
+ * "Výhled zůstatku": the balance of the coming weeks from the regular payments and the usual spending, with a range and
+ * a look back at how it would have done. Pure; the rules and the examples of the tests are in docs/OUTLOOK_NOTES.md,
+ * section 4.
+ */
+
+internal val OUTLOOK_HORIZONS = listOf(30, 60, 90)
+
+/** The outlook is checked as of this many days ago. */
+private val LOOK_BACK_DAYS = listOf(30L, 60L, 90L)
+private const val LOOK_BACK_HORIZON = 30
+
+private const val DAYS_OF_WEEK = 7
+
+/** With a shorter history a monthly salary is no regular payment yet, and the outlook would fall far below zero. */
+private const val MIN_WEEKS = 13
+private const val MAX_WEEKS = 26
+
+/** About 8 of 10 cases of a normal distribution lie within this many standard deviations. */
+private const val RANGE_DEVIATIONS = 1.28
+
+/** A payment entered ahead stands for a regular one due within this many days. */
+private const val PLANNED_DAYS = 5L
+
+private const val SAVING_ROLE = "savingAsset"
+
+/** The accounts the outlook is for, with the money on them now. [accountId] null: the everyday accounts together. */
+@Immutable
+data class OutlookScope(
+    val accountId: String?,
+    val accountIds: Set<String>,
+    val currency: Currency,
+    val start: BigDecimal,
+)
+
+/** Active asset accounts, any of which can be looked at alone. */
+internal fun outlookAccounts(accounts: List<Account>): List<Account> =
+    accounts.filter { it.type == AccountType.ASSET && it.active }
+
+/** The scope of one account, or of the everyday ones for null; null when there is no such account. */
+internal fun outlookScope(accounts: List<Account>, accountId: String?, primary: Currency): OutlookScope? {
+    val candidates = outlookAccounts(accounts)
+    val chosen = if (accountId != null) {
+        candidates.filter { it.id == accountId }
+    } else {
+        val everyday = candidates.filter { it.currency.sameAs(primary) && it.includeInNetWorth }
+        everyday.filter { !it.role.equals(SAVING_ROLE, ignoreCase = true) }.ifEmpty { everyday }
+    }
+    if (chosen.isEmpty()) return null
+    return OutlookScope(
+        accountId = accountId,
+        accountIds = chosen.mapTo(LinkedHashSet()) { it.id },
+        currency = chosen.first().currency,
+        start = chosen.fold(BigDecimal.ZERO) { sum, account -> sum + account.balance - account.virtualBalance },
+    )
+}
+
+/** What is usually spent besides the regular payments. */
+@Immutable
+data class UsualSpending(
+    val perWeek: BigDecimal,
+    /** Sample standard deviation of the weekly sums. */
+    val deviation: Double,
+    /** One-off expenses that were cut off. */
+    val leftOut: BigDecimal,
+)
+
+/** The usual spending from the sums of [weeks], with unusual weeks cut to the usual bounds. */
+internal fun usualSpending(weeks: List<BigDecimal>): UsualSpending {
+    val sorted = weeks.sorted()
+    val q1 = sorted.quantile(BigDecimal("0.25"))
+    val q3 = sorted.quantile(BigDecimal("0.75"))
+    val whisker = (q3 - q1) * BigDecimal("1.5")
+    val lower = q1 - whisker
+    val upper = q3 + whisker
+    val clamped = weeks.map { it.max(lower).min(upper) }
+    val average = clamped.fold(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal(weeks.size), MathContext.DECIMAL64)
+    val squares = clamped.sumOf { week -> (week - average).toDouble().let { it * it } }
+    return UsualSpending(
+        perWeek = average,
+        deviation = if (weeks.size > 1) sqrt(squares / (weeks.size - 1)) else 0.0,
+        leftOut = weeks.fold(BigDecimal.ZERO) { sum, week -> sum + (week - upper).max(BigDecimal.ZERO) },
+    )
+}
+
+/** Linear interpolation at (n - 1) × [p] of a sorted list. */
+private fun List<BigDecimal>.quantile(p: BigDecimal): BigDecimal {
+    val position = BigDecimal(size - 1) * p
+    val index = position.toInt()
+    val low = this[index]
+    val high = this[minOf(index + 1, lastIndex)]
+    return low + (high - low) * (position - BigDecimal(index))
+}
+
+/**
+ * The spending of [scope] besides regular payments by week, the last one first, going back from [asOf]; empty when there
+ * are not [MIN_WEEKS] whole weeks since the first payment on these accounts ([from] on).
+ */
+internal fun weeklySpending(
+    entries: List<HistoryEntry>,
+    from: LocalDate,
+    asOf: LocalDate,
+    scope: OutlookScope,
+    regular: RegularPayments,
+): List<BigDecimal> {
+    val known = entries.filter { !it.date.isBefore(from) && !it.date.isAfter(asOf) }
+    val first = known.firstOrNull { it.effect(scope.accountIds, scope.currency).signum() != 0 }?.date ?: return emptyList()
+    val weeks = ((ChronoUnit.DAYS.between(first, asOf) + 1) / DAYS_OF_WEEK).toInt().coerceAtMost(MAX_WEEKS)
+    if (weeks < MIN_WEEKS) return emptyList()
+    val sums = MutableList(weeks) { BigDecimal.ZERO }
+    for (entry in known) {
+        if (entry.type != TransactionType.WITHDRAWAL && entry.type != TransactionType.TRANSFER) continue
+        val week = (ChronoUnit.DAYS.between(entry.date, asOf) / DAYS_OF_WEEK).toInt()
+        if (week >= weeks || regular.covers(entry)) continue
+        sums[week] = sums[week] - entry.effect(scope.accountIds, scope.currency)
+    }
+    return sums
+}
+
+enum class OutlookEventKind { SUBSCRIPTION, RECURRENCE, FOUND, PLANNED }
+
+@Immutable
+data class OutlookEvent(
+    val date: LocalDate,
+    val name: String,
+    val kind: OutlookEventKind,
+    /** What it does to the balance. */
+    val effect: BigDecimal,
+    /** It should have come already. */
+    val late: Boolean = false,
+)
+
+/** The expected [balance] at the end of [date], between [low] and [high] in about 8 of 10 cases. */
+@Immutable
+data class OutlookDay(val date: LocalDate, val balance: BigDecimal, val low: BigDecimal, val high: BigDecimal)
+
+@Immutable
+data class Outlook(
+    val scope: OutlookScope,
+    val asOf: LocalDate,
+    /** From the day after [asOf]. */
+    val days: List<OutlookDay>,
+    val events: List<OutlookEvent>,
+    val usual: UsualSpending,
+    /** Regular payments due in this time that are left out, because nobody knows which account pays them. */
+    val unassigned: Int,
+) {
+    val currency: Currency get() = scope.currency
+
+    /** The first day with the lowest balance. */
+    val lowest: OutlookDay = days.minBy { it.balance }
+    val end: OutlookDay get() = days.last()
+
+    /** The first day the balance is negative. */
+    val belowZero: LocalDate? = days.firstOrNull { it.balance.signum() < 0 }?.date
+
+    /** The first day it could be, when more than usual is spent; null when it is anyway. */
+    val couldDrop: LocalDate? = if (belowZero != null) null else days.firstOrNull { it.low.signum() < 0 }?.date
+
+    /** The same with [amount] spent on [day]. */
+    fun withPurchase(amount: BigDecimal, day: LocalDate): Outlook = copy(
+        days = days.map {
+            if (it.date.isBefore(day)) it else OutlookDay(it.date, it.balance - amount, it.low - amount, it.high - amount)
+        },
+    )
+}
+
+/** The events of [scope] in the [horizon] days after [asOf], and how many regular payments have no known account. */
+internal fun outlookEvents(
+    entries: List<HistoryEntry>,
+    asOf: LocalDate,
+    horizon: Int,
+    scope: OutlookScope,
+    regular: List<RegularPayment>,
+): Pair<List<OutlookEvent>, Int> {
+    val end = asOf.plusDays(horizon.toLong())
+    // Also those behind the end: a payment due just before it may have been entered for a day after it.
+    val planned = entries.filter { it.date.isAfter(asOf) }
+    val events = ArrayList<OutlookEvent>()
+    var unassigned = 0
+    for (payment in regular) {
+        val dates = payment.dates.filter { due -> !due.date.isAfter(end) && planned.none { it.standsFor(payment, due.date) } }
+        if (dates.isEmpty()) continue
+        val effect = when {
+            payment.hasOwnAccount -> payment.effect(scope.accountIds, scope.currency)
+            scope.accountId == null -> payment.amountIn(scope.currency)?.negate() ?: BigDecimal.ZERO
+            else -> {
+                if (payment.amountIn(scope.currency) != null) unassigned++
+                BigDecimal.ZERO
+            }
+        }
+        if (effect.signum() == 0) continue
+        val kind = when (payment.source) {
+            RegularSource.RECURRENCE -> OutlookEventKind.RECURRENCE
+            RegularSource.SUBSCRIPTION -> OutlookEventKind.SUBSCRIPTION
+            RegularSource.FOUND -> OutlookEventKind.FOUND
+        }
+        dates.mapTo(events) { OutlookEvent(it.date, payment.name, kind, effect, it.late) }
+    }
+    for (entry in planned) {
+        val effect = entry.effect(scope.accountIds, scope.currency)
+        if (entry.date.isAfter(end) || effect.signum() == 0) continue
+        events += OutlookEvent(entry.date, entry.description.ifBlank { entry.partyName.orEmpty() }, OutlookEventKind.PLANNED, effect)
+    }
+    return events.sortedBy { it.date } to unassigned
+}
+
+/** Whether this payment, entered ahead, is the one of [payment] due on [due]. */
+private fun HistoryEntry.standsFor(payment: RegularPayment, due: LocalDate): Boolean {
+    if (type != payment.type || abs(ChronoUnit.DAYS.between(date, due)) > PLANNED_DAYS) return false
+    if (payment.source == RegularSource.SUBSCRIPTION && subscriptionId == payment.id) return true
+    if (type == TransactionType.TRANSFER) return sourceId == payment.sourceId && destinationId == payment.destinationId
+    return (partyId != null && partyId == payment.partyId) || (hasParty && sameParty(partyName, payment.partyName))
+}
+
+/** Day by day from [start]: the events and an even share of the usual spending. */
+internal fun outlookDays(
+    start: BigDecimal,
+    asOf: LocalDate,
+    horizon: Int,
+    events: List<OutlookEvent>,
+    usual: UsualSpending,
+    decimals: Int,
+): List<OutlookDay> {
+    val byDay = events.groupBy({ it.date }, { it.effect })
+    var money = start
+    return (1..horizon).map { day ->
+        val date = asOf.plusDays(day.toLong())
+        money += byDay[date].orEmpty().fold(BigDecimal.ZERO, BigDecimal::add)
+        val spent = (usual.perWeek * BigDecimal(day)).divide(BigDecimal(DAYS_OF_WEEK), MathContext.DECIMAL64)
+        val balance = (money - spent).setScale(decimals, RoundingMode.HALF_UP)
+        val range = BigDecimal.valueOf(RANGE_DEVIATIONS * usual.deviation * sqrt(day / DAYS_OF_WEEK.toDouble()))
+            .setScale(decimals, RoundingMode.HALF_UP)
+        OutlookDay(date, balance, balance - range, balance + range)
+    }
+}
+
+/** Everything the outlook is made of; the scope and the horizon change without another load. */
+@Immutable
+data class OutlookSource(
+    val history: TransactionHistory,
+    val accounts: List<Account>,
+    val subscriptions: List<Subscription>,
+    val recurrences: List<Recurrence>,
+    val primary: Currency,
+)
+
+/** The outlook of [scope] for [horizon] days after [asOf]; null when the history is too short. */
+internal fun outlook(source: OutlookSource, scope: OutlookScope, horizon: Int, asOf: LocalDate = source.history.today): Outlook? {
+    val history = source.history
+    val entries = history.entries
+    val regular = regularPayments(
+        entries = entries,
+        subscriptions = source.subscriptions,
+        recurrences = source.recurrences,
+        asOf = asOf,
+        until = asOf.plusDays(horizon.toLong()),
+    )
+    val weeks = weeklySpending(entries, history.from, asOf, scope, regular)
+    if (weeks.isEmpty()) return null
+    val usual = usualSpending(weeks)
+    val (events, unassigned) = outlookEvents(entries, asOf, horizon, scope, regular.payments)
+    return Outlook(
+        scope = scope,
+        asOf = asOf,
+        days = outlookDays(scope.start, asOf, horizon, events, usual, scope.currency.decimals),
+        events = events,
+        usual = usual,
+        unassigned = unassigned,
+    )
+}
+
+/** What an outlook made 30 days before [date] would have said, and what the balance really was. */
+@Immutable
+data class LookBack(val date: LocalDate, val expected: OutlookDay, val actual: BigDecimal) {
+    val inRange: Boolean get() = actual >= expected.low && actual <= expected.high
+}
+
+/** The outlook as of earlier days, with only what was known then; the latest first. */
+internal fun lookBack(source: OutlookSource, scope: OutlookScope): List<LookBack> {
+    val today = source.history.today
+    val entries = source.history.entries.filter { !it.date.isAfter(today) }
+
+    /** The balance at the end of [day]: today's without what came later. */
+    fun balanceOn(day: LocalDate): BigDecimal = entries.filter { it.date.isAfter(day) }
+        .fold(scope.start) { balance, entry -> balance - entry.effect(scope.accountIds, scope.currency) }
+
+    return LOOK_BACK_DAYS.mapNotNull { back ->
+        val asOf = today.minusDays(back)
+        val past = source.copy(history = source.history.copy(entries = entries.filter { !it.date.isAfter(asOf) }))
+        val expected = outlook(past, scope.copy(start = balanceOn(asOf)), LOOK_BACK_HORIZON, asOf)?.end ?: return@mapNotNull null
+        LookBack(expected.date, expected, balanceOn(expected.date))
+    }
+}

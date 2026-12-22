@@ -1,9 +1,11 @@
 package cz.vymak.lampyris.ui.navigation
 
+import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.shell.LaunchRequest
 import cz.vymak.lampyris.ui.shell.SharedInput
 import cz.vymak.lampyris.ui.shell.TransactionPrefill
+import cz.vymak.lampyris.ui.subscriptions.SubscriptionPrefill
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
@@ -125,7 +127,42 @@ import java.time.LocalDate
 @Serializable data object ObjectGroupsRoute
 @Serializable data class ObjectGroupDetailRoute(val groupId: String)
 @Serializable data class BudgetEditorRoute(val budgetId: String? = null)
-@Serializable data class SubscriptionEditorRoute(val subscriptionId: String? = null)
+/**
+ * The subscription editor; null = a new one, which the payment monitor fills in ([name] with the rest: a plain decimal
+ * [amount], the first payment as an ISO [date], a RepeatFrequency name and how many of its periods lie between payments).
+ */
+@Serializable data class SubscriptionEditorRoute(
+    val subscriptionId: String? = null,
+    val name: String? = null,
+    val amount: String? = null,
+    val currency: String? = null,
+    val date: String? = null,
+    val frequency: String? = null,
+    val every: Int = 1,
+) {
+    fun prefill(): SubscriptionPrefill? {
+        if (name == null || amount == null || date == null) return null
+        return SubscriptionPrefill(
+            name = name,
+            amount = amount.toBigDecimalOrNull() ?: return null,
+            currencyCode = currency,
+            date = LocalDate.parse(date),
+            frequency = RepeatFrequency.entries.firstOrNull { it.name == frequency } ?: RepeatFrequency.MONTHLY,
+            every = every,
+        )
+    }
+
+    companion object {
+        fun forNew(prefill: SubscriptionPrefill): SubscriptionEditorRoute = SubscriptionEditorRoute(
+            name = prefill.name,
+            amount = prefill.amount.toPlainString(),
+            currency = prefill.currencyCode,
+            date = prefill.date.toString(),
+            frequency = prefill.frequency.name,
+            every = prefill.every,
+        )
+    }
+}
 @Serializable data class PiggyBankEditorRoute(val piggyBankId: String? = null)
 @Serializable data object RulesRoute
 @Serializable data class RuleEditorRoute(val ruleId: String? = null, val groupId: String? = null)
@@ -146,6 +183,14 @@ import java.time.LocalDate
     val end: String? = null,
     val selected: String? = null,
 )
+/** "Rok v číslech": a year in figures with a picture to share. */
+@Serializable data object YearRoute
+/** "Hlídač plateb": price changes, missing payments and payments that repeat without a subscription. */
+@Serializable data object RegularRoute
+/** "Finanční rezerva": how long the money lasts without an income. */
+@Serializable data object ReserveRoute
+/** "Výhled zůstatku": the balance of the coming weeks. */
+@Serializable data object OutlookRoute
 /** "Měsíční srovnání": categories, budgets, merchants or tags by month. */
 @Serializable data object MonthlyRoute
 /** The transaction list with this search over another screen (Back returns there), not the Transactions tab. */

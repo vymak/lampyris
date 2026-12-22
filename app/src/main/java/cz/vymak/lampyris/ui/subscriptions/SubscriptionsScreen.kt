@@ -32,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -45,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -104,6 +106,7 @@ fun SubscriptionsScreen(
     onOpenTransaction: (transactionId: String) -> Unit,
     onAddSubscription: () -> Unit,
     onEditSubscription: (subscriptionId: String) -> Unit,
+    onOpenMonitor: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: SubscriptionsViewModel = viewModel { SubscriptionsViewModel(container.repository) }
@@ -130,6 +133,7 @@ fun SubscriptionsScreen(
         onOpenTransaction = onOpenTransaction,
         onAddSubscription = onAddSubscription,
         onEditSubscription = onEditSubscription,
+        onOpenMonitor = onOpenMonitor,
     )
 }
 
@@ -149,6 +153,7 @@ internal fun SubscriptionsContent(
     onAddSubscription: () -> Unit,
     onEditSubscription: (subscriptionId: String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenMonitor: () -> Unit = {},
     /** Extra actions of the top bar. Empty by default, no dead buttons. */
     topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -230,6 +235,7 @@ internal fun SubscriptionsContent(
                         onOpenTransaction = onOpenTransaction,
                         onAddSubscription = onAddSubscription,
                         onEditSubscription = onEditSubscription,
+                        onOpenMonitor = onOpenMonitor,
                         listState = listState,
                         bottomPadding = bottomPadding,
                     )
@@ -252,6 +258,7 @@ private fun SubscriptionsList(
     onOpenTransaction: (String) -> Unit,
     onAddSubscription: () -> Unit,
     onEditSubscription: (String) -> Unit,
+    onOpenMonitor: () -> Unit,
     listState: LazyListState,
     bottomPadding: Dp,
 ) {
@@ -280,17 +287,20 @@ private fun SubscriptionsList(
                             .fillParentMaxWidth()
                             .fillParentMaxHeight(0.85f),
                         action = {
-                            FilledTonalButton(
-                                onClick = onAddSubscription,
-                                contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.Add,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(ButtonDefaults.IconSize),
-                                )
-                                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-                                Text(stringResource(R.string.subs_add))
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                FilledTonalButton(
+                                    onClick = onAddSubscription,
+                                    contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Add,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(ButtonDefaults.IconSize),
+                                    )
+                                    Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                    Text(stringResource(R.string.subs_add))
+                                }
+                                MonitorButton(onOpenMonitor)
                             }
                         },
                     )
@@ -303,6 +313,7 @@ private fun SubscriptionsList(
                     SubscriptionsSummaryCard(summaries = data.summaries, modifier = Modifier.animateItem())
                 }
             }
+            item(key = "monitor") { MonitorButton(onOpenMonitor) }
 
             if (data.active.isEmpty()) {
                 item(key = "noActive") {
@@ -361,6 +372,16 @@ private fun SubscriptionsList(
                 }
             }
         }
+    }
+}
+
+/** Opens the payment monitor. */
+@Composable
+private fun MonitorButton(onClick: () -> Unit) {
+    TextButton(onClick = onClick, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
+        Icon(imageVector = Icons.Rounded.Radar, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+        Text(stringResource(R.string.regular_open))
     }
 }
 

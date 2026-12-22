@@ -25,6 +25,7 @@ import cz.vymak.lampyris.data.imap.DataStoreMailImportStore
 import cz.vymak.lampyris.data.imap.ImapClient
 import cz.vymak.lampyris.data.imap.MailImportStore
 import cz.vymak.lampyris.data.imap.MailboxClient
+import cz.vymak.lampyris.data.insights.DataStoreInsightPreferences
 import cz.vymak.lampyris.data.notifications.DataStoreNotificationSettings
 import cz.vymak.lampyris.data.repository.RemoteConnectionTester
 import cz.vymak.lampyris.data.repository.RemoteFireflyRepository
@@ -41,11 +42,13 @@ import cz.vymak.lampyris.domain.ConnectionTester
 import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.InsightPreferences
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.RecentSearchRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.TemplateRepository
+import cz.vymak.lampyris.ui.history.TransactionHistoryStore
 import cz.vymak.lampyris.ui.search.SearchCache
 import cz.vymak.lampyris.ui.receipts.ReceiptInbox
 import cz.vymak.lampyris.ui.shell.TemplateShortcuts
@@ -202,6 +205,14 @@ class AppContainer(context: Context) {
     /** What was opened from the quick search, per data source, on the device only. */
     val recentSearches: RecentSearchRepository = DataStoreRecentSearchRepository(appContext, settingsRepository)
 
+    /** Hidden payments, the accounts of the emergency fund and its goal, per data source, on the device only. */
+    val insightPreferences: InsightPreferences = DataStoreInsightPreferences(appContext, settingsRepository)
+
+    private val historyLazy = lazy { TransactionHistoryStore(repository, backgroundScope) }
+
+    /** The transactions of more than a year for the payment monitor, the emergency fund, the outlook and the year. */
+    val history: TransactionHistoryStore by historyLazy
+
     private val searchCacheLazy = lazy { SearchCache(repository, management, backgroundScope, templates = templates) }
 
     /** The records and transaction searches of the quick search, kept until the next write. */
@@ -245,7 +256,7 @@ class AppContainer(context: Context) {
      * Signs out of the server (or leaves the demo) and removes what that data source left on the device: cached
      * attachments, receipt photos and CSV exports, the widget's figures, the notification thresholds and shown keys
      * stored under the source (the server URL), the mailbox of the e-mail statements with its passwords, the
-     * quick search's recent items and the
+     * quick search's recent items, the choices of the payment monitor and the emergency fund and the
      * notifications still in the shade. The AI setup stays (it is
      * independent of the connection), and so do the app's own preferences.
      *
@@ -260,7 +271,9 @@ class AppContainer(context: Context) {
             runCatching { widgets.redraw() }
             if (sourceKey != null) runCatching { notifications.removeSource(sourceKey) }
             if (searchCacheLazy.isInitialized()) searchCache.drop()
+            if (historyLazy.isInitialized()) history.drop()
             if (sourceKey != null) runCatching { recentSearches.removeSource(sourceKey) }
+            if (sourceKey != null) runCatching { insightPreferences.removeSource(sourceKey) }
             if (sourceKey != null) {
                 runCatching { templates.removeSource(sourceKey) }.getOrNull()
                     ?.let { ids -> TemplateShortcuts.disable(appContext, ids) }

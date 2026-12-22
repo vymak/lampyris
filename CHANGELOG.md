@@ -2,7 +2,26 @@
 
 ## Unreleased
 
-A **full review of the app** found mistakes in amounts, imports and writes with a bad connection. They are fixed.
+Lampyris now also looks **ahead**: an outlook of your balance, a monitor of regular payments, an emergency fund and your
+year in review. And a **full review of the app** found mistakes in amounts, imports and writes with a bad connection;
+they are fixed.
+
+### New
+
+- **Balance outlook** (More): what your balance may look like in the next 30, 60 or 90 days, from your subscriptions,
+  recurring transactions, payments that repeat on their own and your usual spending. It shows the lowest point, a likely
+  range and what it counts with, lets you try "What if I buy something?" and tells how it would have done in the past
+  months. It needs 13 weeks of transactions.
+- **Payment monitor** (More, or Subscriptions): regular payments that got dearer or cheaper and what that makes in a year,
+  payments that did not come, and payments that repeat in your transactions without being a subscription. "Add" opens a
+  filled-in subscription, "Hide" puts a payment aside.
+- **Emergency fund** (More): how many months you would manage without an income, also with regular payments only, how far
+  your goal of 3, 6 or 12 months is and what share of your income you save. You choose the accounts that count.
+- **Year in review** (More): what a year brought, cost and saved, month by month and compared to the year before, where the
+  money went, the largest payment, the busiest shopping day, days without spending and more. A picture to share shows
+  it without any amounts, accounts or merchants.
+
+Everything is calculated on the phone, nothing is written to Firefly III and nothing is sent anywhere.
 
 ### Changes
 

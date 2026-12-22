@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Payment monitor (prefix regular_). Rules: docs/OUTLOOK_NOTES.md. -->
+<resources>
+    <string name="regular_title">Hlídač plateb</string>
+    <string name="regular_more_description">Zdražení, chybějící platby a zapomenutá předplatná</string>
+    <string name="regular_total">Pravidelné platby vás stojí</string>
+    <string name="regular_per_year">%1$s za rok</string>
+    <string name="regular_per_month">%1$s za měsíc</string>
+    <string name="regular_changes">Změny cen</string>
+    <string name="regular_dearer">O %1$s víc od %2$s</string>
+    <string name="regular_cheaper">O %1$s míň od %2$s</string>
+    <string name="regular_from_to">%1$s → %2$s</string>
+    <string name="regular_dearer_year">Za rok o %1$s víc</string>
+    <string name="regular_cheaper_year">Za rok o %1$s míň</string>
+    <string name="regular_missing">Platby, které nepřišly</string>
+    <string name="regular_missing_expected">Čekala se %1$s</string>
+    <string name="regular_missing_note">Může se opozdit, být zrušená, nebo ještě není zapsaná.</string>
+    <string name="regular_found">Chybí mezi pravidelnými platbami</string>
+    <string name="regular_found_note">Platby, které se ve vašich transakcích opakují. Přidejte je mezi pravidelné platby a Lampyris vám je připomene.</string>
+    <string name="regular_next">Další kolem %1$s</string>
+    <string name="regular_add">Přidat</string>
+    <string name="regular_add_label">Přidat %1$s mezi pravidelné platby</string>
+    <string name="regular_hide">Skrýt</string>
+    <string name="regular_hide_label">Skrýt %1$s</string>
+    <string name="regular_hidden_done">%1$s je skryto</string>
+    <string name="regular_restore">Zobrazit znovu</string>
+    <string name="regular_freq_weekly">každý týden</string>
+    <string name="regular_freq_biweekly">každé 2 týdny</string>
+    <string name="regular_freq_monthly">měsíčně</string>
+    <string name="regular_freq_quarterly">čtvrtletně</string>
+    <string name="regular_freq_half_year">pololetně</string>
+    <string name="regular_freq_yearly">ročně</string>
+    <string name="regular_all_good_title">Všechno vypadá v pořádku</string>
+    <string name="regular_all_good_message">Žádné změny cen, žádné chybějící platby a nic se neopakuje mimo pravidelné platby.</string>
+    <string name="regular_incomplete">Načetla se jen část transakcí, některé platby tu proto mohou chybět.</string>
+    <string name="regular_open">Zkontrolovat ceny a zapomenuté platby</string>
+    <plurals name="regular_hidden">
+        <item quantity="one">Skryté (%1$d)</item>
+        <item quantity="few">Skryté (%1$d)</item>
+        <item quantity="many">Skryté (%1$d)</item>
+        <item quantity="other">Skryté (%1$d)</item>
+    </plurals>
+</resources>

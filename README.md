@@ -41,6 +41,21 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Spending pace: this month's spending day by day against last month's, with or without subscription payments.
 - Spending calendar: a month of daily spending coloured by amount; tap a day for its expenses.
 - Each account shows its balance history over time.
+- Year in review (More → Year in review): income, expenses and savings of a year, month by month and compared to the year
+  before, top categories and merchants, the largest payment, days without spending and more, with a picture to share that
+  contains no amounts, accounts or merchants.
+
+**Looking ahead**
+- Balance outlook: what your everyday accounts, or one account, may look like in the next 30, 60 or 90 days. It counts
+  with subscriptions, recurring transactions, payments that repeat in your transactions, payments entered ahead and your
+  usual spending, and shows the lowest point and a likely range. Try "What if I buy something?" without saving anything,
+  and see how the outlook would have done in the past months. It needs 13 weeks of transactions; it is an estimate and
+  cannot know about one-off expenses.
+- Payment monitor: price changes of regular payments with the difference per year, payments that did not come, and
+  payments that repeat without being a subscription, which you can add in one tap or hide.
+- Emergency fund: how many months you would manage without an income, with all your expenses or with regular payments only,
+  how far your goal is, and what share of your income you save. You choose the accounts that count.
+- All of this is calculated on the phone from your own data; nothing is written to Firefly III or sent anywhere else.
 
 **Transactions**
 - Withdrawals, deposits and transfers, including split transactions and foreign currency. You can create, edit,
@@ -230,6 +245,8 @@ you can choose from.
   Firefly III API details.
 - [docs/AI_ATTACHMENTS_NOTES.md](docs/AI_ATTACHMENTS_NOTES.md) and [docs/PHASE4_NOTES.md](docs/PHASE4_NOTES.md):
   Gemini, attachments, links, statistics, export and recurring transactions.
+- [docs/OUTLOOK_NOTES.md](docs/OUTLOOK_NOTES.md): the rules of the balance outlook, the payment monitor, the emergency fund
+  and the year in review, shared with the web app.
 - [docs/UI_KIT.md](docs/UI_KIT.md): visual identity and components.
 
 Some of the documentation is in Czech.

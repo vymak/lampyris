@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Year in review (prefix year_). Rules: docs/OUTLOOK_NOTES.md. -->
+<resources>
+    <string name="year_title">Year in review</string>
+    <string name="year_more_description">Your year in figures and a picture to share</string>
+    <string name="year_until">Until %1$s</string>
+    <string name="year_previous">Previous year</string>
+    <string name="year_next">Next year</string>
+    <string name="year_saved">Saved</string>
+    <string name="year_overspent">Spent more than earned</string>
+    <string name="year_saved_share">%1$s of your income</string>
+    <string name="year_vs_last">%1$s compared to %2$s</string>
+    <string name="year_vs_last_range">%1$s compared to the same part of %2$s</string>
+    <string name="year_months">Month by month</string>
+    <string name="year_dearest_month">Most expensive month</string>
+    <string name="year_cheapest_month">Cheapest month</string>
+    <string name="year_categories">Where the money went</string>
+    <string name="year_merchants">Who you paid the most</string>
+    <string name="year_changes">What changed</string>
+    <string name="year_more_on">Spent more on</string>
+    <string name="year_less_on">Spent less on</string>
+    <string name="year_moments">The year in moments</string>
+    <string name="year_largest">Largest payment</string>
+    <string name="year_dearest_day">Most expensive day</string>
+    <string name="year_most_visited">Most visited merchant</string>
+    <string name="year_busiest_weekday">Busiest shopping day</string>
+    <string name="year_free_days">Days without spending</string>
+    <string name="year_transactions">Transactions</string>
+    <string name="year_per_day">Average spending per day</string>
+    <string name="year_subscriptions">Subscriptions</string>
+    <string name="year_subscriptions_share">%1$s of your expenses</string>
+    <string name="year_net_worth">Net worth over the year</string>
+    <string name="year_net_worth_from_to">From %1$s to %2$s</string>
+    <string name="year_incomplete">There are too many transactions to load, so the details of single payments are left out.</string>
+    <string name="year_empty_title">Nothing in this year</string>
+    <string name="year_empty_message">Choose another year with the arrows above.</string>
+    <string name="year_share">Share picture</string>
+    <string name="year_share_title">Picture to share</string>
+    <string name="year_share_note">The picture contains no amounts, accounts or merchants. It is made on this device.</string>
+    <string name="year_share_save">Save picture</string>
+    <string name="year_share_failed">The picture could not be created.</string>
+    <string name="year_card_heading">My year in numbers</string>
+    <string name="year_card_saved">of income saved</string>
+    <string name="year_card_top">Most went on %1$s</string>
+    <string name="year_card_weekday">Most shopping: %1$s</string>
+    <plurals name="year_visits">
+        <item quantity="one">%1$d visit</item>
+        <item quantity="other">%1$d visits</item>
+    </plurals>
+    <plurals name="year_longest_run">
+        <item quantity="one">Longest run: %1$d day</item>
+        <item quantity="other">Longest run: %1$d days</item>
+    </plurals>
+    <plurals name="year_card_transactions">
+        <item quantity="one">transaction</item>
+        <item quantity="other">transactions</item>
+    </plurals>
+    <plurals name="year_card_free_days">
+        <item quantity="one">day without spending</item>
+        <item quantity="other">days without spending</item>
+    </plurals>
+</resources>

@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Emergency fund (prefix reserve_). Rules: docs/OUTLOOK_NOTES.md. -->
+<resources>
+    <string name="reserve_title">Finanční rezerva</string>
+    <string name="reserve_more_description">Jak dlouho vydržíte bez příjmu</string>
+    <string name="reserve_lasts">Bez příjmu vydržíte</string>
+    <string name="reserve_lasts_regular">Jen s pravidelnými platbami: %1$s</string>
+    <string name="reserve_empty_fund">Na vybraných účtech nejsou žádné peníze.</string>
+    <string name="reserve_fund">Peníze v rezervě</string>
+    <string name="reserve_expenses">Výdaje za měsíc</string>
+    <string name="reserve_expenses_note">Průměr posledních celých měsíců (nejvýš 6)</string>
+    <string name="reserve_regular">Pravidelné platby</string>
+    <string name="reserve_variable">Všechno ostatní</string>
+    <string name="reserve_split">Z čeho se skládají výdaje</string>
+    <string name="reserve_goal">Cíl</string>
+    <string name="reserve_goal_reached">Tohoto cíle jste dosáhli.</string>
+    <string name="reserve_goal_missing">Zbývá %1$s</string>
+    <string name="reserve_goal_not_growing">V posledních měsících neušetříte nic, rezerva proto neroste.</string>
+    <string name="reserve_savings">Kolik z příjmů ušetříte</string>
+    <string name="reserve_savings_average">Průměr za %2$s: %1$s</string>
+    <string name="reserve_savings_none">V posledních měsících nebyl žádný příjem.</string>
+    <string name="reserve_accounts">Které účty se počítají</string>
+    <string name="reserve_accounts_none">Vyberte aspoň jeden účet.</string>
+    <string name="reserve_other_currencies">Počítají se jen účty a částky v měně %1$s.</string>
+    <string name="reserve_no_data_title">Zatím je málo dat</string>
+    <string name="reserve_no_data_message">Výpočet potřebuje aspoň jeden celý měsíc s transakcemi.</string>
+    <!-- A number with a decimal part, e.g. 6.5 -->
+    <string name="reserve_months_decimal">%1$s měsíce</string>
+    <plurals name="reserve_goal_months">
+        <item quantity="one">%1$d měsíc</item>
+        <item quantity="few">%1$d měsíce</item>
+        <item quantity="many">%1$d měsíce</item>
+        <item quantity="other">%1$d měsíců</item>
+    </plurals>
+    <plurals name="reserve_goal_in">
+        <item quantity="one">Současným tempem za %1$d měsíc</item>
+        <item quantity="few">Současným tempem za %1$d měsíce</item>
+        <item quantity="many">Současným tempem za %1$d měsíce</item>
+        <item quantity="other">Současným tempem za %1$d měsíců</item>
+    </plurals>
+</resources>

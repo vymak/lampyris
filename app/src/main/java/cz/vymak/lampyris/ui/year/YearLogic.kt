@@ -1,0 +1,282 @@
+package cz.vymak.lampyris.ui.year
+
+import androidx.compose.runtime.Immutable
+import cz.vymak.lampyris.domain.matching.simplifyParty
+import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.history.HistoryEntry
+import cz.vymak.lampyris.ui.history.TransactionHistory
+import cz.vymak.lampyris.ui.insights.sameAs
+import cz.vymak.lampyris.ui.months.Change
+import cz.vymak.lampyris.ui.months.MonthColumn
+import cz.vymak.lampyris.ui.months.changeOf
+import cz.vymak.lampyris.ui.months.countedMonths
+import cz.vymak.lampyris.ui.months.historyValues
+import cz.vymak.lampyris.ui.months.otherCurrencies
+import cz.vymak.lampyris.ui.months.total
+import cz.vymak.lampyris.ui.reserve.savingsRate
+import java.math.BigDecimal
+import java.math.MathContext
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.time.YearMonth
+import java.time.temporal.ChronoUnit
+
+/*
+ * "Rok v číslech": a year put together from the server's totals and from its transactions. Pure; the rules are in
+ * docs/OUTLOOK_NOTES.md, section 5.
+ */
+
+/** Rows of the top categories and merchants. */
+private const val TOP_ROWS = 5
+
+/** Fewer visits make no favourite. */
+private const val MIN_VISITS = 3
+
+/** Whole months needed to call one the dearest. */
+private const val MIN_MONTHS = 3
+
+/** The year shown first: in January and February the last one. */
+internal fun firstYear(today: LocalDate): Int = if (today.monthValue <= 2) today.year - 1 else today.year
+
+/** The days of [year] up to [today]. */
+internal fun yearRange(year: Int, today: LocalDate): Period {
+    val whole = Period.year(year)
+    return if (whole.end.isAfter(today)) Period(whole.start, today) else whole
+}
+
+/** The same days a year earlier (29 February becomes the 28th). */
+internal fun Period.yearEarlier(): Period = Period(start.minusYears(1), end.minusYears(1))
+
+/** What the server and the history said about one year. */
+@Immutable
+data class YearSource(
+    val range: Period,
+    val primary: Currency,
+    val history: List<ChartSeries>,
+    val historyBefore: List<ChartSeries>,
+    val categories: List<NamedAmount>,
+    val categoriesBefore: List<NamedAmount>,
+    val merchants: List<NamedAmount>,
+    val netWorthStart: List<Money>,
+    val netWorthEnd: List<Money>,
+    val transactions: TransactionHistory,
+)
+
+@Immutable
+data class YearMonthRow(val month: YearMonth, val income: BigDecimal, val expenses: BigDecimal)
+
+@Immutable
+data class LargestPayment(val groupId: String, val title: String, val amount: BigDecimal, val date: LocalDate)
+
+@Immutable
+data class DearestDay(val date: LocalDate, val amount: BigDecimal)
+
+@Immutable
+data class Favourite(val name: String, val visits: Int)
+
+/** What only single payments tell. */
+@Immutable
+data class YearMoments(
+    val transactions: Int,
+    val largest: LargestPayment?,
+    val dearestDay: DearestDay?,
+    val favourite: Favourite?,
+    val busiestWeekday: DayOfWeek?,
+    val freeDays: Int,
+    val longestFreeRun: Int,
+    val perDay: BigDecimal,
+    val subscriptions: BigDecimal,
+)
+
+/** A category that costs more or less than a year ago. */
+@Immutable
+data class YearMover(val name: String, val difference: BigDecimal)
+
+@Immutable
+data class YearReview(
+    val year: Int,
+    val range: Period,
+    val currency: Currency,
+    val income: BigDecimal,
+    val expenses: BigDecimal,
+    /** Against the same days a year earlier; null without data from then. */
+    val incomeChange: Change?,
+    val expensesChange: Change?,
+    val savingsRate: Double?,
+    val months: List<YearMonthRow>,
+    val dearestMonth: YearMonthRow?,
+    val cheapestMonth: YearMonthRow?,
+    val categories: List<NamedAmount>,
+    val merchants: List<NamedAmount>,
+    val more: YearMover?,
+    val less: YearMover?,
+    /** Null when there are too many transactions to load, or none. */
+    val moments: YearMoments?,
+    /** False when there are too many transactions to load. */
+    val complete: Boolean,
+    val netWorthStart: BigDecimal?,
+    val netWorthEnd: BigDecimal?,
+    val otherCurrencies: List<String>,
+) {
+    val saved: BigDecimal get() = income - expenses
+    val isWholeYear: Boolean get() = range.isWholeYear
+    val isEmpty: Boolean get() = income.signum() == 0 && expenses.signum() == 0
+
+    /** The part of all expenses [amount] is, 0..1. */
+    fun shareOf(amount: BigDecimal): Double =
+        if (expenses.signum() <= 0) 0.0 else amount.divide(expenses, MathContext.DECIMAL64).toDouble()
+}
+
+internal fun yearReview(source: YearSource): YearReview {
+    val range = source.range
+    val primary = source.primary
+    val columns = generateSequence(YearMonth.from(range.start)) { it.plusMonths(1) }
+        .takeWhile { !it.atDay(1).isAfter(range.end) }
+        .map { MonthColumn(it, complete = !it.atEndOfMonth().isAfter(range.end)) }
+        .toList()
+    val income = historyValues(source.history, EARNED, columns, primary)
+    val expenses = historyValues(source.history, SPENT, columns, primary)
+    val rows = columns.indices.map { YearMonthRow(columns[it].month, income[it], expenses[it]) }
+    val counted = countedMonths(columns, expenses, income)
+    val whole = rows.filterIndexed { i, _ -> counted[i] }.takeIf { it.size >= MIN_MONTHS }
+
+    val before = source.historyBefore.filter { it.currency.sameAs(primary) }
+    fun sumBefore(label: String) = before.filter { it.label == label }.flatMap { it.points }.map { it.value.abs() }.total()
+    val incomeBefore = sumBefore(EARNED)
+    val expensesBefore = sumBefore(SPENT)
+    val known = incomeBefore.signum() != 0 || expensesBefore.signum() != 0
+    val movers = if (known) movers(source.categories, source.categoriesBefore, primary) else emptyList()
+    val complete = source.transactions.covers(range)
+
+    fun top(items: List<NamedAmount>) = items.filter { it.currency.sameAs(primary) && it.amount.signum() != 0 }
+        .map { it.copy(amount = it.amount.abs()) }
+        .sortedByDescending { it.amount }
+        .take(TOP_ROWS)
+
+    return YearReview(
+        year = range.start.year,
+        range = range,
+        currency = primary,
+        income = income.total(),
+        expenses = expenses.total(),
+        incomeChange = if (known) changeOf(income.total(), incomeBefore) else null,
+        expensesChange = if (known) changeOf(expenses.total(), expensesBefore) else null,
+        savingsRate = savingsRate(income.total(), expenses.total()),
+        months = rows,
+        dearestMonth = whole?.maxBy { it.expenses },
+        cheapestMonth = whole?.minBy { it.expenses },
+        categories = top(source.categories),
+        merchants = top(source.merchants),
+        more = movers.maxByOrNull { it.difference }?.takeIf { it.difference.signum() > 0 },
+        less = movers.minByOrNull { it.difference }?.takeIf { it.difference.signum() < 0 },
+        moments = if (complete) yearMoments(source.transactions.entries, range, primary, expenses.total()) else null,
+        complete = complete,
+        netWorthStart = source.netWorthStart.firstOrNull { it.currency.sameAs(primary) }?.amount,
+        netWorthEnd = source.netWorthEnd.firstOrNull { it.currency.sameAs(primary) }?.amount,
+        otherCurrencies = otherCurrencies(listOf(source.categories, source.merchants), primary),
+    )
+}
+
+/** Whether every transaction of [range] was loaded. */
+internal fun TransactionHistory.covers(range: Period): Boolean = !from.isAfter(range.start) && !until.isBefore(range.end)
+
+/** How much more or less each category cost; expenses without a category belong to none. */
+private fun movers(now: List<NamedAmount>, before: List<NamedAmount>, primary: Currency): List<YearMover> {
+    fun sums(items: List<NamedAmount>) = items.filter { it.id != null && it.currency.sameAs(primary) }
+        .groupBy { it.id }
+        .mapValues { (_, list) -> list.first().name to list.map { it.amount.abs() }.total() }
+    val current = sums(now)
+    val earlier = sums(before)
+    return (current.keys + earlier.keys).map { id ->
+        val name = (current[id] ?: earlier.getValue(id)).first
+        YearMover(name, (current[id]?.second ?: BigDecimal.ZERO) - (earlier[id]?.second ?: BigDecimal.ZERO))
+    }
+}
+
+private val COUNTED_TYPES = setOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)
+
+/** The statistics of single payments in [range]; null without any. [expenses] is the server's total. */
+internal fun yearMoments(entries: List<HistoryEntry>, range: Period, primary: Currency, expenses: BigDecimal): YearMoments? {
+    val all = entries.filter { it.date in range && it.type in COUNTED_TYPES }
+    val first = all.minOfOrNull { it.date } ?: return null
+    val withdrawals = all.filter { it.type == TransactionType.WITHDRAWAL }
+    val own = withdrawals.filter { it.currency.sameAs(primary) }
+
+    val largest = own.groupBy { it.groupId }
+        .map { (id, splits) ->
+            val split = splits.first()
+            LargestPayment(id, split.partyName.orEmpty().takeIf { split.hasParty } ?: split.description, splits.map { it.amount }.total(), split.date)
+        }
+        .maxWithOrNull(compareBy<LargestPayment> { it.amount }.thenByDescending { it.date })
+    val dearestDay = own.groupBy { it.date }
+        .map { (day, list) -> DearestDay(day, list.map { it.amount }.total()) }
+        .maxWithOrNull(compareBy<DearestDay> { it.amount }.thenByDescending { it.date })
+    val favourite = withdrawals.filter { it.hasParty }
+        .groupBy { it.partyId ?: simplifyParty(it.partyName) }
+        .map { (_, list) -> Favourite(list.last().partyName.orEmpty(), list.distinctBy { it.groupId }.size) to list.map { it.amount }.total() }
+        .filter { (merchant, _) -> merchant.visits >= MIN_VISITS }
+        .maxWithOrNull(compareBy({ it.first.visits }, { it.second }))
+        ?.first
+    val busiest = withdrawals.distinctBy { it.groupId }
+        .groupBy { it.date.dayOfWeek }
+        .maxWithOrNull(compareBy({ it.value.size }, { -it.key.value }))
+        ?.key
+
+    val spentOn = withdrawals.mapTo(HashSet()) { it.date }
+    var free = 0
+    var run = 0
+    var longest = 0
+    var day = first
+    while (!day.isAfter(range.end)) {
+        run = if (day in spentOn) 0 else run + 1
+        if (run > 0) free++
+        longest = maxOf(longest, run)
+        day = day.plusDays(1)
+    }
+    return YearMoments(
+        transactions = all.distinctBy { it.groupId }.size,
+        largest = largest,
+        dearestDay = dearestDay,
+        favourite = favourite,
+        busiestWeekday = busiest,
+        freeDays = free,
+        longestFreeRun = longest,
+        perDay = expenses.divide(BigDecimal(ChronoUnit.DAYS.between(first, range.end) + 1), MathContext.DECIMAL64),
+        subscriptions = own.filter { it.subscriptionId != null }.map { it.amount }.total(),
+    )
+}
+
+private const val EARNED = "earned"
+private const val SPENT = "spent"
+
+/** What the picture for sharing says: never an amount, an account or a merchant. */
+@Immutable
+data class YearCard(
+    val year: Int,
+    /** Percent of the income saved; null when nothing was. */
+    val savedPercent: Double?,
+    val transactions: Int?,
+    val freeDays: Int?,
+    val topCategory: String?,
+    val topCategoryPercent: Double?,
+    val busiestWeekday: DayOfWeek?,
+)
+
+internal fun yearCard(review: YearReview): YearCard {
+    // The rest without a category is none.
+    val top = review.categories.firstOrNull { it.id != null }
+    return YearCard(
+        year = review.year,
+        savedPercent = review.savingsRate?.takeIf { it > 0 }?.times(100),
+        transactions = review.moments?.transactions,
+        freeDays = review.moments?.freeDays,
+        topCategory = top?.name,
+        topCategoryPercent = top?.let { review.shareOf(it.amount) * 100 },
+        busiestWeekday = review.moments?.busiestWeekday,
+    )
+}

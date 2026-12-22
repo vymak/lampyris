@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Year in review (prefix year_). Rules: docs/OUTLOOK_NOTES.md. -->
+<resources>
+    <string name="year_title">Rok v číslech</string>
+    <string name="year_more_description">Váš rok v číslech a obrázek ke sdílení</string>
+    <string name="year_until">Do %1$s</string>
+    <string name="year_previous">Předchozí rok</string>
+    <string name="year_next">Další rok</string>
+    <string name="year_saved">Ušetřeno</string>
+    <string name="year_overspent">Utraceno víc než vyděláno</string>
+    <string name="year_saved_share">%1$s z příjmů</string>
+    <string name="year_vs_last">%1$s proti roku %2$s</string>
+    <string name="year_vs_last_range">%1$s proti stejné části roku %2$s</string>
+    <string name="year_months">Měsíc po měsíci</string>
+    <string name="year_dearest_month">Nejdražší měsíc</string>
+    <string name="year_cheapest_month">Nejlevnější měsíc</string>
+    <string name="year_categories">Kam šly peníze</string>
+    <string name="year_merchants">Komu jste zaplatili nejvíc</string>
+    <string name="year_changes">Co se změnilo</string>
+    <string name="year_more_on">Víc jste utratili za</string>
+    <string name="year_less_on">Míň jste utratili za</string>
+    <string name="year_moments">Zajímavosti roku</string>
+    <string name="year_largest">Největší platba</string>
+    <string name="year_dearest_day">Nejdražší den</string>
+    <string name="year_most_visited">Nejčastější obchod</string>
+    <string name="year_busiest_weekday">Den s nejvíc nákupy</string>
+    <string name="year_free_days">Dny bez utrácení</string>
+    <string name="year_transactions">Počet transakcí</string>
+    <string name="year_per_day">Průměrná útrata za den</string>
+    <string name="year_subscriptions">Pravidelné platby</string>
+    <string name="year_subscriptions_share">%1$s z výdajů</string>
+    <string name="year_net_worth">Čisté jmění za rok</string>
+    <string name="year_net_worth_from_to">Z %1$s na %2$s</string>
+    <string name="year_incomplete">Transakcí je na načtení příliš mnoho, podrobnosti o jednotlivých platbách proto chybí.</string>
+    <string name="year_empty_title">V tomto roce nic není</string>
+    <string name="year_empty_message">Šipkami nahoře vyberte jiný rok.</string>
+    <string name="year_share">Sdílet obrázek</string>
+    <string name="year_share_title">Obrázek ke sdílení</string>
+    <string name="year_share_note">V obrázku nejsou částky, účty ani obchody. Vzniká přímo v tomto zařízení.</string>
+    <string name="year_share_save">Uložit obrázek</string>
+    <string name="year_share_failed">Obrázek se nepodařilo vytvořit.</string>
+    <string name="year_card_heading">Můj rok v číslech</string>
+    <string name="year_card_saved">příjmů ušetřeno</string>
+    <string name="year_card_top">Nejvíc stálo: %1$s</string>
+    <string name="year_card_weekday">Nejvíc nákupů: %1$s</string>
+    <plurals name="year_visits">
+        <item quantity="one">%1$d návštěva</item>
+        <item quantity="few">%1$d návštěvy</item>
+        <item quantity="many">%1$d návštěvy</item>
+        <item quantity="other">%1$d návštěv</item>
+    </plurals>
+    <plurals name="year_longest_run">
+        <item quantity="one">Nejdéle v kuse %1$d den</item>
+        <item quantity="few">Nejdéle v kuse %1$d dny</item>
+        <item quantity="many">Nejdéle v kuse %1$d dne</item>
+        <item quantity="other">Nejdéle v kuse %1$d dnů</item>
+    </plurals>
+    <plurals name="year_card_transactions">
+        <item quantity="one">transakce</item>
+        <item quantity="few">transakce</item>
+        <item quantity="many">transakce</item>
+        <item quantity="other">transakcí</item>
+    </plurals>
+    <plurals name="year_card_free_days">
+        <item quantity="one">den bez utrácení</item>
+        <item quantity="few">dny bez utrácení</item>
+        <item quantity="many">dne bez utrácení</item>
+        <item quantity="other">dnů bez utrácení</item>
+    </plurals>
+</resources>

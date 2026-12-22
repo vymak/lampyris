@@ -4,6 +4,7 @@ import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.domain.model.Rule
 import cz.vymak.lampyris.domain.model.RuleDraft
 import cz.vymak.lampyris.domain.model.RuleGroup
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.math.BigDecimal
 import java.time.LocalDate
 
 private inline fun <reified T : Any> unsupportedSubs(): T =
@@ -71,6 +73,27 @@ class SubscriptionEditorViewModelTest {
 
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `a payment that repeats fills in a new subscription`() {
+        val vm = SubscriptionEditorViewModel(
+            management = SubsManagement(stored = false),
+            repository = SubsFirefly(),
+            subscriptionId = null,
+            ruleTexts = MatchingRuleTexts("Předplatné: %1\$s", "", "Pravidla", ""),
+            prefill = SubscriptionPrefill(" Energy ", BigDecimal("3450.00"), "czk", LocalDate.of(2027, 1, 18), RepeatFrequency.WEEKLY, every = 2),
+        )
+        val state = vm.state.value
+        assertEquals("Energy" to "Energy", state.form.name to state.form.ruleText)
+        assertEquals("3450", state.form.amountMin.filter { it.isDigit() }.take(4))
+        assertEquals(state.form.amountMin, state.form.effectiveAmountMax)
+        assertEquals(LocalDate.of(2027, 1, 18), state.form.date)
+        assertEquals(RepeatFrequency.WEEKLY to 2, state.form.frequency to state.form.every)
+        assertEquals("CZK", state.form.currencyCode)
+        // Nothing the user typed is lost by leaving it.
+        assertEquals(false, state.dirty)
+        assertEquals(true, state.canSave)
+    }
 
     private fun retried(management: SubsManagement): SubscriptionEditorViewModel {
         val vm = SubscriptionEditorViewModel(

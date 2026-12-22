@@ -896,6 +896,20 @@ one horizontal `ScrollState`. `monthlyTarget` (ui/navigation) says where the tra
 budget detail, the statistics opened on a row (`InsightsRoute` arguments), or a search (`TransactionSearchRoute`: the
 transaction list over another screen, not its tab, so Back returns to the table).
 
+**Year in review, payment monitor, emergency fund and balance outlook** (`YearRoute`, `RegularRoute`, `ReserveRoute`,
+`OutlookRoute`; `ui/year`, `ui/regular`, `ui/reserve`, `ui/outlook`, shared parts in `ui/history`): the rules and the
+examples of the tests are in `docs/OUTLOOK_NOTES.md`, the same for Lampyris web; change them there first. The `*Logic`,
+`PaymentSeries`, `RegularPayments` and `PaymentMonitor` files are pure. `TransactionHistoryStore` (one in `AppContainer`)
+keeps the transactions of the last 400 days and the next 90 in memory for 10 minutes; `changes` emits after it was
+dropped, so these screens collect it instead of `repository.changes` and never reload the old history. `HistoryEntry` is
+one split; `effect` is what it does to a set of accounts. `regularPayments` lists every regular payment once (recurring
+transactions, subscriptions, series found by `findSeries`) as of any day, which is also how the outlook looks back.
+`InsightPreferences` (own DataStore, per data source, removed on sign-out) keeps the hidden payments, the unticked
+accounts and the goal. `LineChart` has a `band` for the range. The picture of the year (`YearPicture`) is drawn on a
+Canvas from a `YearCard`, which has no amounts, accounts or merchants; it goes through `exportDirectory` like the other
+exports. "Add" in the monitor opens `SubscriptionEditorRoute.forNew(SubscriptionPrefill)`; nothing is written before it
+is saved there.
+
 **Quick search** (`QuickSearchRoute`, `ui/search`, `data/search`): `SearchCache` keeps the records until the next
 write; recent items per data source in their own DataStore. A new screen of the app belongs to `SearchPage` too.
 `SearchEntityKind` also covers recurrences (with the next date), templates (read from `TemplateRepository` on every
@@ -926,10 +940,19 @@ beside the names.
 @Composable fun BudgetPlanScreen(onBack: () -> Unit)
 // ui/months
 @Composable fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit)
+// ui/year, ui/regular, ui/reserve, ui/outlook
+@Composable fun YearScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String, period: Period) -> Unit,
+    onOpenMerchant: (merchant: NamedAmount, period: Period) -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
+@Composable fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) -> Unit)
+@Composable fun ReserveScreen(onBack: () -> Unit)
+@Composable fun OutlookScreen(onBack: () -> Unit)
+// ui/subscriptions: SubscriptionsScreen (+ onOpenMonitor), SubscriptionEditorScreen (+ prefill)
 // ui/transactions: TransactionsScreen (+ onBack)
 // ui/insights: InsightsScreen (+ initialMode, initialPeriod, initialSelection); ui/budgets: BudgetsScreen (+ onOpenPlan)
-// ui/dashboard (+ onOpenSearch), ui/more (+ onOpenStatementImport, onOpenReceipts, onOpenMonthly, onOpenBudgetPlan),
+// ui/dashboard (+ onOpenSearch), ui/more (+ onOpenStatementImport, onOpenReceipts, onOpenMonthly, onOpenBudgetPlan,
+// onOpenYear, onOpenOutlook, onOpenReserve, onOpenPaymentMonitor),
 // ui/settings (+ onOpenMailStatements)
 ```
 
-String prefixes: `import_`, `imap_`, `receipts_`, `search_`, `reconcile_`, `report_`, `pdf_`, `plan_`, `months_`.
+String prefixes: `import_`, `imap_`, `receipts_`, `search_`, `reconcile_`, `report_`, `pdf_`, `plan_`, `months_`,
+`year_`, `regular_`, `reserve_`, `outlook_`.
