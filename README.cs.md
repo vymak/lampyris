@@ -11,6 +11,10 @@ serveru): [github.com/vymak/lampyris-web-app](https://github.com/vymak/lampyris-
 
 Bez serveru lze aplikaci vyzkoušet v režimu **Demo**: ukázková data jsou jen v paměti a nic se nikam neodesílá.
 
+Lampyris funguje i **bez serveru** pro vaše vlastní účty, transakce a kategorie: zůstávají zašifrované v telefonu
+a zálohujete je do souboru chráněného heslem. Rozpočty, pokladničky, předplatné, pravidla, opakované transakce a přílohy
+potřebují server Firefly III.
+
 Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s jeho autorem.
 
 ![Ukázky obrazovek Lampyris (demo data)](docs/screenshots/nahled_4_lampyris.jpg)

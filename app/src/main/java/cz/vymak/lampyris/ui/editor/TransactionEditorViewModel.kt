@@ -1021,7 +1021,7 @@ class TransactionEditorViewModel(
      * the editor. Failed uploads never resend the transaction; the user is told how many files are missing first.
      */
     private suspend fun finishSave(saved: TransactionGroup) {
-        val uploads = _state.value.attachmentsToUpload
+        val uploads = if (attachments.isAvailable()) _state.value.attachmentsToUpload else emptyList()
         val failed = uploadAttachments(
             attachments = attachments,
             journalId = attachmentTargetJournal(saved, _state.value.form.splits.firstOrNull()?.journalId),

@@ -38,16 +38,16 @@ import java.time.LocalDate
 import java.time.OffsetDateTime
 
 /**
- * In-memory "server" of the demo mode: the data plus everything Firefly III would compute from it. Not thread-safe;
- * [DemoFireflyRepository] guards it with a mutex.
+ * In-memory "server" of the demo and of the offline mode (data/local): the data plus everything Firefly III would
+ * compute from it. Not thread-safe; [LedgerFireflyRepository] guards it with a mutex.
  *
  * Balances are never stored: an account's balance is its opening balance plus all its transactions. Derived data
  * (balances per day, budget spending, sorted lists) lives in [index], which is built on first use and dropped by
  * [invalidate] after every change, so reads stay cheap and always consistent.
  */
-internal class DemoLedger {
+internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
 
-    val primary: Currency = DemoCurrencies.CZK
+    val primary: Currency = currencies.primary
 
     val accounts = mutableListOf<DemoAccount>()
     val categories = mutableListOf<DemoCategory>()
@@ -101,6 +101,14 @@ internal class DemoLedger {
         sequences[kind] = next
         return next.toString()
     }
+
+    /** The last used id per kind of object, to store and restore the ledger (data/local). */
+    var lastIds: Map<String, Int>
+        get() = sequences.toMap()
+        set(value) {
+            sequences.clear()
+            sequences.putAll(value)
+        }
 
     /**
      * Makes the ids of objects created from now on continue after those of [previous] (a ledger this one replaces),
@@ -329,7 +337,7 @@ internal class DemoLedger {
             role = account.role,
             currency = account.currency,
             balance = balance,
-            balanceInPrimary = DemoCurrencies.convert(balance, account.currency, primary),
+            balanceInPrimary = currencies.convert(balance, account.currency, primary),
             active = account.active,
             includeInNetWorth = account.includeInNetWorth,
             accountNumber = account.accountNumber,
@@ -349,7 +357,8 @@ internal class DemoLedger {
         if (split.currency.code == currency.code) return split.amount
         val foreign = split.foreignAmount
         if (foreign != null && split.foreignCurrency?.code == currency.code) return foreign
-        return split.amount
+        // Without an exchange rate only a counterparty (its balance is informative) can get here, see planSplit.
+        return currencies.convert(split.amount, split.currency, currency) ?: BigDecimal.ZERO
     }
 
     /** Balance of [account] at the end of [date] (null = after all transactions). */
@@ -475,7 +484,7 @@ internal class DemoLedger {
                 amount = split.amount.money(),
                 currency = own.currency,
                 foreignAmount = foreignAmount,
-                foreignCurrency = foreignAmount?.let { DemoCurrencies.byCode(split.foreignCurrencyCode) ?: destination.currency },
+                foreignCurrency = foreignAmount?.let { currencies.byCode(split.foreignCurrencyCode) ?: destination.currency },
             )
         }
         val group = materialize(nextId(KIND_GROUP), draft, plans, existing = null)
@@ -657,7 +666,7 @@ internal class DemoLedger {
         val requestedForeign = split.foreignAmount
         if (requestedForeign != null) {
             val requestedAmount = requestedForeign.money()
-            val requestedCurrency = DemoCurrencies.byCode(split.foreignCurrencyCode)
+            val requestedCurrency = currencies.byCode(split.foreignCurrencyCode)
                 ?: destinationAccount?.currency?.takeIf { type == TransactionType.TRANSFER }
             if (requestedAmount.signum() <= 0) {
                 errors.add("$prefix.foreign_amount", AppTexts.string(R.string.demo_foreign_amount_not_positive))
@@ -670,9 +679,16 @@ internal class DemoLedger {
                 foreignCurrency = requestedCurrency
             }
         }
-        if (type == TransactionType.TRANSFER && sourceAccount != null && destinationAccount != null &&
-            sourceAccount.currency.code != destinationAccount.currency.code
-        ) {
+        // Both sides are my accounts in different currencies: only the foreign amount says what the other one gets.
+        val needsForeignAmount = sourceAccount != null && destinationAccount != null &&
+            sourceAccount.currency.code != destinationAccount.currency.code && (
+                type == TransactionType.TRANSFER || (
+                    sourceAccount.type in OWN_ACCOUNTS && destinationAccount.type in OWN_ACCOUNTS &&
+                        currencies.convert(BigDecimal.ONE, sourceAccount.currency, destinationAccount.currency) == null
+                    )
+                )
+        if (needsForeignAmount && sourceAccount != null && destinationAccount != null) {
+            val otherAccount = if (type == TransactionType.DEPOSIT) sourceAccount else destinationAccount
             val chosenForeignCurrency = foreignCurrency
             if (requestedForeign == null) {
                 errors.add(
@@ -680,11 +696,11 @@ internal class DemoLedger {
                     AppTexts.string(R.string.demo_transfer_foreign_amount_missing),
                 )
             } else if (chosenForeignCurrency != null &&
-                chosenForeignCurrency.code != destinationAccount.currency.code
+                chosenForeignCurrency.code != otherAccount.currency.code
             ) {
                 errors.add(
                     "$prefix.foreign_currency_code",
-                    AppTexts.string(R.string.demo_transfer_foreign_currency_wrong, destinationAccount.currency.code),
+                    AppTexts.string(R.string.demo_transfer_foreign_currency_wrong, otherAccount.currency.code),
                 )
             }
         }
@@ -807,8 +823,10 @@ internal class DemoLedger {
     private fun accountFor(resolved: Resolved, currency: Currency): DemoAccount = when (resolved) {
         is Resolved.Found -> resolved.account
         is Resolved.Create ->
-            accounts.firstOrNull { it.type == resolved.type && it.name.equals(resolved.name, ignoreCase = true) }
-                ?: addAccount(name = resolved.name, type = resolved.type, currency = currency)
+            accounts.firstOrNull {
+                // One cash account, whatever the UI language (its name) was when it was created.
+                it.type == resolved.type && (it.type == AccountType.CASH || it.name.equals(resolved.name, ignoreCase = true))
+            } ?: addAccount(name = resolved.name, type = resolved.type, currency = currency)
         is Resolved.Invalid -> throw IllegalStateException(resolved.message)
     }
 
@@ -888,7 +906,8 @@ internal class DemoLedger {
             earned = moneyList(earned),
             billsPaid = moneyList(billsPaid),
             billsUnpaid = moneyList(billsUnpaid),
-            leftToSpend = moneyList(leftToSpend),
+            // Without budgets there is nothing "left to spend", also not a zero (see Summary).
+            leftToSpend = if (budgets.isEmpty()) emptyList() else moneyList(leftToSpend),
             netWorth = moneyList(netWorth),
         )
     }
@@ -936,79 +955,94 @@ internal class DemoLedger {
         }
     }
 
-    /** Withdrawals and deposits converted to the primary currency; transfers are left out. */
+    /**
+     * Withdrawals and deposits in the primary currency; transfers are left out. Amounts without an exchange rate stay
+     * in their own currency, as further "earned"/"spent" pairs (see FireflyRepository.incomeExpenseHistory).
+     */
     fun incomeExpenseHistory(start: LocalDate, end: LocalDate, period: ChartPeriod): List<ChartSeries> =
         index.memo(listOf("incomeExpense", start, end, period)) { computeIncomeExpense(start, end, period) }
 
     private fun computeIncomeExpense(start: LocalDate, end: LocalDate, period: ChartPeriod): List<ChartSeries> {
+        class Totals(size: Int) {
+            val earned = MutableList(size) { BigDecimal.ZERO }
+            val spent = MutableList(size) { BigDecimal.ZERO }
+            val sum: BigDecimal get() = (earned + spent).fold(BigDecimal.ZERO) { total, value -> total + value }
+        }
+
         val buckets = demoBuckets(start, end, period)
-        val earned = MutableList(buckets.size) { BigDecimal.ZERO }
-        val spent = MutableList(buckets.size) { BigDecimal.ZERO }
+        val byCurrency = HashMap<String, Totals>()
+        val used = HashMap<String, Currency>()
         for (ref in index.splitsIn(start, end)) {
             val split = ref.split
             if (split.type != TransactionType.WITHDRAWAL && split.type != TransactionType.DEPOSIT) continue
             val position = buckets.indexOfDate(split.date.toLocalDate())
             if (position < 0) continue
-            if (split.type == TransactionType.WITHDRAWAL) {
-                spent[position] = spent[position] + inPrimary(split)
-            } else {
-                earned[position] = earned[position] + inPrimary(split)
+            val money = inPrimary(split)
+            used[money.currency.code] = money.currency
+            val totals = byCurrency.getOrPut(money.currency.code) { Totals(buckets.size) }
+            val side = if (split.type == TransactionType.WITHDRAWAL) totals.spent else totals.earned
+            side[position] = side[position] + money.amount
+        }
+        // The main pair: the primary currency when there is anything in it, else the one with the largest totals.
+        val main = when {
+            byCurrency.isEmpty() || primary.code in byCurrency -> primary.code
+            else -> byCurrency.maxBy { it.value.sum }.key
+        }
+        val codes = listOf(main) + byCurrency.keys.filter { it != main }.sorted()
+        return codes.flatMap { code ->
+            val currency = used[code] ?: primary
+            val totals = byCurrency[code] ?: Totals(buckets.size)
+            listOf("earned" to totals.earned, "spent" to totals.spent).map { (label, values) ->
+                ChartSeries(
+                    label = label,
+                    currency = currency,
+                    points = buckets.mapIndexed { i, bucket -> ChartPoint(bucket.start, values[i].money()) },
+                )
             }
         }
-        return listOf(
-            ChartSeries(
-                label = "earned",
-                currency = primary,
-                points = buckets.mapIndexed { i, bucket -> ChartPoint(bucket.start, earned[i].money()) },
-            ),
-            ChartSeries(
-                label = "spent",
-                currency = primary,
-                points = buckets.mapIndexed { i, bucket -> ChartPoint(bucket.start, spent[i].money()) },
-            ),
-        )
     }
 
-    /** Amount of [split] in the primary currency (its foreign amount if that is in the primary currency). */
-    private fun inPrimary(split: TransactionSplit): BigDecimal {
-        if (split.currency.code == primary.code) return split.amount
+    /**
+     * Amount of [split] in the primary currency (its foreign amount if that is in the primary currency), or in its
+     * own currency when there is no exchange rate.
+     */
+    private fun inPrimary(split: TransactionSplit): Money {
+        if (split.currency.code == primary.code) return Money(split.amount, primary)
         val foreign = split.foreignAmount
-        if (foreign != null && split.foreignCurrency?.code == primary.code) return foreign
-        return DemoCurrencies.convert(split.amount, split.currency, primary)
+        if (foreign != null && split.foreignCurrency?.code == primary.code) return Money(foreign, primary)
+        val converted = currencies.convert(split.amount, split.currency, primary) ?: return Money(split.amount, split.currency)
+        return Money(converted, primary)
     }
 
-    /** Withdrawals per category in the primary currency, largest first; uncategorised as "Bez kategorie". */
+    /** Withdrawals per category (and currency without an exchange rate), largest first; uncategorised as "Bez kategorie". */
     fun expensesByCategory(start: LocalDate, end: LocalDate): List<NamedAmount> = index.memo(listOf("byCategory", start, end)) {
-        val totals = LinkedHashMap<String?, BigDecimal>()
-        val names = HashMap<String?, String>()
-        for (split in splitsIn(start, end)) {
-            if (split.type != TransactionType.WITHDRAWAL) continue
-            val key = split.categoryId
-            totals[key] = (totals[key] ?: BigDecimal.ZERO) + inPrimary(split)
-            names[key] = split.categoryName ?: DEMO_NO_CATEGORY
-        }
-        namedAmounts(totals, names)
+        namedAmounts(start, end) { it.categoryId to (it.categoryName ?: DEMO_NO_CATEGORY) }
     }
 
-    /** Withdrawals per budget in the primary currency, largest first; spending without a budget is left out. */
+    /** Withdrawals per budget, like [expensesByCategory]; spending without a budget is left out. */
     fun expensesByBudget(start: LocalDate, end: LocalDate): List<NamedAmount> = index.memo(listOf("byBudget", start, end)) {
-        val totals = LinkedHashMap<String?, BigDecimal>()
-        val names = HashMap<String?, String>()
-        for (split in splitsIn(start, end)) {
-            if (split.type != TransactionType.WITHDRAWAL) continue
-            val key = split.budgetId ?: continue
-            totals[key] = (totals[key] ?: BigDecimal.ZERO) + inPrimary(split)
-            names[key] = split.budgetName ?: key
-        }
-        namedAmounts(totals, names)
+        namedAmounts(start, end) { split -> split.budgetId?.let { it to (split.budgetName ?: it) } }
     }
 
-    private fun namedAmounts(totals: Map<String?, BigDecimal>, names: Map<String?, String>): List<NamedAmount> =
-        totals.filter { it.value.signum() > 0 }
-            .map { (id, amount) ->
-                NamedAmount(id = id, name = names[id] ?: DEMO_NO_CATEGORY, amount = amount.money(), currency = primary)
-            }
-            .sortedByDescending { it.amount }
+    /** Withdrawals summed by the (id, name) of [keyOf], null = left out. */
+    private fun namedAmounts(
+        start: LocalDate,
+        end: LocalDate,
+        keyOf: (TransactionSplit) -> Pair<String?, String>?,
+    ): List<NamedAmount> {
+        val totals = LinkedHashMap<Pair<String?, String>, NamedAmount>()
+        for (split in splitsIn(start, end)) {
+            if (split.type != TransactionType.WITHDRAWAL) continue
+            val (id, name) = keyOf(split) ?: continue
+            val money = inPrimary(split)
+            val key = id to money.currency.code
+            val sum = (totals[key]?.amount ?: BigDecimal.ZERO) + money.amount
+            totals[key] = NamedAmount(id = id, name = name, amount = sum, currency = money.currency)
+        }
+        return totals.values.filter { it.amount.signum() > 0 }
+            .map { it.copy(amount = it.amount.money()) }
+            .sortedWith(compareBy<NamedAmount> { it.currency.code != primary.code }.thenByDescending { it.amount })
+    }
 
     // ---------------------------------------------------------------------------------------------------------------
     // Budgets, categories, piggy banks, subscriptions, tags
@@ -1019,7 +1053,7 @@ internal class DemoLedger {
 
     fun toDomain(budget: DemoBudget, start: LocalDate, end: LocalDate): Budget {
         val spent = index.budgetSpentByCurrency(budget.id, start, end)
-            .map { (code, amount) -> Money(amount.money(), DemoCurrencies.byCode(code) ?: primary) }
+            .map { (code, amount) -> Money(amount.money(), currencies.byCode(code) ?: primary) }
             .sortedWith(compareBy<Money> { it.currency.code != primary.code }.thenBy { it.currency.code })
         val auto = budget.autoType != AutoBudgetType.NONE
         return Budget(
@@ -1356,6 +1390,8 @@ internal class DemoLedger {
     }
 
     companion object {
+        private val OWN_ACCOUNTS = setOf(AccountType.ASSET, AccountType.LIABILITY)
+
         const val KIND_ACCOUNT = "account"
         const val KIND_CATEGORY = "category"
         const val KIND_BUDGET = "budget"

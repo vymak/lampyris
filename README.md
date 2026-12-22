@@ -13,6 +13,10 @@ Project website: [www.lampyris.app](https://www.lampyris.app) · Web version (ru
 You can try the app without a server in **Demo** mode: the sample data lives only in memory and nothing is sent
 anywhere.
 
+Lampyris also works **without a server** for your own accounts, transactions and categories: they stay encrypted in your
+phone, and you back them up to a file protected with your password. Budgets, piggy banks, subscriptions, rules, recurring
+transactions and attachments need a Firefly III server.
+
 Lampyris is an unofficial client. It is not affiliated with the Firefly III project or its author.
 
 ![Lampyris screens (demo data)](docs/screenshots/nahled_4_lampyris.jpg)

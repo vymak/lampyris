@@ -10,6 +10,7 @@ import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.ReportProblem
 import androidx.compose.material.icons.rounded.SearchOff
 import androidx.compose.runtime.Composable
@@ -60,6 +61,13 @@ fun errorMessage(resources: Resources, error: Throwable): String = when (error) 
             resources.getString(R.string.common_error_not_firefly_api_no_code)
         }
     is FireflyException.NotConfigured -> resources.getString(R.string.common_error_not_configured)
+    is FireflyException.LocalData -> resources.getString(
+        when (error.reason) {
+            FireflyException.LocalData.Reason.UNREADABLE -> R.string.local_error_unreadable
+            FireflyException.LocalData.Reason.NOT_SAVED -> R.string.local_error_not_saved
+            FireflyException.LocalData.Reason.NOT_AVAILABLE -> R.string.local_error_not_available
+        },
+    )
     else -> resources.getString(R.string.common_error_generic)
 }
 
@@ -79,6 +87,7 @@ fun errorTitleRes(error: Throwable): Int = when (error) {
     is FireflyException.Server -> R.string.common_error_title_server
     is FireflyException.NotFireflyApi -> R.string.common_error_title_not_firefly_api
     is FireflyException.NotConfigured -> R.string.common_error_title_not_configured
+    is FireflyException.LocalData -> R.string.local_error_title
     else -> R.string.common_error_title
 }
 
@@ -92,6 +101,7 @@ fun errorIcon(error: Throwable): ImageVector = when (error) {
     is FireflyException.Server -> Icons.Rounded.Dns
     is FireflyException.NotFireflyApi -> Icons.Rounded.Language
     is FireflyException.NotConfigured -> Icons.Rounded.LinkOff
+    is FireflyException.LocalData -> Icons.Rounded.PhoneAndroid
     else -> Icons.Rounded.ErrorOutline
 }
 

@@ -31,7 +31,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.Logout
-import androidx.compose.material.icons.rounded.KeyOff
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.AddLink
@@ -43,6 +42,7 @@ import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Fingerprint
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.KeyOff
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.LockOpen
@@ -55,8 +55,8 @@ import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.VpnKey
-import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Watch
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -75,8 +75,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -110,15 +110,14 @@ import cz.vymak.lampyris.domain.AppLockDelay
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.ThemeMode
-import cz.vymak.lampyris.domain.notifications.NotificationPrefs
-import cz.vymak.lampyris.payments.PaymentCapture
-import cz.vymak.lampyris.payments.PaymentCaptureSettings
-import cz.vymak.lampyris.ui.format.formatTime
 import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.ServerInfo
+import cz.vymak.lampyris.domain.notifications.NotificationPrefs
+import cz.vymak.lampyris.payments.PaymentCapture
+import cz.vymak.lampyris.payments.PaymentCaptureSettings
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.AccountTypeIcon
@@ -127,6 +126,8 @@ import cz.vymak.lampyris.ui.components.LoadingState
 import cz.vymak.lampyris.ui.components.MoneyText
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.errorTitle
+import cz.vymak.lampyris.ui.format.formatTime
+import cz.vymak.lampyris.ui.local.LocalDataSection
 import cz.vymak.lampyris.ui.lock.isDeviceLockAvailable
 import cz.vymak.lampyris.ui.lock.rememberDeviceConfirmation
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
@@ -257,6 +258,7 @@ fun SettingsScreen(
             }
         },
         openAtAi = openAtAi,
+        localDataSection = { LocalDataSection(onDeleted = onSignedOut) },
     )
     if (headersOpen) {
         CustomHeadersSheet(onDismiss = { headersOpen = false })
@@ -306,6 +308,7 @@ internal fun SettingsContent(
     onWearAmountsWithLockChange: (Boolean) -> Unit = {},
     openAtAi: Boolean = false,
     onAppLockDelayChange: (AppLockDelay) -> Unit = {},
+    localDataSection: @Composable () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -423,7 +426,8 @@ internal fun SettingsContent(
                         watchAvailable = watchAvailable,
                         onWearSyncChange = onWearSyncChange,
                         onWearAmountsWithLockChange = onWearAmountsWithLockChange,
-                        aiSection = {
+                        localDataSection = localDataSection,
+            aiSection = {
                             AiSettingsSection(
                                 settings = aiState.settings,
                                 unlock = aiState.unlock,
@@ -613,6 +617,7 @@ private fun SettingsList(
     onOpenPayments: () -> Unit,
     onOpenMailStatements: () -> Unit,
     aiSection: @Composable () -> Unit,
+    localDataSection: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     onAccentClick: () -> Unit = {},
     onOpenCustomHeaders: () -> Unit = {},
@@ -817,6 +822,7 @@ private fun SettingsList(
                         )
                         ConnectServerItem(signingOut = state.signingOut, onClick = onLeaveDemo)
                     }
+                    ConnectionMode.LOCAL -> localDataSection()
                     ConnectionMode.NONE -> {
                         SettingsItem(
                             title = stringResource(R.string.common_error_title_not_configured),

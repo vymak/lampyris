@@ -25,6 +25,7 @@ android {
         targetSdk = 37
         versionCode = 17
         versionName = "0.14.0"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     signingConfigs {
@@ -122,6 +123,8 @@ dependencies {
     implementation(libs.okhttp.logging)
     debugImplementation(libs.androidx.compose.ui.tooling)
 
+    androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.androidx.test.runner)
     testImplementation(platform(libs.junit.bom))
     testImplementation(libs.junit.jupiter)
     testRuntimeOnly(libs.junit.platform.launcher)

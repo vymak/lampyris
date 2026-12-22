@@ -11,8 +11,19 @@ enum class AccentColor { LAMPYRIS, ROSE, ORANGE, YELLOW, GREEN, BLUE, VIOLET }
 /** How long the app may be left before the app lock asks again ([AppSettings.appLockDelay]). */
 enum class AppLockDelay(val millis: Long) { IMMEDIATELY(0L), ONE_MINUTE(60_000L), FIVE_MINUTES(300_000L) }
 
-/** How the app reaches data: not set up yet, a real Firefly III server, or offline demo data. */
-enum class ConnectionMode { NONE, SERVER, DEMO }
+/**
+ * How the app reaches data: not set up yet, a real Firefly III server, offline demo data, or the user's own data kept
+ * only in this phone ([LOCAL], the offline mode without a server).
+ */
+enum class ConnectionMode {
+    NONE, SERVER, DEMO, LOCAL;
+
+    /**
+     * Budgets, piggy banks, subscriptions, rules, recurring transactions, attachments and transaction links exist. The
+     * offline mode has only accounts, transactions, categories and tags; the screens hide the rest.
+     */
+    val hasPlanning: Boolean get() = this != LOCAL
+}
 
 data class AppSettings(
     val connectionMode: ConnectionMode = ConnectionMode.NONE,
@@ -53,13 +64,15 @@ data class AppSettings(
     val plannedIncome: BigDecimal? = null,
 ) {
     /**
-     * Identifies the data source: the server URL, [DEMO_SOURCE_KEY] for demo data, null while not connected. Ids of
+     * Identifies the data source: the server URL, [DEMO_SOURCE_KEY] for demo data, [LOCAL_SOURCE_KEY] for the offline
+     * mode, null while not connected. Ids of
      * accounts, budgets and the like are valid only within one source (notification taps and per-source settings).
      */
     val dataSourceKey: String?
         get() = when (connectionMode) {
             ConnectionMode.SERVER -> serverUrl
             ConnectionMode.DEMO -> DEMO_SOURCE_KEY
+            ConnectionMode.LOCAL -> LOCAL_SOURCE_KEY
             ConnectionMode.NONE -> null
         }
 
@@ -81,6 +94,9 @@ data class AppSettings(
     companion object {
         /** [dataSourceKey] of the offline demo data (never a valid server URL). */
         const val DEMO_SOURCE_KEY: String = "demo"
+
+        /** [dataSourceKey] of the offline mode's data (never a valid server URL). */
+        const val LOCAL_SOURCE_KEY: String = "local"
     }
 }
 
@@ -111,6 +127,9 @@ interface SettingsRepository {
 
     /** Switches to offline demo data. */
     suspend fun enableDemo()
+
+    /** Switches to the offline mode; its data must exist already. A no-op where it is not stored (test doubles). */
+    suspend fun enableLocal() {}
 
     /** Forgets the server and the token and returns to onboarding (mode NONE). Other preferences stay. */
     suspend fun signOut()

@@ -40,7 +40,7 @@ import java.time.format.DateTimeParseException
  * other numbers (variable symbols, order numbers) stay, the user may ask about them. Lists are capped ([MAX_LIST]);
  * transaction lists are pages of the repository.
  *
- * @param demo true in the demo mode: the search tool then describes only the syntax the demo search understands.
+ * @param demo true in the demo and in the offline mode: the search tool then describes only the syntax the demo search understands.
  */
 class FireflyChatTools(
     private val repository: FireflyRepository,
@@ -214,6 +214,7 @@ class FireflyChatTools(
         is FireflyException.Server -> "The Firefly III server answered with an error (HTTP ${e.code})."
         is FireflyException.NotFireflyApi -> "The server did not answer as the Firefly III API (HTTP ${e.code})."
         is FireflyException.NotConfigured -> "The app is not connected to a Firefly III server."
+        is FireflyException.LocalData -> "The data stored in the phone could not be read."
     }
 
     // ---- Tools ----
@@ -541,7 +542,7 @@ class FireflyChatTools(
             "description_contains:text, date_after:YYYY-MM-DD, date_before:YYYY-MM-DD, date_on:YYYY-MM-DD (dates " +
             "inclusive)."
         return if (demo) {
-            "$common Only these operators work in the demo mode."
+            "$common Only these operators work."
         } else {
             "$common Also: source_account_is:\"Name\", destination_account_is:\"Name\", account_contains:text, " +
                 "has_no_category:true, has_no_budget:true, has_any_tag:true, currency_is:EUR; a leading - negates " +

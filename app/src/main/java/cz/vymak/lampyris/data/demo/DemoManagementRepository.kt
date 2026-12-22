@@ -52,7 +52,7 @@ import java.time.ZoneId
  * - [testRuleGroup] of a group without active rules returns an empty list (the server answers HTTP 500);
  * - [budget], [objectGroupMembers] report spending and pay dates of the current month.
  */
-class DemoManagementRepository(private val demo: DemoFireflyRepository) : ManagementRepository {
+class DemoManagementRepository(private val demo: LedgerFireflyRepository) : ManagementRepository {
 
     private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
 

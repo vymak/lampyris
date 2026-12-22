@@ -25,6 +25,11 @@ import cz.vymak.lampyris.data.imap.DataStoreMailImportStore
 import cz.vymak.lampyris.data.imap.ImapClient
 import cz.vymak.lampyris.data.imap.MailImportStore
 import cz.vymak.lampyris.data.imap.MailboxClient
+import cz.vymak.lampyris.data.local.LocalAttachmentRepository
+import cz.vymak.lampyris.data.local.LocalExtrasRepository
+import cz.vymak.lampyris.data.local.LocalFireflyRepository
+import cz.vymak.lampyris.data.local.LocalManagementRepository
+import cz.vymak.lampyris.data.local.SqliteLocalStore
 import cz.vymak.lampyris.data.insights.DataStoreInsightPreferences
 import cz.vymak.lampyris.data.notifications.DataStoreNotificationSettings
 import cz.vymak.lampyris.data.repository.RemoteConnectionTester
@@ -41,7 +46,9 @@ import cz.vymak.lampyris.domain.AttachmentRepository
 import cz.vymak.lampyris.domain.ConnectionTester
 import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.ai.AiRepository
+import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.InsightPreferences
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ConnectionMode
@@ -93,6 +100,9 @@ class AppContainer(context: Context) {
 
     private val demoRepository = DemoFireflyRepository()
 
+    /** The offline mode: the user's own data, encrypted and only in this phone. */
+    val localRepository: LocalFireflyRepository = LocalFireflyRepository(SqliteLocalStore(appContext))
+
     /** Fires after the user switched the UI language: every screen reloads its texts. */
     private val languageChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -102,6 +112,7 @@ class AppContainer(context: Context) {
         remote = RemoteManagementRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG),
         // Shares the demo ledger, so demo edits show up in every list.
         demo = DemoManagementRepository(demoRepository),
+        local = LocalManagementRepository(localRepository),
     )
 
     /** Transaction attachments (server or in-memory demo). */
@@ -110,6 +121,7 @@ class AppContainer(context: Context) {
         remote = RemoteAttachmentRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG),
         // The demo ledger maps a transaction group to its journal ids.
         demo = DemoAttachmentRepository(demoRepository),
+        local = LocalAttachmentRepository(),
     )
 
     /** Transaction links, extra insight charts and CSV export (phase 4). */
@@ -117,6 +129,7 @@ class AppContainer(context: Context) {
         settings = settingsRepository,
         remote = RemoteExtrasRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG),
         demo = DemoExtrasRepository(demoRepository),
+        local = LocalExtrasRepository(DemoExtrasRepository(localRepository)),
     )
 
     /** Work that outlives every screen (scheduling, receivers, Google Play checks): lives as long as the process. */
@@ -157,6 +170,7 @@ class AppContainer(context: Context) {
         settings = settingsRepository,
         remote = remoteRepository,
         demo = demoRepository,
+        local = localRepository,
         additionalChanges = listOf(management.changes, attachments.changes, extras.changes, languageChanges.asSharedFlow()),
     )
 
@@ -166,7 +180,12 @@ class AppContainer(context: Context) {
      * data, so no screen shows the old data next to texts in the new language.
      */
     fun onLanguageChanged() {
-        demoRepository.resetDemoData().invokeOnCompletion { languageChanges.tryEmit(Unit) }
+        val demoReset = demoRepository.resetDemoData()
+        backgroundScope.launch {
+            demoReset.join()
+            runCatching { localRepository.onLanguageChanged() }
+            languageChanges.tryEmit(Unit)
+        }
         notificationSink.ensureChannels()
         backgroundScope.launch { widgets.redraw() }
         wearSync.publishSoon(delaySeconds = 0)
@@ -261,8 +280,42 @@ class AppContainer(context: Context) {
      * independent of the connection), and so do the app's own preferences.
      *
      * The clean-up is best effort: once the connection is forgotten the user is signed out, whatever fails after.
+     *
+     * The offline mode has nothing to sign out of: its data exists only here, so it is refused and only
+     * [deleteLocalData] ends that mode.
      */
     suspend fun signOut() {
+        if (settingsRepository.settings.first().connectionMode == ConnectionMode.LOCAL) {
+            throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_AVAILABLE)
+        }
+        leaveDataSource()
+    }
+
+    /** Deletes the offline mode's data for good (the user has confirmed it) and returns to onboarding. */
+    suspend fun deleteLocalData() {
+        // First, so that a failure is reported while the app still shows the mode it belongs to.
+        localRepository.deleteAll()
+        leaveDataSource()
+    }
+
+    /** Starts the offline mode with no data. */
+    suspend fun startLocal(primaryCurrencyCode: String) {
+        localRepository.create(primaryCurrencyCode)
+        settingsRepository.enableLocal()
+    }
+
+    /** Replaces the offline data with a backup and switches to the offline mode. */
+    suspend fun restoreLocal(file: ByteArray, password: String) {
+        localRepository.restore(file, password)
+        // The default account of the replaced data may be another account now, or none.
+        val defaultId = settingsRepository.settings.first().defaultAccountId
+        if (defaultId != null && localRepository.accounts(AccountListType.ASSET).none { it.id == defaultId }) {
+            settingsRepository.setDefaultAccountId(null)
+        }
+        settingsRepository.enableLocal()
+    }
+
+    private suspend fun leaveDataSource() {
         val sourceKey = runCatching { settingsRepository.settings.first().dataSourceKey }.getOrNull()
         settingsRepository.signOut()
         withContext(NonCancellable) {
@@ -307,7 +360,7 @@ class AppContainer(context: Context) {
         }
         backgroundScope.launch {
             // Writes only: not the reloads after a language switch or a new connection.
-            merge(remoteRepository.changes, demoRepository.changes, management.changes, attachments.changes, extras.changes)
+            merge(remoteRepository.changes, demoRepository.changes, localRepository.changes, management.changes, attachments.changes, extras.changes)
                 .collect {
                     runCatching {
                         notifications.setLastEntryDate(LocalDate.now())

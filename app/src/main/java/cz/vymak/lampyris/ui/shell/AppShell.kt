@@ -44,6 +44,7 @@ import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.editor.initialTypeOf
 import cz.vymak.lampyris.ui.navigation.AccountDetailRoute
+import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.navigation.AppNavHost
 import cz.vymak.lampyris.ui.navigation.BudgetDetailRoute
 import cz.vymak.lampyris.ui.navigation.ChatRoute
@@ -91,7 +92,10 @@ fun AppShell(
     val aiReady: Boolean? by remember(aiSettingsFlow) {
         aiSettingsFlow.map<AiSettings, Boolean?> { it.isReady }.catch { emit(false) }
     }.collectAsStateWithLifecycle(initialValue = null)
-    val destinations = TopLevelDestination.entries
+    val hasPlanning = LocalHasPlanning.current
+    val destinations = remember(hasPlanning) {
+        TopLevelDestination.entries.filter { hasPlanning || it != TopLevelDestination.BUDGETS }
+    }
     val useRail = LocalWindowInfo.current.containerDpSize.width >= RailMinWidth
 
     val onSelect: (TopLevelDestination) -> Unit = { target ->

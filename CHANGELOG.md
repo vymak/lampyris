@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### New
+
+- **Lampyris without a server:** "Use without a server" on the first screen keeps accounts, transactions, categories and
+  tags only in the phone, encrypted with a key from the Android Keystore. The overview, statistics, statement import and
+  the export work as usual. Budgets, piggy banks, subscriptions, rules, recurring transactions, attachments and links
+  between transactions still need a Firefly III server and are hidden.
+- **Backup of the data in the phone** (Settings): a file encrypted with your password, which can be restored on another
+  phone. Lampyris shows when the last backup was made and warns when it is missing or old.
+
 ## 0.14.0 – 2026-12-22
 
 Lampyris now also looks **ahead**: an outlook of your balance, a monitor of regular payments, an emergency fund and your

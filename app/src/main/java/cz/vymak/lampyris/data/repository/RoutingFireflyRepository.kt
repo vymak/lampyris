@@ -27,13 +27,14 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
- * Sends every call to the server or to demo data, depending on the current [ConnectionMode].
+ * Sends every call to the server, to demo data or to the offline data, depending on the current [ConnectionMode].
  * [changes] also fires when the connection changes (another server, demo on/off), so every screen reloads.
  */
 class RoutingFireflyRepository(
     private val settings: SettingsRepository,
     private val remote: FireflyRepository,
     private val demo: FireflyRepository,
+    private val local: FireflyRepository,
     /** Further write notifications to merge into [changes] (e.g. ManagementRepository.changes). */
     additionalChanges: List<Flow<Unit>> = emptyList(),
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
@@ -46,12 +47,13 @@ class RoutingFireflyRepository(
         .map { }
 
     override val changes: SharedFlow<Unit> =
-        merge(remote.changes, demo.changes, connectionChanges, *additionalChanges.toTypedArray())
+        merge(remote.changes, demo.changes, local.changes, connectionChanges, *additionalChanges.toTypedArray())
             .shareIn(scope, SharingStarted.Eagerly)
 
     private suspend fun target(): FireflyRepository = when (settings.settings.first().connectionMode) {
         ConnectionMode.SERVER -> remote
         ConnectionMode.DEMO -> demo
+        ConnectionMode.LOCAL -> local
         ConnectionMode.NONE -> throw FireflyException.NotConfigured()
     }
 

@@ -24,7 +24,7 @@ API details are in `docs/API_NOTES.md`.
   `lintDebug` on pushes to `main` and on pull requests. Tests must not depend on the default time zone, locale or
   path separator (the runner is Linux with UTC and English). Gradle caching comes from `actions/setup-java`
   (`cache: gradle`), not from `gradle/actions/setup-gradle`, whose cache is a separately licensed component since v6.
-- No Hilt/KSP/Room. Manual DI through `di/AppContainer.kt` and `LocalAppContainer`.
+- No Hilt/KSP/Room. The offline mode uses the platform's SQLite directly (`data/local`). Manual DI through `di/AppContainer.kt` and `LocalAppContainer`.
 - Charts are **our own Compose Canvas code** in `ui/charts` (no chart library).
 
 Not available, do not use: Accompanist, Coil (no images are loaded), Material Components XML themes.
@@ -43,9 +43,13 @@ domain/                    pure Kotlin: models (domain/model/Models.kt), Firefly
 data/api/                  Retrofit FireflyApi, DTOs (data/api/dto), Json config, tolerant serializers,
                            ApiClientFactory (OkHttp + Retrofit per Credentials), error mapping to FireflyException
 data/repository/           RemoteFireflyRepository (FireflyRepository over the API), mappers DTO -> domain,
-                           RoutingFireflyRepository (SERVER -> remote, DEMO -> demo, NONE -> NotConfigured)
+                           RoutingFireflyRepository (SERVER -> remote, DEMO -> demo, LOCAL -> local, NONE -> NotConfigured)
 data/settings/             DataStoreSettingsRepository, TokenCipher (Android Keystore AES/GCM)
-data/demo/                 DemoFireflyRepository: realistic sample data in the UI language, in memory, writable
+data/demo/                 DemoLedger: the in-memory "server" (validation, balances, charts), shared by the demo and the
+                           offline mode through LedgerFireflyRepository; DemoFireflyRepository: realistic sample data
+                           in the UI language, in memory, writable
+data/local/                the offline mode without a server: LocalFireflyRepository on the same ledger, stored encrypted
+                           (LocalStore, SqliteLocalStore, RecordCipher), BackupFile; see "Offline mode"
 ui/theme/                  LampyrisTheme, colors, typography, shapes, financeColors
 ui/format/                 money / date / period formatting in the style of the UI language
 i18n/                      UiLanguage, AppTexts (language + texts for code without a Context), AppLanguage (choice:
@@ -265,6 +269,33 @@ phones, navigation rail when the window is wide). The shell shows the bottom bar
   export at about 1 M characters (`CsvRecordReader`), an answer of the connection test at 1 MiB. An attachment is not
   handed to another app when its type or file name says app package, web page or script
   (`MediaFiles.isViewableAttachment`, a deny list: both come from the server).
+
+## Offline mode (`ConnectionMode.LOCAL`, "Use without a server")
+
+The user's own data kept only in the phone. `LocalFireflyRepository` holds the whole `DemoLedger` in memory while the app
+runs and stores every write before reporting it as done.
+
+- **Storage:** `SqliteLocalStore`, one row per object (`records(kind, id, data)`), each encrypted with AES-256/GCM by a
+  random data key; kind and id are authenticated with it. The data key lies in the same database, wrapped by a Keystore
+  key (alias `lampyris_local_data`). The stored shapes are in `LedgerRecords.kt`, apart from the ledger's classes; raise
+  `LOCAL_SCHEMA` when older versions could not read them. A new kind of object must be added there, `commit` refuses what
+  has no stored shape.
+- **Writes:** after a write `StoredState` compares the ledger with what is stored and one transaction saves the difference.
+  When it fails, the write throws `FireflyException.LocalData(NOT_SAVED)` and the ledger is read again.
+- **Never lose data silently:** unreadable data gives `LocalData(UNREADABLE)` and is neither deleted nor replaced (the
+  database has its own error handler, because Android's default one deletes a damaged file). `AppContainer.signOut` refuses
+  this mode; only `deleteLocalData`, after a confirmation in Settings, ends it. "Use without a server" goes on with data
+  that is still there.
+- **Backup:** `BackupFile`, all records as compressed JSON, AES-256/GCM with a key from the password (PBKDF2-HMAC-SHA256,
+  600 000 iterations). The written file is read back before it counts as a backup. The time of the last one and the
+  number of writes since are stored with the data (`backupStatus`).
+- **Currencies:** `LocalCurrencies`; there are no exchange rates, so amounts in other currencies are returned on their own
+  and never added up. The main currency is chosen at the start and fixed; so is the currency of an account with
+  transactions.
+- **Functions:** accounts, transactions, categories, tags, object groups, statistics, import and export. Budgets, piggy
+  banks, subscriptions, rules, recurrences, attachments and links do not exist: `ConnectionMode.hasPlanning` is false, the
+  screens read it from `LocalHasPlanning` (`ui/common`) and `LocalManagementRepository` refuses to create them.
+- The background check of notifications runs only against a server.
 
 ## Phase 2: management (create / edit / delete)
 

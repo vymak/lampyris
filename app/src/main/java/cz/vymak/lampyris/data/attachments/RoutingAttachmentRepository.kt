@@ -15,24 +15,28 @@ import kotlinx.coroutines.flow.shareIn
 import java.io.File
 
 /**
- * Sends every attachment call to the server or to demo data by the current [ConnectionMode] (SERVER -> [remote],
- * DEMO -> [demo], NONE -> [FireflyException.NotConfigured]), like the other routing repositories. [changes] merges
+ * Sends every attachment call to the server, to demo data or to the offline data by the current [ConnectionMode] (SERVER -> [remote],
+ * DEMO -> [demo], LOCAL -> [local], NONE -> [FireflyException.NotConfigured]), like the other routing repositories. [changes] merges
  * the writes of both.
  */
 class RoutingAttachmentRepository(
     private val settings: SettingsRepository,
     private val remote: AttachmentRepository,
     private val demo: AttachmentRepository,
+    private val local: AttachmentRepository,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : AttachmentRepository {
 
-    override val changes: SharedFlow<Unit> = merge(remote.changes, demo.changes).shareIn(scope, SharingStarted.Eagerly)
+    override val changes: SharedFlow<Unit> = merge(remote.changes, demo.changes, local.changes).shareIn(scope, SharingStarted.Eagerly)
 
     private suspend fun route(): AttachmentRepository = when (settings.settings.first().connectionMode) {
         ConnectionMode.SERVER -> remote
         ConnectionMode.DEMO -> demo
+        ConnectionMode.LOCAL -> local
         ConnectionMode.NONE -> throw FireflyException.NotConfigured()
     }
+
+    override suspend fun isAvailable() = route().isAvailable()
 
     override suspend fun transactionAttachments(groupId: String) = route().transactionAttachments(groupId)
 

@@ -136,7 +136,7 @@ private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, exis
         existing?.currency ?: primary
     } else {
         val code = draft.currencyCode.clean()
-        val chosen = if (code == null) existing?.currency ?: primary else DemoCurrencies.byCode(code)
+        val chosen = if (code == null) existing?.currency ?: primary else currencies.byCode(code)
         if (chosen == null) {
             errors.add("currency_code", AppTexts.string(R.string.demo_currency_unknown))
             primary
@@ -382,7 +382,7 @@ internal fun DemoLedger.deleteAccount(id: String) {
     invalidate()
 }
 
-internal fun DemoLedger.currencyList(): List<Currency> = DemoCurrencies.all
+internal fun DemoLedger.currencyList(): List<Currency> = currencies.all
 
 // =================================================================================================================
 // Rules and recurrences touched by renames and deletes
@@ -631,8 +631,8 @@ private fun DemoLedger.checkBudget(draft: BudgetDraft, existing: DemoBudget?): C
     val currency = when {
         code == null -> existing?.autoCurrency ?: primary
         // POST silently falls back to the primary currency; PUT validates the code.
-        existing == null -> DemoCurrencies.byCode(code) ?: primary
-        else -> DemoCurrencies.byCode(code) ?: run {
+        existing == null -> currencies.byCode(code) ?: primary
+        else -> currencies.byCode(code) ?: run {
             errors.add("auto_budget_currency_code", AppTexts.string(R.string.demo_currency_unknown))
             primary
         }
@@ -741,7 +741,7 @@ internal fun DemoLedger.setBudgetLimit(
     val errors = DemoLedger.Errors()
     if (!start.isBefore(end)) errors.add("start", AppTexts.string(R.string.demo_period_start_after_end))
     val code = currencyCode.clean()
-    val currency = if (code == null) budget.autoCurrency else DemoCurrencies.byCode(code)
+    val currency = if (code == null) budget.autoCurrency else currencies.byCode(code)
     if (currency == null) errors.add("currency_code", AppTexts.string(R.string.demo_currency_unknown))
     val value = amount?.money()
     if (value != null && value.signum() < 0) errors.add("amount", AppTexts.string(R.string.demo_amount_not_positive))
@@ -820,7 +820,7 @@ private fun DemoLedger.checkSubscription(draft: SubscriptionDraft, existing: Dem
     }
     if (draft.skip !in 0..31) errors.add("skip", AppTexts.string(R.string.demo_skip_range))
     val code = draft.currencyCode.clean()
-    val currency = if (code == null) existing?.currency ?: primary else DemoCurrencies.byCode(code)
+    val currency = if (code == null) existing?.currency ?: primary else currencies.byCode(code)
     if (currency == null) errors.add("currency_code", AppTexts.string(R.string.demo_currency_unknown))
     val notes = draft.notes.clean()
     errors.checkNotes(notes, 32768)
@@ -942,7 +942,7 @@ private fun DemoLedger.checkPiggyBank(draft: PiggyBankDraft, existing: DemoPiggy
     }
     val currencyId = draft.currencyId.clean()
     val currency = when {
-        currencyId != null -> DemoCurrencies.byId(currencyId)
+        currencyId != null -> currencies.byId(currencyId)
         else -> linked.firstOrNull()?.currency ?: existing?.currency ?: primary
     }
     if (currency == null) {

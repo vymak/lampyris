@@ -2,15 +2,18 @@ package cz.vymak.lampyris.ui.more
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.data.local.LocalBackupStatus
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -23,11 +26,14 @@ data class MoreUiState(
     /** From the server's /about; null while loading or when it failed (the header then shows only the URL). */
     val serverVersion: String? = null,
     val userEmail: String? = null,
+    /** Offline mode: how well the data is backed up; null until it has been read. */
+    val localBackup: LocalBackupStatus? = null,
 )
 
 class MoreViewModel(
     private val settingsRepository: SettingsRepository,
     private val repository: FireflyRepository,
+    private val backupStatus: Flow<LocalBackupStatus?> = flowOf(null),
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(MoreUiState())
@@ -41,6 +47,9 @@ class MoreViewModel(
                 .collectLatest { (mode, url) ->
                     _state.value = MoreUiState(connectionMode = mode, serverUrl = url)
                     if (mode == ConnectionMode.SERVER) loadServerInfo()
+                    if (mode == ConnectionMode.LOCAL) {
+                        backupStatus.collect { status -> _state.update { it.copy(localBackup = status) } }
+                    }
                 }
         }
     }

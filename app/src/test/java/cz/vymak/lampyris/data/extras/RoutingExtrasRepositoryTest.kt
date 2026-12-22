@@ -33,12 +33,13 @@ class RoutingExtrasRepositoryTest {
     private val settings = ModeSettings()
     private val remote = RecordingRepository("remote")
     private val demo = RecordingRepository("demo")
+    private val local = RecordingRepository("local")
     private val day = LocalDate.of(2026, 12, 10)
 
     @Test
     fun `calls go to the server, to the demo or fail when nothing is configured`() = runBlocking<Unit> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val routing = RoutingExtrasRepository(settings, remote, demo, scope)
+        val routing = RoutingExtrasRepository(settings, remote, demo, local, scope)
 
         settings.mode.value = ConnectionMode.SERVER
         assertEquals("remote", routing.linkTypes().single().name)
@@ -74,7 +75,7 @@ class RoutingExtrasRepositoryTest {
     @Test
     fun `changes of both repositories are merged`() = runBlocking<Unit> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val routing = RoutingExtrasRepository(settings, remote, demo, scope)
+        val routing = RoutingExtrasRepository(settings, remote, demo, local, scope)
         val received = mutableListOf<Unit>()
         val collector = launch(Dispatchers.Unconfined) { routing.changes.collect { synchronized(received) { received += it } } }
         withTimeout(5_000) {

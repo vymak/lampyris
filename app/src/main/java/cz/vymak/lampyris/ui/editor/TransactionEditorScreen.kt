@@ -113,6 +113,7 @@ import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.files.MediaFiles
 import cz.vymak.lampyris.files.OpenAttachmentDocument
+import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
@@ -856,7 +857,10 @@ private fun EditorFormContent(
                 }
             }
 
-            AttachmentsSection(
+            if (!LocalHasPlanning.current) {
+                // Offline no files are kept: say so when one was shared or scanned, instead of losing it silently.
+                if (state.pendingAttachments.isNotEmpty()) InfoBanner(text = stringResource(R.string.local_no_attachments))
+            } else AttachmentsSection(
                 pending = state.pendingAttachments,
                 attachReceipt = state.attachReceipt,
                 existingCount = state.existingAttachments,
@@ -1209,7 +1213,7 @@ private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: Transa
         placeholder = stringResource(R.string.editor_category_placeholder),
         error = state.error(EditorField.CATEGORY, split.key).text(),
     )
-    if (form.type == TransactionType.WITHDRAWAL) {
+    if (form.type == TransactionType.WITHDRAWAL && LocalHasPlanning.current) {
         BudgetField(
             budgetId = split.budgetId,
             budgetName = split.budgetName,

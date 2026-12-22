@@ -42,7 +42,21 @@ internal fun demoLocale(): Locale = if (AppTexts.isCzech) CZECH else Locale.US
 /** Formats a demo amount in the UI language's style (e.g. "1 234,50 Kč", "$1,234.50", "1,234.50 Kč", with NBSP). */
 internal fun formatDemoMoney(amount: BigDecimal, currency: Currency): String = formatMoney(amount, currency)
 
-internal object DemoCurrencies {
+/**
+ * The currencies a ledger works with. [convert] gives null when there is no exchange rate: callers must then keep the
+ * amount in its own currency instead of adding up different currencies.
+ */
+internal interface LedgerCurrencies {
+    val primary: Currency
+    val all: List<Currency>
+    fun byCode(code: String?): Currency?
+    fun byId(id: String?): Currency?
+    fun convert(amount: BigDecimal, from: Currency, to: Currency): BigDecimal?
+}
+
+internal object DemoCurrencies : LedgerCurrencies {
+    override val primary: Currency get() = CZK
+
     private fun currencies(czk: String, usd: String, gbp: String): List<Currency> = listOf(
         Currency(id = "1", code = "CZK", symbol = "Kč", decimals = 2, name = czk),
         Currency(id = "2", code = "EUR", symbol = "€", decimals = 2, name = "Euro"),
@@ -54,7 +68,7 @@ internal object DemoCurrencies {
     private val english = currencies(czk = "Czech koruna", usd = "US dollar", gbp = "British pound")
 
     /** Enabled currencies first (the ones the sample data uses), named in the UI language. */
-    val all: List<Currency> get() = if (AppTexts.isCzech) czech else english
+    override val all: List<Currency> get() = if (AppTexts.isCzech) czech else english
 
     val CZK: Currency get() = all[0]
     val EUR: Currency get() = all[1]
@@ -69,17 +83,17 @@ internal object DemoCurrencies {
         "GBP" to BigDecimal("29.40"),
     )
 
-    fun byCode(code: String?): Currency? {
+    override fun byCode(code: String?): Currency? {
         val clean = code?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return all.firstOrNull { it.code.equals(clean, ignoreCase = true) }
     }
 
-    fun byId(id: String?): Currency? {
+    override fun byId(id: String?): Currency? {
         val clean = id?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         return all.firstOrNull { it.id == clean }
     }
 
-    fun convert(amount: BigDecimal, from: Currency, to: Currency): BigDecimal {
+    override fun convert(amount: BigDecimal, from: Currency, to: Currency): BigDecimal {
         if (from.code == to.code) return amount.money()
         val fromRate = ratesToCzk[from.code] ?: BigDecimal.ONE
         val toRate = ratesToCzk[to.code] ?: BigDecimal.ONE

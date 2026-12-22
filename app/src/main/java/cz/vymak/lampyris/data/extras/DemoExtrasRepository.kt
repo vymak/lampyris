@@ -1,8 +1,7 @@
 package cz.vymak.lampyris.data.extras
 
 import cz.vymak.lampyris.data.attachments.writeAtomically
-import cz.vymak.lampyris.data.demo.DemoCurrencies
-import cz.vymak.lampyris.data.demo.DemoFireflyRepository
+import cz.vymak.lampyris.data.demo.LedgerFireflyRepository
 import cz.vymak.lampyris.data.demo.DemoLedger
 import cz.vymak.lampyris.data.demo.DemoSplitRef
 import cz.vymak.lampyris.data.extras.ExportCsv.Cell
@@ -47,7 +46,7 @@ import java.util.Locale
  *   formula-escaped amounts, journal meta columns empty (except `recurrence_id`). Unlike the server, every row has
  *   all 53 fields (the server leaves out the always-empty last one).
  */
-class DemoExtrasRepository(private val demo: DemoFireflyRepository) : ExtrasRepository {
+class DemoExtrasRepository(private val demo: LedgerFireflyRepository) : ExtrasRepository {
 
     private val mutex = Mutex()
 
@@ -301,9 +300,9 @@ private fun DemoLedger.exportCells(group: TransactionGroup, split: TransactionSp
     val pcAmount = when {
         split.currency.code == primary.code -> split.amount
         foreign != null && foreign.first.code == primary.code -> foreign.second
-        else -> DemoCurrencies.convert(split.amount, split.currency, primary)
+        else -> currencies.convert(split.amount, split.currency, primary)
     }
-    val pcForeign = foreign?.let { (currency, amount) -> DemoCurrencies.convert(amount, currency, primary) }
+    val pcForeign = foreign?.let { (currency, amount) -> currencies.convert(amount, currency, primary) }
     return mapOf(
         "user_id" to Cell.Raw(DEMO_USER_ID),
         "group_id" to Cell.Raw(group.id),

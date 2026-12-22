@@ -24,19 +24,21 @@ import kotlinx.coroutines.flow.shareIn
 import java.math.BigDecimal
 import java.time.LocalDate
 
-/** Sends every management call to the server or to demo data, like [RoutingFireflyRepository]. */
+/** Sends every management call to the server, to demo data or to the offline data, like [RoutingFireflyRepository]. */
 class RoutingManagementRepository(
     private val settings: SettingsRepository,
     private val remote: ManagementRepository,
     private val demo: ManagementRepository,
+    private val local: ManagementRepository,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ManagementRepository {
 
-    override val changes: SharedFlow<Unit> = merge(remote.changes, demo.changes).shareIn(scope, SharingStarted.Eagerly)
+    override val changes: SharedFlow<Unit> = merge(remote.changes, demo.changes, local.changes).shareIn(scope, SharingStarted.Eagerly)
 
     private suspend fun target(): ManagementRepository = when (settings.settings.first().connectionMode) {
         ConnectionMode.SERVER -> remote
         ConnectionMode.DEMO -> demo
+        ConnectionMode.LOCAL -> local
         ConnectionMode.NONE -> throw FireflyException.NotConfigured()
     }
 

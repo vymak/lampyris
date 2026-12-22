@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Offline mode without a server, its backup and restore (prefix local_). -->
+<resources>
+    <string name="local_title">Data jen v telefonu</string>
+    <string name="local_start">Používat bez serveru</string>
+    <string name="local_start_supporting">Účty, transakce a kategorie zůstanou zašifrované v tomto telefonu. Rozpočty, pokladničky, předplatné a pravidla potřebují server Firefly III.</string>
+    <string name="local_restore">Obnovit ze zálohy</string>
+    <string name="local_currency_title">Hlavní měna</string>
+    <string name="local_currency_text">V této měně budou součty a grafy. Později ji nejde změnit.</string>
+    <string name="local_currency_confirm">Začít</string>
+    <string name="local_currency_fixed">Účtu s transakcemi nejde změnit měnu.</string>
+    <string name="local_info">Vaše data jsou zašifrovaná a uložená jen v tomto telefonu. K internetu se připojuje jen AI (posílá data do Google Gemini) a výpisy z e-mailu, a to jen když si je nastavíte.</string>
+    <string name="local_backup">Zálohovat</string>
+    <string name="local_backup_never">Zatím bez zálohy. Když telefon ztratíte nebo aplikaci odinstalujete, o data přijdete.</string>
+    <string name="local_backup_done">Poslední záloha: %1$s</string>
+    <string name="local_backup_none_needed">Zatím není co zálohovat.</string>
+    <string name="local_restore_supporting">Nahradí data v telefonu obsahem záložního souboru.</string>
+    <string name="local_delete">Smazat všechna data</string>
+    <string name="local_delete_supporting">Ukončí režim bez serveru.</string>
+    <string name="local_unreadable">Data nejde přečíst</string>
+    <string name="local_backup_password_title">Heslo zálohy</string>
+    <string name="local_backup_password_text">Tímto heslem se soubor zašifruje. Bez něj zálohu nikdo neobnoví, ani autor Lampyrisu. Uložte si ho jinam než do tohoto telefonu.</string>
+    <string name="local_password">Heslo</string>
+    <string name="local_password_again">Heslo znovu</string>
+    <string name="local_password_short">Alespoň %1$d znaků.</string>
+    <string name="local_password_differs">Hesla se neshodují.</string>
+    <string name="local_password_show">Zobrazit heslo</string>
+    <string name="local_password_hide">Skrýt heslo</string>
+    <string name="local_choose_place">Vybrat, kam uložit</string>
+    <string name="local_restore_title">Obnovení zálohy</string>
+    <string name="local_restore_text">Zadejte heslo, se kterým záloha vznikla.</string>
+    <string name="local_restore_replaces">Všechna data, která jsou teď v telefonu, nahradí obsah zálohy. Nejde to vrátit.</string>
+    <string name="local_restore_confirm">Obnovit</string>
+    <string name="local_delete_title">Smazat všechna data?</string>
+    <string name="local_delete_text">Všechny účty, transakce a kategorie v telefonu se nenávratně smažou. Vrátit je půjde jen ze záložního souboru.</string>
+    <string name="local_delete_not_backed_up">Máte změny, které nejsou v žádné záloze.</string>
+    <string name="local_delete_confirm">Nenávratně smazat</string>
+    <string name="local_backup_first">Nejdřív zálohovat</string>
+    <string name="local_message_backed_up">Záloha je uložená.</string>
+    <string name="local_message_restored">Záloha je obnovená.</string>
+    <string name="local_message_wrong_password">Heslo nesouhlasí, nebo je soubor poškozený. Nic se nezměnilo.</string>
+    <string name="local_message_not_a_backup">Tohle není záloha z Lampyrisu.</string>
+    <string name="local_message_too_new">Záloha je z novější verze Lampyrisu. Aktualizujte aplikaci a zkuste to znovu.</string>
+    <string name="local_message_file">Soubor se nepodařilo přečíst nebo uložit. Zkuste jiné místo.</string>
+    <string name="local_error_title">Data v telefonu</string>
+    <string name="local_error_unreadable">Data uložená v telefonu nejde dešifrovat nebo přečíst. Nic se nesmazalo. V Nastavení můžete obnovit zálohu.</string>
+    <string name="local_error_not_saved">Změnu se nepodařilo uložit do telefonu, proto se neprovedla. Zkontrolujte volné místo.</string>
+    <string name="local_error_not_available">Bez serveru tato funkce není k dispozici.</string>
+    <string name="local_no_attachments">Bez serveru se soubory neukládají. Soubor poslouží jen k vyplnění transakce.</string>
+    <string name="local_notif_check_info">Bez serveru se kontroluje jen tlačítkem výše.</string>
+    <plurals name="local_backup_changes">
+        <item quantity="one">od té doby %1$d změna</item>
+        <item quantity="few">od té doby %1$d změny</item>
+        <item quantity="many">od té doby %1$d změny</item>
+        <item quantity="other">od té doby %1$d změn</item>
+    </plurals>
+</resources>

@@ -4,7 +4,6 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.AppSettings
-import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.RecentSearchRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.ThemeMode
@@ -207,7 +206,7 @@ class SearchViewModel(
 
     private fun contextOf(settings: AppSettings, aiReady: Boolean) = SearchContext(
         aiReady = aiReady,
-        server = settings.connectionMode == ConnectionMode.SERVER,
+        mode = settings.connectionMode,
         hideAmounts = settings.hideAmounts,
         darkTheme = isDark(settings.themeMode),
     )

@@ -118,6 +118,7 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.DayHeader
@@ -133,13 +134,13 @@ import cz.vymak.lampyris.ui.components.transactionListTypeLabelRes
 import cz.vymak.lampyris.ui.export.ExportKind
 import cz.vymak.lampyris.ui.export.TransactionExportHost
 import cz.vymak.lampyris.ui.export.TransactionExportViewModel
+import cz.vymak.lampyris.ui.export.exportDirectory
 import cz.vymak.lampyris.ui.export.loadReport
 import cz.vymak.lampyris.ui.export.writeReportPdf
-import cz.vymak.lampyris.ui.export.exportDirectory
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountSmall
-import kotlinx.coroutines.flow.filterIsInstance
 import java.time.LocalDate
+import kotlinx.coroutines.flow.filterIsInstance
 
 /**
  * All transactions: search (Firefly III search syntax, debounced), type filter chips, an optional period, day
@@ -585,13 +586,14 @@ private fun SelectionTopBar(
 /** The bulk edits without an icon of their own in [SelectionTopBar]. */
 @Composable
 private fun BulkOverflowMenu(onBulkEdit: (BulkKind) -> Unit) {
+    val hasPlanning = LocalHasPlanning.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(imageVector = Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.common_more_options))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            listOf(BulkKind.BUDGET, BulkKind.ADD_TAGS, BulkKind.REMOVE_TAGS).forEach { kind ->
+            listOf(BulkKind.BUDGET, BulkKind.ADD_TAGS, BulkKind.REMOVE_TAGS).filter { hasPlanning || it != BulkKind.BUDGET }.forEach { kind ->
                 DropdownMenuItem(
                     text = { Text(bulkLabel(kind)) },
                     leadingIcon = { Icon(imageVector = bulkIcon(kind), contentDescription = null) },

@@ -61,6 +61,7 @@ import cz.vymak.lampyris.di.LocalAppContainer
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.map
 import cz.vymak.lampyris.ui.budgets.BudgetLimitDialog
+import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.common.dataOrNull
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
@@ -213,6 +214,7 @@ internal fun DashboardContent(
     val listState = rememberLazyListState()
     val fabExpanded by remember { derivedStateOf { listState.firstVisibleItemIndex == 0 } }
     val layoutDirection = LocalLayoutDirection.current
+    val hasPlanning = LocalHasPlanning.current
 
     Scaffold(
         modifier = modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
@@ -325,23 +327,25 @@ internal fun DashboardContent(
                         modifier = Modifier.padding(top = SectionSpacing),
                     )
                 }
-                item(key = "budgets", contentType = "budgets") {
-                    BudgetsSection(
-                        state = state.budgets,
-                        onOpenBudget = onOpenBudget,
-                        onRetry = { onRetry(DashboardSection.BUDGETS) },
-                        modifier = Modifier.padding(top = SectionSpacing),
-                        onEditLimit = onEditBudgetLimit,
-                    )
-                }
-                item(key = "upcoming", contentType = "upcoming") {
-                    UpcomingSection(
-                        state = state.upcoming,
-                        today = state.today,
-                        onOpenSubscriptions = onOpenSubscriptions,
-                        onRetry = { onRetry(DashboardSection.UPCOMING) },
-                        modifier = Modifier.padding(top = SectionSpacing),
-                    )
+                if (hasPlanning) {
+                    item(key = "budgets", contentType = "budgets") {
+                        BudgetsSection(
+                            state = state.budgets,
+                            onOpenBudget = onOpenBudget,
+                            onRetry = { onRetry(DashboardSection.BUDGETS) },
+                            modifier = Modifier.padding(top = SectionSpacing),
+                            onEditLimit = onEditBudgetLimit,
+                        )
+                    }
+                    item(key = "upcoming", contentType = "upcoming") {
+                        UpcomingSection(
+                            state = state.upcoming,
+                            today = state.today,
+                            onOpenSubscriptions = onOpenSubscriptions,
+                            onRetry = { onRetry(DashboardSection.UPCOMING) },
+                            modifier = Modifier.padding(top = SectionSpacing),
+                        )
+                    }
                 }
                 item(key = "recent", contentType = "recent") {
                     RecentTransactionsSection(

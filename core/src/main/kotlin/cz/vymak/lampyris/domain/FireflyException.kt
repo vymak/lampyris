@@ -38,6 +38,22 @@ sealed class FireflyException(message: String, cause: Throwable? = null) : Excep
 
     /** The app has no server URL or token yet. */
     class NotConfigured : FireflyException("not configured")
+
+    /** The offline mode ([ConnectionMode.LOCAL]): a problem of the data stored in the phone. */
+    class LocalData(val reason: Reason, cause: Throwable? = null) :
+        FireflyException("local data: ${reason.name.lowercase()}", cause) {
+
+        enum class Reason {
+            /** The stored data cannot be decrypted or read. Nothing was deleted; a backup can be restored. */
+            UNREADABLE,
+
+            /** The change could not be stored (e.g. a full storage) and was taken back. */
+            NOT_SAVED,
+
+            /** The offline mode does not have this function. */
+            NOT_AVAILABLE,
+        }
+    }
 }
 
 /**

@@ -687,7 +687,7 @@ internal class ReceiptsViewModel(
     }
 
     private suspend fun attachToStored(row: ReceiptRow, match: ReceiptMatch): SavedReceipt {
-        attachments.upload(match.journalId, row.file, row.attachmentName())
+        if (attachments.isAvailable()) attachments.upload(match.journalId, row.file, row.attachmentName())
         // The receipt is there: from now on the row is saved, whatever happens to the empty fields.
         return SavedReceipt(match.group.id, attached = true, fillFailed = !fillMissing(row, match.group.id))
     }
@@ -720,7 +720,7 @@ internal class ReceiptsViewModel(
         val journalId = created.journalId
             ?: attachmentTargetJournal(repository.transaction(created.groupId), firstFormJournalId = null)
             ?: throw FireflyException.NotFound()
-        attachments.upload(journalId, row.file, row.attachmentName())
+        if (attachments.isAvailable()) attachments.upload(journalId, row.file, row.attachmentName())
         return SavedReceipt(created.groupId, attached = false)
     }
 

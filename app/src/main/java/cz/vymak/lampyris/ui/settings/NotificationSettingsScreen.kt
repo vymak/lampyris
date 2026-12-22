@@ -398,12 +398,12 @@ internal fun NotificationSettingsContent(
                     )
                     SettingsItem(
                         title = stringResource(R.string.notif_section_check),
-                        icon = if (state.connectionMode == ConnectionMode.DEMO) Icons.Rounded.Info else Icons.Rounded.CloudSync,
+                        icon = if (state.connectionMode != ConnectionMode.SERVER) Icons.Rounded.Info else Icons.Rounded.CloudSync,
                         supporting = stringResource(
-                            if (state.connectionMode == ConnectionMode.DEMO) {
-                                R.string.notif_check_info_demo
-                            } else {
-                                R.string.notif_check_info
+                            when (state.connectionMode) {
+                                ConnectionMode.DEMO -> R.string.notif_check_info_demo
+                                ConnectionMode.LOCAL -> R.string.local_notif_check_info
+                                else -> R.string.notif_check_info
                             },
                         ),
                     )

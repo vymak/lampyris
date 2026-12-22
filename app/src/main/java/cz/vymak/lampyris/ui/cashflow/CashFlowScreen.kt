@@ -96,6 +96,7 @@ import cz.vymak.lampyris.ui.charts.RiverFlowChart
 import cz.vymak.lampyris.ui.charts.RiverFlowState
 import cz.vymak.lampyris.ui.charts.rememberRiverFlowState
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.BannerTone
@@ -275,7 +276,7 @@ private fun CashFlowList(
         val key = selected
         if (key != null && key !in streams) selected = null
     }
-    val open = OpenTarget(data, actions)
+    val open = OpenTarget(data, actions, LocalHasPlanning.current)
 
     LazyColumn(
         modifier = Modifier
@@ -333,7 +334,7 @@ private fun CashFlowList(
 }
 
 /** What tapping a stream (or a row) can open. */
-private class OpenTarget(val data: CashFlowData, val actions: CashFlowActions) {
+private class OpenTarget(val data: CashFlowData, val actions: CashFlowActions, val hasPlanning: Boolean) {
     /** The action for [stream], or null when it opens nothing. */
     fun actionFor(stream: CashFlowStream): (() -> Unit)? {
         val id = stream.targetId
@@ -342,7 +343,7 @@ private class OpenTarget(val data: CashFlowData, val actions: CashFlowActions) {
             StreamKind.CATEGORY -> id?.let { { actions.onOpenCategory(it, data.period) } }
             StreamKind.SOURCE -> id?.let { { actions.onOpenAccount(it) } }
             StreamKind.PLANNED -> actions.onOpenSubscriptions
-            StreamKind.LEFT -> actions.onOpenBudgets
+            StreamKind.LEFT -> actions.onOpenBudgets.takeIf { hasPlanning }
             else -> null
         }
     }
@@ -422,11 +423,12 @@ private fun BreakdownSelector(
     modifier: Modifier = Modifier,
 ) {
     val spent = data.spent.signum() > 0
+    val hasPlanning = LocalHasPlanning.current
     val options = listOf(
         Triple(CashFlowBreakdown.SUMMARY, R.string.cashflow_breakdown_summary, true),
         Triple(CashFlowBreakdown.BUDGETS, R.string.common_budgets, spent && data.byBudget != null),
         Triple(CashFlowBreakdown.CATEGORIES, R.string.common_categories, spent && data.byCategory != null),
-    )
+    ).filter { hasPlanning || it.first != CashFlowBreakdown.BUDGETS }
     val label = stringResource(R.string.cashflow_breakdown_label)
     SingleChoiceSegmentedButtonRow(
         modifier = modifier

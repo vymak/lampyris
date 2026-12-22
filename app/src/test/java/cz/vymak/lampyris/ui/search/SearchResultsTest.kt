@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.search
 
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.RecentSearchItem
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
@@ -74,13 +75,26 @@ class SearchResultsTest {
             ),
             actions(SearchContext()),
         )
-        val server = actions(SearchContext(aiReady = true, server = true))
+        val server = actions(SearchContext(aiReady = true, mode = ConnectionMode.SERVER))
         assertTrue(SearchAction.SCAN_RECEIPT in server && SearchAction.DICTATE in server && SearchAction.SIGN_OUT in server)
         assertFalse(SearchAction.CONNECT_SERVER in server)
 
         val hidden = searchActions(SearchContext(hideAmounts = true)).first { it.target.key == "action:toggle_amounts" }
         assertEquals("Zobrazit částky", hidden.title)
         assertEquals("Částky jsou skryté", hidden.subtitle)
+    }
+
+    @Test
+    fun `the offline mode offers neither leaving it nor what only a server has`() {
+        val context = SearchContext(aiReady = true, mode = ConnectionMode.LOCAL)
+        val actions = searchActions(context).map { it.target.key }
+        // Leaving would delete the only copy of the data.
+        assertTrue(actions.none { it == "action:connect_server" || it == "action:sign_out" })
+        val pages = searchPages(context).map { it.target.key }.toSet()
+        for (hidden in listOf("budgets", "budget_plan", "piggy_banks", "subscriptions", "payment_monitor", "receipts", "recurrences", "rules")) {
+            assertTrue("page:$hidden" !in pages, hidden)
+        }
+        assertTrue("page:accounts" in pages && "page:categories" in pages)
     }
 
     @Test

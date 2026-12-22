@@ -139,9 +139,9 @@ fun StatementImportScreen(
     var started by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(startWithMail) {
         if (startWithMail && !started) {
-            val server = container.settingsRepository.settings.first().connectionMode == ConnectionMode.SERVER
+            val demo = container.settingsRepository.settings.first().connectionMode == ConnectionMode.DEMO
             // Without a mailbox the start says where to set it up.
-            if (server && container.mailImport.setup.first().isReady) viewModel.syncMail()
+            if (!demo && container.mailImport.setup.first().isReady) viewModel.syncMail()
         }
         started = true
     }

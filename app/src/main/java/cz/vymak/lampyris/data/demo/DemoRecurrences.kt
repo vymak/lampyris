@@ -390,7 +390,7 @@ private fun DemoLedger.checkRecurrence(
     }
     val own = if (type == TransactionType.DEPOSIT) destination else source
     val code = draft.currencyCode.clean()
-    val currency = if (code == null) own?.currency ?: primary else DemoCurrencies.byCode(code)
+    val currency = if (code == null) own?.currency ?: primary else currencies.byCode(code)
     if (currency == null) errors.add("transactions.0.currency_code", AppTexts.string(R.string.demo_currency_unknown))
     val bothOwn = listOf(source, destination).all { it != null && (it.type == AccountType.ASSET || it.type == AccountType.LIABILITY) }
     if (bothOwn && source!!.currency.code != destination!!.currency.code) {

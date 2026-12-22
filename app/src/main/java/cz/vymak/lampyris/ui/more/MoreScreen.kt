@@ -36,7 +36,9 @@ import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.QueryStats
 import androidx.compose.material.icons.rounded.Savings
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.UploadFile
@@ -73,7 +75,10 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.ui.components.CircleIcon
+import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.components.HeroCard
+import cz.vymak.lampyris.ui.local.isDue
+import cz.vymak.lampyris.ui.local.localBackupText
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 
 /**
@@ -107,7 +112,7 @@ fun MoreScreen(
 ) {
     val container = LocalAppContainer.current
     val viewModel: MoreViewModel = viewModel {
-        MoreViewModel(container.settingsRepository, container.repository)
+        MoreViewModel(container.settingsRepository, container.repository, container.localRepository.backupStatus)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     MoreContent(
@@ -135,6 +140,10 @@ fun MoreScreen(
         onOpenPaymentMonitor = onOpenPaymentMonitor,
     )
 }
+
+/** Keys of the entries the offline mode does not have. */
+private val PlanningEntries =
+    setOf("budget_plan", "piggy", "subscriptions", "payment_monitor", "receipts", "recurrences", "rules")
 
 /** One entry of the "Více" list. */
 private class MoreEntry(
@@ -176,6 +185,7 @@ internal fun MoreContent(
     onOpenReserve: () -> Unit = {},
     onOpenPaymentMonitor: () -> Unit = {},
 ) {
+    val hasPlanning = LocalHasPlanning.current
     val classification = listOf(
         MoreEntry("insights", Icons.Rounded.QueryStats, R.string.more_insights, R.string.more_insights_description, onOpenInsights),
         MoreEntry("monthly", Icons.Rounded.BarChart, R.string.months_title, R.string.months_more_description, onOpenMonthly),
@@ -198,7 +208,7 @@ internal fun MoreContent(
         MoreEntry("templates", Icons.Rounded.Bookmarks, R.string.templates_title, R.string.templates_more_description, onOpenTemplates),
         MoreEntry("recurrences", Icons.Rounded.Autorenew, R.string.more_recurrences, R.string.more_recurrences_description, onOpenRecurrences),
         MoreEntry("rules", Icons.Rounded.AutoFixHigh, R.string.more_rules, R.string.more_rules_description, onOpenRules),
-    )
+    ).filter { hasPlanning || it.key !in PlanningEntries }
     val app = listOf(
         MoreEntry("settings", Icons.Rounded.Settings, R.string.common_settings, R.string.more_settings_description, onOpenSettings),
         MoreEntry("about", Icons.Rounded.Info, R.string.more_about, R.string.more_about_description, onOpenAbout),
@@ -228,7 +238,7 @@ internal fun MoreContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                if (state.connectionMode == ConnectionMode.SERVER || state.connectionMode == ConnectionMode.DEMO) {
+                if (state.connectionMode != null && state.connectionMode != ConnectionMode.NONE) {
                     item(key = "connection") {
                         ConnectionHeader(state = state, onClick = onOpenSettings)
                     }
@@ -250,19 +260,28 @@ internal fun MoreContent(
 /** Where the app is connected: the server (address, version, user) or demo data. Opens Settings. */
 @Composable
 private fun ConnectionHeader(state: MoreUiState, onClick: () -> Unit) {
-    val demo = state.connectionMode == ConnectionMode.DEMO
-    val title = if (demo) {
-        stringResource(R.string.common_demo_mode)
-    } else {
-        state.serverUrl?.substringAfter("://") ?: stringResource(R.string.common_unknown)
-    }
-    val subtitle = if (demo) {
-        stringResource(R.string.more_header_demo_text)
-    } else {
-        listOfNotNull(
-            state.serverVersion?.let { stringResource(R.string.more_header_server_version, it) },
-            state.userEmail?.takeIf { it.isNotBlank() },
-        ).joinToString(" · ").ifEmpty { null }
+    val title: String
+    val subtitle: String?
+    val icon: ImageVector
+    when (state.connectionMode) {
+        ConnectionMode.DEMO -> {
+            title = stringResource(R.string.common_demo_mode)
+            subtitle = stringResource(R.string.more_header_demo_text)
+            icon = Icons.Rounded.Science
+        }
+        ConnectionMode.LOCAL -> {
+            title = stringResource(R.string.local_title)
+            subtitle = state.localBackup?.let { localBackupText(it) }
+            icon = if (state.localBackup?.isDue() == true) Icons.Rounded.Warning else Icons.Rounded.PhoneAndroid
+        }
+        else -> {
+            title = state.serverUrl?.substringAfter("://") ?: stringResource(R.string.common_unknown)
+            subtitle = listOfNotNull(
+                state.serverVersion?.let { stringResource(R.string.more_header_server_version, it) },
+                state.userEmail?.takeIf { it.isNotBlank() },
+            ).joinToString(" · ").ifEmpty { null }
+            icon = Icons.Rounded.Dns
+        }
     }
     HeroCard(
         onClick = onClick,
@@ -270,7 +289,7 @@ private fun ConnectionHeader(state: MoreUiState, onClick: () -> Unit) {
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CircleIcon(
-                icon = if (demo) Icons.Rounded.Science else Icons.Rounded.Dns,
+                icon = icon,
                 contentDescription = null,
                 size = 48.dp,
                 containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.7f),

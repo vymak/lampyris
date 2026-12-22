@@ -28,11 +28,12 @@ class RoutingAttachmentRepositoryTest {
     private val settings = ModeSettings()
     private val remote = RecordingRepository("remote")
     private val demo = RecordingRepository("demo")
+    private val local = RecordingRepository("local")
 
     @Test
     fun `calls go to the server, to the demo or fail when nothing is configured`() = runBlocking<Unit> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val routing = RoutingAttachmentRepository(settings, remote, demo, scope)
+        val routing = RoutingAttachmentRepository(settings, remote, demo, local, scope)
 
         settings.mode.value = ConnectionMode.SERVER
         assertEquals("remote", routing.transactionAttachments("1").single().filename)
@@ -60,7 +61,7 @@ class RoutingAttachmentRepositoryTest {
     @Test
     fun `changes of both repositories are merged`() = runBlocking<Unit> {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val routing = RoutingAttachmentRepository(settings, remote, demo, scope)
+        val routing = RoutingAttachmentRepository(settings, remote, demo, local, scope)
         val received = mutableListOf<Unit>()
         val collector = launch(Dispatchers.Unconfined) { routing.changes.collect { synchronized(received) { received += it } } }
         // Eagerly shared: wait until the upstream subscribed to both sources.

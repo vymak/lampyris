@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.WifiLock
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -52,7 +53,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -66,8 +66,8 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -105,7 +105,6 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
-import cz.vymak.lampyris.ui.settings.LanguageFlags
 import cz.vymak.lampyris.data.settings.ServerUrl
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.FireflyException
@@ -117,6 +116,7 @@ import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.errorIcon
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.errorTitle
+import cz.vymak.lampyris.ui.local.LocalStartSection
 import cz.vymak.lampyris.ui.permissions.LocalMissingLocalNetworkPermission
 import cz.vymak.lampyris.ui.permissions.LocalNetworkAddresses
 import cz.vymak.lampyris.ui.permissions.LocalNetworkPermissionCard
@@ -124,6 +124,7 @@ import cz.vymak.lampyris.ui.permissions.isLocalNetworkPermissionMissing
 import cz.vymak.lampyris.ui.permissions.needsLocalNetworkPermission
 import cz.vymak.lampyris.ui.permissions.needsLocalNetworkPermissionResolved
 import cz.vymak.lampyris.ui.permissions.rememberLocalNetworkPermission
+import cz.vymak.lampyris.ui.settings.LanguageFlags
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -201,6 +202,7 @@ fun OnboardingScreen(onConnected: () -> Unit) {
             onChange = viewModel::onHeaderChange,
             onRemove = viewModel::onRemoveHeader,
         ),
+        localStart = { LocalStartSection(enabled = !state.busy) },
     )
 }
 
@@ -240,6 +242,7 @@ internal fun OnboardingContent(
     onDismissLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
     headerActions: OnboardingHeaderActions = OnboardingHeaderActions(),
+    localStart: @Composable () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollState = rememberScrollState()
@@ -367,6 +370,8 @@ internal fun OnboardingContent(
                 )
 
                 OrDivider()
+
+                localStart()
 
                 DemoButton(
                     loading = state.enablingDemo,

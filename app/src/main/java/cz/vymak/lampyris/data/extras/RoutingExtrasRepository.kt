@@ -16,22 +16,24 @@ import java.io.File
 import java.time.LocalDate
 
 /**
- * Sends every call to the server or to demo data by the current [ConnectionMode] (SERVER -> [remote],
- * DEMO -> [demo], NONE -> [FireflyException.NotConfigured]), like the other routing repositories. [changes] merges
+ * Sends every call to the server, to demo data or to the offline data by the current [ConnectionMode] (SERVER -> [remote],
+ * DEMO -> [demo], LOCAL -> [local], NONE -> [FireflyException.NotConfigured]), like the other routing repositories. [changes] merges
  * the writes of both.
  */
 class RoutingExtrasRepository(
     private val settings: SettingsRepository,
     private val remote: ExtrasRepository,
     private val demo: ExtrasRepository,
+    private val local: ExtrasRepository,
     scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
 ) : ExtrasRepository {
 
-    override val changes: SharedFlow<Unit> = merge(remote.changes, demo.changes).shareIn(scope, SharingStarted.Eagerly)
+    override val changes: SharedFlow<Unit> = merge(remote.changes, demo.changes, local.changes).shareIn(scope, SharingStarted.Eagerly)
 
     private suspend fun route(): ExtrasRepository = when (settings.settings.first().connectionMode) {
         ConnectionMode.SERVER -> remote
         ConnectionMode.DEMO -> demo
+        ConnectionMode.LOCAL -> local
         ConnectionMode.NONE -> throw FireflyException.NotConfigured()
     }
 

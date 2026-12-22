@@ -116,6 +116,7 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.files.MediaFiles
+import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.common.dataOrNull
@@ -600,18 +601,20 @@ private fun TransactionDetailBody(
                     navigation = navigation,
                 )
             }
-            AttachmentsSection(
-                group = group,
-                state = attachments,
-                actions = attachmentActions,
-                enabled = attachmentsEnabled,
-            )
-            LinksSection(
-                group = group,
-                state = links,
-                actions = linkActions,
-                enabled = attachmentsEnabled,
-            )
+            if (LocalHasPlanning.current) {
+                AttachmentsSection(
+                    group = group,
+                    state = attachments,
+                    actions = attachmentActions,
+                    enabled = attachmentsEnabled,
+                )
+                LinksSection(
+                    group = group,
+                    state = links,
+                    actions = linkActions,
+                    enabled = attachmentsEnabled,
+                )
+            }
             SelectionContainer(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.tx_detail_id, group.id),

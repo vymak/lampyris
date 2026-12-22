@@ -76,6 +76,10 @@ class DataStoreSettingsRepository(
         dataStore.edit { it[MODE] = ConnectionMode.DEMO.name }
     }
 
+    override suspend fun enableLocal() {
+        dataStore.edit { it[MODE] = ConnectionMode.LOCAL.name }
+    }
+
     override suspend fun signOut() {
         dataStore.edit {
             it.remove(TOKEN)

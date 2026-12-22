@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Offline mode without a server, its backup and restore (prefix local_). -->
+<resources>
+    <string name="local_title">Data only in this phone</string>
+    <string name="local_start">Use without a server</string>
+    <string name="local_start_supporting">Accounts, transactions and categories stay encrypted in this phone. Budgets, piggy banks, subscriptions and rules need a Firefly III server.</string>
+    <string name="local_restore">Restore from a backup</string>
+    <string name="local_currency_title">Main currency</string>
+    <string name="local_currency_text">Totals and charts use this currency. It can\'t be changed later.</string>
+    <string name="local_currency_confirm">Start</string>
+    <string name="local_currency_fixed">An account with transactions can\'t change its currency.</string>
+    <string name="local_info">Your data is encrypted and stored only in this phone. Only the AI (it sends data to Google Gemini) and e-mail statements connect to the internet, and only if you set them up.</string>
+    <string name="local_backup">Back up</string>
+    <string name="local_backup_never">Never backed up. If you lose the phone or uninstall the app, the data is gone.</string>
+    <string name="local_backup_done">Last backup: %1$s</string>
+    <string name="local_backup_none_needed">Nothing to back up yet.</string>
+    <string name="local_restore_supporting">Replaces the data in this phone with a backup file.</string>
+    <string name="local_delete">Delete all data</string>
+    <string name="local_delete_supporting">Ends the mode without a server.</string>
+    <string name="local_unreadable">The data can\'t be read</string>
+    <string name="local_backup_password_title">Backup password</string>
+    <string name="local_backup_password_text">The file is encrypted with this password. Without it nobody can restore the backup, not even the author of Lampyris. Keep it somewhere other than this phone.</string>
+    <string name="local_password">Password</string>
+    <string name="local_password_again">Password again</string>
+    <string name="local_password_short">At least %1$d characters.</string>
+    <string name="local_password_differs">The passwords don\'t match.</string>
+    <string name="local_password_show">Show password</string>
+    <string name="local_password_hide">Hide password</string>
+    <string name="local_choose_place">Choose where to save</string>
+    <string name="local_restore_title">Restore the backup</string>
+    <string name="local_restore_text">Enter the password the backup was made with.</string>
+    <string name="local_restore_replaces">All data now in this phone will be replaced by the backup. This can\'t be undone.</string>
+    <string name="local_restore_confirm">Restore</string>
+    <string name="local_delete_title">Delete all data?</string>
+    <string name="local_delete_text">All accounts, transactions and categories in this phone will be deleted for good. They can only come back from a backup file.</string>
+    <string name="local_delete_not_backed_up">You have changes that are not in any backup.</string>
+    <string name="local_delete_confirm">Delete for good</string>
+    <string name="local_backup_first">Back up first</string>
+    <string name="local_message_backed_up">The backup is saved.</string>
+    <string name="local_message_restored">The backup is restored.</string>
+    <string name="local_message_wrong_password">Wrong password, or the file is damaged. Nothing has changed.</string>
+    <string name="local_message_not_a_backup">This isn\'t a Lampyris backup.</string>
+    <string name="local_message_too_new">The backup is from a newer version of Lampyris. Update the app and try again.</string>
+    <string name="local_message_file">The file could not be read or saved. Try another place.</string>
+    <string name="local_error_title">Data in the phone</string>
+    <string name="local_error_unreadable">The data stored in this phone can\'t be decrypted or read. Nothing has been deleted. You can restore a backup in Settings.</string>
+    <string name="local_error_not_saved">The change could not be saved to the phone, so it was not made. Check the free space.</string>
+    <string name="local_error_not_available">This isn\'t available without a server.</string>
+    <string name="local_no_attachments">Files are not saved without a server. The file will only be used to fill in the transaction.</string>
+    <string name="local_notif_check_info">Without a server the check runs only with the button above.</string>
+    <plurals name="local_backup_changes">
+        <item quantity="one">%1$d change since then</item>
+        <item quantity="other">%1$d changes since then</item>
+    </plurals>
+</resources>
