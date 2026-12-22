@@ -415,7 +415,12 @@ private fun AppNavGraph(navController: NavHostController) {
 
         composable<ReserveRoute> { entry -> ReserveScreen(onBack = { navController.popFrom(entry) }) }
 
-        composable<OutlookRoute> { entry -> OutlookScreen(onBack = { navController.popFrom(entry) }) }
+        composable<OutlookRoute> { entry ->
+            OutlookScreen(
+                onBack = { navController.popFrom(entry) },
+                onAddIncome = { navController.navigateFrom(entry, RecurrenceEditorRoute()) },
+            )
+        }
 
         composable<YearRoute> { entry ->
             YearScreen(

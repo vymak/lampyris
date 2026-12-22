@@ -15,9 +15,16 @@
     <string name="outlook_likely">Pravděpodobné rozpětí</string>
     <string name="outlook_events">S čím výhled počítá</string>
     <string name="outlook_events_empty">V této době se nečeká žádná pravidelná platba.</string>
+    <string name="outlook_income">Očekávané příjmy</string>
+    <string name="outlook_spending">Očekávané výdaje</string>
+    <string name="outlook_one_off">Jednorázové výdaje</string>
+    <string name="outlook_other_income">Nepravidelné příjmy</string>
+    <string name="outlook_per_month">asi %1$s za měsíc</string>
+    <string name="outlook_no_income">Na těchto účtech se nepodařilo poznat žádný pravidelný příjem, počítá se jen průměr ostatních příjmů. Přesnější bude výhled, když výplatu zadáte jako opakovanou transakci.</string>
+    <string name="outlook_no_income_action">Zadat příjem</string>
     <string name="outlook_usual">Obvyklé utrácení</string>
     <string name="outlook_usual_per_week">asi %1$s za týden</string>
-    <string name="outlook_left_out">Do obvyklého utrácení se nepočítají jednorázové výdaje %1$s.</string>
+    <string name="outlook_left_out">Výdaje %1$s byly tak mimořádné, že se nepočítají ani do průměru.</string>
     <string name="outlook_kind_subscription">Pravidelná platba</string>
     <string name="outlook_kind_recurrence">Opakovaná transakce</string>
     <string name="outlook_kind_found">Opakuje se v transakcích</string>
@@ -36,7 +43,7 @@
     <string name="outlook_check_actual">Skutečnost %1$s</string>
     <string name="outlook_check_in">v rozpětí</string>
     <string name="outlook_check_out">mimo rozpětí</string>
-    <string name="outlook_estimate">Odhad z vašich minulých transakcí. Jednorázové výdaje předem nepozná.</string>
+    <string name="outlook_estimate">Odhad z vašich minulých transakcí. Jednorázové výdaje se počítají jen průměrem, skutečnost se proto může lišit.</string>
     <string name="outlook_no_history_title">Zatím je málo historie</string>
     <string name="outlook_no_history_message">Výhled potřebuje aspoň 13 týdnů transakcí na těchto účtech, aby poznal měsíční platby.</string>
     <string name="outlook_no_accounts">Nemáte žádný aktivní majetkový účet.</string>

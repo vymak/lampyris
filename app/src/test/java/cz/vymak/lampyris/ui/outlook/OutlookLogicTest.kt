@@ -42,11 +42,44 @@ class OutlookLogicTest {
     private fun everyday(source: OutlookSource) = checkNotNull(outlookScope(source.accounts, null, CZK))
 
     @Test
-    fun `9 an unusual week is cut to the usual bound`() {
-        val usual = usualSpending(listOf("1000", "1200", "1100", "900", "1300", "1000", "1100", "9000").map(::big))
+    fun `9 a one-off expense counts on average, up to a month of everyday spending`() {
+        val usual = usualSpending(weeks("1000", "1200", "1100", "900", "1300", "1000", "1100", "9000"), weeks("0", "0", "0", "0", "0", "0", "0", "0"))
         assertAmount("1145.3125", usual.perWeek)
-        assertAmount("7437.5", usual.leftOut)
+        assertAmount("572.65625", usual.oneOff)
+        assertAmount("2856.25", usual.leftOut)
         assertTrue(usual.deviation > 0)
+    }
+
+    private fun weeks(vararg amounts: String) = amounts.map(::big)
+
+    @Test
+    fun `14 a rare income counts up to a month of spending, a frequent one whole`() {
+        val flat = List(10) { big("1000") }
+        assertAmount("450", usualSpending(flat, weeks("0", "500", "0", "0", "0", "0", "90000", "0", "0", "0")).income)
+        assertAmount("10000", usualSpending(flat, weeks("0", "20000", "0", "30000", "0", "25000", "0", "0", "25000", "0")).income)
+    }
+
+    private fun income(vararg payments: Pair<String, String>) =
+        payments.map { (date, amount) -> entry(date, amount, "Employer", TransactionType.DEPOSIT) }
+
+    @Test
+    fun `a salary that is never the same counts, invoices count on average with a warning`() {
+        val salary = source(shopping("700", 14) + income("2026-09-10" to "41200", "2026-10-09" to "44100", "2026-11-10" to "42800", "2026-12-10" to "43950"))
+        val regular = checkNotNull(outlook(salary, everyday(salary), 30))
+        assertEquals(listOf(day("2027-01-10")), regular.events.map { it.date })
+        assertAmount("42800", regular.income)
+        assertAmount("3000", regular.spending)
+        assertTrue(regular.hasIncome)
+
+        val invoices = source(shopping("700", 14) + income("2026-09-25" to "14000", "2026-10-14" to "28000", "2026-11-26" to "14000", "2026-12-03" to "28000"))
+        val average = checkNotNull(outlook(invoices, everyday(invoices), 28))
+        assertEquals(emptyList<OutlookEvent>(), average.events)
+        assertFalse(average.hasIncome)
+        // 84 000 in thirteen weeks.
+        assertEquals(13, average.usual.weeks)
+        assertAmount("25846.15", average.income)
+        // A single account may well have none.
+        assertTrue(checkNotNull(outlook(invoices, checkNotNull(outlookScope(invoices.accounts, "a", CZK)), 28)).hasIncome)
     }
 
     @Test
@@ -134,7 +167,7 @@ class OutlookLogicTest {
         val source = source(payments, accounts)
         val scope = everyday(source)
         val regular = cz.vymak.lampyris.ui.regular.regularPayments(source.history.entries, emptyList(), emptyList(), TODAY, TODAY)
-        val weeks = weeklySpending(source.history.entries, source.history.from, TODAY, scope, regular)
+        val weeks = checkNotNull(irregularWeeks(source.history.entries, source.history.from, TODAY, scope, regular)).spending
         assertAmount("1100", weeks.first())
         assertAmount("700", weeks[1])
     }

@@ -15,9 +15,16 @@
     <string name="outlook_likely">Likely range</string>
     <string name="outlook_events">What the outlook counts with</string>
     <string name="outlook_events_empty">No regular payments are due in this time.</string>
+    <string name="outlook_income">Expected income</string>
+    <string name="outlook_spending">Expected spending</string>
+    <string name="outlook_one_off">One-off expenses</string>
+    <string name="outlook_other_income">Irregular income</string>
+    <string name="outlook_per_month">about %1$s a month</string>
+    <string name="outlook_no_income">No regular income was recognized on these accounts, so only the average of the others counts. The outlook will be more accurate when you enter your salary as a recurring transaction.</string>
+    <string name="outlook_no_income_action">Enter income</string>
     <string name="outlook_usual">Usual spending</string>
     <string name="outlook_usual_per_week">about %1$s a week</string>
-    <string name="outlook_left_out">One-off expenses of %1$s were left out of the usual spending.</string>
+    <string name="outlook_left_out">Expenses of %1$s were so extraordinary that not even the average counts with them.</string>
     <string name="outlook_kind_subscription">Subscription</string>
     <string name="outlook_kind_recurrence">Recurring transaction</string>
     <string name="outlook_kind_found">Repeats in your transactions</string>
@@ -36,7 +43,7 @@
     <string name="outlook_check_actual">Actual %1$s</string>
     <string name="outlook_check_in">within the range</string>
     <string name="outlook_check_out">outside the range</string>
-    <string name="outlook_estimate">An estimate from your past transactions. It cannot know about one-off expenses.</string>
+    <string name="outlook_estimate">An estimate from your past transactions. One-off expenses count only on average, so the real balance may differ.</string>
     <string name="outlook_no_history_title">Not enough history yet</string>
     <string name="outlook_no_history_message">The outlook needs at least 13 weeks of transactions on these accounts, so that it recognizes monthly payments.</string>
     <string name="outlook_no_accounts">There is no active asset account.</string>

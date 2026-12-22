@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.regular
 
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.history.EUR
+import cz.vymak.lampyris.ui.history.HistoryEntry
 import cz.vymak.lampyris.ui.history.TODAY
 import cz.vymak.lampyris.ui.history.assertAmount
 import cz.vymak.lampyris.ui.history.day
@@ -102,13 +103,90 @@ class PaymentSeriesTest {
 
     @Test
     fun `12 one large step of the price keeps the series`() {
-        val cheaper = findSeries(monthly("2026-10", 5, "900", "900", "500"), TODAY).single()
+        val cheaper = findSeries(monthly("2026-09", 5, "900", "900", "900", "500"), TODAY).single()
         assertAmount("500", cheaper.expected)
         assertChange("900", "500", "2026-12-05", "-4800", cheaper.priceChange)
 
         val dearer = findSeries(monthly("2026-06", 5, "100", "100", "100", "150", "150", "150"), day("2026-11-20")).single()
         assertChange("100", "150", "2026-09-05", "600", dearer.priceChange)
         assertAmount("150", dearer.expected)
+    }
+
+    private fun income(vararg payments: Pair<String, String>, party: String = "Employer", description: String = party) =
+        payments.map { (date, amount) -> entry(date, amount, party, TransactionType.DEPOSIT, description = description) }
+
+    private val salary = arrayOf(
+        "2026-08-10" to "41200", "2026-09-10" to "44100", "2026-10-09" to "42800", "2026-11-10" to "43950", "2026-12-10" to "41900",
+    )
+
+    private fun incomes(payments: List<HistoryEntry>) =
+        findSeries(payments.sorted(), TODAY).filter { it.active }.map { it.expected.toPlainString() to it.next.toString() }
+
+    @Test
+    fun `15 a salary, an allowance and a bonus of one employer`() {
+        val allowance = salary.mapIndexed { i, (date, _) -> date to listOf("1800", "1900", "1700", "1850", "1600")[i] }.toTypedArray()
+        assertEquals(
+            listOf("1800" to "2027-01-10", "42800" to "2027-01-10"),
+            incomes(income(*salary) + income(*allowance) + income("2026-11-25" to "15000")),
+        )
+    }
+
+    @Test
+    fun `15 a salary a week late, without a payer, under other names and of a new job`() {
+        val once = listOf("42000" to "2027-01-10")
+        assertEquals(
+            once,
+            incomes(income("2026-08-10" to "42000", "2026-09-10" to "42000", "2026-10-17" to "42000", "2026-11-10" to "42000", "2026-12-10" to "42000")),
+        )
+        val unnamed = salary.flatMap { income(it, description = "Mzda ${it.first.substring(5, 7)}/2026") }
+            .map { it.copy(sourceId = null, sourceName = null) }
+        assertEquals(listOf("42800" to "2027-01-10"), incomes(unnamed))
+        assertEquals("Mzda 12/2026", findSeries(unnamed, TODAY).single().party)
+        val renamed = salary.flatMapIndexed { i, one -> income(one, party = "Employer $i", description = "Mzda") }
+        assertEquals(listOf("42800" to "2027-01-10"), incomes(renamed))
+        assertEquals(once, incomes(income("2026-11-10" to "42000", "2026-12-10" to "43000")))
+        assertEquals(emptyList<Any>(), incomes(income("2026-11-10" to "42000", "2026-12-10" to "9000")))
+    }
+
+    @Test
+    fun `15 invoices without a rhythm are no regular income`() {
+        val invoices = income("2026-07-03" to "38000", "2026-08-21" to "52000", "2026-09-09" to "21000", "2026-10-30" to "47000", "2026-12-04" to "33000")
+        assertEquals(emptyList<Any>(), incomes(invoices))
+    }
+
+    @Test
+    fun `16 equal prices in a shop visited every few days are chance`() {
+        val shop = (0 until 90).map { i ->
+            val amount = if (i % 8 == 2) 312 else 150 + (i * 37) % 700
+            entry("2026-%02d-%02d".format(i / 8 + 1, (i % 8) * 3 + 2), amount.toString(), "Groceries")
+        }
+        assertEquals(emptyList<PaymentSeries>(), findSeries(shop.sorted(), TODAY))
+    }
+
+    @Test
+    fun `16 one of two services of a merchant gets dearer`() {
+        val prices = Array(12) { if (it < 10) "199" else "249" }
+        val both = monthly("2026-01", 4, *prices, party = "Google") + monthly("2026-01", 20, *Array(12) { "59" }, party = "Google")
+        val series = findSeries(both.sorted(), TODAY).filter { it.active }.sortedBy { it.expected }
+        assertEquals(listOf("59", "249"), series.map { it.expected.toPlainString() })
+        assertAmount("199", series.last().priceChange?.old)
+        assertNull(series.first().priceChange)
+    }
+
+    @Test
+    fun `16 a merchant with a number in its name, and a payment late once`() {
+        val music = (1..12).map { entry("2026-%02d-09".format(it), "199", "SPOTIFY P${1000 + it}") }
+        assertEquals(1, findSeries(music, TODAY).size)
+        val gym = (1..12).map { entry("2026-%02d-%02d".format(it, if (it == 7) 13 else 5), "299", "Gym") }
+        assertEquals(1, findSeries(gym, TODAY).size)
+    }
+
+    @Test
+    fun `16 two purchases about a year apart are not yearly`() {
+        fun pair(date: String, amount: String) = findSeries(listOf(entry("2025-12-01", "1000", "Shop"), entry(date, amount, "Shop")), TODAY)
+        assertEquals(emptyList<PaymentSeries>(), pair("2026-12-17", "1100"))
+        assertEquals(emptyList<PaymentSeries>(), pair("2026-12-02", "1300"))
+        assertEquals(1, pair("2026-12-02", "1100").size)
     }
 
     @Test

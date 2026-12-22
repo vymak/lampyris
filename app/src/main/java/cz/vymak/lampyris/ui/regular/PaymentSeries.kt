@@ -10,6 +10,7 @@ import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import java.util.TreeMap
 import kotlin.math.abs
 
 /*
@@ -70,7 +71,8 @@ data class PaymentSeries(
     val priceChange: PriceChange?,
 ) {
     val last: HistoryEntry get() = payments.last()
-    val party: String get() = last.partyName.orEmpty()
+    /** The other side; an income without a named payer goes by its description. */
+    val party: String get() = if (last.hasParty) last.partyName.orEmpty() else last.description
     val currency: Currency get() = last.currency
     val yearlyCost: BigDecimal get() = expected * BigDecimal(frequency.perYear)
 
@@ -90,6 +92,10 @@ private val SAME_PRICE = BigDecimal("0.02")
 private val STEADY_SPREAD = BigDecimal("0.10")
 private val CLOSE_TO_MEDIAN = BigDecimal("0.25")
 
+/** Two payments make a yearly series only so many days apart and with amounts this close. */
+private val YEARLY_PAIR = 355..376
+private val YEARLY_SPREAD = BigDecimal("0.15")
+
 /** How long a new price is news. */
 private const val PRICE_CHANGE_DAYS = 90L
 
@@ -102,39 +108,218 @@ private fun samePrice(earlier: BigDecimal, later: BigDecimal): Boolean =
 
 private val SERIES_TYPES = setOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)
 
-/** Every series in [entries] (sorted by date) as of [asOf], also those that have ended. */
-internal fun findSeries(entries: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> = entries
-    .filter { !it.date.isAfter(asOf) && it.hasParty && it.type in SERIES_TYPES }
-    .groupBy { it.groupKey() }
-    .flatMap { (key, payments) ->
-        val whole = seriesOf(key, payments, asOf)
-        if (whole != null) {
-            listOf(whole)
-        } else {
-            amountClusters(payments).mapNotNull { cluster ->
-                val smallest = cluster.first().amount.setScale(0, RoundingMode.DOWN).toPlainString()
-                seriesOf("$key|$smallest", cluster.sortedBy { it.date }, asOf)
-            }
-        }
-    }
+/** So many payments show a rhythm even when the amount changes. */
+private const val MIN_CHANGING = 4
 
-private fun HistoryEntry.groupKey(): String {
-    val party = if (type == TransactionType.TRANSFER) "$sourceId>$destinationId" else partyId ?: simplifyParty(partyName)
-    return "${type.apiValue}|$party|${currency.code.uppercase()}"
+/** An income this far from its usual day belongs to no month. */
+private const val INCOME_DAYS_OFF = 12L
+
+/** A month's income this far from the usual one (a share of it) is another payment. */
+private val INCOME_SPREAD = BigDecimal("0.35")
+
+/** Amounts of one income differ less than this many times; a larger step separates a salary from an allowance or a bonus. */
+private val INCOME_STEP = BigDecimal("1.35")
+
+/** Two payments a month apart are an income (a new job) when they differ at most by this share. */
+private val NEW_INCOME_SPREAD = BigDecimal("0.10")
+
+/** A payment that is late once still has one price, comes so many times and is at most so many days off. */
+private const val LATE_AT_LEAST = 5
+private const val LATE_DAYS_OFF = 10L
+
+/** The first payment for a new price comes at most this many days from the expected one. */
+private const val NEW_PRICE_DAYS = 5L
+
+private val NUMBERS = Regex("[0-9]+")
+
+/** What a payment is called, without the numbers in it ("Mzda 11/2026" and "Mzda 12/2026" are the same). */
+private fun textKey(text: String): String = simplifyParty(text.replace(NUMBERS, " "))
+
+private fun HistoryEntry.keyOf(party: String): String = "${type.apiValue}|$party|${currency.code.uppercase()}"
+
+private fun HistoryEntry.groupKey(): String =
+    keyOf(if (type == TransactionType.TRANSFER) "$sourceId>$destinationId" else partyId ?: simplifyParty(partyName))
+
+/** The key of what [text] says, or null when it says nothing. */
+private fun HistoryEntry.textGroupKey(text: String): String? = textKey(text).takeIf { it.isNotEmpty() }?.let { keyOf("text:$it") }
+
+/** Every series in [entries] (sorted by date) as of [asOf], also those that have ended. */
+internal fun findSeries(entries: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
+    val (incomes, payments) = entries
+        .filter { !it.date.isAfter(asOf) && it.type in SERIES_TYPES }
+        .partition { it.type == TransactionType.DEPOSIT }
+    return findIncomes(incomes, asOf) + findPayments(payments.filter { it.hasParty }, asOf)
 }
 
-/** [payments] by amount: each cluster holds the amounts at most 2 % above its smallest one, which comes first. */
-private fun amountClusters(payments: List<HistoryEntry>): List<List<HistoryEntry>> {
+// ---- Withdrawals and transfers ----
+
+private fun findPayments(entries: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
+    val result = ArrayList<PaymentSeries>()
+    val numbered = LinkedHashMap<String, MutableList<HistoryEntry>>()
+    for ((key, payments) in entries.groupBy { it.groupKey() }) {
+        val found = paymentSeries(key, payments, asOf)
+        result += found
+        // Some merchants put a number into their name ("SPOTIFY P1234"), so every payment has another one.
+        val first = payments.first()
+        val name = first.partyName.orEmpty()
+        if (found.isEmpty() && first.type == TransactionType.WITHDRAWAL && NUMBERS.containsMatchIn(name)) {
+            first.textGroupKey(name)?.let { numbered.getOrPut(it) { ArrayList() } += payments }
+        }
+    }
+    numbered.flatMapTo(result) { (key, payments) -> paymentSeries(key, payments.sortedBy { it.date }, asOf) }
+    return result
+}
+
+/** The series of one party: all its payments, else those with one price among them. */
+private fun paymentSeries(key: String, payments: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
+    seriesOf(key, payments, asOf)?.let { return listOf(it) }
+    // Two services of one merchant, a fixed payment among other purchases there, or one that came late once.
+    val found = amountClusters(payments).mapNotNull { (smallest, cluster) ->
+        val name = "$key|${smallest.wholeUnits()}"
+        // In a shop visited every week some prices repeat by chance: they have to be a good part of what is paid there.
+        val meanwhile = payments.count { !it.date.isBefore(cluster.first().date) && !it.date.isAfter(cluster.last().date) }
+        if (cluster.size < MIN_CHANGING || cluster.size * 4 < meanwhile) return@mapNotNull null
+        seriesOf(name, cluster, asOf) ?: onceAMonth(cluster, LATE_AT_LEAST, LATE_DAYS_OFF, SAME_PRICE)
+            ?.takeIf { it.payments.size == cluster.size }
+            ?.let { series(name, it.payments, asOf, SeriesFrequency.MONTHLY, it.day) }
+    }
+    return joinPrices(found, payments, asOf)
+}
+
+/** [payments] by amount: each cluster holds the amounts at most 2 % above its smallest one, sorted by date. */
+private fun amountClusters(payments: List<HistoryEntry>): List<Pair<BigDecimal, List<HistoryEntry>>> {
     val clusters = ArrayList<MutableList<HistoryEntry>>()
     for (payment in payments.sortedBy { it.amount }) {
         val cluster = clusters.lastOrNull()
         if (cluster != null && samePrice(cluster.first().amount, payment.amount)) cluster += payment else clusters += mutableListOf(payment)
     }
-    return clusters
+    return clusters.map { cluster -> cluster.first().amount to cluster.sortedBy { it.date } }
 }
+
+private fun BigDecimal.wholeUnits(): String = setScale(0, RoundingMode.DOWN).toPlainString()
+
+/**
+ * A series that goes on for another price: the payments nearest to its next dates, whatever they cost from half to twice
+ * as much. A service of a merchant with several of them gets dearer without its old price ending and a new one starting.
+ */
+private fun joinPrices(found: List<PaymentSeries>, payments: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
+    val used = HashSet<String>()
+    val result = ArrayList<PaymentSeries>()
+    for (series in found.sortedBy { it.payments.first().date }) {
+        if (series.payments.all { it.journalId in used }) continue
+        val own = series.payments.mapTo(HashSet()) { it.journalId }
+        val others = payments.filter { it.journalId !in own && it.journalId !in used }
+        var joined = series
+        while (true) {
+            val last = joined.last
+            val next = others
+                .filter { it.date.isAfter(last.date) && daysApart(it.date, joined.next) <= NEW_PRICE_DAYS }
+                .filter { it.amount * BigDecimal(2) >= last.amount && it.amount <= last.amount * BigDecimal(2) }
+                .minByOrNull { daysApart(it.date, joined.next) } ?: break
+            joined = series(series.key, joined.payments + next, asOf, series.frequency, series.typicalDay)
+        }
+        joined.payments.mapTo(used) { it.journalId }
+        result += joined
+    }
+    return result
+}
+
+private fun daysApart(a: LocalDate, b: LocalDate): Long = abs(ChronoUnit.DAYS.between(a, b))
+
+// ---- Incomes ----
+
+/** The incomes among [deposits]: of one payer first, then of the same description from several. */
+private fun findIncomes(deposits: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
+    val groups = LinkedHashMap<String, MutableList<HistoryEntry>>()
+    for (entry in deposits) {
+        val key = if (entry.hasParty) entry.groupKey() else entry.textGroupKey(entry.description)
+        if (key != null) groups.getOrPut(key) { ArrayList() } += entry
+    }
+    val result = groups.flatMap { (key, payments) -> incomeSeries(key, payments, asOf) }
+    val taken = result.flatMapTo(HashSet()) { series -> series.payments.map { it.journalId } }
+    val rest = LinkedHashMap<String, MutableList<HistoryEntry>>()
+    for (entry in groups.values.flatten()) {
+        if (entry.journalId in taken) continue
+        entry.textGroupKey(entry.description)?.takeIf { it !in groups }?.let { rest.getOrPut(it) { ArrayList() } += entry }
+    }
+    return result + rest.flatMap { (key, payments) -> incomeSeries(key, payments.sortedBy { it.date }, asOf) }
+}
+
+/** The incomes of one payer: all its payments, else each kind of them (a salary, an allowance, a bonus) on its own. */
+private fun incomeSeries(key: String, payments: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
+    incomeSeriesOf(key, payments, asOf)?.let { return listOf(it) }
+    val kinds = ArrayList<MutableList<HistoryEntry>>()
+    for (payment in payments.sortedBy { it.amount }) {
+        val last = kinds.lastOrNull()?.last()
+        if (last != null && payment.amount <= last.amount * INCOME_STEP) kinds.last() += payment else kinds += mutableListOf(payment)
+    }
+    return kinds.mapNotNull { kind ->
+        val sorted = kind.sortedBy { it.date }
+        incomeSeriesOf("$key|${sorted.first().amount.wholeUnits()}", sorted, asOf)
+    }
+}
+
+private fun incomeSeriesOf(key: String, payments: List<HistoryEntry>, asOf: LocalDate): PaymentSeries? {
+    seriesOf(key, payments, asOf)?.let { return it }
+    onceAMonth(payments, atLeast = 3, INCOME_DAYS_OFF, INCOME_SPREAD)
+        ?.let { return series(key, it.payments, asOf, SeriesFrequency.MONTHLY, it.day) }
+    if (!isNewIncome(payments)) return null
+    return series(key, payments, asOf, SeriesFrequency.MONTHLY, typicalDay(payments.map { it.date }))
+}
+
+/** Two payments are an income too when they are a month apart and nearly the same: a new job. */
+private fun isNewIncome(payments: List<HistoryEntry>): Boolean {
+    if (payments.size != 2) return false
+    val (first, second) = payments
+    return ChronoUnit.DAYS.between(first.date, second.date).toInt() in SeriesFrequency.MONTHLY.gaps &&
+        (second.amount - first.amount).abs() <= first.amount * NEW_INCOME_SPREAD
+}
+
+/** One payment of every month and the [day] they are nearest to. */
+private class OnceAMonth(val payments: List<HistoryEntry>, val day: Int)
+
+/**
+ * The payments of [payments] that come once a month but not on time: at most one a month (the most usual amount), at most
+ * [daysOff] days from one day of the month and [spread] from the usual amount, in three of four months at least. Null when
+ * there are fewer than [atLeast] such months. Employers pay early before Christmas, late after a holiday and send bonuses
+ * in between, so the gaps say little.
+ */
+private fun onceAMonth(payments: List<HistoryEntry>, atLeast: Int, daysOff: Long, spread: BigDecimal): OnceAMonth? {
+    if (payments.size < atLeast) return null
+    val median = payments.map { it.amount }.lowerMedian()
+    val usual = payments.filter { (it.amount - median).abs() <= median * spread }
+    var best: OnceAMonth? = null
+    var bestScore = 0.0
+    for (day in 1..31) {
+        val months = TreeMap<YearMonth, HistoryEntry>()
+        for (entry in usual) {
+            val month = nominalMonth(entry.date, day)
+            if (daysApart(month.atDayClamped(day), entry.date) > daysOff) continue
+            val other = months[month]
+            if (other == null || (entry.amount - median).abs() < (other.amount - median).abs()) months[month] = entry
+        }
+        if (months.size < atLeast) continue
+        val span = ChronoUnit.MONTHS.between(months.firstKey(), months.lastKey()) + 1
+        if (months.size * 4 < span * 3) continue
+        // More months first, then the day they are nearest to.
+        val score = months.entries.sumOf { (month, entry) -> daysApart(month.atDayClamped(day), entry.date) }.toDouble() / months.size - months.size * 100
+        if (best == null || score < bestScore) {
+            best = OnceAMonth(months.values.toList(), day)
+            bestScore = score
+        }
+    }
+    return best
+}
+
+// ---- One series ----
 
 /** [payments] (sorted by date) as one series, or null when they do not repeat regularly. */
 private fun seriesOf(key: String, payments: List<HistoryEntry>, asOf: LocalDate): PaymentSeries? {
+    val frequency = frequencyOf(payments) ?: return null
+    return series(key, payments, asOf, frequency, if (frequency.months > 0) typicalDay(payments.map { it.date }) else null)
+}
+
+private fun frequencyOf(payments: List<HistoryEntry>): SeriesFrequency? {
     if (payments.size < 2) return null
     val gaps = payments.zipWithNext { a, b -> ChronoUnit.DAYS.between(a.date, b.date).toInt() }
     if (0 in gaps) return null
@@ -143,11 +328,12 @@ private fun seriesOf(key: String, payments: List<HistoryEntry>, asOf: LocalDate)
     if (payments.size < frequency.atLeast) return null
     val others = gaps.filter { it !in frequency.gaps }
     if (others.size > gaps.size / 4 || others.any { gap -> frequency.missedGaps?.contains(gap) != true }) return null
-    val amounts = payments.map { it.amount }
-    if (!areRegularAmounts(amounts, frequency)) return null
+    return frequency.takeIf { areRegularAmounts(payments.map { it.amount }, it, gaps) }
+}
 
+/** The series of [payments] known to come with [frequency], on [typicalDay] of the month unless it is weekly. */
+private fun series(key: String, payments: List<HistoryEntry>, asOf: LocalDate, frequency: SeriesFrequency, typicalDay: Int?): PaymentSeries {
     val last = payments.last().date
-    val typicalDay = if (frequency.months > 0) typicalDay(payments.map { it.date }) else null
     val next = if (typicalDay == null) {
         last.plusDays(frequency.days)
     } else {
@@ -159,7 +345,7 @@ private fun seriesOf(key: String, payments: List<HistoryEntry>, asOf: LocalDate)
         type = payments.last().type,
         frequency = frequency,
         payments = payments,
-        expected = expectedAmount(amounts, change),
+        expected = expectedAmount(payments.map { it.amount }, change),
         next = next,
         typicalDay = typicalDay,
         active = !asOf.isAfter(next.plusDays(frequency.grace)),
@@ -167,12 +353,17 @@ private fun seriesOf(key: String, payments: List<HistoryEntry>, asOf: LocalDate)
     )
 }
 
-private fun areRegularAmounts(amounts: List<BigDecimal>, frequency: SeriesFrequency): Boolean {
+private fun areRegularAmounts(amounts: List<BigDecimal>, frequency: SeriesFrequency, gaps: List<Int>): Boolean {
+    // Two purchases a year apart: only nearly on the same day and for a similar price.
     if (frequency == SeriesFrequency.YEARLY && amounts.size == 2) {
-        return (amounts[1] - amounts[0]).abs() <= amounts[0] * CLOSE_TO_MEDIAN
+        return gaps.single() in YEARLY_PAIR && (amounts[1] - amounts[0]).abs() <= amounts[0] * YEARLY_SPREAD
     }
-    // One steady price, or one that changed once, by however much.
-    if (amounts.zipWithNext().count { (earlier, later) -> !samePrice(earlier, later) } <= 1) return true
+    val steps = amounts.zipWithNext().count { (earlier, later) -> !samePrice(earlier, later) }
+    if (steps == 0) return true
+    // Three purchases a month apart happen by chance; without one price it takes more of them.
+    if (amounts.size < MIN_CHANGING && frequency != SeriesFrequency.QUARTERLY && frequency != SeriesFrequency.HALF_YEAR) return false
+    // One price and then another one, by however much.
+    if (steps == 1) return true
     val median = amounts.lowerMedian()
     return when (frequency) {
         // Otherwise a weekly shopping trip would pass.

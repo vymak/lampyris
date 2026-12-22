@@ -40,7 +40,15 @@ private const val DAYS_OF_WEEK = 7
 
 /** With a shorter history a monthly salary is no regular payment yet, and the outlook would fall far below zero. */
 private const val MIN_WEEKS = 13
-private const val MAX_WEEKS = 26
+
+/** A year: seasons and rare expenses belong to the average. */
+private const val MAX_WEEKS = 52
+
+/** At most this many weeks of everyday spending count of one week's one-off expenses. */
+private val WEEKS_CAP = BigDecimal(4)
+
+/** So many weeks with an income make it a frequent one. */
+private const val OFTEN = 4
 
 /** About 8 of 10 cases of a normal distribution lie within this many standard deviations. */
 private const val RANGE_DEVIATIONS = 1.28
@@ -81,31 +89,65 @@ internal fun outlookScope(accounts: List<Account>, accountId: String?, primary: 
     )
 }
 
-/** What is usually spent besides the regular payments. */
+/** Everything that is not regular, as an average week. */
 @Immutable
 data class UsualSpending(
+    /** Everyday spending: the average of the weeks, unusual ones cut to the edge of the usual range. */
     val perWeek: BigDecimal,
-    /** Sample standard deviation of the weekly sums. */
+    /** One-off expenses, spread over the weeks they come from. */
+    val oneOff: BigDecimal,
+    /** Income without a rhythm (refunds, sales, invoices), spread likewise. */
+    val income: BigDecimal,
+    /** Sample standard deviation of the weeks, spending minus income. */
     val deviation: Double,
-    /** One-off expenses that were cut off. */
+    /** What is so extraordinary (a car) that not even the average counts with it. */
     val leftOut: BigDecimal,
-)
+    val weeks: Int,
+) {
+    /** What a week takes from the balance on average. */
+    val drain: BigDecimal get() = perWeek + oneOff - income
+    val oneOffPerMonth: BigDecimal get() = oneOff.perMonth()
+    val incomePerMonth: BigDecimal get() = income.perMonth()
 
-/** The usual spending from the sums of [weeks], with unusual weeks cut to the usual bounds. */
-internal fun usualSpending(weeks: List<BigDecimal>): UsualSpending {
-    val sorted = weeks.sorted()
+    private fun BigDecimal.perMonth() = multiply(BigDecimal(365)).divide(BigDecimal(7 * 12), MathContext.DECIMAL64)
+}
+
+private fun List<BigDecimal>.average(): BigDecimal = fold(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal(size), MathContext.DECIMAL64)
+
+/** The edges of the usual values: 1.5 times the middle half beyond it. */
+private fun List<BigDecimal>.usualRange(): Pair<BigDecimal, BigDecimal> {
+    val sorted = sorted()
     val q1 = sorted.quantile(BigDecimal("0.25"))
     val q3 = sorted.quantile(BigDecimal("0.75"))
     val whisker = (q3 - q1) * BigDecimal("1.5")
-    val lower = q1 - whisker
-    val upper = q3 + whisker
-    val clamped = weeks.map { it.max(lower).min(upper) }
-    val average = clamped.fold(BigDecimal.ZERO, BigDecimal::add).divide(BigDecimal(weeks.size), MathContext.DECIMAL64)
-    val squares = clamped.sumOf { week -> (week - average).toDouble().let { it * it } }
+    return q1 - whisker to q3 + whisker
+}
+
+/**
+ * The average week from the irregular [spending] and [income] of the same weeks. A week above the usual range has a
+ * one-off expense; it counts on average, up to a month of everyday spending a week, so one car does not weigh on a year.
+ */
+internal fun usualSpending(spending: List<BigDecimal>, income: List<BigDecimal>): UsualSpending {
+    val (lower, upper) = spending.usualRange()
+    val everyday = spending.map { it.max(lower).min(upper) }
+    val perWeek = everyday.average()
+    val month = perWeek.max(BigDecimal.ZERO) * WEEKS_CAP
+    val extra = spending.map { (it - upper).max(BigDecimal.ZERO) }
+    val oneOffs = extra.map { it.min(month) }
+    // Often: what is usual among the weeks with an income. Seldom: a month of everyday spending at most.
+    val earned = income.filter { it.signum() > 0 }
+    val most = if (earned.size >= OFTEN) earned.usualRange().second else month
+    val incomes = income.map { it.min(most) }
+    val net = everyday.indices.map { everyday[it] + oneOffs[it] - incomes[it] }
+    val mean = net.average()
+    val squares = net.sumOf { week -> (week - mean).toDouble().let { it * it } }
     return UsualSpending(
-        perWeek = average,
-        deviation = if (weeks.size > 1) sqrt(squares / (weeks.size - 1)) else 0.0,
-        leftOut = weeks.fold(BigDecimal.ZERO) { sum, week -> sum + (week - upper).max(BigDecimal.ZERO) },
+        perWeek = perWeek,
+        oneOff = oneOffs.average(),
+        income = incomes.average(),
+        deviation = if (net.size > 1) sqrt(squares / (net.size - 1)) else 0.0,
+        leftOut = extra.zip(oneOffs, BigDecimal::subtract).fold(BigDecimal.ZERO, BigDecimal::add),
+        weeks = spending.size,
     )
 }
 
@@ -118,29 +160,37 @@ private fun List<BigDecimal>.quantile(p: BigDecimal): BigDecimal {
     return low + (high - low) * (position - BigDecimal(index))
 }
 
+/** What came and went besides regular payments by week, the last one first. */
+internal class IrregularWeeks(val spending: List<BigDecimal>, val income: List<BigDecimal>)
+
 /**
- * The spending of [scope] besides regular payments by week, the last one first, going back from [asOf]; empty when there
- * are not [MIN_WEEKS] whole weeks since the first payment on these accounts ([from] on).
+ * The irregular spending and income of [scope] in whole weeks going back from [asOf]; null when there are not [MIN_WEEKS]
+ * of them since the first payment on these accounts ([from] on).
  */
-internal fun weeklySpending(
+internal fun irregularWeeks(
     entries: List<HistoryEntry>,
     from: LocalDate,
     asOf: LocalDate,
     scope: OutlookScope,
     regular: RegularPayments,
-): List<BigDecimal> {
+): IrregularWeeks? {
     val known = entries.filter { !it.date.isBefore(from) && !it.date.isAfter(asOf) }
-    val first = known.firstOrNull { it.effect(scope.accountIds, scope.currency).signum() != 0 }?.date ?: return emptyList()
+    val first = known.firstOrNull { it.effect(scope.accountIds, scope.currency).signum() != 0 }?.date ?: return null
     val weeks = ((ChronoUnit.DAYS.between(first, asOf) + 1) / DAYS_OF_WEEK).toInt().coerceAtMost(MAX_WEEKS)
-    if (weeks < MIN_WEEKS) return emptyList()
-    val sums = MutableList(weeks) { BigDecimal.ZERO }
+    if (weeks < MIN_WEEKS) return null
+    val spending = MutableList(weeks) { BigDecimal.ZERO }
+    val income = MutableList(weeks) { BigDecimal.ZERO }
     for (entry in known) {
-        if (entry.type != TransactionType.WITHDRAWAL && entry.type != TransactionType.TRANSFER) continue
         val week = (ChronoUnit.DAYS.between(entry.date, asOf) / DAYS_OF_WEEK).toInt()
         if (week >= weeks || regular.covers(entry)) continue
-        sums[week] = sums[week] - entry.effect(scope.accountIds, scope.currency)
+        val effect = entry.effect(scope.accountIds, scope.currency)
+        when (entry.type) {
+            TransactionType.DEPOSIT -> income[week] += effect
+            TransactionType.WITHDRAWAL, TransactionType.TRANSFER -> spending[week] -= effect
+            else -> Unit
+        }
     }
-    return sums
+    return IrregularWeeks(spending, income)
 }
 
 enum class OutlookEventKind { SUBSCRIPTION, RECURRENCE, FOUND, PLANNED }
@@ -170,12 +220,22 @@ data class Outlook(
     val usual: UsualSpending,
     /** Regular payments due in this time that are left out, because nobody knows which account pays them. */
     val unassigned: Int,
+    /** Whether the everyday accounts have a regular income; without one the outlook is a guess and says so. */
+    val hasIncome: Boolean = true,
 ) {
     val currency: Currency get() = scope.currency
 
     /** The first day with the lowest balance. */
     val lowest: OutlookDay = days.minBy { it.balance }
     val end: OutlookDay get() = days.last()
+
+    /** All that should come until the end, the irregular average included. */
+    val income: BigDecimal get() = events.sumOf(BigDecimal.ZERO) { it.effect.max(BigDecimal.ZERO) } + usual.income.overDays()
+
+    /** All that should go until the end, the average included; positive. */
+    val spending: BigDecimal get() = events.sumOf(BigDecimal.ZERO) { it.effect.negate().max(BigDecimal.ZERO) } + (usual.perWeek + usual.oneOff).overDays()
+
+    private fun BigDecimal.overDays() = multiply(BigDecimal(days.size)).divide(BigDecimal(DAYS_OF_WEEK), currency.decimals, RoundingMode.HALF_UP)
 
     /** The first day the balance is negative. */
     val belowZero: LocalDate? = days.firstOrNull { it.balance.signum() < 0 }?.date
@@ -190,6 +250,8 @@ data class Outlook(
         },
     )
 }
+
+private fun <T> List<T>.sumOf(zero: BigDecimal, value: (T) -> BigDecimal): BigDecimal = fold(zero) { sum, one -> sum + value(one) }
 
 /** The events of [scope] in the [horizon] days after [asOf], and how many regular payments have no known account. */
 internal fun outlookEvents(
@@ -239,7 +301,7 @@ private fun HistoryEntry.standsFor(payment: RegularPayment, due: LocalDate): Boo
     return (partyId != null && partyId == payment.partyId) || (hasParty && sameParty(partyName, payment.partyName))
 }
 
-/** Day by day from [start]: the events and an even share of the usual spending. */
+/** Day by day from [start]: the events and an even share of what is usual. */
 internal fun outlookDays(
     start: BigDecimal,
     asOf: LocalDate,
@@ -253,9 +315,11 @@ internal fun outlookDays(
     return (1..horizon).map { day ->
         val date = asOf.plusDays(day.toLong())
         money += byDay[date].orEmpty().fold(BigDecimal.ZERO, BigDecimal::add)
-        val spent = (usual.perWeek * BigDecimal(day)).divide(BigDecimal(DAYS_OF_WEEK), MathContext.DECIMAL64)
+        val spent = (usual.drain * BigDecimal(day)).divide(BigDecimal(DAYS_OF_WEEK), MathContext.DECIMAL64)
         val balance = (money - spent).setScale(decimals, RoundingMode.HALF_UP)
-        val range = BigDecimal.valueOf(RANGE_DEVIATIONS * usual.deviation * sqrt(day / DAYS_OF_WEEK.toDouble()))
+        // The coming weeks differ, and the average itself is only known from so many weeks.
+        val weeks = day / DAYS_OF_WEEK.toDouble()
+        val range = BigDecimal.valueOf(RANGE_DEVIATIONS * usual.deviation * sqrt(weeks + weeks * weeks / usual.weeks))
             .setScale(decimals, RoundingMode.HALF_UP)
         OutlookDay(date, balance, balance - range, balance + range)
     }
@@ -282,9 +346,8 @@ internal fun outlook(source: OutlookSource, scope: OutlookScope, horizon: Int, a
         asOf = asOf,
         until = asOf.plusDays(horizon.toLong()),
     )
-    val weeks = weeklySpending(entries, history.from, asOf, scope, regular)
-    if (weeks.isEmpty()) return null
-    val usual = usualSpending(weeks)
+    val weeks = irregularWeeks(entries, history.from, asOf, scope, regular) ?: return null
+    val usual = usualSpending(weeks.spending, weeks.income)
     val (events, unassigned) = outlookEvents(entries, asOf, horizon, scope, regular.payments)
     return Outlook(
         scope = scope,
@@ -293,6 +356,9 @@ internal fun outlook(source: OutlookSource, scope: OutlookScope, horizon: Int, a
         events = events,
         usual = usual,
         unassigned = unassigned,
+        // A transfer from savings is no income; a deposit planned or found is one, also when it is due after the end.
+        hasIncome = scope.accountId != null ||
+            regular.payments.any { it.type == TransactionType.DEPOSIT && it.effect(scope.accountIds, scope.currency).signum() > 0 },
     )
 }
 

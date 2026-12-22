@@ -43,12 +43,38 @@ web by `tools/import-strings.mjs` (they are NOT in its `OWN_TEXTS`).
 
 Input: entries up to and including `asOf`. Only withdrawals, deposits and transfers. The **party** is the destination
 of a withdrawal, the source of a deposit and both accounts of a transfer; the **own account** is the other side (for a
-transfer both are own). Entries whose party is Firefly III's cash account or has no name are left out.
+transfer both are own). A withdrawal whose party is Firefly III's cash account or has no name is left out.
+
+**Withdrawals and transfers**
 
 1. Group by type, party (its id, else `simplifyParty(name)`; a transfer by both ids) and currency.
-2. Try the whole group as one series, unless two of its payments share a day.
+2. Try the whole group as one series (the table below), unless two of its payments share a day.
 3. When that fails, sort the group by amount and cut it into clusters: a payment joins the cluster while it is at most
-   2 % above the cluster's SMALLEST amount. Try each cluster (two services of one merchant).
+   2 % above the cluster's SMALLEST amount. A cluster needs at least 4 payments that are at least a quarter of all the
+   group's payments between its first and last one: in a shop visited every week some prices repeat by chance. Try each as
+   a series; when that fails, as payments **once a month** (below) with at least 5 months, at most 10 days off, a spread of
+   2 %, and none left over (one that was late once).
+4. Join prices: going through the found clusters by their first payment, a series goes on with the payment of the group
+   nearest to its next date (at most 5 days from it, costing from half to twice the last one), again and again. A cluster
+   used up this way is no series of its own. So one of two services of a merchant can get dearer.
+5. A withdrawal group in which nothing was found and whose party has a number in its name ("SPOTIFY P1234") is put
+   together with the others of the same name without numbers, and steps 2 to 4 are tried on them.
+
+**Deposits** (incomes come late, early and with bonuses in between; losing one makes the outlook worthless)
+
+1. Group by party and currency; without a party (or from the cash account) by the description without numbers.
+2. Try the whole group, then each kind of payment in it: sorted by amount, a new kind begins where an amount is more than
+   1.35 times the one before it (a salary, an allowance, a bonus).
+3. Try means: a series by the table; else **once a month** with at least 3 months, at most 12 days off, a spread of 35 %;
+   else exactly two payments 25 to 36 days apart that differ by at most 10 % of the first one (a new job).
+4. The deposits left over are grouped by the description without numbers and tried the same way (a payer whose name
+   differs every month), unless step 1 already had that group.
+
+**Once a month**: for each day of the month 1–31 the payments within the spread of the lower median amount are put to the
+month whose such day (clamped) is nearest (a tie: the earlier month), when it is near enough; of several in a month the one
+closest to the median amount stays. The months have to be at least three quarters of those from the first to the last one.
+The day with the most months wins, then the one with the smallest average distance, then the earlier. The result is a
+monthly series with this typical day.
 
 A list of payments sorted by date is a series when all of this holds:
 
@@ -63,12 +89,12 @@ A list of payments sorted by date is a series when all of this holds:
 
 - The frequency is the one whose range contains the median gap (lower median for an even count). Every gap has to be in
   the range, or in the "one missed payment" range for at most `floor(gaps / 4)` gaps.
-- Amounts are regular when one of these holds (a yearly series with two payments: only the last one):
-  - one steady price, or one that changed once by however much: going through the payments by date, at most one
-    neighbouring pair differs by more than 2 % of the earlier amount;
-  - weekly and every 2 weeks: `(max - min) / median <= 0.10`, otherwise regular shopping would pass; the others: at least
-    75 % of the payments within 25 % of the median amount (lower median);
-  - yearly with two payments: they differ by at most 25 % of the earlier one.
+- Amounts are regular when
+  - all are one price: no neighbouring pair (by date) differs by more than 2 % of the earlier amount;
+  - or, with at least 4 payments (quarterly and half-yearly: 3), one of these: only one neighbouring pair differs (the price
+    changed once, by however much); weekly and every 2 weeks `(max - min) / median <= 0.10`; the others at least 75 % of
+    the payments within 25 % of the lower median. Three different purchases a month apart happen by chance;
+  - two yearly payments: 355 to 376 days apart and at most 15 % of the earlier one different, nothing else.
 
 **Next date.** Weekly and every 2 weeks: last payment + 7 or 14 days. Others: the typical day of the month is the most
 frequent one (a tie: the one used last); the last payment's nominal date is the typical day (clamped to the month's
@@ -153,29 +179,58 @@ Above them the total: yearly cost of all regular withdrawals of 2.3 in the prima
 - **Scope**: "Everyday accounts" (active asset accounts in the primary currency that count into net worth, without the
   role `savingAsset`; when none is left, with it) or one active asset account in its own currency. The start is the sum of
   `balance - virtualBalance`. **Horizon** 30, 60 or 90 days (30 at first).
-- **Usual spending**: entries up to `asOf` that belong to no regular payment (no `subscriptionId`, not in any series of
-  2.1, active or ended, not of any recurrence, active or not: same type and party): withdrawals and transfers count by
-  `-effect`, so a transfer into the scope lowers it; irregular deposits are ignored. Weeks are 7 days long and go back from
-  `asOf`: as many whole ones as fit since the first entry with a non-zero effect on the scope, at most 26; entries before
-  them are ignored. Fewer than 13: "not enough history", no outlook. With less a monthly salary has only two payments and
-  is no series yet, so the outlook would fall far below zero (the demo: -16 157 instead of 41 687).
-  - Weekly sums are clamped to `[Q1 - 1.5 IQR, Q3 + 1.5 IQR]` (quartiles by linear interpolation at `(n - 1) × p`).
-    What was cut above is shown as the one-off expenses left out.
-  - `m` = their average, `s` = their sample standard deviation.
+- **What is not regular**: entries up to `asOf` that belong to no regular payment (no `subscriptionId`, not in any series of
+  2.1, active or ended, not of any recurrence, active or not: same type and party), by week. Weeks are 7 days long and go
+  back from `asOf`: as many whole ones as fit since the first entry with a non-zero effect on the scope, at most 52;
+  entries before them are ignored. Fewer than 13: "not enough history", no outlook. With less, a monthly salary has only
+  two payments, is hardly a series yet, and the outlook would fall far below zero.
+  - Spending `S`: withdrawals and transfers by `-effect` (a transfer into the scope lowers it). Income `I`: deposits.
+  - **Usual spending**: the average of `S` clamped to `[Q1 - 1.5 IQR, Q3 + 1.5 IQR]` (quartiles by linear interpolation at
+    `(n - 1) × p`).
+  - **One-off expenses**: the average of what is above that range, of one week at most 4 × usual spending. What is above
+    even that is shown as left out: one car must not weigh on a whole year.
+  - **Irregular income**: the average of `I`, of one week at most the upper edge of the usual range of the weeks with an
+    income when there are at least 4 of them, else 4 × usual spending.
+  - `m` = usual spending + one-off expenses - irregular income; `s` = the sample standard deviation of the weeks made of
+    the same three parts; `n` = the number of weeks.
 - **Events** from `asOf + 1` to the horizon: every date of the regular payments with a non-zero effect on the scope, and the
   payments entered ahead (entries after `asOf`). What is over but unpaid becomes ONE event on `asOf + 1`, marked as late: a
   subscription's unsettled dates from `asOf - 10` to `asOf` after its last payment (none without any payment in the
   history: it may be paid and only not linked), and a found series' next date when it is not after `asOf`. A regular
   date is dropped when a payment entered ahead has the same type and party (or subscription) within 5 days. A payment
   without a known own account counts only in "Everyday accounts"; a single account says how many were left out.
-- **Balance** of day `d` (1..horizon): `start + events up to d - m × d / 7`, rounded to the currency's decimals.
-  **Range**: ± `1.28 × s × sqrt(d / 7)` (about 8 of 10 cases), an estimate computed in floating point and rounded likewise.
+- **Balance** of day `d` (1..horizon): `start + events up to d - m × w`, `w = d / 7`, rounded to the currency's decimals.
+  **Range**: ± `1.28 × s × sqrt(w + w² / n)`, in floating point and rounded likewise. The second part is how little is known
+  about the average itself. Meant for 8 of 10 cases; see 4.1 for what was measured.
+- **Expected income and spending** until the end: the positive and the negative events and the averages for the whole time.
+- **No regular income**: the everyday accounts have no regular deposit (2.3) with a positive effect. The screen says so and
+  offers to enter the salary as a recurring transaction, instead of quietly showing a falling line.
 - **Lowest point**: the first day with the lowest balance. **Below zero**: the first day the balance is negative, else the
   first day the lower edge of the range is ("could").
 - **What if**: an amount and a day; subtracts the amount from that day on. Never stored.
 - **How it would have done**: for 30, 60 and 90 days back the same calculation as of that day, with only the entries up to
   it, 30 days ahead, against the real balance 30 days later (the start minus the later effects). Only when the history has
   13 whole weeks before that day. Subscriptions and recurrences are today's.
+
+### 4.1 How good it is
+
+The first version passed all its hand-made examples and still lost most real incomes: 8 of 10 usual forms of a salary (a
+bonus or an allowance from the same employer, a week late, no payer in an import) were no series, and an unrecognized
+income just vanished while unrecognized spending counted. Since then Lampyris web measures the calculation on made-up
+households with a known future (`src/screens/history/households.ts`, `src/screens/outlook/accuracy.test.ts`; 8 ways of
+earning, 320 households not used while tuning). Error in months of spending, and how often the range was right:
+
+| After | first version (200 households) | now |
+|---|---|---|
+| 30 days | 0.70, 24 % | 0.27, 81 % |
+| 60 days | 1.27, 15 % | 0.43, 73 % |
+| 90 days | 2.01, 19 % | 0.56, 72 % |
+
+Weak spots: invoices without a rhythm (error 1.5 after 90 days), payments seen only once (a yearly insurance in the first
+year), and a salary that moves around the last day. The payment monitor found all regular payments of these households
+and one wrong in about 30 of them (before: more than one in each). Real data differ; measure again after every change of
+the rules. `app/src/test/resources/outlook/households.txt` holds 8 households with the web's results, which the Android app
+has to repeat to the cent.
 
 ## 5. Year in review
 
@@ -212,14 +267,24 @@ Amounts in CZK. `asOf` = 2026-12-22 unless given.
 7. Insurance 2025-12-10 4800 and 2026-12-09 5400 → yearly (gap 364), next 2027-12-09, price change 600 a year.
 8. Monthly on the 1st, last payment 2026-12-01, `asOf` 2027-01-05 → next 2027-01-01, late by 4 days, missing; `asOf`
    2027-01-14 → ended.
-9. Weekly sums 1000, 1200, 1100, 900, 1300, 1000, 1100, 9000: Q1 1000, Q3 1225, upper bound 1562.5 → clamped average
-   1145.3125, left out 7437.5.
+9. Weekly spending 1000, 1200, 1100, 900, 1300, 1000, 1100, 9000: Q1 1000, Q3 1225, upper bound 1562.5 → usual spending
+   1145.3125, one-off expenses 4581.25 / 8 = 572.65625, left out 2856.25.
 10. Start 10000, weekly sums all 700, rent 8000 on day 5, salary 30000 on day 10, horizon 30 → day 5 = 1500, lowest point
     day 9 = 1100, day 10 = 31000, day 30 = 29000, range of zero width.
 11. Fund 180000, last 6 months' expenses 30000 on average, regular 18000 → lasts 6.0 months, 10.0 with regular payments
     only; goal 12 with 10000 saved a month → 180000 missing, 18 months.
-12. Withdrawals 2026-10-05 900, 2026-11-05 900, 2026-12-05 500 → monthly, expected 500, price change 900 → 500 since
+12. Withdrawals on the 5th of Sep–Nov 900, 2026-12-05 500 → monthly, expected 500, price change 900 → 500 since
     2026-12-05, -4800 a year. And 100 on the 5th of Jun–Aug, 150 on the 5th of Sep–Nov, `asOf` 2026-11-20 → ONE monthly
     series, price change 100 → 150 since 2026-09-05, 600 a year.
 13. A monthly subscription with the first date 2027-01-05 and a payment linked to it on 2026-12-05 → the payment settles
     nothing: the outlook counts with 2027-01-05.
+14. Weekly spending 1000 in 10 weeks: income 500 and 90000 in two weeks → 450 a week (the second one counts as 4000);
+    20000, 30000, 25000 and 25000 in four weeks → 10000 a week.
+15. Incomes: salary 41200, 44100, 42800, 43950, 41900 around the 10th of Aug–Dec with an allowance of 1600–1900 on the same
+    days and a bonus of 15000 on 2026-11-25 → two series, 1800 and 42800, next 2027-01-10. The same salary without a payer
+    ("Mzda 08/2026" …) or with another payer's name every month ("Mzda") → one series. 42000 on the 10th, once on the 17th →
+    one series. 42000 and 43000 on 2026-11-10 and 12-10 → a series, 42000 and 9000 → none. 38000 on 07-03, 52000 on 08-21,
+    21000 on 09-09, 47000 on 10-30, 33000 on 12-04 → none.
+16. A shop visited 8 times a month with one equal price a month → no series. Google 199 on the 4th (249 from November) and
+    59 on the 20th → 249 with a price change and 59. "SPOTIFY P1000", "P1001" … 199 monthly → one series. 299 on the 5th,
+    once on the 13th → one series. 1000 on 2025-12-01 and 1100 on 2026-12-17, or 1300 on 2026-12-02 → none.

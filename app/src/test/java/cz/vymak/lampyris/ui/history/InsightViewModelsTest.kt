@@ -43,7 +43,7 @@ class InsightViewModelsTest {
 
     /** A rent and, every week, another shop. */
     private val payments = (monthly("2026-07", 5, "8000", "8000", "8000", "8000", "8000", "8000", party = "Landlord") +
-        (0 until 28).map { entry(TODAY.minusWeeks(it.toLong()).toString(), "700", "Shop $it") }).sorted()
+        (0 until 28).map { entry(TODAY.minusWeeks(it.toLong()).toString(), "700", "Shop ${'a' + it % 26}${'a' + it / 26}") }).sorted()
 
     private val server = InsightServer(payments)
     private val preferences = FakeInsightPreferences()

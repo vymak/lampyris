@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.outlook
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -80,7 +81,7 @@ import java.time.LocalDate
 
 /** "Výhled zůstatku": the balance of the coming weeks with its range, lowest point and what it is made of. */
 @Composable
-fun OutlookScreen(onBack: () -> Unit) {
+fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel: OutlookViewModel = viewModel {
         OutlookViewModel(container.repository, container.management, container.history, createSavedStateHandle())
@@ -112,10 +113,10 @@ fun OutlookScreen(onBack: () -> Unit) {
                 }
             }
         },
-    ) { view -> outlookItems(view, state, onPurchase = viewModel::setPurchase) }
+    ) { view -> outlookItems(view, state, onPurchase = viewModel::setPurchase, onAddIncome = onAddIncome) }
 }
 
-private fun LazyListScope.outlookItems(view: OutlookView, state: OutlookUiState, onPurchase: (Purchase) -> Unit) {
+private fun LazyListScope.outlookItems(view: OutlookView, state: OutlookUiState, onPurchase: (Purchase) -> Unit, onAddIncome: () -> Unit) {
     val plain = view.outlook
     if (plain == null) {
         item(key = "empty") {
@@ -129,6 +130,13 @@ private fun LazyListScope.outlookItems(view: OutlookView, state: OutlookUiState,
     }
     val trial = state.trial
     val shown = trial ?: plain
+    if (!plain.hasIncome) {
+        item(key = "noIncome") {
+            InfoBanner(text = stringResource(R.string.outlook_no_income), tone = BannerTone.Warning) {
+                TextButton(onClick = onAddIncome) { Text(stringResource(R.string.outlook_no_income_action)) }
+            }
+        }
+    }
     item(key = "hero") { Hero(shown) }
     val belowZero = shown.belowZero
     val couldDrop = shown.couldDrop
@@ -178,6 +186,12 @@ private fun Hero(outlook: Outlook) {
             supporting = stringResource(R.string.outlook_likely) + ": " +
                 stringResource(R.string.outlook_range, moneyString(end.low, outlook.currency), moneyString(end.high, outlook.currency)),
         ) { MoneyText(end.balance, outlook.currency, style = MaterialTheme.typography.amountListItem) }
+        ValueRow(label = stringResource(R.string.outlook_income)) {
+            MoneyText(outlook.income, outlook.currency, style = MaterialTheme.typography.amountListItem, showPlusSign = true)
+        }
+        ValueRow(label = stringResource(R.string.outlook_spending)) {
+            MoneyText(outlook.spending.negate(), outlook.currency, style = MaterialTheme.typography.amountListItem)
+        }
     }
 }
 
@@ -279,6 +293,12 @@ private fun WhatIf(plain: Outlook, state: OutlookUiState, onPurchase: (Purchase)
     }
 }
 
+/** What counts only on average, with how much it is. */
+@Composable
+private fun AverageRow(@StringRes label: Int, value: String) {
+    ValueRow(label = stringResource(label)) { Text(value, style = MaterialTheme.typography.bodyMedium) }
+}
+
 @Composable
 private fun Events(outlook: Outlook) {
     InsightCard(title = stringResource(R.string.outlook_events)) {
@@ -301,18 +321,13 @@ private fun Events(outlook: Outlook) {
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        val perWeek = outlook.usual.perWeek
-        ValueRow(
-            label = stringResource(R.string.outlook_usual),
-            supporting = stringResource(R.string.outlook_usual_per_week, moneyString(perWeek, outlook.currency)),
-        ) {
-            MoneyText(
-                // From the start to the end without the events: what the outlook really subtracts.
-                amount = outlook.end.balance - outlook.scope.start - outlook.events.fold(BigDecimal.ZERO) { sum, event -> sum + event.effect },
-                currency = outlook.currency,
-                style = MaterialTheme.typography.amountListItem,
-                colorBySign = true,
-            )
+        val usual = outlook.usual
+        AverageRow(R.string.outlook_usual, stringResource(R.string.outlook_usual_per_week, moneyString(usual.perWeek, outlook.currency)))
+        if (usual.oneOff.signum() > 0) {
+            AverageRow(R.string.outlook_one_off, stringResource(R.string.outlook_per_month, moneyString(usual.oneOffPerMonth, outlook.currency)))
+        }
+        if (usual.income.signum() > 0) {
+            AverageRow(R.string.outlook_other_income, stringResource(R.string.outlook_per_month, moneyString(usual.incomePerMonth, outlook.currency)))
         }
         if (outlook.usual.leftOut.signum() > 0) {
             NoteText(stringResource(R.string.outlook_left_out, moneyString(outlook.usual.leftOut, outlook.currency)))

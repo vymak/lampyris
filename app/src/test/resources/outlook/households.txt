@@ -1,0 +1,3648 @@
+# Made-up households and what Lampyris web says about them (src/screens/history/households.ts), so both apps agree.
+# H = household; E date;type (W, D);party;description;amount; O days;balance;low;high; F found payment: name;amount;next; M left out
+H fixed
+E 2025-11-17;D;Firma;Firma;35537
+E 2025-11-18;W;Energie;Energie;2132
+E 2025-11-18;W;Trh;Trh;344
+E 2025-11-18;W;Restaurace 5;Restaurace 5;403
+E 2025-11-20;W;Nájem;Nájem;9595
+E 2025-11-20;W;Potraviny A;Potraviny A;280
+E 2025-11-22;W;Potraviny B;Potraviny B;1084
+E 2025-11-23;W;Potraviny A;Potraviny A;371
+E 2025-11-23;W;Restaurace 8;Restaurace 8;242
+E 2025-11-23;W;Benzín;Benzín;921
+E 2025-11-24;W;Trh;Trh;340
+E 2025-11-24;W;Restaurace 3;Restaurace 3;306
+E 2025-11-27;W;Restaurace 4;Restaurace 4;132
+E 2025-11-29;W;Potraviny A;Potraviny A;397
+E 2025-11-29;W;Benzín;Benzín;672
+E 2025-11-30;W;Trh;Trh;444
+E 2025-12-02;W;Restaurace 3;Restaurace 3;301
+E 2025-12-03;W;Potraviny B;Potraviny B;295
+E 2025-12-04;W;Obchod 12;Obchod 12;537
+E 2025-12-04;D;Vrácení 79;Vrácení 79;2298
+E 2025-12-06;W;Potraviny A;Potraviny A;470
+E 2025-12-07;W;Netflix;Netflix;199
+E 2025-12-10;W;Potraviny A;Potraviny A;344
+E 2025-12-12;W;Operátor;Operátor;449
+E 2025-12-13;W;Trh;Trh;148
+E 2025-12-13;W;Benzín;Benzín;859
+E 2025-12-14;W;Restaurace 8;Restaurace 8;127
+E 2025-12-15;W;Benzín;Benzín;908
+E 2025-12-16;D;Firma;Firma;35537
+E 2025-12-16;W;Potraviny B;Potraviny B;310
+E 2025-12-17;W;Restaurace 5;Restaurace 5;128
+E 2025-12-17;W;Obchod 10;Obchod 10;227
+E 2025-12-18;W;Energie;Energie;2132
+E 2025-12-18;W;Potraviny B;Potraviny B;415
+E 2025-12-19;W;Nájem;Nájem;9595
+E 2025-12-19;W;Trh;Trh;224
+E 2025-12-20;W;Trh;Trh;315
+E 2025-12-21;W;Trh;Trh;268
+E 2025-12-22;W;Benzín;Benzín;720
+E 2025-12-24;W;Restaurace 3;Restaurace 3;285
+E 2025-12-25;W;Restaurace 0;Restaurace 0;380
+E 2025-12-26;W;Potraviny A;Potraviny A;297
+E 2025-12-27;W;Potraviny B;Potraviny B;527
+E 2025-12-29;W;Restaurace 5;Restaurace 5;292
+E 2025-12-30;W;Potraviny A;Potraviny A;477
+E 2026-01-01;W;Restaurace 6;Restaurace 6;206
+E 2026-01-02;W;Restaurace 4;Restaurace 4;299
+E 2026-01-03;W;Potraviny B;Potraviny B;995
+E 2026-01-03;W;Obchod 5;Obchod 5;1480
+E 2026-01-04;W;Restaurace 8;Restaurace 8;308
+E 2026-01-04;W;Benzín;Benzín;876
+E 2026-01-04;W;Obchod 4;Obchod 4;498
+E 2026-01-07;W;Netflix;Netflix;199
+E 2026-01-07;W;Benzín;Benzín;573
+E 2026-01-07;W;Obchod 34;Obchod 34;1572
+E 2026-01-08;W;Restaurace 4;Restaurace 4;244
+E 2026-01-10;W;Potraviny A;Potraviny A;746
+E 2026-01-10;W;Restaurace 8;Restaurace 8;183
+E 2026-01-12;W;Operátor;Operátor;449
+E 2026-01-12;W;Obchod 28;Obchod 28;1635
+E 2026-01-14;W;Restaurace 8;Restaurace 8;258
+E 2026-01-14;W;Benzín;Benzín;1021
+E 2026-01-16;D;Firma;Firma;35537
+E 2026-01-16;W;Restaurace 0;Restaurace 0;300
+E 2026-01-16;W;Obchod 25;Obchod 25;1267
+E 2026-01-17;W;Potraviny A;Potraviny A;947
+E 2026-01-17;W;Restaurace 5;Restaurace 5;146
+E 2026-01-17;W;Benzín;Benzín;1059
+E 2026-01-19;W;Energie;Energie;2132
+E 2026-01-20;W;Nájem;Nájem;9595
+E 2026-01-20;W;Pojišťovna;Pojišťovna;1777
+E 2026-01-20;W;Trh;Trh;390
+E 2026-01-22;W;Potraviny B;Potraviny B;205
+E 2026-01-22;W;Restaurace 6;Restaurace 6;75
+E 2026-01-22;W;Benzín;Benzín;757
+E 2026-01-22;W;Obchod 4;Obchod 4;1409
+E 2026-01-24;W;Trh;Trh;835
+E 2026-01-25;W;Benzín;Benzín;1006
+E 2026-01-25;W;Obchod 24;Obchod 24;318
+E 2026-01-26;W;Potraviny A;Potraviny A;353
+E 2026-01-27;W;Obchod 33;Obchod 33;1542
+E 2026-01-28;W;Potraviny B;Potraviny B;211
+E 2026-01-28;W;Benzín;Benzín;963
+E 2026-01-28;W;Obchod 10;Obchod 10;1130
+E 2026-01-29;W;Restaurace 1;Restaurace 1;374
+E 2026-01-31;W;Potraviny B;Potraviny B;503
+E 2026-02-02;W;Jednorázově 56;Jednorázově 56;12888
+E 2026-02-03;W;Trh;Trh;441
+E 2026-02-04;W;Potraviny B;Potraviny B;323
+E 2026-02-04;W;Obchod 33;Obchod 33;816
+E 2026-02-06;W;Restaurace 8;Restaurace 8;79
+E 2026-02-07;W;Netflix;Netflix;199
+E 2026-02-07;W;Trh;Trh;370
+E 2026-02-07;W;Restaurace 8;Restaurace 8;124
+E 2026-02-07;W;Obchod 0;Obchod 0;1444
+E 2026-02-08;W;Restaurace 2;Restaurace 2;367
+E 2026-02-08;W;Benzín;Benzín;657
+E 2026-02-08;W;Obchod 30;Obchod 30;1252
+E 2026-02-09;W;Trh;Trh;291
+E 2026-02-09;W;Benzín;Benzín;791
+E 2026-02-10;W;Potraviny A;Potraviny A;275
+E 2026-02-10;W;Obchod 30;Obchod 30;236
+E 2026-02-12;W;Operátor;Operátor;449
+E 2026-02-12;W;Restaurace 4;Restaurace 4;375
+E 2026-02-12;W;Obchod 37;Obchod 37;838
+E 2026-02-13;W;Restaurace 6;Restaurace 6;181
+E 2026-02-14;W;Auto pojištění;Auto pojištění;5331
+E 2026-02-14;W;Potraviny A;Potraviny A;375
+E 2026-02-14;W;Restaurace 1;Restaurace 1;387
+E 2026-02-14;W;Obchod 12;Obchod 12;1547
+E 2026-02-15;W;Trh;Trh;366
+E 2026-02-16;D;Firma;Firma;35537
+E 2026-02-16;W;Obchod 14;Obchod 14;353
+E 2026-02-17;W;Restaurace 7;Restaurace 7;359
+E 2026-02-18;W;Energie;Energie;2132
+E 2026-02-19;W;Trh;Trh;474
+E 2026-02-20;W;Nájem;Nájem;9595
+E 2026-02-20;W;Restaurace 3;Restaurace 3;113
+E 2026-02-21;W;Potraviny A;Potraviny A;708
+E 2026-02-22;W;Potraviny A;Potraviny A;314
+E 2026-02-22;W;Restaurace 5;Restaurace 5;372
+E 2026-02-23;W;Potraviny B;Potraviny B;463
+E 2026-02-23;W;Restaurace 0;Restaurace 0;288
+E 2026-02-25;W;Trh;Trh;275
+E 2026-02-26;W;Restaurace 6;Restaurace 6;382
+E 2026-02-28;W;Potraviny B;Potraviny B;749
+E 2026-02-28;W;Restaurace 3;Restaurace 3;329
+E 2026-03-04;W;Potraviny B;Potraviny B;157
+E 2026-03-04;W;Restaurace 4;Restaurace 4;421
+E 2026-03-04;W;Benzín;Benzín;630
+E 2026-03-05;W;Trh;Trh;426
+E 2026-03-06;W;Benzín;Benzín;979
+E 2026-03-07;W;Netflix;Netflix;199
+E 2026-03-07;W;Benzín;Benzín;780
+E 2026-03-08;W;Trh;Trh;313
+E 2026-03-08;W;Restaurace 4;Restaurace 4;128
+E 2026-03-09;W;Potraviny A;Potraviny A;387
+E 2026-03-12;W;Operátor;Operátor;449
+E 2026-03-14;W;Trh;Trh;699
+E 2026-03-15;W;Potraviny A;Potraviny A;334
+E 2026-03-16;D;Firma;Firma;35537
+E 2026-03-16;W;Trh;Trh;239
+E 2026-03-17;W;Obchod 34;Obchod 34;1427
+E 2026-03-18;W;Energie;Energie;2132
+E 2026-03-18;W;Trh;Trh;376
+E 2026-03-18;W;Restaurace 8;Restaurace 8;173
+E 2026-03-20;W;Nájem;Nájem;9595
+E 2026-03-20;W;Restaurace 0;Restaurace 0;126
+E 2026-03-23;W;Potraviny B;Potraviny B;198
+E 2026-03-24;W;Potraviny A;Potraviny A;389
+E 2026-03-26;W;Trh;Trh;166
+E 2026-03-26;W;Restaurace 6;Restaurace 6;163
+E 2026-03-28;W;Potraviny A;Potraviny A;1035
+E 2026-03-29;W;Restaurace 1;Restaurace 1;218
+E 2026-04-03;W;Trh;Trh;281
+E 2026-04-04;W;Trh;Trh;737
+E 2026-04-06;W;Benzín;Benzín;717
+E 2026-04-07;W;Netflix;Netflix;199
+E 2026-04-07;W;Potraviny B;Potraviny B;427
+E 2026-04-07;W;Restaurace 3;Restaurace 3;373
+E 2026-04-07;W;Obchod 27;Obchod 27;260
+E 2026-04-09;W;Restaurace 5;Restaurace 5;402
+E 2026-04-11;W;Potraviny B;Potraviny B;1180
+E 2026-04-12;W;Trh;Trh;185
+E 2026-04-12;W;Restaurace 1;Restaurace 1;90
+E 2026-04-12;W;Obchod 30;Obchod 30;836
+E 2026-04-13;W;Operátor;Operátor;449
+E 2026-04-14;W;Potraviny A;Potraviny A;359
+E 2026-04-14;W;Restaurace 3;Restaurace 3;403
+E 2026-04-15;W;Restaurace 5;Restaurace 5;269
+E 2026-04-15;W;Obchod 4;Obchod 4;282
+E 2026-04-16;D;Firma;Firma;35537
+E 2026-04-17;W;Energie;Energie;2132
+E 2026-04-18;W;Potraviny A;Potraviny A;719
+E 2026-04-19;W;Potraviny B;Potraviny B;406
+E 2026-04-19;W;Restaurace 3;Restaurace 3;271
+E 2026-04-20;W;Nájem;Nájem;9595
+E 2026-04-20;W;Pojišťovna;Pojišťovna;1777
+E 2026-04-20;W;Trh;Trh;344
+E 2026-04-20;W;Restaurace 1;Restaurace 1;402
+E 2026-04-21;W;Trh;Trh;442
+E 2026-04-21;W;Benzín;Benzín;822
+E 2026-04-24;W;Obchod 15;Obchod 15;1638
+E 2026-04-25;W;Potraviny A;Potraviny A;934
+E 2026-04-26;W;Restaurace 2;Restaurace 2;276
+E 2026-05-01;W;Restaurace 0;Restaurace 0;325
+E 2026-05-02;W;Potraviny B;Potraviny B;223
+E 2026-05-07;W;Netflix;Netflix;199
+E 2026-05-08;W;Potraviny B;Potraviny B;192
+E 2026-05-09;W;Potraviny A;Potraviny A;409
+E 2026-05-09;W;Restaurace 2;Restaurace 2;348
+E 2026-05-12;W;Operátor;Operátor;449
+E 2026-05-12;W;Potraviny B;Potraviny B;144
+E 2026-05-12;W;Benzín;Benzín;739
+E 2026-05-13;W;Restaurace 2;Restaurace 2;202
+E 2026-05-15;D;Firma;Firma;35537
+E 2026-05-16;W;Potraviny A;Potraviny A;165
+E 2026-05-17;W;Trh;Trh;410
+E 2026-05-17;W;Restaurace 3;Restaurace 3;72
+E 2026-05-18;W;Energie;Energie;2132
+E 2026-05-20;W;Nájem;Nájem;9595
+E 2026-05-20;W;Potraviny B;Potraviny B;426
+E 2026-05-22;W;Restaurace 5;Restaurace 5;411
+E 2026-05-23;W;Potraviny B;Potraviny B;518
+E 2026-05-24;W;Potraviny A;Potraviny A;153
+E 2026-05-24;W;Obchod 7;Obchod 7;604
+E 2026-05-25;W;Potraviny B;Potraviny B;444
+E 2026-05-29;W;Potraviny A;Potraviny A;488
+E 2026-05-30;W;Potraviny A;Potraviny A;516
+E 2026-05-30;W;Obchod 11;Obchod 11;1628
+E 2026-05-31;W;Benzín;Benzín;592
+E 2026-06-01;W;Benzín;Benzín;883
+E 2026-06-01;W;Jednorázově 35;Jednorázově 35;3637
+E 2026-06-02;W;Trh;Trh;285
+E 2026-06-02;W;Benzín;Benzín;782
+E 2026-06-05;W;Restaurace 0;Restaurace 0;330
+E 2026-06-06;W;Potraviny A;Potraviny A;1017
+E 2026-06-06;W;Restaurace 8;Restaurace 8;182
+E 2026-06-07;W;Netflix;Netflix;199
+E 2026-06-07;W;Restaurace 7;Restaurace 7;313
+E 2026-06-09;W;Restaurace 4;Restaurace 4;421
+E 2026-06-11;W;Trh;Trh;346
+E 2026-06-12;W;Operátor;Operátor;449
+E 2026-06-14;W;Potraviny A;Potraviny A;341
+E 2026-06-15;W;Obchod 18;Obchod 18;744
+E 2026-06-16;D;Firma;Firma;35537
+E 2026-06-16;W;Restaurace 2;Restaurace 2;317
+E 2026-06-18;W;Energie;Energie;2132
+E 2026-06-18;W;Restaurace 6;Restaurace 6;134
+E 2026-06-18;W;Obchod 20;Obchod 20;1245
+E 2026-06-19;W;Nájem;Nájem;9595
+E 2026-06-20;W;Potraviny B;Potraviny B;449
+E 2026-06-21;W;Restaurace 3;Restaurace 3;354
+E 2026-06-21;W;Benzín;Benzín;820
+E 2026-06-22;W;Potraviny A;Potraviny A;259
+E 2026-06-26;W;Potraviny A;Potraviny A;196
+E 2026-06-26;W;Jednorázově 68;Jednorázově 68;6699
+E 2026-06-28;W;Potraviny B;Potraviny B;283
+E 2026-06-28;W;Benzín;Benzín;594
+E 2026-06-29;W;Restaurace 4;Restaurace 4;377
+E 2026-07-01;W;Restaurace 8;Restaurace 8;345
+E 2026-07-01;W;Benzín;Benzín;559
+E 2026-07-02;W;Restaurace 7;Restaurace 7;300
+E 2026-07-04;W;Potraviny A;Potraviny A;361
+E 2026-07-05;W;Trh;Trh;365
+E 2026-07-06;W;Potraviny A;Potraviny A;214
+E 2026-07-07;W;Netflix;Netflix;239
+E 2026-07-08;W;Restaurace 5;Restaurace 5;362
+E 2026-07-08;W;Obchod 28;Obchod 28;981
+E 2026-07-11;W;Potraviny B;Potraviny B;199
+E 2026-07-13;W;Operátor;Operátor;449
+E 2026-07-16;D;Firma;Firma;35537
+E 2026-07-16;W;Potraviny A;Potraviny A;268
+E 2026-07-17;W;Energie;Energie;2132
+E 2026-07-18;W;Potraviny A;Potraviny A;637
+E 2026-07-20;W;Nájem;Nájem;9595
+E 2026-07-20;W;Pojišťovna;Pojišťovna;1777
+E 2026-07-20;W;Potraviny B;Potraviny B;312
+E 2026-07-22;W;Restaurace 8;Restaurace 8;357
+E 2026-07-25;W;Trh;Trh;1147
+E 2026-07-29;W;Jednorázově 39;Jednorázově 39;8994
+E 2026-07-30;W;Potraviny A;Potraviny A;303
+E 2026-07-31;W;Trh;Trh;243
+E 2026-07-31;W;Restaurace 6;Restaurace 6;413
+E 2026-07-31;W;Benzín;Benzín;536
+E 2026-08-01;W;Potraviny B;Potraviny B;1045
+E 2026-08-02;W;Obchod 19;Obchod 19;1688
+E 2026-08-03;W;Potraviny A;Potraviny A;251
+E 2026-08-04;W;Potraviny B;Potraviny B;301
+E 2026-08-06;W;Potraviny A;Potraviny A;489
+E 2026-08-07;W;Netflix;Netflix;239
+E 2026-08-07;W;Trh;Trh;445
+E 2026-08-07;W;Benzín;Benzín;954
+E 2026-08-08;W;Potraviny A;Potraviny A;1084
+E 2026-08-08;D;Vrácení 46;Vrácení 46;3771
+E 2026-08-10;W;Potraviny A;Potraviny A;476
+E 2026-08-12;W;Operátor;Operátor;449
+E 2026-08-15;W;Potraviny A;Potraviny A;226
+E 2026-08-15;W;Benzín;Benzín;966
+E 2026-08-16;W;Potraviny A;Potraviny A;181
+E 2026-08-16;W;Obchod 7;Obchod 7;1029
+E 2026-08-17;D;Firma;Firma;35537
+E 2026-08-18;W;Energie;Energie;2132
+E 2026-08-18;W;Potraviny A;Potraviny A;170
+E 2026-08-20;W;Nájem;Nájem;9595
+E 2026-08-21;W;Potraviny A;Potraviny A;370
+E 2026-08-22;W;Potraviny B;Potraviny B;1214
+E 2026-08-23;W;Potraviny B;Potraviny B;395
+E 2026-08-24;W;Trh;Trh;424
+E 2026-08-25;W;Potraviny A;Potraviny A;194
+E 2026-08-26;W;Potraviny B;Potraviny B;218
+E 2026-08-29;W;Trh;Trh;831
+E 2026-08-29;W;Obchod 3;Obchod 3;246
+E 2026-08-31;W;Obchod 11;Obchod 11;593
+E 2026-09-02;W;Trh;Trh;233
+E 2026-09-02;W;Restaurace 1;Restaurace 1;253
+E 2026-09-03;W;Restaurace 2;Restaurace 2;123
+E 2026-09-03;W;Obchod 31;Obchod 31;195
+E 2026-09-05;W;Potraviny A;Potraviny A;678
+E 2026-09-05;W;Obchod 2;Obchod 2;325
+E 2026-09-06;W;Restaurace 2;Restaurace 2;217
+E 2026-09-07;W;Netflix;Netflix;239
+E 2026-09-07;W;Restaurace 6;Restaurace 6;149
+E 2026-09-10;W;Trh;Trh;243
+E 2026-09-11;W;Operátor;Operátor;449
+E 2026-09-11;W;Potraviny B;Potraviny B;256
+E 2026-09-11;W;Restaurace 5;Restaurace 5;327
+E 2026-09-12;W;Trh;Trh;503
+E 2026-09-12;W;Obchod 9;Obchod 9;631
+E 2026-09-13;W;Restaurace 1;Restaurace 1;371
+E 2026-09-13;W;Jednorázově 87;Jednorázově 87;4515
+E 2026-09-14;W;Potraviny A;Potraviny A;486
+E 2026-09-14;W;Restaurace 4;Restaurace 4;243
+E 2026-09-14;W;Benzín;Benzín;937
+E 2026-09-16;D;Firma;Firma;35537
+E 2026-09-16;W;Restaurace 8;Restaurace 8;247
+E 2026-09-17;W;Potraviny A;Potraviny A;457
+E 2026-09-17;W;Obchod 25;Obchod 25;1676
+E 2026-09-18;W;Energie;Energie;2132
+E 2026-09-18;W;Restaurace 2;Restaurace 2;366
+E 2026-09-19;W;Trh;Trh;159
+E 2026-09-19;W;Benzín;Benzín;725
+E 2026-09-20;W;Restaurace 7;Restaurace 7;347
+E 2026-09-20;W;Obchod 18;Obchod 18;1677
+E 2026-09-21;W;Nájem;Nájem;9595
+E 2026-09-21;W;Potraviny A;Potraviny A;346
+E 2026-09-22;W;Restaurace 0;Restaurace 0;345
+E 2026-09-24;W;Obchod 15;Obchod 15;294
+E 2026-09-25;W;Trh;Trh;467
+E 2026-09-25;W;Restaurace 0;Restaurace 0;91
+E 2026-09-26;W;Trh;Trh;266
+E 2026-09-27;W;Obchod 9;Obchod 9;513
+E 2026-09-28;W;Obchod 21;Obchod 21;430
+E 2026-09-29;W;Restaurace 4;Restaurace 4;276
+E 2026-09-30;W;Restaurace 6;Restaurace 6;309
+E 2026-09-30;W;Benzín;Benzín;972
+E 2026-10-01;W;Potraviny A;Potraviny A;412
+E 2026-10-03;W;Trh;Trh;693
+E 2026-10-03;W;Restaurace 7;Restaurace 7;110
+E 2026-10-03;W;Benzín;Benzín;847
+E 2026-10-04;W;Restaurace 6;Restaurace 6;83
+E 2026-10-04;W;Obchod 31;Obchod 31;1294
+E 2026-10-06;W;Restaurace 3;Restaurace 3;144
+E 2026-10-07;W;Netflix;Netflix;239
+E 2026-10-08;W;Restaurace 1;Restaurace 1;216
+E 2026-10-09;W;Obchod 16;Obchod 16;1344
+E 2026-10-10;W;Potraviny B;Potraviny B;158
+E 2026-10-11;W;Potraviny B;Potraviny B;427
+E 2026-10-12;W;Operátor;Operátor;449
+E 2026-10-12;W;Trh;Trh;462
+E 2026-10-14;W;Restaurace 2;Restaurace 2;174
+E 2026-10-16;D;Firma;Firma;35537
+E 2026-10-17;W;Trh;Trh;280
+E 2026-10-18;W;Potraviny B;Potraviny B;296
+E 2026-10-19;W;Energie;Energie;2132
+E 2026-10-20;W;Nájem;Nájem;9595
+E 2026-10-20;W;Pojišťovna;Pojišťovna;1777
+E 2026-10-21;W;Benzín;Benzín;976
+E 2026-10-23;W;Potraviny A;Potraviny A;178
+E 2026-10-23;W;Restaurace 8;Restaurace 8;184
+E 2026-10-24;W;Obchod 17;Obchod 17;934
+E 2026-10-26;W;Trh;Trh;164
+E 2026-10-27;W;Potraviny B;Potraviny B;409
+E 2026-10-27;W;Restaurace 4;Restaurace 4;109
+E 2026-10-29;W;Trh;Trh;201
+E 2026-10-29;W;Obchod 13;Obchod 13;825
+E 2026-10-30;W;Restaurace 2;Restaurace 2;414
+E 2026-10-31;W;Potraviny A;Potraviny A;248
+E 2026-10-31;W;Obchod 34;Obchod 34;900
+E 2026-11-02;W;Restaurace 3;Restaurace 3;314
+E 2026-11-02;D;Vrácení 20;Vrácení 20;1885
+E 2026-11-03;W;Restaurace 4;Restaurace 4;187
+E 2026-11-04;W;Restaurace 3;Restaurace 3;219
+E 2026-11-06;W;Restaurace 6;Restaurace 6;352
+E 2026-11-06;W;Obchod 11;Obchod 11;1116
+E 2026-11-07;W;Netflix;Netflix;239
+E 2026-11-07;W;Potraviny A;Potraviny A;284
+E 2026-11-09;W;Restaurace 5;Restaurace 5;226
+E 2026-11-10;W;Restaurace 2;Restaurace 2;386
+E 2026-11-11;W;Trh;Trh;408
+E 2026-11-12;W;Operátor;Operátor;449
+E 2026-11-14;W;Potraviny B;Potraviny B;159
+E 2026-11-14;W;Obchod 20;Obchod 20;1393
+E 2026-11-15;W;Restaurace 0;Restaurace 0;96
+E 2026-11-16;D;Firma;Firma;35537
+E 2026-11-17;W;Restaurace 2;Restaurace 2;352
+E 2026-11-17;W;Jednorázově 74;Jednorázově 74;12565
+E 2026-11-18;W;Energie;Energie;2132
+E 2026-11-18;W;Restaurace 8;Restaurace 8;111
+E 2026-11-20;W;Nájem;Nájem;9595
+E 2026-11-20;W;Potraviny B;Potraviny B;173
+E 2026-11-20;W;Restaurace 4;Restaurace 4;322
+E 2026-11-23;W;Restaurace 8;Restaurace 8;178
+E 2026-11-24;W;Restaurace 5;Restaurace 5;382
+E 2026-11-25;W;Restaurace 4;Restaurace 4;167
+E 2026-11-26;W;Potraviny B;Potraviny B;283
+E 2026-11-27;W;Potraviny A;Potraviny A;151
+E 2026-11-27;W;Obchod 12;Obchod 12;1382
+E 2026-11-28;W;Potraviny A;Potraviny A;1163
+E 2026-11-29;W;Restaurace 0;Restaurace 0;230
+E 2026-11-30;W;Potraviny B;Potraviny B;442
+E 2026-12-02;W;Trh;Trh;244
+E 2026-12-04;W;Restaurace 2;Restaurace 2;276
+E 2026-12-05;W;Potraviny A;Potraviny A;797
+E 2026-12-06;W;Benzín;Benzín;599
+E 2026-12-07;W;Netflix;Netflix;239
+E 2026-12-07;W;Potraviny A;Potraviny A;218
+E 2026-12-08;W;Potraviny B;Potraviny B;212
+E 2026-12-10;W;Restaurace 6;Restaurace 6;318
+E 2026-12-10;W;Obchod 15;Obchod 15;480
+E 2026-12-11;W;Operátor;Operátor;449
+E 2026-12-12;W;Trh;Trh;848
+E 2026-12-13;W;Potraviny A;Potraviny A;200
+E 2026-12-14;W;Benzín;Benzín;822
+E 2026-12-15;W;Potraviny B;Potraviny B;394
+E 2026-12-15;W;Restaurace 7;Restaurace 7;168
+E 2026-12-16;D;Firma;Firma;35537
+E 2026-12-16;W;Obchod 27;Obchod 27;903
+E 2026-12-17;W;Trh;Trh;468
+E 2026-12-17;W;Restaurace 7;Restaurace 7;156
+E 2026-12-18;W;Energie;Energie;2132
+E 2026-12-18;W;Potraviny B;Potraviny B;318
+E 2026-12-18;W;Restaurace 2;Restaurace 2;286
+E 2026-12-19;W;Potraviny B;Potraviny B;548
+E 2026-12-20;W;Restaurace 5;Restaurace 5;218
+E 2026-12-21;W;Nájem;Nájem;9595
+E 2026-12-21;W;Trh;Trh;146
+O 30;4488.05;-5375.70;14351.80
+O 60;10753.10;-3717.68;25223.88
+O 90;17018.15;-1321.14;35357.44
+M 0.00
+F Nájem;9595;2027-01-20
+F Energie;2132;2027-01-18
+F Pojišťovna;1777;2027-01-20
+F Operátor;449;2027-01-12
+F Netflix;239;2027-01-07
+H varies
+E 2025-11-17;D;Vrácení 78;Vrácení 78;3044
+E 2025-11-18;W;Energie;Energie;3121
+E 2025-11-18;W;Potraviny B;Potraviny B;387
+E 2025-11-18;W;Benzín;Benzín;1000
+E 2025-11-18;W;Obchod 10;Obchod 10;2076
+E 2025-11-20;D;Firma;Firma;54280
+E 2025-11-21;W;Nájem;Nájem;14045
+E 2025-11-21;W;Potraviny A;Potraviny A;418
+E 2025-11-22;W;Potraviny A;Potraviny A;1271
+E 2025-11-23;W;Restaurace 5;Restaurace 5;261
+E 2025-11-27;W;Obchod 2;Obchod 2;1694
+E 2025-11-29;W;Restaurace 1;Restaurace 1;494
+E 2025-11-29;W;Dovolená;Dovolená;5384
+E 2025-11-30;W;Dovolená;Dovolená;3322
+E 2025-11-30;W;Obchod 36;Obchod 36;1713
+E 2025-12-01;W;Dovolená;Dovolená;2053
+E 2025-12-03;W;Dovolená;Dovolená;4577
+E 2025-12-03;W;Trh;Trh;267
+E 2025-12-06;W;Potraviny A;Potraviny A;1089
+E 2025-12-07;W;Netflix;Netflix;199
+E 2025-12-08;W;Restaurace 3;Restaurace 3;489
+E 2025-12-09;W;Potraviny B;Potraviny B;684
+E 2025-12-09;W;Restaurace 8;Restaurace 8;137
+E 2025-12-10;W;Restaurace 5;Restaurace 5;439
+E 2025-12-11;W;Potraviny A;Potraviny A;543
+E 2025-12-12;W;Operátor;Operátor;449
+E 2025-12-12;W;Obchod 11;Obchod 11;488
+E 2025-12-13;W;Potraviny A;Potraviny A;1155
+E 2025-12-13;W;Restaurace 8;Restaurace 8;281
+E 2025-12-14;W;Potraviny B;Potraviny B;285
+E 2025-12-15;W;Trh;Trh;241
+E 2025-12-15;W;Restaurace 0;Restaurace 0;272
+E 2025-12-16;W;Trh;Trh;724
+E 2025-12-16;W;Obchod 22;Obchod 22;2087
+E 2025-12-18;W;Energie;Energie;3121
+E 2025-12-19;D;Firma;Firma;50963
+E 2025-12-20;W;Potraviny A;Potraviny A;847
+E 2025-12-21;W;Trh;Trh;455
+E 2025-12-22;W;Nájem;Nájem;14045
+E 2025-12-25;W;Potraviny A;Potraviny A;320
+E 2025-12-27;W;Potraviny A;Potraviny A;989
+E 2025-12-27;W;Obchod 28;Obchod 28;273
+E 2025-12-28;W;Potraviny A;Potraviny A;336
+E 2025-12-29;W;Potraviny A;Potraviny A;567
+E 2025-12-29;W;Restaurace 6;Restaurace 6;224
+E 2025-12-30;W;Jednorázově 26;Jednorázově 26;11611
+E 2026-01-03;W;Potraviny A;Potraviny A;658
+E 2026-01-04;W;Obchod 16;Obchod 16;1649
+E 2026-01-06;W;Trh;Trh;223
+E 2026-01-07;W;Netflix;Netflix;199
+E 2026-01-07;W;Potraviny B;Potraviny B;545
+E 2026-01-07;W;Benzín;Benzín;875
+E 2026-01-08;W;Trh;Trh;519
+E 2026-01-10;W;Potraviny A;Potraviny A;1695
+E 2026-01-11;W;Potraviny A;Potraviny A;290
+E 2026-01-12;W;Operátor;Operátor;449
+E 2026-01-12;W;Potraviny B;Potraviny B;570
+E 2026-01-13;W;Potraviny B;Potraviny B;463
+E 2026-01-13;W;Restaurace 6;Restaurace 6;194
+E 2026-01-17;W;Potraviny A;Potraviny A;1304
+E 2026-01-19;W;Energie;Energie;3121
+E 2026-01-19;W;Obchod 1;Obchod 1;1584
+E 2026-01-20;D;Firma;Firma;55765
+E 2026-01-20;W;Pojišťovna;Pojišťovna;2601
+E 2026-01-20;W;Restaurace 0;Restaurace 0;393
+E 2026-01-21;W;Restaurace 7;Restaurace 7;280
+E 2026-01-21;W;Benzín;Benzín;1343
+E 2026-01-22;W;Nájem;Nájem;14045
+E 2026-01-24;W;Trh;Trh;1065
+E 2026-01-25;W;Trh;Trh;379
+E 2026-01-25;W;Restaurace 4;Restaurace 4;111
+E 2026-01-29;W;Potraviny B;Potraviny B;293
+E 2026-01-29;W;Obchod 28;Obchod 28;1742
+E 2026-01-31;W;Potraviny A;Potraviny A;1342
+E 2026-01-31;W;Restaurace 6;Restaurace 6;152
+E 2026-02-01;W;Benzín;Benzín;1125
+E 2026-02-04;W;Restaurace 6;Restaurace 6;397
+E 2026-02-05;W;Restaurace 5;Restaurace 5;284
+E 2026-02-06;W;Restaurace 1;Restaurace 1;280
+E 2026-02-07;W;Netflix;Netflix;199
+E 2026-02-07;W;Potraviny B;Potraviny B;1405
+E 2026-02-08;W;Potraviny A;Potraviny A;587
+E 2026-02-08;W;Obchod 30;Obchod 30;1951
+E 2026-02-09;W;Potraviny B;Potraviny B;497
+E 2026-02-10;W;Jednorázově 85;Jednorázově 85;9568
+E 2026-02-11;W;Obchod 27;Obchod 27;489
+E 2026-02-12;W;Operátor;Operátor;449
+E 2026-02-13;W;Trh;Trh;583
+E 2026-02-14;W;Auto pojištění;Auto pojištění;7803
+E 2026-02-14;W;Trh;Trh;1426
+E 2026-02-16;W;Potraviny A;Potraviny A;320
+E 2026-02-16;W;Restaurace 0;Restaurace 0;514
+E 2026-02-17;W;Trh;Trh;354
+E 2026-02-17;W;Restaurace 1;Restaurace 1;187
+E 2026-02-18;W;Energie;Energie;3121
+E 2026-02-18;W;Potraviny A;Potraviny A;610
+E 2026-02-19;W;Restaurace 3;Restaurace 3;622
+E 2026-02-20;D;Firma;Firma;50365
+E 2026-02-20;W;Potraviny B;Potraviny B;359
+E 2026-02-20;W;Restaurace 7;Restaurace 7;349
+E 2026-02-21;W;Trh;Trh;1508
+E 2026-02-23;W;Nájem;Nájem;14045
+E 2026-02-23;W;Benzín;Benzín;850
+E 2026-02-25;W;Potraviny B;Potraviny B;384
+E 2026-02-27;W;Potraviny A;Potraviny A;706
+E 2026-02-27;W;Restaurace 6;Restaurace 6;292
+E 2026-02-28;W;Potraviny A;Potraviny A;363
+E 2026-02-28;W;Restaurace 4;Restaurace 4;454
+E 2026-03-02;W;Trh;Trh;363
+E 2026-03-03;W;Potraviny A;Potraviny A;605
+E 2026-03-06;W;Trh;Trh;307
+E 2026-03-07;W;Netflix;Netflix;199
+E 2026-03-07;W;Potraviny B;Potraviny B;647
+E 2026-03-07;W;Restaurace 1;Restaurace 1;221
+E 2026-03-07;W;Benzín;Benzín;1363
+E 2026-03-08;W;Potraviny B;Potraviny B;410
+E 2026-03-09;W;Restaurace 2;Restaurace 2;263
+E 2026-03-10;W;Potraviny A;Potraviny A;379
+E 2026-03-11;W;Restaurace 2;Restaurace 2;355
+E 2026-03-12;W;Operátor;Operátor;449
+E 2026-03-12;W;Trh;Trh;660
+E 2026-03-14;W;Potraviny B;Potraviny B;1585
+E 2026-03-14;W;Restaurace 1;Restaurace 1;353
+E 2026-03-15;W;Potraviny B;Potraviny B;223
+E 2026-03-15;W;Obchod 26;Obchod 26;1934
+E 2026-03-17;W;Restaurace 4;Restaurace 4;563
+E 2026-03-18;W;Energie;Energie;3121
+E 2026-03-19;W;Benzín;Benzín;1521
+E 2026-03-20;D;Firma;Firma;49585
+E 2026-03-20;W;Potraviny B;Potraviny B;550
+E 2026-03-21;W;Potraviny B;Potraviny B;1165
+E 2026-03-23;W;Nájem;Nájem;14045
+E 2026-03-23;W;Trh;Trh;331
+E 2026-03-24;W;Restaurace 7;Restaurace 7;481
+E 2026-03-25;W;Benzín;Benzín;1448
+E 2026-03-26;W;Restaurace 2;Restaurace 2;478
+E 2026-03-27;W;Potraviny B;Potraviny B;684
+E 2026-03-28;W;Potraviny A;Potraviny A;1396
+E 2026-03-28;W;Benzín;Benzín;1132
+E 2026-03-31;W;Potraviny B;Potraviny B;426
+E 2026-04-01;W;Obchod 26;Obchod 26;846
+E 2026-04-02;W;Potraviny B;Potraviny B;543
+E 2026-04-03;W;Potraviny B;Potraviny B;597
+E 2026-04-04;W;Potraviny A;Potraviny A;1186
+E 2026-04-04;W;Restaurace 1;Restaurace 1;472
+E 2026-04-05;W;Potraviny A;Potraviny A;520
+E 2026-04-07;W;Netflix;Netflix;199
+E 2026-04-08;W;Potraviny B;Potraviny B;308
+E 2026-04-08;W;Restaurace 8;Restaurace 8;329
+E 2026-04-08;W;Benzín;Benzín;1519
+E 2026-04-08;W;Obchod 33;Obchod 33;2206
+E 2026-04-09;W;Benzín;Benzín;1408
+E 2026-04-11;W;Potraviny A;Potraviny A;1481
+E 2026-04-11;W;Obchod 21;Obchod 21;2514
+E 2026-04-12;W;Obchod 5;Obchod 5;2392
+E 2026-04-13;W;Operátor;Operátor;449
+E 2026-04-14;W;Potraviny A;Potraviny A;333
+E 2026-04-16;W;Potraviny B;Potraviny B;436
+E 2026-04-17;W;Energie;Energie;3121
+E 2026-04-17;W;Potraviny B;Potraviny B;599
+E 2026-04-18;W;Potraviny B;Potraviny B;1029
+E 2026-04-19;W;Obchod 28;Obchod 28;2154
+E 2026-04-20;D;Firma;Firma;52825
+E 2026-04-20;W;Pojišťovna;Pojišťovna;2601
+E 2026-04-20;W;Potraviny A;Potraviny A;626
+E 2026-04-21;W;Potraviny B;Potraviny B;211
+E 2026-04-22;W;Nájem;Nájem;14045
+E 2026-04-23;W;Obchod 7;Obchod 7;2173
+E 2026-04-24;W;Potraviny A;Potraviny A;502
+E 2026-04-24;W;Restaurace 3;Restaurace 3;546
+E 2026-04-25;W;Potraviny A;Potraviny A;1496
+E 2026-04-25;W;Restaurace 0;Restaurace 0;256
+E 2026-04-26;W;Trh;Trh;432
+E 2026-04-29;W;Obchod 1;Obchod 1;1233
+E 2026-05-02;W;Potraviny A;Potraviny A;1446
+E 2026-05-03;W;Restaurace 2;Restaurace 2;397
+E 2026-05-05;W;Trh;Trh;274
+E 2026-05-05;W;Benzín;Benzín;1001
+E 2026-05-06;W;Trh;Trh;297
+E 2026-05-06;D;Vrácení 24;Vrácení 24;4898
+E 2026-05-07;W;Netflix;Netflix;199
+E 2026-05-09;W;Potraviny B;Potraviny B;1645
+E 2026-05-09;W;Restaurace 0;Restaurace 0;148
+E 2026-05-09;W;Benzín;Benzín;1551
+E 2026-05-11;W;Trh;Trh;675
+E 2026-05-12;W;Operátor;Operátor;449
+E 2026-05-13;W;Trh;Trh;576
+E 2026-05-13;W;Benzín;Benzín;1252
+E 2026-05-14;W;Trh;Trh;322
+E 2026-05-15;W;Potraviny A;Potraviny A;323
+E 2026-05-16;W;Potraviny A;Potraviny A;1394
+E 2026-05-17;W;Obchod 24;Obchod 24;1994
+E 2026-05-18;W;Energie;Energie;3121
+E 2026-05-20;D;Firma;Firma;51700
+E 2026-05-20;W;Trh;Trh;408
+E 2026-05-21;W;Potraviny A;Potraviny A;332
+E 2026-05-22;W;Nájem;Nájem;14045
+E 2026-05-22;W;Obchod 8;Obchod 8;296
+E 2026-05-23;W;Potraviny B;Potraviny B;1107
+E 2026-05-23;W;Benzín;Benzín;822
+E 2026-05-25;W;Obchod 10;Obchod 10;912
+E 2026-05-27;W;Benzín;Benzín;1291
+E 2026-05-28;W;Potraviny A;Potraviny A;672
+E 2026-05-29;W;Potraviny A;Potraviny A;442
+E 2026-05-29;W;Jednorázově 25;Jednorázově 25;11228
+E 2026-05-30;W;Potraviny B;Potraviny B;789
+E 2026-05-31;W;Trh;Trh;505
+E 2026-06-01;W;Restaurace 6;Restaurace 6;395
+E 2026-06-02;W;Restaurace 4;Restaurace 4;191
+E 2026-06-02;W;Obchod 15;Obchod 15;2087
+E 2026-06-05;W;Potraviny A;Potraviny A;257
+E 2026-06-05;W;Obchod 8;Obchod 8;359
+E 2026-06-06;W;Trh;Trh;1243
+E 2026-06-06;W;Restaurace 8;Restaurace 8;261
+E 2026-06-06;W;Obchod 36;Obchod 36;991
+E 2026-06-07;W;Netflix;Netflix;199
+E 2026-06-07;W;Potraviny A;Potraviny A;375
+E 2026-06-07;W;Benzín;Benzín;1077
+E 2026-06-07;W;Dovolená;Dovolená;3338
+E 2026-06-08;W;Dovolená;Dovolená;2769
+E 2026-06-09;W;Dovolená;Dovolená;1683
+E 2026-06-09;W;Obchod 21;Obchod 21;715
+E 2026-06-09;W;Jednorázově 26;Jednorázově 26;15245
+E 2026-06-10;W;Potraviny B;Potraviny B;427
+E 2026-06-11;W;Dovolená;Dovolená;2138
+E 2026-06-12;W;Operátor;Operátor;449
+E 2026-06-13;W;Dovolená;Dovolená;1598
+E 2026-06-14;W;Potraviny A;Potraviny A;334
+E 2026-06-15;W;Trh;Trh;293
+E 2026-06-15;D;Vrácení 21;Vrácení 21;2420
+E 2026-06-18;W;Energie;Energie;3121
+E 2026-06-18;W;Restaurace 1;Restaurace 1;347
+E 2026-06-18;W;Benzín;Benzín;1316
+E 2026-06-19;D;Firma;Firma;52681
+E 2026-06-19;W;Restaurace 5;Restaurace 5;216
+E 2026-06-19;W;Obchod 31;Obchod 31;1974
+E 2026-06-20;W;Potraviny A;Potraviny A;727
+E 2026-06-20;W;Obchod 18;Obchod 18;2286
+E 2026-06-22;W;Nájem;Nájem;14045
+E 2026-06-22;W;Benzín;Benzín;1251
+E 2026-06-23;W;Trh;Trh;417
+E 2026-06-24;W;Obchod 3;Obchod 3;1419
+E 2026-06-25;W;Trh;Trh;697
+E 2026-06-25;W;Restaurace 5;Restaurace 5;464
+E 2026-06-27;W;Potraviny A;Potraviny A;314
+E 2026-06-29;W;Restaurace 8;Restaurace 8;530
+E 2026-06-30;W;Potraviny A;Potraviny A;252
+E 2026-07-03;W;Restaurace 0;Restaurace 0;563
+E 2026-07-04;W;Trh;Trh;913
+E 2026-07-06;W;Potraviny A;Potraviny A;681
+E 2026-07-07;W;Netflix;Netflix;239
+E 2026-07-07;W;Restaurace 5;Restaurace 5;598
+E 2026-07-08;W;Potraviny B;Potraviny B;644
+E 2026-07-08;W;Restaurace 7;Restaurace 7;341
+E 2026-07-10;W;Restaurace 5;Restaurace 5;541
+E 2026-07-10;W;Benzín;Benzín;1539
+E 2026-07-11;W;Potraviny A;Potraviny A;414
+E 2026-07-12;W;Restaurace 4;Restaurace 4;111
+E 2026-07-13;W;Operátor;Operátor;449
+E 2026-07-14;W;Trh;Trh;314
+E 2026-07-14;W;Restaurace 2;Restaurace 2;163
+E 2026-07-16;W;Obchod 24;Obchod 24;1048
+E 2026-07-17;W;Energie;Energie;3121
+E 2026-07-17;W;Trh;Trh;450
+E 2026-07-17;W;Restaurace 3;Restaurace 3;153
+E 2026-07-18;W;Jednorázově 11;Jednorázově 11;5223
+E 2026-07-19;W;Trh;Trh;395
+E 2026-07-20;D;Firma;Firma;55446
+E 2026-07-20;W;Pojišťovna;Pojišťovna;2601
+E 2026-07-21;W;Restaurace 7;Restaurace 7;257
+E 2026-07-21;W;Benzín;Benzín;1155
+E 2026-07-21;W;Obchod 27;Obchod 27;2041
+E 2026-07-22;W;Nájem;Nájem;14045
+E 2026-07-22;W;Restaurace 3;Restaurace 3;401
+E 2026-07-26;W;Benzín;Benzín;1486
+E 2026-07-27;W;Trh;Trh;495
+E 2026-07-27;W;Restaurace 6;Restaurace 6;544
+E 2026-07-28;W;Potraviny B;Potraviny B;694
+E 2026-07-29;W;Potraviny B;Potraviny B;384
+E 2026-07-29;W;Restaurace 8;Restaurace 8;608
+E 2026-07-29;W;Jednorázově 33;Jednorázově 33;7087
+E 2026-07-30;W;Obchod 9;Obchod 9;2092
+E 2026-07-31;W;Obchod 31;Obchod 31;732
+E 2026-08-01;W;Trh;Trh;1253
+E 2026-08-01;W;Restaurace 5;Restaurace 5;293
+E 2026-08-03;W;Potraviny B;Potraviny B;431
+E 2026-08-04;W;Restaurace 5;Restaurace 5;147
+E 2026-08-05;W;Trh;Trh;635
+E 2026-08-06;W;Potraviny B;Potraviny B;545
+E 2026-08-07;W;Netflix;Netflix;239
+E 2026-08-07;W;Potraviny B;Potraviny B;612
+E 2026-08-08;W;Potraviny A;Potraviny A;1468
+E 2026-08-12;W;Operátor;Operátor;449
+E 2026-08-12;W;Potraviny A;Potraviny A;705
+E 2026-08-12;W;Restaurace 6;Restaurace 6;550
+E 2026-08-12;W;Benzín;Benzín;1200
+E 2026-08-13;W;Restaurace 1;Restaurace 1;113
+E 2026-08-14;W;Restaurace 0;Restaurace 0;583
+E 2026-08-15;W;Potraviny A;Potraviny A;319
+E 2026-08-15;W;Restaurace 0;Restaurace 0;428
+E 2026-08-17;W;Trh;Trh;646
+E 2026-08-17;W;Benzín;Benzín;1433
+E 2026-08-18;W;Energie;Energie;3121
+E 2026-08-18;W;Potraviny A;Potraviny A;507
+E 2026-08-20;D;Firma;Firma;53821
+E 2026-08-20;W;Potraviny B;Potraviny B;252
+E 2026-08-21;W;Nájem;Nájem;14045
+E 2026-08-22;W;Trh;Trh;687
+E 2026-08-23;W;Obchod 8;Obchod 8;2076
+E 2026-08-25;W;Benzín;Benzín;1145
+E 2026-08-27;W;Potraviny B;Potraviny B;482
+E 2026-08-29;W;Trh;Trh;584
+E 2026-08-29;W;Restaurace 5;Restaurace 5;580
+E 2026-08-30;W;Potraviny B;Potraviny B;501
+E 2026-08-31;W;Restaurace 3;Restaurace 3;114
+E 2026-08-31;W;Benzín;Benzín;945
+E 2026-09-01;W;Benzín;Benzín;1048
+E 2026-09-02;W;Restaurace 2;Restaurace 2;254
+E 2026-09-03;W;Restaurace 5;Restaurace 5;434
+E 2026-09-03;W;Obchod 1;Obchod 1;2007
+E 2026-09-04;W;Trh;Trh;293
+E 2026-09-05;W;Trh;Trh;1433
+E 2026-09-05;W;Restaurace 3;Restaurace 3;440
+E 2026-09-06;W;Potraviny A;Potraviny A;283
+E 2026-09-06;W;Benzín;Benzín;1466
+E 2026-09-07;W;Netflix;Netflix;239
+E 2026-09-07;W;Trh;Trh;612
+E 2026-09-08;W;Potraviny B;Potraviny B;581
+E 2026-09-08;W;Obchod 32;Obchod 32;2444
+E 2026-09-09;W;Potraviny A;Potraviny A;454
+E 2026-09-11;W;Operátor;Operátor;449
+E 2026-09-11;W;Potraviny B;Potraviny B;223
+E 2026-09-12;W;Potraviny B;Potraviny B;1295
+E 2026-09-14;W;Potraviny A;Potraviny A;485
+E 2026-09-14;W;Benzín;Benzín;1233
+E 2026-09-15;W;Trh;Trh;639
+E 2026-09-16;W;Restaurace 2;Restaurace 2;147
+E 2026-09-18;W;Energie;Energie;3121
+E 2026-09-18;W;Restaurace 0;Restaurace 0;322
+E 2026-09-18;W;Benzín;Benzín;850
+E 2026-09-19;W;Potraviny A;Potraviny A;417
+E 2026-09-21;D;Firma;Firma;55830
+E 2026-09-21;W;Benzín;Benzín;1401
+E 2026-09-22;W;Nájem;Nájem;14045
+E 2026-09-24;W;Benzín;Benzín;979
+E 2026-09-26;W;Potraviny A;Potraviny A;1135
+E 2026-09-26;W;Restaurace 7;Restaurace 7;331
+E 2026-09-27;W;Trh;Trh;345
+E 2026-09-28;W;Potraviny A;Potraviny A;262
+E 2026-09-29;W;Potraviny A;Potraviny A;608
+E 2026-09-30;W;Restaurace 0;Restaurace 0;374
+E 2026-10-01;W;Restaurace 6;Restaurace 6;147
+E 2026-10-02;W;Obchod 18;Obchod 18;2112
+E 2026-10-03;W;Potraviny A;Potraviny A;609
+E 2026-10-04;W;Restaurace 6;Restaurace 6;254
+E 2026-10-06;W;Benzín;Benzín;1302
+E 2026-10-07;W;Netflix;Netflix;239
+E 2026-10-07;W;Potraviny A;Potraviny A;438
+E 2026-10-08;W;Potraviny B;Potraviny B;211
+E 2026-10-09;W;Restaurace 8;Restaurace 8;338
+E 2026-10-10;W;Potraviny A;Potraviny A;1759
+E 2026-10-10;W;Restaurace 0;Restaurace 0;492
+E 2026-10-11;W;Potraviny B;Potraviny B;431
+E 2026-10-11;W;Restaurace 4;Restaurace 4;513
+E 2026-10-11;W;Obchod 6;Obchod 6;2541
+E 2026-10-12;W;Operátor;Operátor;449
+E 2026-10-13;D;Vrácení 82;Vrácení 82;1366
+E 2026-10-14;W;Potraviny B;Potraviny B;518
+E 2026-10-14;W;Restaurace 4;Restaurace 4;357
+E 2026-10-16;W;Obchod 14;Obchod 14;417
+E 2026-10-17;W;Potraviny B;Potraviny B;1160
+E 2026-10-18;W;Restaurace 2;Restaurace 2;453
+E 2026-10-19;W;Energie;Energie;3121
+E 2026-10-19;W;Potraviny A;Potraviny A;509
+E 2026-10-19;W;Benzín;Benzín;878
+E 2026-10-20;D;Firma;Firma;49793
+E 2026-10-20;W;Pojišťovna;Pojišťovna;2601
+E 2026-10-20;W;Restaurace 3;Restaurace 3;237
+E 2026-10-22;W;Nájem;Nájem;14045
+E 2026-10-23;W;Obchod 26;Obchod 26;2247
+E 2026-10-24;W;Potraviny B;Potraviny B;309
+E 2026-10-24;W;Restaurace 0;Restaurace 0;183
+E 2026-10-25;W;Potraviny A;Potraviny A;281
+E 2026-10-26;W;Trh;Trh;243
+E 2026-10-26;W;Benzín;Benzín;1518
+E 2026-10-26;W;Obchod 7;Obchod 7;2456
+E 2026-10-29;W;Restaurace 5;Restaurace 5;415
+E 2026-10-29;W;Benzín;Benzín;1341
+E 2026-10-30;W;Restaurace 3;Restaurace 3;344
+E 2026-10-30;W;Obchod 39;Obchod 39;1417
+E 2026-10-31;W;Potraviny A;Potraviny A;366
+E 2026-10-31;W;Restaurace 7;Restaurace 7;616
+E 2026-10-31;W;Obchod 11;Obchod 11;2137
+E 2026-11-01;W;Potraviny A;Potraviny A;418
+E 2026-11-02;W;Potraviny B;Potraviny B;503
+E 2026-11-03;W;Restaurace 7;Restaurace 7;414
+E 2026-11-04;W;Benzín;Benzín;1327
+E 2026-11-05;W;Restaurace 7;Restaurace 7;303
+E 2026-11-05;W;Benzín;Benzín;1218
+E 2026-11-07;W;Netflix;Netflix;239
+E 2026-11-07;W;Potraviny B;Potraviny B;572
+E 2026-11-09;W;Restaurace 8;Restaurace 8;453
+E 2026-11-10;W;Trh;Trh;290
+E 2026-11-10;W;Obchod 7;Obchod 7;2376
+E 2026-11-11;W;Potraviny B;Potraviny B;476
+E 2026-11-12;W;Operátor;Operátor;449
+E 2026-11-12;W;Obchod 36;Obchod 36;1814
+E 2026-11-14;W;Trh;Trh;1795
+E 2026-11-15;W;Benzín;Benzín;1459
+E 2026-11-15;W;Obchod 36;Obchod 36;1969
+E 2026-11-16;W;Trh;Trh;458
+E 2026-11-17;W;Potraviny A;Potraviny A;352
+E 2026-11-17;W;Restaurace 5;Restaurace 5;159
+E 2026-11-18;W;Energie;Energie;3121
+E 2026-11-19;W;Potraviny B;Potraviny B;677
+E 2026-11-19;W;Restaurace 5;Restaurace 5;321
+E 2026-11-20;D;Firma;Firma;52863
+E 2026-11-21;W;Potraviny A;Potraviny A;345
+E 2026-11-22;W;Restaurace 3;Restaurace 3;252
+E 2026-11-22;W;Benzín;Benzín;1545
+E 2026-11-23;W;Nájem;Nájem;14045
+E 2026-11-23;W;Restaurace 1;Restaurace 1;340
+E 2026-11-23;W;Benzín;Benzín;1330
+E 2026-11-24;W;Potraviny B;Potraviny B;287
+E 2026-11-26;W;Trh;Trh;641
+E 2026-11-28;W;Trh;Trh;634
+E 2026-11-29;W;Benzín;Benzín;869
+E 2026-12-01;W;Trh;Trh;608
+E 2026-12-01;D;Vrácení 93;Vrácení 93;4394
+E 2026-12-02;W;Potraviny B;Potraviny B;246
+E 2026-12-03;W;Potraviny A;Potraviny A;319
+E 2026-12-04;W;Potraviny A;Potraviny A;294
+E 2026-12-05;W;Potraviny B;Potraviny B;1440
+E 2026-12-06;W;Trh;Trh;552
+E 2026-12-07;W;Netflix;Netflix;239
+E 2026-12-07;W;Trh;Trh;299
+E 2026-12-08;W;Restaurace 3;Restaurace 3;498
+E 2026-12-09;W;Potraviny A;Potraviny A;628
+E 2026-12-10;W;Trh;Trh;590
+E 2026-12-11;W;Operátor;Operátor;449
+E 2026-12-11;D;Vrácení 87;Vrácení 87;614
+E 2026-12-12;W;Trh;Trh;826
+E 2026-12-12;W;Restaurace 1;Restaurace 1;467
+E 2026-12-12;W;Benzín;Benzín;1550
+E 2026-12-13;W;Potraviny B;Potraviny B;404
+E 2026-12-14;W;Potraviny B;Potraviny B;690
+E 2026-12-17;W;Potraviny A;Potraviny A;240
+E 2026-12-18;W;Energie;Energie;3121
+E 2026-12-19;W;Trh;Trh;1389
+E 2026-12-21;D;Firma;Firma;48951
+E 2026-12-21;W;Restaurace 0;Restaurace 0;147
+E 2026-12-22;W;Nájem;Nájem;14045
+O 30;20139.70;6615.79;33663.61
+O 60;28835.41;8994.93;48675.89
+O 90;23486.11;-1658.38;48630.60
+M 0.00
+F Nájem;14045;2027-01-22
+F Energie;3121;2027-01-18
+F Pojišťovna;2601;2027-01-20
+F Operátor;449;2027-01-12
+F Netflix;239;2027-01-07
+H allowance
+E 2025-11-17;W;Restaurace 4;Restaurace 4;264
+E 2025-11-18;W;Energie;Energie;3944
+E 2025-11-18;W;Benzín;Benzín;1607
+E 2025-11-19;W;Benzín;Benzín;1654
+E 2025-11-22;W;Trh;Trh;1659
+E 2025-11-24;W;Restaurace 5;Restaurace 5;280
+E 2025-11-27;W;Potraviny A;Potraviny A;825
+E 2025-11-27;W;Restaurace 2;Restaurace 2;702
+E 2025-11-28;W;Restaurace 7;Restaurace 7;298
+E 2025-11-29;W;Potraviny B;Potraviny B;1841
+E 2025-11-29;W;Restaurace 2;Restaurace 2;601
+E 2025-11-30;W;Potraviny A;Potraviny A;295
+E 2025-12-01;W;Obchod 28;Obchod 28;1154
+E 2025-12-02;W;Trh;Trh;683
+E 2025-12-03;W;Potraviny B;Potraviny B;689
+E 2025-12-04;W;Trh;Trh;347
+E 2025-12-04;W;Restaurace 3;Restaurace 3;253
+E 2025-12-05;W;Restaurace 5;Restaurace 5;178
+E 2025-12-06;W;Trh;Trh;1569
+E 2025-12-06;W;Restaurace 8;Restaurace 8;231
+E 2025-12-07;W;Netflix;Netflix;199
+E 2025-12-09;W;Trh;Trh;743
+E 2025-12-10;W;Nájem;Nájem;17746
+E 2025-12-11;D;Firma;Firma;64446
+E 2025-12-11;D;Firma;Firma;2178
+E 2025-12-11;W;Potraviny B;Potraviny B;780
+E 2025-12-12;W;Operátor;Operátor;449
+E 2025-12-12;W;Restaurace 1;Restaurace 1;189
+E 2025-12-12;W;Benzín;Benzín;1211
+E 2025-12-13;W;Trh;Trh;1782
+E 2025-12-13;W;Restaurace 3;Restaurace 3;176
+E 2025-12-15;W;Potraviny A;Potraviny A;599
+E 2025-12-16;W;Trh;Trh;350
+E 2025-12-17;W;Potraviny B;Potraviny B;592
+E 2025-12-17;W;Restaurace 5;Restaurace 5;136
+E 2025-12-18;W;Energie;Energie;3944
+E 2025-12-19;W;Restaurace 3;Restaurace 3;505
+E 2025-12-19;W;Obchod 0;Obchod 0;906
+E 2025-12-20;W;Potraviny A;Potraviny A;2151
+E 2025-12-23;W;Restaurace 6;Restaurace 6;775
+E 2025-12-24;W;Restaurace 6;Restaurace 6;521
+E 2025-12-25;W;Restaurace 6;Restaurace 6;702
+E 2025-12-26;W;Potraviny A;Potraviny A;613
+E 2025-12-26;W;Restaurace 5;Restaurace 5;302
+E 2025-12-27;W;Potraviny B;Potraviny B;835
+E 2025-12-28;W;Restaurace 8;Restaurace 8;697
+E 2025-12-29;W;Potraviny A;Potraviny A;814
+E 2025-12-30;W;Trh;Trh;500
+E 2025-12-30;W;Benzín;Benzín;1841
+E 2025-12-31;W;Potraviny A;Potraviny A;505
+E 2025-12-31;W;Restaurace 5;Restaurace 5;531
+E 2025-12-31;W;Obchod 25;Obchod 25;910
+E 2026-01-02;W;Benzín;Benzín;1556
+E 2026-01-03;W;Potraviny A;Potraviny A;574
+E 2026-01-04;W;Benzín;Benzín;1935
+E 2026-01-06;W;Restaurace 4;Restaurace 4;394
+E 2026-01-07;W;Netflix;Netflix;199
+E 2026-01-07;W;Restaurace 6;Restaurace 6;650
+E 2026-01-07;W;Benzín;Benzín;1124
+E 2026-01-09;W;Nájem;Nájem;17746
+E 2026-01-10;W;Trh;Trh;864
+E 2026-01-11;W;Restaurace 8;Restaurace 8;148
+E 2026-01-11;W;Benzín;Benzín;1592
+E 2026-01-12;D;Firma;Firma;62925
+E 2026-01-12;D;Firma;Firma;1849
+E 2026-01-12;W;Operátor;Operátor;449
+E 2026-01-12;W;Benzín;Benzín;1081
+E 2026-01-14;W;Potraviny B;Potraviny B;812
+E 2026-01-17;W;Trh;Trh;1584
+E 2026-01-17;W;Obchod 8;Obchod 8;2101
+E 2026-01-18;W;Obchod 16;Obchod 16;2645
+E 2026-01-19;W;Energie;Energie;3944
+E 2026-01-19;W;Potraviny A;Potraviny A;468
+E 2026-01-19;W;Restaurace 5;Restaurace 5;544
+E 2026-01-20;W;Pojišťovna;Pojišťovna;3286
+E 2026-01-20;W;Obchod 38;Obchod 38;1525
+E 2026-01-21;W;Potraviny A;Potraviny A;280
+E 2026-01-23;W;Restaurace 6;Restaurace 6;376
+E 2026-01-24;W;Potraviny B;Potraviny B;1328
+E 2026-01-26;W;Potraviny A;Potraviny A;426
+E 2026-01-26;W;Restaurace 4;Restaurace 4;423
+E 2026-01-27;W;Obchod 6;Obchod 6;2238
+E 2026-01-29;W;Restaurace 3;Restaurace 3;514
+E 2026-01-30;W;Benzín;Benzín;1245
+E 2026-01-30;W;Obchod 0;Obchod 0;484
+E 2026-02-02;W;Potraviny B;Potraviny B;308
+E 2026-02-02;W;Restaurace 0;Restaurace 0;337
+E 2026-02-02;W;Benzín;Benzín;1878
+E 2026-02-03;W;Potraviny A;Potraviny A;874
+E 2026-02-03;W;Obchod 35;Obchod 35;2722
+E 2026-02-04;W;Obchod 19;Obchod 19;478
+E 2026-02-05;W;Restaurace 4;Restaurace 4;520
+E 2026-02-07;W;Netflix;Netflix;199
+E 2026-02-09;W;Potraviny A;Potraviny A;358
+E 2026-02-10;W;Nájem;Nájem;17746
+E 2026-02-10;W;Potraviny A;Potraviny A;584
+E 2026-02-11;D;Firma;Firma;68180
+E 2026-02-11;D;Firma;Firma;1874
+E 2026-02-11;W;Potraviny A;Potraviny A;459
+E 2026-02-12;W;Operátor;Operátor;449
+E 2026-02-13;W;Potraviny B;Potraviny B;679
+E 2026-02-13;W;Restaurace 6;Restaurace 6;407
+E 2026-02-14;W;Auto pojištění;Auto pojištění;9859
+E 2026-02-14;W;Potraviny A;Potraviny A;651
+E 2026-02-14;W;Obchod 36;Obchod 36;2032
+E 2026-02-15;W;Potraviny A;Potraviny A;306
+E 2026-02-16;W;Trh;Trh;348
+E 2026-02-18;W;Energie;Energie;3944
+E 2026-02-19;W;Potraviny B;Potraviny B;863
+E 2026-02-19;W;Benzín;Benzín;1244
+E 2026-02-20;W;Potraviny B;Potraviny B;762
+E 2026-02-22;W;Restaurace 8;Restaurace 8;490
+E 2026-02-24;W;Obchod 1;Obchod 1;532
+E 2026-02-25;W;Trh;Trh;744
+E 2026-02-25;W;Benzín;Benzín;1664
+E 2026-02-27;W;Trh;Trh;506
+E 2026-02-28;W;Potraviny A;Potraviny A;1616
+E 2026-03-01;W;Restaurace 3;Restaurace 3;759
+E 2026-03-04;W;Potraviny A;Potraviny A;783
+E 2026-03-06;W;Restaurace 6;Restaurace 6;705
+E 2026-03-06;W;Benzín;Benzín;1184
+E 2026-03-07;W;Netflix;Netflix;199
+E 2026-03-07;W;Trh;Trh;939
+E 2026-03-07;W;Restaurace 0;Restaurace 0;727
+E 2026-03-10;W;Nájem;Nájem;17746
+E 2026-03-10;W;Obchod 13;Obchod 13;1479
+E 2026-03-11;D;Firma;Firma;63707
+E 2026-03-11;D;Firma;Firma;1988
+E 2026-03-11;W;Restaurace 2;Restaurace 2;358
+E 2026-03-12;W;Operátor;Operátor;449
+E 2026-03-12;W;Potraviny B;Potraviny B;462
+E 2026-03-13;W;Restaurace 3;Restaurace 3;232
+E 2026-03-13;W;Benzín;Benzín;1190
+E 2026-03-14;W;Potraviny A;Potraviny A;1373
+E 2026-03-14;W;Benzín;Benzín;1542
+E 2026-03-14;W;Obchod 12;Obchod 12;1274
+E 2026-03-15;W;Restaurace 6;Restaurace 6;617
+E 2026-03-18;W;Energie;Energie;3944
+E 2026-03-18;W;Potraviny A;Potraviny A;672
+E 2026-03-21;W;Potraviny B;Potraviny B;1883
+E 2026-03-22;W;Benzín;Benzín;1775
+E 2026-03-23;W;Trh;Trh;519
+E 2026-03-25;W;Benzín;Benzín;1256
+E 2026-03-25;W;Obchod 8;Obchod 8;1749
+E 2026-03-26;W;Potraviny B;Potraviny B;909
+E 2026-03-27;W;Potraviny A;Potraviny A;805
+E 2026-03-27;W;Obchod 24;Obchod 24;2123
+E 2026-03-28;W;Obchod 28;Obchod 28;1322
+E 2026-03-29;W;Restaurace 6;Restaurace 6;692
+E 2026-03-30;W;Restaurace 6;Restaurace 6;357
+E 2026-04-04;W;Trh;Trh;1607
+E 2026-04-06;W;Trh;Trh;772
+E 2026-04-07;W;Netflix;Netflix;199
+E 2026-04-07;W;Obchod 17;Obchod 17;1023
+E 2026-04-08;W;Trh;Trh;633
+E 2026-04-09;W;Benzín;Benzín;1228
+E 2026-04-10;D;Firma;Firma;62842
+E 2026-04-10;D;Firma;Firma;1495
+E 2026-04-10;W;Nájem;Nájem;17746
+E 2026-04-11;W;Trh;Trh;1591
+E 2026-04-12;W;Trh;Trh;573
+E 2026-04-13;W;Operátor;Operátor;449
+E 2026-04-13;W;Trh;Trh;427
+E 2026-04-15;W;Obchod 31;Obchod 31;2141
+E 2026-04-17;W;Energie;Energie;3944
+E 2026-04-18;W;Potraviny B;Potraviny B;2124
+E 2026-04-18;W;Obchod 20;Obchod 20;2740
+E 2026-04-19;W;Potraviny A;Potraviny A;916
+E 2026-04-20;W;Pojišťovna;Pojišťovna;3286
+E 2026-04-22;W;Restaurace 6;Restaurace 6;630
+E 2026-04-23;W;Trh;Trh;696
+E 2026-04-25;W;Trh;Trh;1126
+E 2026-04-27;W;Potraviny A;Potraviny A;480
+E 2026-04-28;W;Restaurace 3;Restaurace 3;500
+E 2026-04-29;W;Restaurace 8;Restaurace 8;154
+E 2026-04-30;W;Potraviny A;Potraviny A;471
+E 2026-05-03;W;Trh;Trh;301
+E 2026-05-03;W;Restaurace 4;Restaurace 4;673
+E 2026-05-04;W;Benzín;Benzín;1322
+E 2026-05-05;W;Obchod 10;Obchod 10;2583
+E 2026-05-07;W;Netflix;Netflix;199
+E 2026-05-07;W;Benzín;Benzín;1899
+E 2026-05-07;W;Obchod 29;Obchod 29;561
+E 2026-05-09;W;Potraviny A;Potraviny A;859
+E 2026-05-09;W;Obchod 31;Obchod 31;1979
+E 2026-05-11;D;Firma;Firma;65041
+E 2026-05-11;D;Firma;Firma;1904
+E 2026-05-11;W;Nájem;Nájem;17746
+E 2026-05-11;W;Trh;Trh;796
+E 2026-05-12;W;Operátor;Operátor;449
+E 2026-05-12;W;Restaurace 2;Restaurace 2;663
+E 2026-05-13;W;Potraviny B;Potraviny B;267
+E 2026-05-13;W;Restaurace 5;Restaurace 5;642
+E 2026-05-14;W;Potraviny A;Potraviny A;464
+E 2026-05-14;W;Restaurace 0;Restaurace 0;245
+E 2026-05-15;W;Obchod 4;Obchod 4;1137
+E 2026-05-16;W;Potraviny A;Potraviny A;1882
+E 2026-05-16;W;Restaurace 3;Restaurace 3;540
+E 2026-05-16;W;Benzín;Benzín;1254
+E 2026-05-18;W;Energie;Energie;3944
+E 2026-05-18;W;Potraviny B;Potraviny B;803
+E 2026-05-19;W;Potraviny A;Potraviny A;512
+E 2026-05-19;W;Obchod 11;Obchod 11;2461
+E 2026-05-21;W;Potraviny B;Potraviny B;633
+E 2026-05-22;W;Potraviny B;Potraviny B;892
+E 2026-05-23;W;Potraviny A;Potraviny A;807
+E 2026-05-23;W;Obchod 7;Obchod 7;456
+E 2026-05-24;W;Restaurace 6;Restaurace 6;310
+E 2026-05-25;W;Trh;Trh;802
+E 2026-05-25;W;Restaurace 0;Restaurace 0;332
+E 2026-05-28;W;Potraviny B;Potraviny B;800
+E 2026-05-30;W;Potraviny B;Potraviny B;303
+E 2026-05-30;W;Benzín;Benzín;1177
+E 2026-05-31;W;Obchod 15;Obchod 15;864
+E 2026-06-01;W;Potraviny A;Potraviny A;487
+E 2026-06-01;W;Obchod 21;Obchod 21;2624
+E 2026-06-01;W;Jednorázově 34;Jednorázově 34;8944
+E 2026-06-02;W;Restaurace 0;Restaurace 0;624
+E 2026-06-04;W;Restaurace 7;Restaurace 7;483
+E 2026-06-06;W;Potraviny A;Potraviny A;2102
+E 2026-06-06;W;Restaurace 2;Restaurace 2;633
+E 2026-06-07;W;Netflix;Netflix;199
+E 2026-06-10;W;Nájem;Nájem;17746
+E 2026-06-11;D;Firma;Firma;65188
+E 2026-06-11;D;Firma;Firma;1847
+E 2026-06-11;W;Restaurace 1;Restaurace 1;686
+E 2026-06-11;W;Benzín;Benzín;1176
+E 2026-06-12;W;Operátor;Operátor;449
+E 2026-06-12;W;Potraviny A;Potraviny A;580
+E 2026-06-12;W;Restaurace 6;Restaurace 6;218
+E 2026-06-13;W;Trh;Trh;1913
+E 2026-06-15;W;Benzín;Benzín;1861
+E 2026-06-16;W;Potraviny A;Potraviny A;748
+E 2026-06-16;W;Restaurace 0;Restaurace 0;748
+E 2026-06-18;W;Energie;Energie;3944
+E 2026-06-19;W;Benzín;Benzín;1791
+E 2026-06-20;W;Restaurace 1;Restaurace 1;461
+E 2026-06-20;W;Obchod 17;Obchod 17;3020
+E 2026-06-22;W;Benzín;Benzín;1662
+E 2026-06-26;W;Restaurace 0;Restaurace 0;185
+E 2026-06-27;W;Potraviny A;Potraviny A;1607
+E 2026-06-30;W;Restaurace 4;Restaurace 4;160
+E 2026-07-01;W;Restaurace 3;Restaurace 3;230
+E 2026-07-02;W;Benzín;Benzín;1453
+E 2026-07-04;W;Potraviny B;Potraviny B;1219
+E 2026-07-06;W;Benzín;Benzín;1941
+E 2026-07-07;W;Netflix;Netflix;239
+E 2026-07-10;D;Firma;Firma;68518
+E 2026-07-10;D;Firma;Firma;1915
+E 2026-07-10;W;Nájem;Nájem;17746
+E 2026-07-11;W;Potraviny A;Potraviny A;1155
+E 2026-07-11;W;Restaurace 2;Restaurace 2;554
+E 2026-07-13;W;Operátor;Operátor;449
+E 2026-07-14;W;Potraviny A;Potraviny A;565
+E 2026-07-15;W;Potraviny B;Potraviny B;869
+E 2026-07-15;D;Vrácení 1;Vrácení 1;1434
+E 2026-07-17;W;Energie;Energie;3944
+E 2026-07-17;W;Restaurace 7;Restaurace 7;461
+E 2026-07-18;W;Potraviny B;Potraviny B;1044
+E 2026-07-20;W;Pojišťovna;Pojišťovna;3286
+E 2026-07-20;W;Restaurace 6;Restaurace 6;761
+E 2026-07-21;W;Benzín;Benzín;1338
+E 2026-07-22;W;Restaurace 5;Restaurace 5;288
+E 2026-07-23;W;Restaurace 0;Restaurace 0;778
+E 2026-07-23;W;Obchod 39;Obchod 39;1476
+E 2026-07-24;W;Benzín;Benzín;1550
+E 2026-07-24;W;Obchod 34;Obchod 34;494
+E 2026-07-28;D;Vrácení 24;Vrácení 24;2642
+E 2026-07-30;W;Potraviny A;Potraviny A;605
+E 2026-08-01;W;Benzín;Benzín;1337
+E 2026-08-06;W;Restaurace 5;Restaurace 5;415
+E 2026-08-07;W;Netflix;Netflix;239
+E 2026-08-07;W;Potraviny B;Potraviny B;812
+E 2026-08-07;W;Restaurace 4;Restaurace 4;143
+E 2026-08-08;W;Potraviny A;Potraviny A;495
+E 2026-08-09;W;Potraviny A;Potraviny A;569
+E 2026-08-09;W;Restaurace 3;Restaurace 3;705
+E 2026-08-10;W;Nájem;Nájem;17746
+E 2026-08-10;W;Restaurace 0;Restaurace 0;601
+E 2026-08-10;W;Benzín;Benzín;1969
+E 2026-08-11;D;Firma;Firma;68551
+E 2026-08-11;D;Firma;Firma;1721
+E 2026-08-12;W;Operátor;Operátor;449
+E 2026-08-12;W;Obchod 28;Obchod 28;1366
+E 2026-08-13;W;Potraviny B;Potraviny B;840
+E 2026-08-13;W;Restaurace 0;Restaurace 0;165
+E 2026-08-14;D;Vrácení 46;Vrácení 46;4356
+E 2026-08-15;W;Potraviny A;Potraviny A;1632
+E 2026-08-16;W;Obchod 25;Obchod 25;1273
+E 2026-08-17;W;Restaurace 3;Restaurace 3;501
+E 2026-08-18;W;Energie;Energie;3944
+E 2026-08-18;W;Potraviny A;Potraviny A;326
+E 2026-08-22;W;Potraviny B;Potraviny B;1870
+E 2026-08-22;W;Restaurace 8;Restaurace 8;296
+E 2026-08-24;W;Trh;Trh;353
+E 2026-08-25;W;Potraviny A;Potraviny A;348
+E 2026-08-26;W;Trh;Trh;445
+E 2026-08-26;W;Obchod 38;Obchod 38;2458
+E 2026-08-27;W;Potraviny B;Potraviny B;830
+E 2026-08-28;W;Potraviny B;Potraviny B;318
+E 2026-08-29;W;Trh;Trh;1926
+E 2026-08-29;W;Restaurace 5;Restaurace 5;434
+E 2026-08-29;W;Benzín;Benzín;1356
+E 2026-08-31;W;Restaurace 4;Restaurace 4;164
+E 2026-08-31;W;Obchod 35;Obchod 35;2002
+E 2026-09-01;W;Benzín;Benzín;1132
+E 2026-09-02;W;Trh;Trh;568
+E 2026-09-02;W;Benzín;Benzín;1328
+E 2026-09-03;W;Trh;Trh;523
+E 2026-09-03;W;Restaurace 1;Restaurace 1;139
+E 2026-09-04;W;Trh;Trh;322
+E 2026-09-05;W;Trh;Trh;1628
+E 2026-09-06;W;Potraviny B;Potraviny B;658
+E 2026-09-06;W;Restaurace 4;Restaurace 4;524
+E 2026-09-06;W;Obchod 24;Obchod 24;2473
+E 2026-09-07;W;Netflix;Netflix;239
+E 2026-09-07;W;Restaurace 4;Restaurace 4;326
+E 2026-09-08;W;Potraviny A;Potraviny A;578
+E 2026-09-09;W;Potraviny B;Potraviny B;269
+E 2026-09-10;W;Nájem;Nájem;17746
+E 2026-09-10;W;Benzín;Benzín;1830
+E 2026-09-11;D;Firma;Firma;61524
+E 2026-09-11;D;Firma;Firma;1440
+E 2026-09-11;W;Operátor;Operátor;449
+E 2026-09-12;W;Restaurace 5;Restaurace 5;253
+E 2026-09-12;W;Benzín;Benzín;1703
+E 2026-09-13;W;Potraviny B;Potraviny B;453
+E 2026-09-14;W;Obchod 3;Obchod 3;2930
+E 2026-09-15;W;Restaurace 5;Restaurace 5;411
+E 2026-09-15;W;Benzín;Benzín;1855
+E 2026-09-16;W;Trh;Trh;539
+E 2026-09-18;W;Energie;Energie;3944
+E 2026-09-18;W;Trh;Trh;295
+E 2026-09-18;W;Restaurace 4;Restaurace 4;483
+E 2026-09-18;W;Benzín;Benzín;1367
+E 2026-09-19;W;Potraviny A;Potraviny A;512
+E 2026-09-19;W;Benzín;Benzín;1022
+E 2026-09-19;D;Vrácení 8;Vrácení 8;3978
+E 2026-09-20;W;Benzín;Benzín;1255
+E 2026-09-21;W;Restaurace 6;Restaurace 6;265
+E 2026-09-22;W;Potraviny A;Potraviny A;677
+E 2026-09-24;W;Restaurace 3;Restaurace 3;291
+E 2026-09-25;W;Potraviny B;Potraviny B;565
+E 2026-09-26;W;Potraviny A;Potraviny A;600
+E 2026-09-28;W;Trh;Trh;875
+E 2026-09-29;W;Trh;Trh;718
+E 2026-10-02;W;Potraviny A;Potraviny A;529
+E 2026-10-02;W;Restaurace 3;Restaurace 3;163
+E 2026-10-03;W;Trh;Trh;362
+E 2026-10-03;W;Restaurace 7;Restaurace 7;766
+E 2026-10-05;W;Restaurace 6;Restaurace 6;407
+E 2026-10-05;W;Benzín;Benzín;1252
+E 2026-10-06;W;Potraviny A;Potraviny A;557
+E 2026-10-06;W;Obchod 13;Obchod 13;1182
+E 2026-10-07;W;Netflix;Netflix;239
+E 2026-10-07;W;Restaurace 8;Restaurace 8;570
+E 2026-10-08;W;Restaurace 3;Restaurace 3;360
+E 2026-10-08;W;Benzín;Benzín;1215
+E 2026-10-09;W;Nájem;Nájem;17746
+E 2026-10-10;W;Potraviny B;Potraviny B;381
+E 2026-10-11;W;Potraviny B;Potraviny B;416
+E 2026-10-12;D;Firma;Firma;61258
+E 2026-10-12;D;Firma;Firma;2129
+E 2026-10-12;W;Operátor;Operátor;449
+E 2026-10-13;W;Obchod 18;Obchod 18;2382
+E 2026-10-14;W;Jednorázově 52;Jednorázově 52;7786
+E 2026-10-15;W;Potraviny B;Potraviny B;494
+E 2026-10-16;W;Trh;Trh;642
+E 2026-10-16;W;Benzín;Benzín;1491
+E 2026-10-17;W;Trh;Trh;2285
+E 2026-10-17;W;Restaurace 0;Restaurace 0;153
+E 2026-10-17;W;Obchod 32;Obchod 32;1617
+E 2026-10-18;W;Restaurace 1;Restaurace 1;602
+E 2026-10-19;W;Energie;Energie;3944
+E 2026-10-19;W;Benzín;Benzín;1870
+E 2026-10-20;W;Pojišťovna;Pojišťovna;3286
+E 2026-10-20;W;Restaurace 3;Restaurace 3;584
+E 2026-10-20;W;Benzín;Benzín;1214
+E 2026-10-22;W;Benzín;Benzín;1836
+E 2026-10-23;W;Restaurace 8;Restaurace 8;743
+E 2026-10-24;W;Potraviny B;Potraviny B;2184
+E 2026-10-25;W;Potraviny A;Potraviny A;356
+E 2026-10-26;W;Potraviny A;Potraviny A;644
+E 2026-10-26;W;Benzín;Benzín;1294
+E 2026-10-27;W;Trh;Trh;677
+E 2026-10-28;W;Potraviny A;Potraviny A;682
+E 2026-10-29;W;Potraviny A;Potraviny A;289
+E 2026-10-29;W;Restaurace 7;Restaurace 7;203
+E 2026-10-29;W;Benzín;Benzín;1158
+E 2026-10-30;W;Potraviny B;Potraviny B;694
+E 2026-10-31;W;Trh;Trh;522
+E 2026-11-01;W;Trh;Trh;715
+E 2026-11-02;D;Vrácení 29;Vrácení 29;4113
+E 2026-11-03;W;Potraviny A;Potraviny A;638
+E 2026-11-03;W;Restaurace 5;Restaurace 5;525
+E 2026-11-05;W;Restaurace 7;Restaurace 7;464
+E 2026-11-05;W;Obchod 31;Obchod 31;1001
+E 2026-11-07;W;Netflix;Netflix;239
+E 2026-11-07;W;Potraviny A;Potraviny A;1359
+E 2026-11-10;W;Nájem;Nájem;17746
+E 2026-11-11;D;Firma;Firma;67289
+E 2026-11-11;D;Firma;Firma;2063
+E 2026-11-11;W;Obchod 32;Obchod 32;1633
+E 2026-11-12;W;Operátor;Operátor;449
+E 2026-11-13;W;Potraviny A;Potraviny A;325
+E 2026-11-14;W;Potraviny B;Potraviny B;733
+E 2026-11-17;W;Potraviny B;Potraviny B;378
+E 2026-11-18;W;Energie;Energie;3944
+E 2026-11-18;W;Potraviny A;Potraviny A;326
+E 2026-11-18;W;Jednorázově 39;Jednorázově 39;14404
+E 2026-11-20;W;Restaurace 5;Restaurace 5;756
+E 2026-11-21;W;Potraviny B;Potraviny B;1843
+E 2026-11-21;W;Benzín;Benzín;1313
+E 2026-11-26;W;Trh;Trh;302
+E 2026-11-27;W;Restaurace 6;Restaurace 6;729
+E 2026-11-28;W;Trh;Trh;1780
+E 2026-11-28;W;Restaurace 2;Restaurace 2;403
+E 2026-11-30;W;Benzín;Benzín;1659
+E 2026-12-01;W;Restaurace 3;Restaurace 3;366
+E 2026-12-03;W;Potraviny A;Potraviny A;855
+E 2026-12-03;W;Restaurace 0;Restaurace 0;578
+E 2026-12-04;W;Trh;Trh;643
+E 2026-12-04;W;Benzín;Benzín;1286
+E 2026-12-05;W;Potraviny A;Potraviny A;1673
+E 2026-12-07;W;Netflix;Netflix;239
+E 2026-12-08;W;Restaurace 6;Restaurace 6;261
+E 2026-12-09;W;Obchod 3;Obchod 3;535
+E 2026-12-10;W;Nájem;Nájem;17746
+E 2026-12-10;W;Restaurace 1;Restaurace 1;352
+E 2026-12-11;D;Firma;Firma;62613
+E 2026-12-11;D;Firma;Firma;1470
+E 2026-12-11;W;Operátor;Operátor;449
+E 2026-12-12;W;Potraviny B;Potraviny B;1307
+E 2026-12-14;W;Restaurace 0;Restaurace 0;398
+E 2026-12-15;W;Trh;Trh;634
+E 2026-12-17;W;Jednorázově 42;Jednorázově 42;19664
+E 2026-12-18;W;Energie;Energie;3944
+E 2026-12-18;W;Restaurace 0;Restaurace 0;716
+E 2026-12-19;W;Potraviny B;Potraviny B;1359
+E 2026-12-20;W;Potraviny B;Potraviny B;400
+E 2026-12-21;W;Potraviny B;Potraviny B;373
+E 2026-12-22;W;Obchod 9;Obchod 9;1349
+O 30;9690.91;-2823.15;22204.97
+O 60;22667.81;4308.85;41026.77
+O 90;35644.72;12377.81;58911.63
+M 0.00
+F Nájem;17746;2027-01-10
+F Energie;3944;2027-01-18
+F Pojišťovna;3286;2027-01-20
+F Operátor;449;2027-01-12
+F Netflix;239;2027-01-07
+H bonus
+E 2025-11-18;W;Energie;Energie;2106
+E 2025-11-18;W;Potraviny A;Potraviny A;481
+E 2025-11-22;W;Potraviny B;Potraviny B;1006
+E 2025-11-22;W;Restaurace 3;Restaurace 3;198
+E 2025-11-23;W;Restaurace 1;Restaurace 1;112
+E 2025-11-25;W;Restaurace 2;Restaurace 2;326
+E 2025-11-26;W;Restaurace 6;Restaurace 6;129
+E 2025-11-29;W;Potraviny A;Potraviny A;183
+E 2025-12-02;W;Trh;Trh;478
+E 2025-12-03;W;Potraviny B;Potraviny B;304
+E 2025-12-04;W;Potraviny B;Potraviny B;418
+E 2025-12-04;W;Restaurace 0;Restaurace 0;206
+E 2025-12-06;W;Potraviny B;Potraviny B;408
+E 2025-12-07;W;Netflix;Netflix;199
+E 2025-12-07;W;Potraviny B;Potraviny B;208
+E 2025-12-08;D;Firma;Firma;35555
+E 2025-12-08;W;Potraviny B;Potraviny B;157
+E 2025-12-10;W;Trh;Trh;258
+E 2025-12-10;W;Restaurace 6;Restaurace 6;215
+E 2025-12-12;W;Nájem;Nájem;9479
+E 2025-12-12;W;Operátor;Operátor;449
+E 2025-12-12;W;Restaurace 0;Restaurace 0;332
+E 2025-12-13;W;Potraviny A;Potraviny A;422
+E 2025-12-17;W;Restaurace 0;Restaurace 0;340
+E 2025-12-18;W;Energie;Energie;2106
+E 2025-12-18;W;Benzín;Benzín;906
+E 2025-12-19;D;Vrácení 75;Vrácení 75;472
+E 2025-12-20;W;Potraviny B;Potraviny B;910
+E 2025-12-20;W;Benzín;Benzín;781
+E 2025-12-21;W;Restaurace 3;Restaurace 3;193
+E 2025-12-22;W;Obchod 10;Obchod 10;583
+E 2025-12-26;W;Potraviny B;Potraviny B;430
+E 2025-12-27;W;Potraviny A;Potraviny A;214
+E 2025-12-28;W;Restaurace 7;Restaurace 7;72
+E 2025-12-29;W;Potraviny A;Potraviny A;463
+E 2025-12-31;W;Obchod 8;Obchod 8;764
+E 2026-01-01;W;Jednorázově 5;Jednorázově 5;5435
+E 2026-01-02;W;Obchod 14;Obchod 14;1276
+E 2026-01-03;W;Potraviny B;Potraviny B;868
+E 2026-01-03;W;Restaurace 0;Restaurace 0;199
+E 2026-01-04;W;Restaurace 4;Restaurace 4;342
+E 2026-01-06;W;Potraviny B;Potraviny B;329
+E 2026-01-07;W;Netflix;Netflix;199
+E 2026-01-07;W;Restaurace 2;Restaurace 2;333
+E 2026-01-07;W;Dovolená;Dovolená;1097
+E 2026-01-08;D;Firma;Firma;35746
+E 2026-01-08;W;Dovolená;Dovolená;2721
+E 2026-01-08;W;Trh;Trh;259
+E 2026-01-08;W;Obchod 30;Obchod 30;613
+E 2026-01-09;W;Restaurace 0;Restaurace 0;355
+E 2026-01-09;W;Benzín;Benzín;1040
+E 2026-01-10;W;Potraviny B;Potraviny B;631
+E 2026-01-10;W;Restaurace 8;Restaurace 8;143
+E 2026-01-10;W;Obchod 6;Obchod 6;1398
+E 2026-01-11;W;Dovolená;Dovolená;4079
+E 2026-01-12;W;Operátor;Operátor;449
+E 2026-01-12;W;Dovolená;Dovolená;2206
+E 2026-01-13;W;Nájem;Nájem;9479
+E 2026-01-13;W;Dovolená;Dovolená;3899
+E 2026-01-14;W;Potraviny A;Potraviny A;439
+E 2026-01-15;W;Restaurace 3;Restaurace 3;318
+E 2026-01-16;W;Potraviny A;Potraviny A;277
+E 2026-01-16;W;Restaurace 1;Restaurace 1;181
+E 2026-01-16;W;Benzín;Benzín;735
+E 2026-01-17;W;Trh;Trh;479
+E 2026-01-19;W;Energie;Energie;2106
+E 2026-01-19;W;Potraviny B;Potraviny B;198
+E 2026-01-19;W;Restaurace 4;Restaurace 4;288
+E 2026-01-20;W;Pojišťovna;Pojišťovna;1755
+E 2026-01-20;W;Potraviny B;Potraviny B;431
+E 2026-01-21;W;Trh;Trh;268
+E 2026-01-21;W;Restaurace 0;Restaurace 0;119
+E 2026-01-23;W;Potraviny A;Potraviny A;158
+E 2026-01-24;W;Potraviny A;Potraviny A;1147
+E 2026-01-26;W;Potraviny A;Potraviny A;384
+E 2026-01-26;W;Restaurace 8;Restaurace 8;134
+E 2026-01-27;W;Trh;Trh;320
+E 2026-01-27;W;Restaurace 5;Restaurace 5;266
+E 2026-01-29;W;Potraviny A;Potraviny A;412
+E 2026-01-29;D;Vrácení 67;Vrácení 67;2770
+E 2026-01-30;W;Trh;Trh;327
+E 2026-01-31;W;Potraviny B;Potraviny B;909
+E 2026-01-31;W;Restaurace 1;Restaurace 1;250
+E 2026-01-31;W;Obchod 15;Obchod 15;1193
+E 2026-02-01;W;Potraviny A;Potraviny A;333
+E 2026-02-02;W;Benzín;Benzín;786
+E 2026-02-02;W;Obchod 15;Obchod 15;408
+E 2026-02-03;W;Restaurace 6;Restaurace 6;419
+E 2026-02-03;W;Obchod 14;Obchod 14;1003
+E 2026-02-05;W;Restaurace 5;Restaurace 5;249
+E 2026-02-07;W;Netflix;Netflix;199
+E 2026-02-07;W;Potraviny A;Potraviny A;659
+E 2026-02-07;W;Restaurace 1;Restaurace 1;331
+E 2026-02-08;W;Trh;Trh;229
+E 2026-02-08;W;Obchod 35;Obchod 35;316
+E 2026-02-09;D;Firma;Firma;33759
+E 2026-02-10;W;Obchod 9;Obchod 9;600
+E 2026-02-11;W;Potraviny A;Potraviny A;467
+E 2026-02-11;W;Benzín;Benzín;993
+E 2026-02-12;W;Operátor;Operátor;449
+E 2026-02-12;W;Potraviny B;Potraviny B;439
+E 2026-02-13;W;Nájem;Nájem;9479
+E 2026-02-13;W;Potraviny A;Potraviny A;227
+E 2026-02-14;W;Auto pojištění;Auto pojištění;5266
+E 2026-02-14;W;Trh;Trh;444
+E 2026-02-17;W;Benzín;Benzín;893
+E 2026-02-18;W;Energie;Energie;2106
+E 2026-02-18;W;Restaurace 8;Restaurace 8;258
+E 2026-02-20;W;Potraviny B;Potraviny B;419
+E 2026-02-21;W;Trh;Trh;437
+E 2026-02-24;W;Restaurace 0;Restaurace 0;101
+E 2026-02-25;W;Trh;Trh;341
+E 2026-02-27;W;Restaurace 7;Restaurace 7;121
+E 2026-02-28;W;Potraviny B;Potraviny B;1213
+E 2026-02-28;W;Restaurace 0;Restaurace 0;330
+E 2026-03-01;W;Restaurace 7;Restaurace 7;234
+E 2026-03-01;W;Benzín;Benzín;551
+E 2026-03-02;W;Trh;Trh;245
+E 2026-03-02;W;Restaurace 1;Restaurace 1;235
+E 2026-03-03;W;Restaurace 4;Restaurace 4;174
+E 2026-03-04;W;Potraviny A;Potraviny A;431
+E 2026-03-05;W;Potraviny B;Potraviny B;447
+E 2026-03-06;W;Potraviny B;Potraviny B;298
+E 2026-03-07;W;Netflix;Netflix;199
+E 2026-03-07;W;Trh;Trh;384
+E 2026-03-07;W;Benzín;Benzín;835
+E 2026-03-08;W;Restaurace 3;Restaurace 3;273
+E 2026-03-09;D;Firma;Firma;34625
+E 2026-03-09;W;Obchod 21;Obchod 21;1422
+E 2026-03-10;W;Potraviny B;Potraviny B;440
+E 2026-03-10;W;Obchod 30;Obchod 30;726
+E 2026-03-12;W;Operátor;Operátor;449
+E 2026-03-13;W;Nájem;Nájem;9479
+E 2026-03-13;W;Trh;Trh;207
+E 2026-03-13;W;Benzín;Benzín;528
+E 2026-03-13;W;Obchod 36;Obchod 36;306
+E 2026-03-14;W;Trh;Trh;920
+E 2026-03-15;W;Potraviny A;Potraviny A;452
+E 2026-03-15;W;Restaurace 6;Restaurace 6;374
+E 2026-03-15;W;Benzín;Benzín;872
+E 2026-03-16;W;Benzín;Benzín;748
+E 2026-03-17;W;Trh;Trh;161
+E 2026-03-17;W;Benzín;Benzín;636
+E 2026-03-18;W;Energie;Energie;2106
+E 2026-03-21;W;Potraviny A;Potraviny A;715
+E 2026-03-21;W;Obchod 18;Obchod 18;945
+E 2026-03-22;W;Trh;Trh;491
+E 2026-03-25;W;Trh;Trh;213
+E 2026-03-26;W;Restaurace 1;Restaurace 1;232
+E 2026-03-27;W;Potraviny B;Potraviny B;323
+E 2026-03-28;W;Potraviny B;Potraviny B;599
+E 2026-03-30;W;Restaurace 1;Restaurace 1;419
+E 2026-03-30;W;Benzín;Benzín;819
+E 2026-04-02;W;Trh;Trh;185
+E 2026-04-03;W;Trh;Trh;170
+E 2026-04-07;W;Netflix;Netflix;199
+E 2026-04-08;D;Firma;Firma;35397
+E 2026-04-08;W;Obchod 2;Obchod 2;1071
+E 2026-04-09;W;Restaurace 5;Restaurace 5;105
+E 2026-04-09;W;Obchod 14;Obchod 14;1648
+E 2026-04-11;W;Potraviny B;Potraviny B;988
+E 2026-04-11;W;Obchod 27;Obchod 27;472
+E 2026-04-12;W;Potraviny B;Potraviny B;327
+E 2026-04-13;W;Nájem;Nájem;9479
+E 2026-04-13;W;Operátor;Operátor;449
+E 2026-04-13;W;Restaurace 3;Restaurace 3;93
+E 2026-04-14;W;Potraviny B;Potraviny B;460
+E 2026-04-15;W;Trh;Trh;432
+E 2026-04-15;W;Benzín;Benzín;1011
+E 2026-04-15;W;Obchod 33;Obchod 33;377
+E 2026-04-16;W;Potraviny B;Potraviny B;155
+E 2026-04-16;W;Restaurace 3;Restaurace 3;362
+E 2026-04-17;W;Energie;Energie;2106
+E 2026-04-18;W;Restaurace 5;Restaurace 5;159
+E 2026-04-20;W;Pojišťovna;Pojišťovna;1755
+E 2026-04-20;W;Potraviny B;Potraviny B;393
+E 2026-04-20;W;Benzín;Benzín;548
+E 2026-04-22;W;Potraviny A;Potraviny A;235
+E 2026-04-22;W;Benzín;Benzín;993
+E 2026-04-23;W;Obchod 34;Obchod 34;228
+E 2026-04-23;D;Vrácení 98;Vrácení 98;3512
+E 2026-04-25;W;Potraviny A;Potraviny A;794
+E 2026-04-25;W;Restaurace 2;Restaurace 2;295
+E 2026-04-26;W;Potraviny B;Potraviny B;187
+E 2026-04-28;W;Potraviny A;Potraviny A;141
+E 2026-04-29;W;Potraviny A;Potraviny A;466
+E 2026-04-30;W;Potraviny A;Potraviny A;336
+E 2026-05-01;W;Potraviny A;Potraviny A;416
+E 2026-05-02;W;Potraviny A;Potraviny A;611
+E 2026-05-03;W;Potraviny B;Potraviny B;452
+E 2026-05-04;W;Potraviny A;Potraviny A;315
+E 2026-05-04;W;Obchod 12;Obchod 12;1060
+E 2026-05-05;W;Obchod 3;Obchod 3;282
+E 2026-05-06;W;Trh;Trh;242
+E 2026-05-07;W;Netflix;Netflix;199
+E 2026-05-08;D;Firma;Firma;35125
+E 2026-05-08;W;Potraviny A;Potraviny A;317
+E 2026-05-09;W;Potraviny A;Potraviny A;1135
+E 2026-05-10;W;Benzín;Benzín;600
+E 2026-05-11;W;Benzín;Benzín;974
+E 2026-05-12;W;Operátor;Operátor;449
+E 2026-05-13;W;Nájem;Nájem;9479
+E 2026-05-14;D;Firma;Firma;25342
+E 2026-05-14;W;Trh;Trh;161
+E 2026-05-15;W;Potraviny B;Potraviny B;341
+E 2026-05-16;W;Potraviny B;Potraviny B;522
+E 2026-05-16;W;Restaurace 4;Restaurace 4;336
+E 2026-05-17;W;Obchod 7;Obchod 7;406
+E 2026-05-18;W;Energie;Energie;2106
+E 2026-05-19;W;Trh;Trh;162
+E 2026-05-20;W;Potraviny A;Potraviny A;251
+E 2026-05-20;W;Restaurace 3;Restaurace 3;159
+E 2026-05-21;W;Obchod 30;Obchod 30;1057
+E 2026-05-22;W;Potraviny A;Potraviny A;291
+E 2026-05-23;W;Potraviny A;Potraviny A;677
+E 2026-05-23;W;Restaurace 2;Restaurace 2;122
+E 2026-05-24;W;Restaurace 1;Restaurace 1;338
+E 2026-05-25;W;Restaurace 4;Restaurace 4;202
+E 2026-05-25;D;Vrácení 27;Vrácení 27;587
+E 2026-05-27;D;Vrácení 52;Vrácení 52;894
+E 2026-05-30;W;Trh;Trh;207
+E 2026-05-31;W;Potraviny B;Potraviny B;368
+E 2026-06-01;W;Restaurace 8;Restaurace 8;224
+E 2026-06-02;W;Potraviny A;Potraviny A;462
+E 2026-06-03;W;Potraviny B;Potraviny B;330
+E 2026-06-03;W;Restaurace 3;Restaurace 3;202
+E 2026-06-04;W;Potraviny A;Potraviny A;294
+E 2026-06-04;W;Obchod 27;Obchod 27;666
+E 2026-06-05;W;Obchod 5;Obchod 5;771
+E 2026-06-06;W;Potraviny B;Potraviny B;307
+E 2026-06-07;W;Netflix;Netflix;199
+E 2026-06-07;W;Potraviny B;Potraviny B;207
+E 2026-06-07;W;Benzín;Benzín;580
+E 2026-06-08;D;Firma;Firma;34505
+E 2026-06-09;W;Potraviny B;Potraviny B;446
+E 2026-06-09;D;Vrácení 60;Vrácení 60;799
+E 2026-06-12;W;Nájem;Nájem;9479
+E 2026-06-12;W;Operátor;Operátor;449
+E 2026-06-13;W;Potraviny B;Potraviny B;718
+E 2026-06-13;W;Restaurace 1;Restaurace 1;236
+E 2026-06-16;W;Restaurace 8;Restaurace 8;218
+E 2026-06-16;W;Benzín;Benzín;964
+E 2026-06-18;W;Energie;Energie;2106
+E 2026-06-20;W;Potraviny A;Potraviny A;555
+E 2026-06-22;W;Obchod 27;Obchod 27;356
+E 2026-06-24;W;Trh;Trh;353
+E 2026-06-24;W;Restaurace 3;Restaurace 3;216
+E 2026-06-25;W;Potraviny A;Potraviny A;153
+E 2026-06-25;W;Benzín;Benzín;870
+E 2026-06-27;W;Potraviny B;Potraviny B;407
+E 2026-06-27;W;Restaurace 2;Restaurace 2;154
+E 2026-06-28;W;Restaurace 3;Restaurace 3;357
+E 2026-06-29;W;Potraviny A;Potraviny A;201
+E 2026-07-01;W;Potraviny B;Potraviny B;432
+E 2026-07-02;W;Obchod 11;Obchod 11;1332
+E 2026-07-03;W;Benzín;Benzín;1024
+E 2026-07-04;W;Potraviny B;Potraviny B;187
+E 2026-07-05;W;Obchod 30;Obchod 30;1515
+E 2026-07-06;W;Potraviny A;Potraviny A;330
+E 2026-07-06;W;Restaurace 8;Restaurace 8;345
+E 2026-07-07;W;Netflix;Netflix;239
+E 2026-07-07;W;Obchod 20;Obchod 20;488
+E 2026-07-08;D;Firma;Firma;36757
+E 2026-07-10;W;Benzín;Benzín;694
+E 2026-07-11;W;Trh;Trh;751
+E 2026-07-11;W;Benzín;Benzín;547
+E 2026-07-13;W;Nájem;Nájem;9479
+E 2026-07-13;W;Operátor;Operátor;449
+E 2026-07-15;W;Restaurace 4;Restaurace 4;419
+E 2026-07-16;W;Obchod 22;Obchod 22;1349
+E 2026-07-17;W;Energie;Energie;2106
+E 2026-07-17;W;Restaurace 8;Restaurace 8;292
+E 2026-07-18;W;Potraviny A;Potraviny A;892
+E 2026-07-20;W;Pojišťovna;Pojišťovna;1755
+E 2026-07-21;W;Trh;Trh;254
+E 2026-07-21;W;Restaurace 3;Restaurace 3;267
+E 2026-07-23;W;Potraviny B;Potraviny B;162
+E 2026-07-23;W;Benzín;Benzín;805
+E 2026-07-24;W;Potraviny B;Potraviny B;391
+E 2026-07-24;W;Restaurace 0;Restaurace 0;313
+E 2026-07-25;W;Benzín;Benzín;955
+E 2026-07-27;W;Restaurace 1;Restaurace 1;216
+E 2026-07-29;W;Benzín;Benzín;913
+E 2026-07-30;W;Trh;Trh;150
+E 2026-08-01;W;Potraviny A;Potraviny A;1050
+E 2026-08-01;W;Restaurace 6;Restaurace 6;367
+E 2026-08-01;D;Vrácení 89;Vrácení 89;744
+E 2026-08-04;W;Trh;Trh;171
+E 2026-08-04;W;Benzín;Benzín;611
+E 2026-08-05;D;Vrácení 53;Vrácení 53;3001
+E 2026-08-06;W;Trh;Trh;451
+E 2026-08-07;D;Firma;Firma;33469
+E 2026-08-07;W;Netflix;Netflix;239
+E 2026-08-07;W;Potraviny B;Potraviny B;358
+E 2026-08-07;D;Vrácení 24;Vrácení 24;923
+E 2026-08-08;W;Potraviny B;Potraviny B;1113
+E 2026-08-08;W;Restaurace 8;Restaurace 8;276
+E 2026-08-12;W;Operátor;Operátor;449
+E 2026-08-13;W;Nájem;Nájem;9479
+E 2026-08-14;W;Restaurace 8;Restaurace 8;208
+E 2026-08-15;W;Potraviny B;Potraviny B;153
+E 2026-08-16;W;Potraviny A;Potraviny A;451
+E 2026-08-17;W;Trh;Trh;199
+E 2026-08-17;W;Restaurace 7;Restaurace 7;301
+E 2026-08-17;W;Obchod 17;Obchod 17;1673
+E 2026-08-18;W;Energie;Energie;2106
+E 2026-08-20;W;Trh;Trh;322
+E 2026-08-20;W;Restaurace 6;Restaurace 6;162
+E 2026-08-21;W;Potraviny B;Potraviny B;463
+E 2026-08-21;W;Restaurace 7;Restaurace 7;268
+E 2026-08-22;W;Trh;Trh;441
+E 2026-08-23;W;Benzín;Benzín;824
+E 2026-08-26;W;Trh;Trh;462
+E 2026-08-26;W;Restaurace 6;Restaurace 6;421
+E 2026-08-27;W;Potraviny B;Potraviny B;358
+E 2026-08-27;W;Restaurace 4;Restaurace 4;198
+E 2026-08-28;W;Benzín;Benzín;835
+E 2026-08-29;W;Potraviny B;Potraviny B;784
+E 2026-08-30;W;Restaurace 2;Restaurace 2;184
+E 2026-08-30;W;Obchod 18;Obchod 18;1547
+E 2026-09-01;W;Benzín;Benzín;912
+E 2026-09-07;W;Netflix;Netflix;239
+E 2026-09-07;W;Potraviny B;Potraviny B;403
+E 2026-09-07;W;Restaurace 0;Restaurace 0;142
+E 2026-09-08;D;Firma;Firma;33872
+E 2026-09-08;W;Potraviny B;Potraviny B;462
+E 2026-09-09;W;Restaurace 8;Restaurace 8;160
+E 2026-09-11;W;Operátor;Operátor;449
+E 2026-09-12;W;Obchod 38;Obchod 38;366
+E 2026-09-14;W;Nájem;Nájem;9479
+E 2026-09-14;W;Restaurace 8;Restaurace 8;132
+E 2026-09-17;W;Benzín;Benzín;893
+E 2026-09-18;W;Energie;Energie;2106
+E 2026-09-18;W;Potraviny A;Potraviny A;328
+E 2026-09-18;W;Restaurace 8;Restaurace 8;259
+E 2026-09-19;W;Potraviny A;Potraviny A;335
+E 2026-09-21;W;Benzín;Benzín;855
+E 2026-09-23;W;Potraviny B;Potraviny B;294
+E 2026-09-24;W;Potraviny A;Potraviny A;328
+E 2026-09-24;W;Benzín;Benzín;881
+E 2026-09-26;W;Potraviny B;Potraviny B;487
+E 2026-09-26;W;Restaurace 4;Restaurace 4;273
+E 2026-09-26;W;Obchod 32;Obchod 32;898
+E 2026-09-27;W;Jednorázově 46;Jednorázově 46;3968
+E 2026-09-28;W;Restaurace 2;Restaurace 2;99
+E 2026-09-28;W;Benzín;Benzín;738
+E 2026-09-29;W;Obchod 0;Obchod 0;1246
+E 2026-09-30;W;Potraviny A;Potraviny A;206
+E 2026-10-01;W;Restaurace 2;Restaurace 2;230
+E 2026-10-03;W;Benzín;Benzín;664
+E 2026-10-05;W;Restaurace 8;Restaurace 8;172
+E 2026-10-06;W;Restaurace 6;Restaurace 6;265
+E 2026-10-06;W;Obchod 3;Obchod 3;444
+E 2026-10-07;W;Netflix;Netflix;239
+E 2026-10-07;W;Trh;Trh;203
+E 2026-10-08;D;Firma;Firma;35320
+E 2026-10-08;W;Potraviny A;Potraviny A;432
+E 2026-10-08;W;Restaurace 5;Restaurace 5;155
+E 2026-10-10;W;Trh;Trh;780
+E 2026-10-11;W;Potraviny A;Potraviny A;274
+E 2026-10-12;W;Operátor;Operátor;449
+E 2026-10-12;W;Benzín;Benzín;616
+E 2026-10-12;W;Obchod 15;Obchod 15;497
+E 2026-10-13;W;Nájem;Nájem;9479
+E 2026-10-14;W;Potraviny B;Potraviny B;458
+E 2026-10-15;W;Potraviny A;Potraviny A;147
+E 2026-10-15;W;Obchod 25;Obchod 25;1704
+E 2026-10-16;W;Trh;Trh;370
+E 2026-10-16;W;Restaurace 4;Restaurace 4;149
+E 2026-10-17;W;Trh;Trh;714
+E 2026-10-18;W;Potraviny A;Potraviny A;433
+E 2026-10-19;W;Energie;Energie;2106
+E 2026-10-19;W;Potraviny B;Potraviny B;187
+E 2026-10-19;W;Restaurace 0;Restaurace 0;237
+E 2026-10-20;W;Pojišťovna;Pojišťovna;1755
+E 2026-10-21;W;Potraviny B;Potraviny B;481
+E 2026-10-24;W;Restaurace 7;Restaurace 7;229
+E 2026-10-24;W;Benzín;Benzín;725
+E 2026-10-25;W;Potraviny B;Potraviny B;212
+E 2026-10-27;W;Restaurace 2;Restaurace 2;283
+E 2026-10-30;W;Potraviny A;Potraviny A;148
+E 2026-10-30;W;Obchod 31;Obchod 31;531
+E 2026-10-31;W;Potraviny A;Potraviny A;615
+E 2026-10-31;W;Restaurace 8;Restaurace 8;149
+E 2026-11-01;W;Restaurace 7;Restaurace 7;241
+E 2026-11-01;W;Obchod 10;Obchod 10;817
+E 2026-11-02;D;Vrácení 16;Vrácení 16;4070
+E 2026-11-04;W;Obchod 16;Obchod 16;1280
+E 2026-11-06;W;Trh;Trh;453
+E 2026-11-06;W;Restaurace 8;Restaurace 8;261
+E 2026-11-07;W;Netflix;Netflix;239
+E 2026-11-07;W;Potraviny B;Potraviny B;590
+E 2026-11-08;W;Restaurace 5;Restaurace 5;400
+E 2026-11-09;D;Firma;Firma;36120
+E 2026-11-09;W;Potraviny A;Potraviny A;273
+E 2026-11-09;W;Benzín;Benzín;585
+E 2026-11-11;W;Potraviny B;Potraviny B;366
+E 2026-11-11;W;Restaurace 8;Restaurace 8;367
+E 2026-11-12;W;Operátor;Operátor;449
+E 2026-11-12;W;Trh;Trh;240
+E 2026-11-12;W;Restaurace 4;Restaurace 4;113
+E 2026-11-13;W;Nájem;Nájem;9479
+E 2026-11-14;W;Potraviny B;Potraviny B;226
+E 2026-11-15;D;Firma;Firma;14849
+E 2026-11-15;W;Potraviny A;Potraviny A;435
+E 2026-11-15;W;Obchod 5;Obchod 5;756
+E 2026-11-17;W;Trh;Trh;184
+E 2026-11-18;W;Energie;Energie;2106
+E 2026-11-20;W;Obchod 0;Obchod 0;461
+E 2026-11-21;W;Potraviny B;Potraviny B;833
+E 2026-11-23;W;Benzín;Benzín;585
+E 2026-11-27;W;Restaurace 1;Restaurace 1;354
+E 2026-11-28;W;Trh;Trh;772
+E 2026-11-29;W;Trh;Trh;456
+E 2026-11-30;W;Restaurace 1;Restaurace 1;111
+E 2026-12-01;W;Potraviny A;Potraviny A;333
+E 2026-12-02;W;Dovolená;Dovolená;2515
+E 2026-12-03;W;Dovolená;Dovolená;2993
+E 2026-12-03;W;Restaurace 3;Restaurace 3;400
+E 2026-12-03;W;Benzín;Benzín;1050
+E 2026-12-04;W;Dovolená;Dovolená;3220
+E 2026-12-04;W;Restaurace 8;Restaurace 8;357
+E 2026-12-05;W;Dovolená;Dovolená;3190
+E 2026-12-05;W;Potraviny A;Potraviny A;908
+E 2026-12-06;W;Dovolená;Dovolená;2131
+E 2026-12-06;W;Potraviny A;Potraviny A;177
+E 2026-12-06;W;Restaurace 2;Restaurace 2;113
+E 2026-12-07;W;Netflix;Netflix;239
+E 2026-12-07;W;Trh;Trh;318
+E 2026-12-07;W;Obchod 11;Obchod 11;966
+E 2026-12-08;D;Firma;Firma;35821
+E 2026-12-08;W;Restaurace 5;Restaurace 5;76
+E 2026-12-09;W;Restaurace 4;Restaurace 4;217
+E 2026-12-11;W;Operátor;Operátor;449
+E 2026-12-11;W;Restaurace 0;Restaurace 0;321
+E 2026-12-12;W;Potraviny A;Potraviny A;505
+E 2026-12-12;W;Obchod 32;Obchod 32;295
+E 2026-12-13;W;Obchod 29;Obchod 29;828
+E 2026-12-14;W;Nájem;Nájem;9479
+E 2026-12-14;W;Potraviny B;Potraviny B;386
+E 2026-12-18;W;Energie;Energie;2106
+E 2026-12-19;W;Potraviny B;Potraviny B;790
+E 2026-12-20;W;Restaurace 4;Restaurace 4;269
+O 30;8963.36;-3992.51;21919.23
+O 60;19681.73;674.61;38688.85
+O 90;30400.09;6311.75;54488.43
+M 0.00
+F Nájem;9479;2027-01-13
+F Energie;2106;2027-01-18
+F Pojišťovna;1755;2027-01-20
+F Operátor;449;2027-01-12
+F Netflix;239;2027-01-07
+H shifted
+E 2025-11-17;W;Potraviny A;Potraviny A;469
+E 2025-11-17;W;Obchod 13;Obchod 13;2532
+E 2025-11-18;W;Energie;Energie;4020
+E 2025-11-18;W;Restaurace 7;Restaurace 7;449
+E 2025-11-18;W;Benzín;Benzín;1529
+E 2025-11-19;D;Firma;Firma;64341
+E 2025-11-21;W;Potraviny B;Potraviny B;429
+E 2025-11-21;W;Restaurace 6;Restaurace 6;486
+E 2025-11-22;W;Potraviny B;Potraviny B;846
+E 2025-11-23;W;Potraviny B;Potraviny B;552
+E 2025-11-24;W;Potraviny A;Potraviny A;272
+E 2025-11-24;W;Jednorázově 37;Jednorázově 37;16768
+E 2025-11-27;W;Benzín;Benzín;1441
+E 2025-11-29;W;Trh;Trh;2232
+E 2025-11-29;W;Obchod 31;Obchod 31;1793
+E 2025-12-01;W;Trh;Trh;366
+E 2025-12-03;W;Restaurace 1;Restaurace 1;626
+E 2025-12-06;W;Potraviny A;Potraviny A;1487
+E 2025-12-06;W;Restaurace 0;Restaurace 0;348
+E 2025-12-06;W;Obchod 35;Obchod 35;1580
+E 2025-12-07;W;Netflix;Netflix;199
+E 2025-12-07;W;Potraviny A;Potraviny A;556
+E 2025-12-08;W;Restaurace 4;Restaurace 4;692
+E 2025-12-09;W;Potraviny B;Potraviny B;733
+E 2025-12-09;W;Benzín;Benzín;1932
+E 2025-12-10;W;Potraviny A;Potraviny A;877
+E 2025-12-11;W;Potraviny A;Potraviny A;439
+E 2025-12-12;W;Operátor;Operátor;449
+E 2025-12-12;W;Restaurace 8;Restaurace 8;339
+E 2025-12-13;W;Obchod 24;Obchod 24;2693
+E 2025-12-14;D;Firma;Firma;67037
+E 2025-12-14;W;Trh;Trh;436
+E 2025-12-15;W;Nájem;Nájem;18092
+E 2025-12-15;W;Potraviny B;Potraviny B;331
+E 2025-12-18;W;Energie;Energie;4020
+E 2025-12-20;W;Trh;Trh;2256
+E 2025-12-21;W;Potraviny A;Potraviny A;503
+E 2025-12-22;W;Restaurace 3;Restaurace 3;460
+E 2025-12-23;W;Obchod 24;Obchod 24;1646
+E 2025-12-24;W;Trh;Trh;603
+E 2025-12-25;W;Restaurace 3;Restaurace 3;708
+E 2025-12-28;W;Potraviny A;Potraviny A;336
+E 2025-12-29;W;Restaurace 2;Restaurace 2;500
+E 2025-12-30;W;Potraviny A;Potraviny A;355
+E 2025-12-30;W;Restaurace 6;Restaurace 6;389
+E 2026-01-02;W;Potraviny A;Potraviny A;366
+E 2026-01-03;W;Potraviny A;Potraviny A;1047
+E 2026-01-03;W;Restaurace 6;Restaurace 6;288
+E 2026-01-04;W;Restaurace 2;Restaurace 2;354
+E 2026-01-07;W;Netflix;Netflix;199
+E 2026-01-07;W;Restaurace 0;Restaurace 0;187
+E 2026-01-09;W;Trh;Trh;374
+E 2026-01-10;W;Trh;Trh;659
+E 2026-01-11;W;Restaurace 1;Restaurace 1;150
+E 2026-01-12;W;Operátor;Operátor;449
+E 2026-01-12;W;Restaurace 2;Restaurace 2;273
+E 2026-01-13;W;Benzín;Benzín;1808
+E 2026-01-14;D;Firma;Firma;64573
+E 2026-01-14;W;Trh;Trh;591
+E 2026-01-14;W;Restaurace 1;Restaurace 1;242
+E 2026-01-15;W;Nájem;Nájem;18092
+E 2026-01-15;W;Potraviny A;Potraviny A;465
+E 2026-01-16;W;Potraviny B;Potraviny B;662
+E 2026-01-17;W;Potraviny B;Potraviny B;988
+E 2026-01-19;W;Energie;Energie;4020
+E 2026-01-19;W;Potraviny B;Potraviny B;824
+E 2026-01-19;W;Benzín;Benzín;1245
+E 2026-01-20;W;Pojišťovna;Pojišťovna;3350
+E 2026-01-23;W;Potraviny A;Potraviny A;609
+E 2026-01-25;W;Trh;Trh;615
+E 2026-01-27;W;Potraviny B;Potraviny B;533
+E 2026-01-27;W;Restaurace 0;Restaurace 0;265
+E 2026-01-28;W;Trh;Trh;452
+E 2026-01-29;W;Potraviny B;Potraviny B;448
+E 2026-01-31;W;Potraviny A;Potraviny A;1846
+E 2026-01-31;W;Restaurace 5;Restaurace 5;784
+E 2026-02-01;W;Trh;Trh;657
+E 2026-02-01;W;Obchod 12;Obchod 12;610
+E 2026-02-01;W;Dovolená;Dovolená;4821
+E 2026-02-02;W;Dovolená;Dovolená;2985
+E 2026-02-03;W;Dovolená;Dovolená;6721
+E 2026-02-03;W;Potraviny B;Potraviny B;853
+E 2026-02-04;W;Dovolená;Dovolená;3866
+E 2026-02-04;W;Restaurace 3;Restaurace 3;380
+E 2026-02-05;W;Dovolená;Dovolená;5864
+E 2026-02-05;W;Restaurace 1;Restaurace 1;199
+E 2026-02-05;W;Benzín;Benzín;1711
+E 2026-02-06;W;Dovolená;Dovolená;6270
+E 2026-02-06;W;Trh;Trh;537
+E 2026-02-07;W;Netflix;Netflix;199
+E 2026-02-07;W;Dovolená;Dovolená;5469
+E 2026-02-07;W;Potraviny A;Potraviny A;1452
+E 2026-02-07;W;Restaurace 6;Restaurace 6;234
+E 2026-02-08;W;Restaurace 0;Restaurace 0;603
+E 2026-02-10;W;Potraviny B;Potraviny B;913
+E 2026-02-12;W;Operátor;Operátor;449
+E 2026-02-12;W;Potraviny B;Potraviny B;477
+E 2026-02-13;W;Dovolená;Dovolená;3038
+E 2026-02-14;W;Auto pojištění;Auto pojištění;10051
+E 2026-02-14;W;Potraviny A;Potraviny A;279
+E 2026-02-15;W;Potraviny B;Potraviny B;573
+E 2026-02-15;W;Restaurace 4;Restaurace 4;764
+E 2026-02-16;W;Nájem;Nájem;18092
+E 2026-02-16;W;Dovolená;Dovolená;2093
+E 2026-02-16;W;Trh;Trh;741
+E 2026-02-17;D;Firma;Firma;65813
+E 2026-02-17;W;Dovolená;Dovolená;7105
+E 2026-02-17;W;Restaurace 1;Restaurace 1;453
+E 2026-02-17;W;Obchod 9;Obchod 9;1591
+E 2026-02-18;W;Energie;Energie;4020
+E 2026-02-18;W;Dovolená;Dovolená;3450
+E 2026-02-19;W;Dovolená;Dovolená;5553
+E 2026-02-19;W;Potraviny A;Potraviny A;372
+E 2026-02-19;W;Benzín;Benzín;1539
+E 2026-02-21;W;Trh;Trh;2096
+E 2026-02-23;W;Obchod 6;Obchod 6;2957
+E 2026-02-25;W;Restaurace 0;Restaurace 0;228
+E 2026-02-26;D;Vrácení 48;Vrácení 48;1596
+E 2026-02-27;W;Potraviny B;Potraviny B;766
+E 2026-02-27;W;Restaurace 3;Restaurace 3;425
+E 2026-02-27;W;Benzín;Benzín;1604
+E 2026-02-28;W;Potraviny B;Potraviny B;2060
+E 2026-02-28;W;Restaurace 2;Restaurace 2;614
+E 2026-03-02;W;Potraviny A;Potraviny A;882
+E 2026-03-02;W;Restaurace 0;Restaurace 0;741
+E 2026-03-02;W;Benzín;Benzín;1433
+E 2026-03-03;W;Restaurace 7;Restaurace 7;455
+E 2026-03-04;W;Trh;Trh;372
+E 2026-03-04;W;Restaurace 1;Restaurace 1;271
+E 2026-03-05;W;Potraviny B;Potraviny B;833
+E 2026-03-05;W;Benzín;Benzín;1905
+E 2026-03-06;W;Benzín;Benzín;1357
+E 2026-03-07;W;Netflix;Netflix;199
+E 2026-03-07;W;Potraviny A;Potraviny A;1123
+E 2026-03-09;W;Restaurace 6;Restaurace 6;223
+E 2026-03-09;W;Obchod 26;Obchod 26;2870
+E 2026-03-11;W;Potraviny A;Potraviny A;592
+E 2026-03-12;W;Operátor;Operátor;449
+E 2026-03-12;W;Trh;Trh;817
+E 2026-03-12;W;Restaurace 6;Restaurace 6;236
+E 2026-03-13;W;Benzín;Benzín;1796
+E 2026-03-14;W;Potraviny A;Potraviny A;561
+E 2026-03-16;W;Nájem;Nájem;18092
+E 2026-03-16;W;Restaurace 5;Restaurace 5;364
+E 2026-03-17;W;Restaurace 3;Restaurace 3;687
+E 2026-03-18;W;Energie;Energie;4020
+E 2026-03-19;D;Firma;Firma;66767
+E 2026-03-19;W;Restaurace 5;Restaurace 5;736
+E 2026-03-21;W;Trh;Trh;2089
+E 2026-03-23;W;Restaurace 7;Restaurace 7;507
+E 2026-03-23;W;Obchod 20;Obchod 20;2054
+E 2026-03-24;W;Potraviny A;Potraviny A;525
+E 2026-03-24;W;Restaurace 0;Restaurace 0;790
+E 2026-03-24;W;Benzín;Benzín;1317
+E 2026-03-25;W;Benzín;Benzín;1175
+E 2026-03-26;W;Obchod 6;Obchod 6;2639
+E 2026-03-27;W;Trh;Trh;699
+E 2026-03-27;W;Benzín;Benzín;1525
+E 2026-03-27;W;Obchod 16;Obchod 16;1477
+E 2026-03-29;W;Obchod 32;Obchod 32;2355
+E 2026-03-30;W;Obchod 24;Obchod 24;2573
+E 2026-04-01;W;Trh;Trh;474
+E 2026-04-03;W;Trh;Trh;651
+E 2026-04-03;W;Restaurace 5;Restaurace 5;489
+E 2026-04-04;W;Potraviny A;Potraviny A;390
+E 2026-04-07;W;Netflix;Netflix;199
+E 2026-04-07;W;Obchod 26;Obchod 26;2867
+E 2026-04-08;W;Benzín;Benzín;1315
+E 2026-04-08;W;Obchod 25;Obchod 25;1205
+E 2026-04-09;W;Trh;Trh;667
+E 2026-04-09;W;Benzín;Benzín;1479
+E 2026-04-09;W;Obchod 39;Obchod 39;2552
+E 2026-04-10;W;Potraviny B;Potraviny B;277
+E 2026-04-10;W;Obchod 25;Obchod 25;1106
+E 2026-04-11;W;Potraviny A;Potraviny A;680
+E 2026-04-11;W;Restaurace 0;Restaurace 0;723
+E 2026-04-12;D;Firma;Firma;67386
+E 2026-04-12;W;Trh;Trh;447
+E 2026-04-12;W;Restaurace 5;Restaurace 5;159
+E 2026-04-13;W;Operátor;Operátor;449
+E 2026-04-15;W;Nájem;Nájem;18092
+E 2026-04-16;W;Trh;Trh;640
+E 2026-04-17;W;Energie;Energie;4020
+E 2026-04-17;W;Potraviny A;Potraviny A;555
+E 2026-04-18;W;Benzín;Benzín;1962
+E 2026-04-18;W;Obchod 35;Obchod 35;2510
+E 2026-04-18;D;Vrácení 57;Vrácení 57;3378
+E 2026-04-19;W;Potraviny A;Potraviny A;331
+E 2026-04-20;W;Pojišťovna;Pojišťovna;3350
+E 2026-04-20;W;Potraviny A;Potraviny A;546
+E 2026-04-21;W;Trh;Trh;516
+E 2026-04-21;W;Restaurace 6;Restaurace 6;463
+E 2026-04-23;W;Restaurace 2;Restaurace 2;647
+E 2026-04-25;W;Trh;Trh;1406
+E 2026-04-25;W;Restaurace 7;Restaurace 7;568
+E 2026-04-27;W;Potraviny A;Potraviny A;612
+E 2026-04-29;W;Obchod 20;Obchod 20;424
+E 2026-04-30;W;Trh;Trh;842
+E 2026-05-02;W;Trh;Trh;1749
+E 2026-05-03;W;Restaurace 2;Restaurace 2;700
+E 2026-05-05;W;Trh;Trh;578
+E 2026-05-05;W;Obchod 5;Obchod 5;2574
+E 2026-05-07;W;Netflix;Netflix;199
+E 2026-05-07;W;Potraviny B;Potraviny B;900
+E 2026-05-07;W;Jednorázově 73;Jednorázově 73;25947
+E 2026-05-08;W;Potraviny A;Potraviny A;928
+E 2026-05-08;W;Restaurace 0;Restaurace 0;591
+E 2026-05-08;W;Obchod 19;Obchod 19;2571
+E 2026-05-09;W;Restaurace 7;Restaurace 7;509
+E 2026-05-12;W;Operátor;Operátor;449
+E 2026-05-12;W;Trh;Trh;535
+E 2026-05-13;W;Potraviny A;Potraviny A;784
+E 2026-05-14;W;Trh;Trh;607
+E 2026-05-14;W;Restaurace 4;Restaurace 4;315
+E 2026-05-15;W;Nájem;Nájem;18092
+E 2026-05-15;W;Restaurace 5;Restaurace 5;395
+E 2026-05-16;D;Firma;Firma;68156
+E 2026-05-16;W;Potraviny A;Potraviny A;574
+E 2026-05-17;W;Potraviny A;Potraviny A;493
+E 2026-05-18;W;Energie;Energie;4020
+E 2026-05-20;W;Potraviny A;Potraviny A;767
+E 2026-05-21;W;Trh;Trh;938
+E 2026-05-23;W;Potraviny B;Potraviny B;1412
+E 2026-05-23;W;Obchod 16;Obchod 16;2788
+E 2026-05-24;W;Benzín;Benzín;1915
+E 2026-05-25;W;Restaurace 7;Restaurace 7;296
+E 2026-05-25;W;Benzín;Benzín;1929
+E 2026-05-26;W;Potraviny B;Potraviny B;490
+E 2026-05-27;W;Restaurace 8;Restaurace 8;179
+E 2026-05-28;W;Restaurace 0;Restaurace 0;635
+E 2026-05-29;W;Potraviny B;Potraviny B;635
+E 2026-05-30;W;Trh;Trh;2173
+E 2026-05-31;W;Obchod 3;Obchod 3;1599
+E 2026-06-01;W;Restaurace 8;Restaurace 8;471
+E 2026-06-04;W;Potraviny A;Potraviny A;718
+E 2026-06-05;W;Dovolená;Dovolená;7181
+E 2026-06-06;W;Dovolená;Dovolená;6231
+E 2026-06-06;W;Potraviny B;Potraviny B;1320
+E 2026-06-07;W;Netflix;Netflix;199
+E 2026-06-07;W;Dovolená;Dovolená;4127
+E 2026-06-07;W;Restaurace 4;Restaurace 4;480
+E 2026-06-08;W;Dovolená;Dovolená;4085
+E 2026-06-08;W;Potraviny A;Potraviny A;794
+E 2026-06-08;W;Obchod 5;Obchod 5;479
+E 2026-06-09;W;Dovolená;Dovolená;2017
+E 2026-06-10;W;Dovolená;Dovolená;7763
+E 2026-06-11;W;Trh;Trh;655
+E 2026-06-12;D;Firma;Firma;67888
+E 2026-06-12;W;Operátor;Operátor;449
+E 2026-06-12;W;Potraviny B;Potraviny B;852
+E 2026-06-12;W;Restaurace 5;Restaurace 5;232
+E 2026-06-13;W;Potraviny B;Potraviny B;800
+E 2026-06-13;W;Restaurace 0;Restaurace 0;703
+E 2026-06-14;W;Potraviny B;Potraviny B;493
+E 2026-06-15;W;Nájem;Nájem;18092
+E 2026-06-16;W;Trh;Trh;787
+E 2026-06-18;W;Energie;Energie;4020
+E 2026-06-18;W;Potraviny A;Potraviny A;686
+E 2026-06-18;W;Restaurace 8;Restaurace 8;487
+E 2026-06-19;W;Potraviny B;Potraviny B;437
+E 2026-06-19;W;Benzín;Benzín;1807
+E 2026-06-20;W;Potraviny B;Potraviny B;1394
+E 2026-06-21;W;Restaurace 7;Restaurace 7;736
+E 2026-06-22;W;Restaurace 0;Restaurace 0;496
+E 2026-06-22;W;Benzín;Benzín;1454
+E 2026-06-24;W;Benzín;Benzín;1876
+E 2026-06-26;W;Jednorázově 82;Jednorázově 82;8296
+E 2026-06-27;W;Trh;Trh;948
+E 2026-06-28;W;Restaurace 5;Restaurace 5;428
+E 2026-06-29;W;Potraviny A;Potraviny A;541
+E 2026-06-29;W;Restaurace 2;Restaurace 2;482
+E 2026-06-30;W;Potraviny A;Potraviny A;631
+E 2026-07-02;W;Trh;Trh;519
+E 2026-07-02;W;Benzín;Benzín;1889
+E 2026-07-04;W;Potraviny A;Potraviny A;1030
+E 2026-07-06;W;Benzín;Benzín;1970
+E 2026-07-07;W;Netflix;Netflix;239
+E 2026-07-07;W;Potraviny B;Potraviny B;639
+E 2026-07-09;W;Benzín;Benzín;1134
+E 2026-07-11;D;Firma;Firma;68552
+E 2026-07-11;W;Potraviny A;Potraviny A;300
+E 2026-07-13;W;Operátor;Operátor;449
+E 2026-07-13;W;Potraviny A;Potraviny A;831
+E 2026-07-15;W;Nájem;Nájem;18092
+E 2026-07-15;W;Benzín;Benzín;1424
+E 2026-07-15;D;Vrácení 27;Vrácení 27;4479
+E 2026-07-17;W;Energie;Energie;4020
+E 2026-07-17;W;Potraviny A;Potraviny A;385
+E 2026-07-17;W;Restaurace 1;Restaurace 1;693
+E 2026-07-18;W;Potraviny A;Potraviny A;315
+E 2026-07-20;W;Pojišťovna;Pojišťovna;3350
+E 2026-07-22;W;Potraviny B;Potraviny B;911
+E 2026-07-22;W;Restaurace 0;Restaurace 0;373
+E 2026-07-24;W;Restaurace 8;Restaurace 8;476
+E 2026-07-25;W;Trh;Trh;1679
+E 2026-07-28;W;Potraviny B;Potraviny B;680
+E 2026-07-28;W;Restaurace 5;Restaurace 5;305
+E 2026-07-28;W;Benzín;Benzín;1750
+E 2026-07-29;W;Potraviny A;Potraviny A;635
+E 2026-07-30;W;Potraviny B;Potraviny B;785
+E 2026-07-31;W;Restaurace 3;Restaurace 3;618
+E 2026-08-01;W;Potraviny B;Potraviny B;1433
+E 2026-08-01;W;Restaurace 0;Restaurace 0;536
+E 2026-08-02;W;Potraviny B;Potraviny B;891
+E 2026-08-03;W;Restaurace 2;Restaurace 2;139
+E 2026-08-03;W;Benzín;Benzín;1107
+E 2026-08-03;W;Obchod 8;Obchod 8;828
+E 2026-08-03;W;Jednorázově 47;Jednorázově 47;34909
+E 2026-08-04;W;Obchod 2;Obchod 2;1936
+E 2026-08-06;W;Potraviny A;Potraviny A;617
+E 2026-08-06;W;Restaurace 2;Restaurace 2;547
+E 2026-08-06;W;Benzín;Benzín;1709
+E 2026-08-07;W;Netflix;Netflix;239
+E 2026-08-07;W;Potraviny B;Potraviny B;619
+E 2026-08-07;W;Benzín;Benzín;1633
+E 2026-08-08;W;Potraviny B;Potraviny B;1766
+E 2026-08-08;W;Restaurace 1;Restaurace 1;201
+E 2026-08-10;W;Potraviny B;Potraviny B;289
+E 2026-08-12;W;Operátor;Operátor;449
+E 2026-08-12;W;Restaurace 8;Restaurace 8;414
+E 2026-08-12;W;Obchod 0;Obchod 0;1163
+E 2026-08-13;W;Trh;Trh;865
+E 2026-08-14;W;Nájem;Nájem;18092
+E 2026-08-15;W;Potraviny B;Potraviny B;908
+E 2026-08-17;D;Firma;Firma;69292
+E 2026-08-18;W;Energie;Energie;4020
+E 2026-08-19;W;Potraviny A;Potraviny A;503
+E 2026-08-20;W;Restaurace 2;Restaurace 2;184
+E 2026-08-20;W;Obchod 15;Obchod 15;2464
+E 2026-08-21;W;Restaurace 0;Restaurace 0;361
+E 2026-08-21;W;Benzín;Benzín;1238
+E 2026-08-22;W;Obchod 19;Obchod 19;2120
+E 2026-08-24;W;Potraviny A;Potraviny A;577
+E 2026-08-24;W;Restaurace 6;Restaurace 6;778
+E 2026-08-25;W;Potraviny B;Potraviny B;598
+E 2026-08-25;W;Obchod 21;Obchod 21;818
+E 2026-08-26;W;Potraviny A;Potraviny A;286
+E 2026-08-26;W;Restaurace 8;Restaurace 8;537
+E 2026-08-27;W;Obchod 28;Obchod 28;2431
+E 2026-08-28;W;Potraviny A;Potraviny A;465
+E 2026-08-28;W;Restaurace 4;Restaurace 4;412
+E 2026-08-28;W;Benzín;Benzín;1722
+E 2026-08-30;W;Benzín;Benzín;1416
+E 2026-09-01;W;Trh;Trh;636
+E 2026-09-01;W;Obchod 4;Obchod 4;2530
+E 2026-09-01;W;Jednorázově 2;Jednorázově 2;15973
+E 2026-09-03;W;Obchod 11;Obchod 11;2830
+E 2026-09-03;W;Jednorázově 32;Jednorázově 32;14577
+E 2026-09-04;W;Restaurace 2;Restaurace 2;786
+E 2026-09-05;W;Potraviny B;Potraviny B;1746
+E 2026-09-07;W;Netflix;Netflix;239
+E 2026-09-07;W;Obchod 31;Obchod 31;2286
+E 2026-09-08;W;Potraviny A;Potraviny A;847
+E 2026-09-08;W;Restaurace 3;Restaurace 3;483
+E 2026-09-11;W;Operátor;Operátor;449
+E 2026-09-11;W;Potraviny B;Potraviny B;468
+E 2026-09-11;W;Obchod 8;Obchod 8;1701
+E 2026-09-12;W;Potraviny B;Potraviny B;1531
+E 2026-09-12;W;Obchod 8;Obchod 8;2072
+E 2026-09-13;W;Potraviny A;Potraviny A;535
+E 2026-09-14;D;Firma;Firma;68471
+E 2026-09-15;W;Nájem;Nájem;18092
+E 2026-09-16;W;Restaurace 7;Restaurace 7;613
+E 2026-09-16;W;Jednorázově 75;Jednorázově 75;31103
+E 2026-09-17;W;Restaurace 1;Restaurace 1;245
+E 2026-09-18;W;Energie;Energie;4020
+E 2026-09-18;W;Restaurace 3;Restaurace 3;339
+E 2026-09-18;W;Benzín;Benzín;1641
+E 2026-09-21;W;Obchod 11;Obchod 11;3329
+E 2026-09-22;W;Trh;Trh;714
+E 2026-09-23;W;Potraviny B;Potraviny B;573
+E 2026-09-23;D;Vrácení 50;Vrácení 50;1440
+E 2026-09-25;W;Benzín;Benzín;1361
+E 2026-09-26;W;Potraviny A;Potraviny A;1212
+E 2026-09-27;W;Potraviny B;Potraviny B;572
+E 2026-09-27;W;Restaurace 2;Restaurace 2;517
+E 2026-09-28;W;Potraviny B;Potraviny B;699
+E 2026-09-29;W;Benzín;Benzín;1814
+E 2026-09-29;W;Dovolená;Dovolená;6225
+E 2026-10-01;W;Dovolená;Dovolená;2026
+E 2026-10-02;W;Dovolená;Dovolená;7810
+E 2026-10-02;W;Potraviny A;Potraviny A;744
+E 2026-10-02;W;Restaurace 2;Restaurace 2;486
+E 2026-10-02;D;Vrácení 19;Vrácení 19;2911
+E 2026-10-03;W;Potraviny A;Potraviny A;885
+E 2026-10-03;D;Vrácení 29;Vrácení 29;1382
+E 2026-10-04;W;Dovolená;Dovolená;3146
+E 2026-10-05;W;Dovolená;Dovolená;8008
+E 2026-10-05;W;Restaurace 8;Restaurace 8;669
+E 2026-10-06;W;Potraviny A;Potraviny A;515
+E 2026-10-07;W;Netflix;Netflix;239
+E 2026-10-07;W;Potraviny B;Potraviny B;733
+E 2026-10-10;W;Potraviny B;Potraviny B;1596
+E 2026-10-12;W;Operátor;Operátor;449
+E 2026-10-15;W;Nájem;Nájem;18092
+E 2026-10-15;W;Trh;Trh;303
+E 2026-10-18;W;Obchod 16;Obchod 16;1509
+E 2026-10-19;D;Firma;Firma;68252
+E 2026-10-19;W;Energie;Energie;4020
+E 2026-10-19;W;Trh;Trh;572
+E 2026-10-19;W;Benzín;Benzín;1588
+E 2026-10-20;W;Pojišťovna;Pojišťovna;3350
+E 2026-10-20;W;Restaurace 0;Restaurace 0;270
+E 2026-10-21;W;Trh;Trh;310
+E 2026-10-21;W;Obchod 19;Obchod 19;1331
+E 2026-10-23;W;Obchod 4;Obchod 4;1681
+E 2026-10-24;W;Potraviny A;Potraviny A;933
+E 2026-10-29;W;Obchod 29;Obchod 29;3245
+E 2026-10-30;W;Potraviny A;Potraviny A;711
+E 2026-10-31;W;Potraviny B;Potraviny B;1831
+E 2026-11-01;W;Potraviny B;Potraviny B;579
+E 2026-11-02;W;Benzín;Benzín;1303
+E 2026-11-03;W;Restaurace 8;Restaurace 8;657
+E 2026-11-04;W;Restaurace 0;Restaurace 0;322
+E 2026-11-07;W;Netflix;Netflix;239
+E 2026-11-07;W;Trh;Trh;1385
+E 2026-11-08;W;Obchod 23;Obchod 23;1978
+E 2026-11-09;D;Vrácení 34;Vrácení 34;3309
+E 2026-11-10;W;Obchod 36;Obchod 36;3117
+E 2026-11-11;W;Potraviny B;Potraviny B;442
+E 2026-11-12;D;Firma;Firma;67293
+E 2026-11-12;W;Operátor;Operátor;449
+E 2026-11-13;W;Potraviny A;Potraviny A;811
+E 2026-11-13;W;Restaurace 5;Restaurace 5;757
+E 2026-11-14;W;Potraviny B;Potraviny B;2002
+E 2026-11-14;W;Restaurace 5;Restaurace 5;238
+E 2026-11-14;W;Benzín;Benzín;1823
+E 2026-11-15;W;Potraviny B;Potraviny B;340
+E 2026-11-16;W;Nájem;Nájem;18092
+E 2026-11-16;W;Potraviny A;Potraviny A;856
+E 2026-11-16;W;Restaurace 7;Restaurace 7;149
+E 2026-11-17;W;Obchod 30;Obchod 30;2751
+E 2026-11-17;D;Vrácení 68;Vrácení 68;2454
+E 2026-11-18;W;Energie;Energie;4020
+E 2026-11-18;W;Potraviny B;Potraviny B;895
+E 2026-11-19;W;Benzín;Benzín;1300
+E 2026-11-20;D;Vrácení 47;Vrácení 47;2938
+E 2026-11-21;W;Potraviny A;Potraviny A;1271
+E 2026-11-21;W;Restaurace 2;Restaurace 2;199
+E 2026-11-24;W;Benzín;Benzín;1020
+E 2026-11-25;W;Obchod 22;Obchod 22;1542
+E 2026-11-26;W;Trh;Trh;698
+E 2026-11-27;W;Restaurace 1;Restaurace 1;728
+E 2026-11-29;W;Potraviny B;Potraviny B;272
+E 2026-11-30;W;Potraviny A;Potraviny A;444
+E 2026-11-30;W;Jednorázově 67;Jednorázově 67;22408
+E 2026-12-01;W;Potraviny B;Potraviny B;824
+E 2026-12-03;W;Restaurace 4;Restaurace 4;278
+E 2026-12-04;W;Trh;Trh;440
+E 2026-12-06;W;Potraviny A;Potraviny A;688
+E 2026-12-07;W;Netflix;Netflix;239
+E 2026-12-07;W;Potraviny A;Potraviny A;278
+E 2026-12-09;W;Restaurace 2;Restaurace 2;452
+E 2026-12-11;W;Operátor;Operátor;449
+E 2026-12-11;W;Restaurace 4;Restaurace 4;670
+E 2026-12-13;W;Potraviny A;Potraviny A;781
+E 2026-12-15;W;Nájem;Nájem;18092
+E 2026-12-15;W;Trh;Trh;900
+E 2026-12-15;W;Restaurace 4;Restaurace 4;481
+E 2026-12-16;W;Potraviny B;Potraviny B;318
+E 2026-12-18;W;Energie;Energie;4020
+E 2026-12-18;W;Obchod 27;Obchod 27;2759
+E 2026-12-19;W;Trh;Trh;1725
+E 2026-12-20;D;Firma;Firma;68599
+E 2026-12-20;W;Benzín;Benzín;1488
+E 2026-12-21;W;Restaurace 5;Restaurace 5;548
+O 30;-1807.29;-30136.67;26522.09
+O 60;-264.57;-41825.65;41296.51
+O 90;1278.14;-51393.58;53949.86
+M 0.00
+F Nájem;18092;2027-01-15
+F Energie;4020;2027-01-18
+F Pojišťovna;3350;2027-01-20
+F Operátor;449;2027-01-12
+F Netflix;239;2027-01-07
+H twoEarners
+E 2025-11-17;D;Firma;Firma;34823
+E 2025-11-18;W;Energie;Energie;3430
+E 2025-11-18;W;Restaurace 6;Restaurace 6;259
+E 2025-11-20;W;Trh;Trh;377
+E 2025-11-21;W;Obchod 23;Obchod 23;890
+E 2025-11-23;W;Restaurace 1;Restaurace 1;335
+E 2025-11-24;W;Potraviny A;Potraviny A;785
+E 2025-11-24;W;Restaurace 3;Restaurace 3;656
+E 2025-11-25;W;Potraviny B;Potraviny B;367
+E 2025-11-27;W;Restaurace 0;Restaurace 0;480
+E 2025-11-28;W;Trh;Trh;333
+E 2025-11-29;W;Potraviny A;Potraviny A;1630
+E 2025-12-01;D;Úřad;Úřad;21093
+E 2025-12-01;W;Obchod 5;Obchod 5;1907
+E 2025-12-02;W;Potraviny B;Potraviny B;548
+E 2025-12-03;W;Nájem;Nájem;15433
+E 2025-12-03;W;Potraviny B;Potraviny B;543
+E 2025-12-04;W;Restaurace 1;Restaurace 1;381
+E 2025-12-06;W;Potraviny A;Potraviny A;1512
+E 2025-12-07;W;Netflix;Netflix;199
+E 2025-12-07;W;Potraviny B;Potraviny B;508
+E 2025-12-07;W;Restaurace 4;Restaurace 4;320
+E 2025-12-07;W;Obchod 25;Obchod 25;1278
+E 2025-12-09;W;Trh;Trh;667
+E 2025-12-09;W;Benzín;Benzín;1319
+E 2025-12-12;W;Operátor;Operátor;449
+E 2025-12-12;W;Potraviny A;Potraviny A;389
+E 2025-12-13;W;Potraviny A;Potraviny A;1251
+E 2025-12-13;W;Restaurace 2;Restaurace 2;339
+E 2025-12-15;W;Restaurace 1;Restaurace 1;520
+E 2025-12-15;W;Obchod 14;Obchod 14;1821
+E 2025-12-16;D;Firma;Firma;33129
+E 2025-12-16;W;Trh;Trh;282
+E 2025-12-18;W;Energie;Energie;3430
+E 2025-12-23;W;Obchod 36;Obchod 36;2039
+E 2025-12-25;W;Potraviny A;Potraviny A;621
+E 2025-12-25;W;Restaurace 3;Restaurace 3;261
+E 2025-12-27;W;Potraviny B;Potraviny B;554
+E 2025-12-29;W;Restaurace 8;Restaurace 8;516
+E 2025-12-30;W;Potraviny A;Potraviny A;791
+E 2026-01-01;D;Úřad;Úřad;21795
+E 2026-01-02;W;Nájem;Nájem;15433
+E 2026-01-02;W;Benzín;Benzín;1344
+E 2026-01-03;W;Potraviny B;Potraviny B;1757
+E 2026-01-05;W;Restaurace 4;Restaurace 4;299
+E 2026-01-07;W;Netflix;Netflix;199
+E 2026-01-07;W;Potraviny B;Potraviny B;409
+E 2026-01-08;W;Benzín;Benzín;1440
+E 2026-01-10;W;Trh;Trh;491
+E 2026-01-10;W;Benzín;Benzín;1088
+E 2026-01-11;W;Restaurace 4;Restaurace 4;531
+E 2026-01-12;W;Operátor;Operátor;449
+E 2026-01-12;W;Restaurace 7;Restaurace 7;232
+E 2026-01-13;W;Trh;Trh;297
+E 2026-01-15;W;Potraviny A;Potraviny A;235
+E 2026-01-16;D;Firma;Firma;34167
+E 2026-01-16;W;Obchod 33;Obchod 33;1064
+E 2026-01-17;W;Potraviny A;Potraviny A;497
+E 2026-01-18;W;Potraviny B;Potraviny B;663
+E 2026-01-19;W;Energie;Energie;3430
+E 2026-01-20;W;Pojišťovna;Pojišťovna;2858
+E 2026-01-21;W;Potraviny B;Potraviny B;575
+E 2026-01-21;W;Restaurace 7;Restaurace 7;461
+E 2026-01-22;W;Restaurace 7;Restaurace 7;454
+E 2026-01-22;W;Obchod 33;Obchod 33;2661
+E 2026-01-24;W;Trh;Trh;678
+E 2026-01-25;W;Restaurace 1;Restaurace 1;441
+E 2026-01-26;W;Obchod 36;Obchod 36;2139
+E 2026-01-29;W;Benzín;Benzín;1413
+E 2026-01-30;W;Obchod 37;Obchod 37;683
+E 2026-01-31;W;Trh;Trh;774
+E 2026-02-02;D;Úřad;Úřad;23331
+E 2026-02-03;W;Nájem;Nájem;15433
+E 2026-02-04;W;Potraviny A;Potraviny A;568
+E 2026-02-04;W;Restaurace 4;Restaurace 4;436
+E 2026-02-06;W;Trh;Trh;471
+E 2026-02-07;W;Netflix;Netflix;199
+E 2026-02-07;W;Benzín;Benzín;1289
+E 2026-02-11;W;Potraviny B;Potraviny B;298
+E 2026-02-11;W;Restaurace 6;Restaurace 6;135
+E 2026-02-12;W;Operátor;Operátor;449
+E 2026-02-12;W;Trh;Trh;773
+E 2026-02-12;W;Restaurace 6;Restaurace 6;217
+E 2026-02-13;W;Potraviny A;Potraviny A;620
+E 2026-02-14;W;Auto pojištění;Auto pojištění;8574
+E 2026-02-14;W;Trh;Trh;1436
+E 2026-02-14;W;Obchod 29;Obchod 29;2733
+E 2026-02-16;D;Firma;Firma;33832
+E 2026-02-16;W;Potraviny B;Potraviny B;238
+E 2026-02-17;D;Vrácení 2;Vrácení 2;1443
+E 2026-02-18;W;Energie;Energie;3430
+E 2026-02-18;W;Trh;Trh;482
+E 2026-02-19;D;Vrácení 36;Vrácení 36;3264
+E 2026-02-20;W;Obchod 21;Obchod 21;1045
+E 2026-02-21;W;Restaurace 6;Restaurace 6;350
+E 2026-02-21;W;Benzín;Benzín;917
+E 2026-02-22;W;Potraviny A;Potraviny A;598
+E 2026-02-22;W;Obchod 34;Obchod 34;355
+E 2026-02-23;W;Obchod 0;Obchod 0;288
+E 2026-02-24;W;Obchod 2;Obchod 2;1317
+E 2026-02-25;W;Potraviny B;Potraviny B;407
+E 2026-02-25;W;Restaurace 0;Restaurace 0;367
+E 2026-02-26;W;Trh;Trh;685
+E 2026-02-28;W;Potraviny A;Potraviny A;369
+E 2026-02-28;W;Jednorázově 94;Jednorázově 94;8245
+E 2026-03-02;D;Úřad;Úřad;22515
+E 2026-03-03;W;Nájem;Nájem;15433
+E 2026-03-03;W;Restaurace 3;Restaurace 3;594
+E 2026-03-06;W;Potraviny B;Potraviny B;499
+E 2026-03-07;W;Netflix;Netflix;199
+E 2026-03-07;W;Trh;Trh;1508
+E 2026-03-07;W;Restaurace 2;Restaurace 2;577
+E 2026-03-08;W;Potraviny B;Potraviny B;738
+E 2026-03-10;W;Trh;Trh;561
+E 2026-03-12;W;Operátor;Operátor;449
+E 2026-03-12;W;Restaurace 1;Restaurace 1;408
+E 2026-03-12;W;Benzín;Benzín;1665
+E 2026-03-13;W;Restaurace 2;Restaurace 2;162
+E 2026-03-14;W;Potraviny B;Potraviny B;1064
+E 2026-03-15;W;Benzín;Benzín;1091
+E 2026-03-16;D;Firma;Firma;34004
+E 2026-03-16;W;Potraviny A;Potraviny A;563
+E 2026-03-18;W;Energie;Energie;3430
+E 2026-03-18;W;Dovolená;Dovolená;5404
+E 2026-03-18;W;Potraviny A;Potraviny A;769
+E 2026-03-18;W;Benzín;Benzín;1289
+E 2026-03-19;W;Dovolená;Dovolená;6270
+E 2026-03-20;W;Dovolená;Dovolená;3217
+E 2026-03-23;W;Dovolená;Dovolená;1842
+E 2026-03-23;W;Potraviny B;Potraviny B;665
+E 2026-03-24;W;Potraviny B;Potraviny B;310
+E 2026-03-25;W;Restaurace 0;Restaurace 0;445
+E 2026-03-25;W;Obchod 28;Obchod 28;2158
+E 2026-03-26;W;Restaurace 2;Restaurace 2;640
+E 2026-03-27;W;Trh;Trh;514
+E 2026-03-28;W;Trh;Trh;1382
+E 2026-03-28;W;Restaurace 6;Restaurace 6;299
+E 2026-04-01;D;Úřad;Úřad;23898
+E 2026-04-01;W;Restaurace 7;Restaurace 7;305
+E 2026-04-02;W;Potraviny A;Potraviny A;429
+E 2026-04-03;W;Nájem;Nájem;15433
+E 2026-04-03;W;Potraviny B;Potraviny B;574
+E 2026-04-03;W;Restaurace 1;Restaurace 1;208
+E 2026-04-04;W;Potraviny B;Potraviny B;656
+E 2026-04-05;W;Trh;Trh;301
+E 2026-04-06;W;Potraviny B;Potraviny B;312
+E 2026-04-07;W;Netflix;Netflix;199
+E 2026-04-07;W;Restaurace 6;Restaurace 6;579
+E 2026-04-08;W;Dovolená;Dovolená;3033
+E 2026-04-09;W;Dovolená;Dovolená;5664
+E 2026-04-09;W;Potraviny A;Potraviny A;329
+E 2026-04-10;W;Dovolená;Dovolená;3294
+E 2026-04-11;W;Dovolená;Dovolená;5516
+E 2026-04-11;W;Restaurace 2;Restaurace 2;237
+E 2026-04-13;W;Operátor;Operátor;449
+E 2026-04-13;W;Dovolená;Dovolená;2297
+E 2026-04-14;W;Dovolená;Dovolená;2774
+E 2026-04-15;W;Potraviny B;Potraviny B;288
+E 2026-04-16;D;Firma;Firma;34254
+E 2026-04-17;W;Energie;Energie;3430
+E 2026-04-18;W;Potraviny B;Potraviny B;1480
+E 2026-04-19;W;Obchod 25;Obchod 25;756
+E 2026-04-20;W;Pojišťovna;Pojišťovna;2858
+E 2026-04-20;W;Benzín;Benzín;1041
+E 2026-04-22;W;Trh;Trh;557
+E 2026-04-23;W;Trh;Trh;487
+E 2026-04-23;W;Restaurace 2;Restaurace 2;490
+E 2026-04-24;W;Potraviny A;Potraviny A;665
+E 2026-04-25;W;Trh;Trh;949
+E 2026-04-25;D;Vrácení 18;Vrácení 18;4628
+E 2026-04-26;W;Restaurace 1;Restaurace 1;633
+E 2026-04-26;W;Obchod 0;Obchod 0;1251
+E 2026-04-27;W;Obchod 26;Obchod 26;1989
+E 2026-05-01;D;Úřad;Úřad;24692
+E 2026-05-02;W;Restaurace 6;Restaurace 6;260
+E 2026-05-02;W;Obchod 22;Obchod 22;2405
+E 2026-05-03;W;Restaurace 6;Restaurace 6;339
+E 2026-05-03;W;Obchod 36;Obchod 36;2003
+E 2026-05-04;W;Nájem;Nájem;15433
+E 2026-05-04;W;Obchod 7;Obchod 7;2034
+E 2026-05-04;W;Dovolená;Dovolená;4322
+E 2026-05-05;W;Dovolená;Dovolená;4239
+E 2026-05-05;W;Restaurace 0;Restaurace 0;333
+E 2026-05-06;W;Dovolená;Dovolená;5416
+E 2026-05-07;W;Netflix;Netflix;199
+E 2026-05-07;W;Dovolená;Dovolená;3104
+E 2026-05-07;W;Potraviny A;Potraviny A;706
+E 2026-05-08;W;Dovolená;Dovolená;1931
+E 2026-05-09;W;Dovolená;Dovolená;3538
+E 2026-05-09;W;Potraviny A;Potraviny A;1980
+E 2026-05-09;W;Obchod 14;Obchod 14;364
+E 2026-05-11;W;Trh;Trh;581
+E 2026-05-11;W;Restaurace 8;Restaurace 8;329
+E 2026-05-12;W;Operátor;Operátor;449
+E 2026-05-12;W;Potraviny A;Potraviny A;389
+E 2026-05-13;W;Potraviny B;Potraviny B;687
+E 2026-05-14;W;Potraviny B;Potraviny B;707
+E 2026-05-14;D;Vrácení 45;Vrácení 45;1600
+E 2026-05-15;D;Firma;Firma;32864
+E 2026-05-15;W;Trh;Trh;402
+E 2026-05-16;W;Potraviny A;Potraviny A;1202
+E 2026-05-16;W;Benzín;Benzín;1572
+E 2026-05-17;W;Potraviny B;Potraviny B;324
+E 2026-05-18;W;Energie;Energie;3430
+E 2026-05-18;W;Trh;Trh;263
+E 2026-05-18;W;Obchod 29;Obchod 29;765
+E 2026-05-19;W;Benzín;Benzín;1255
+E 2026-05-20;W;Restaurace 0;Restaurace 0;280
+E 2026-05-22;W;Trh;Trh;537
+E 2026-05-23;W;Benzín;Benzín;864
+E 2026-05-23;W;Obchod 17;Obchod 17;399
+E 2026-05-24;W;Potraviny A;Potraviny A;337
+E 2026-05-25;W;Restaurace 0;Restaurace 0;414
+E 2026-05-26;W;Potraviny A;Potraviny A;723
+E 2026-05-27;W;Restaurace 6;Restaurace 6;495
+E 2026-05-28;W;Benzín;Benzín;1649
+E 2026-05-29;W;Restaurace 5;Restaurace 5;201
+E 2026-05-30;W;Potraviny B;Potraviny B;519
+E 2026-05-31;W;Trh;Trh;566
+E 2026-06-01;D;Úřad;Úřad;22308
+E 2026-06-01;W;Trh;Trh;370
+E 2026-06-03;W;Nájem;Nájem;15433
+E 2026-06-03;W;Trh;Trh;414
+E 2026-06-03;W;Obchod 18;Obchod 18;799
+E 2026-06-04;W;Potraviny B;Potraviny B;724
+E 2026-06-05;W;Potraviny A;Potraviny A;287
+E 2026-06-06;W;Trh;Trh;1855
+E 2026-06-07;W;Netflix;Netflix;199
+E 2026-06-07;W;Benzín;Benzín;1262
+E 2026-06-08;W;Potraviny B;Potraviny B;307
+E 2026-06-10;W;Trh;Trh;468
+E 2026-06-11;W;Potraviny A;Potraviny A;625
+E 2026-06-12;W;Operátor;Operátor;449
+E 2026-06-12;W;Potraviny A;Potraviny A;260
+E 2026-06-13;W;Potraviny B;Potraviny B;243
+E 2026-06-13;W;Benzín;Benzín;1311
+E 2026-06-15;W;Potraviny B;Potraviny B;302
+E 2026-06-15;W;Restaurace 2;Restaurace 2;275
+E 2026-06-16;D;Firma;Firma;35461
+E 2026-06-16;W;Potraviny B;Potraviny B;746
+E 2026-06-16;W;Obchod 29;Obchod 29;1774
+E 2026-06-18;W;Energie;Energie;3430
+E 2026-06-19;W;Potraviny A;Potraviny A;265
+E 2026-06-20;W;Trh;Trh;1147
+E 2026-06-20;W;Obchod 32;Obchod 32;469
+E 2026-06-22;W;Restaurace 6;Restaurace 6;309
+E 2026-06-23;W;Benzín;Benzín;991
+E 2026-06-25;W;Potraviny A;Potraviny A;305
+E 2026-06-25;W;Benzín;Benzín;1446
+E 2026-06-25;W;Obchod 30;Obchod 30;1907
+E 2026-06-26;W;Restaurace 3;Restaurace 3;299
+E 2026-06-27;W;Potraviny A;Potraviny A;1809
+E 2026-06-30;W;Benzín;Benzín;1510
+E 2026-07-01;D;Úřad;Úřad;23693
+E 2026-07-01;W;Potraviny B;Potraviny B;416
+E 2026-07-01;W;Restaurace 7;Restaurace 7;360
+E 2026-07-03;W;Nájem;Nájem;15433
+E 2026-07-03;W;Trh;Trh;532
+E 2026-07-04;W;Trh;Trh;1019
+E 2026-07-07;W;Netflix;Netflix;239
+E 2026-07-07;W;Restaurace 0;Restaurace 0;339
+E 2026-07-08;W;Potraviny B;Potraviny B;544
+E 2026-07-09;D;Vrácení 24;Vrácení 24;1625
+E 2026-07-10;W;Benzín;Benzín;1570
+E 2026-07-11;W;Potraviny B;Potraviny B;398
+E 2026-07-13;W;Operátor;Operátor;449
+E 2026-07-13;W;Obchod 17;Obchod 17;2219
+E 2026-07-14;W;Benzín;Benzín;1141
+E 2026-07-15;W;Benzín;Benzín;887
+E 2026-07-16;D;Firma;Firma;34948
+E 2026-07-16;W;Potraviny A;Potraviny A;576
+E 2026-07-16;W;Restaurace 3;Restaurace 3;675
+E 2026-07-17;W;Energie;Energie;3430
+E 2026-07-17;W;Obchod 36;Obchod 36;1658
+E 2026-07-18;W;Trh;Trh;1165
+E 2026-07-19;W;Restaurace 0;Restaurace 0;328
+E 2026-07-20;W;Pojišťovna;Pojišťovna;2858
+E 2026-07-20;W;Benzín;Benzín;966
+E 2026-07-22;W;Trh;Trh;735
+E 2026-07-24;W;Restaurace 2;Restaurace 2;263
+E 2026-07-25;W;Trh;Trh;980
+E 2026-07-26;W;Restaurace 3;Restaurace 3;349
+E 2026-07-31;D;Úřad;Úřad;21874
+E 2026-07-31;W;Benzín;Benzín;1398
+E 2026-08-01;W;Potraviny B;Potraviny B;1866
+E 2026-08-02;W;Trh;Trh;449
+E 2026-08-02;W;Obchod 3;Obchod 3;1949
+E 2026-08-03;W;Nájem;Nájem;15433
+E 2026-08-04;W;Potraviny A;Potraviny A;471
+E 2026-08-04;W;Benzín;Benzín;1119
+E 2026-08-07;W;Netflix;Netflix;239
+E 2026-08-07;W;Trh;Trh;731
+E 2026-08-07;W;Benzín;Benzín;1370
+E 2026-08-08;W;Potraviny A;Potraviny A;1069
+E 2026-08-09;W;Trh;Trh;413
+E 2026-08-10;W;Restaurace 0;Restaurace 0;576
+E 2026-08-11;W;Potraviny A;Potraviny A;622
+E 2026-08-11;W;Restaurace 2;Restaurace 2;119
+E 2026-08-11;W;Benzín;Benzín;1122
+E 2026-08-12;W;Operátor;Operátor;449
+E 2026-08-14;W;Trh;Trh;502
+E 2026-08-15;W;Trh;Trh;1641
+E 2026-08-15;W;Benzín;Benzín;918
+E 2026-08-16;W;Potraviny A;Potraviny A;403
+E 2026-08-17;D;Firma;Firma;34493
+E 2026-08-18;W;Energie;Energie;3430
+E 2026-08-19;W;Benzín;Benzín;1642
+E 2026-08-21;W;Potraviny A;Potraviny A;782
+E 2026-08-21;W;Obchod 37;Obchod 37;1201
+E 2026-08-22;W;Trh;Trh;390
+E 2026-08-23;W;Restaurace 3;Restaurace 3;580
+E 2026-08-23;W;Obchod 0;Obchod 0;2036
+E 2026-08-24;W;Potraviny A;Potraviny A;308
+E 2026-08-25;W;Restaurace 5;Restaurace 5;610
+E 2026-08-27;D;Vrácení 41;Vrácení 41;4436
+E 2026-08-28;D;Vrácení 61;Vrácení 61;3791
+E 2026-08-29;W;Potraviny B;Potraviny B;1659
+E 2026-08-29;W;Restaurace 2;Restaurace 2;588
+E 2026-08-29;W;Benzín;Benzín;1254
+E 2026-08-30;W;Benzín;Benzín;1371
+E 2026-08-30;W;Obchod 39;Obchod 39;376
+E 2026-09-01;D;Úřad;Úřad;22410
+E 2026-09-01;W;Potraviny B;Potraviny B;659
+E 2026-09-01;W;Restaurace 1;Restaurace 1;228
+E 2026-09-03;W;Nájem;Nájem;15433
+E 2026-09-04;W;Obchod 5;Obchod 5;2223
+E 2026-09-05;W;Trh;Trh;1677
+E 2026-09-05;W;Restaurace 2;Restaurace 2;356
+E 2026-09-07;W;Netflix;Netflix;239
+E 2026-09-08;W;Restaurace 4;Restaurace 4;307
+E 2026-09-10;W;Trh;Trh;619
+E 2026-09-11;W;Operátor;Operátor;449
+E 2026-09-11;W;Potraviny A;Potraviny A;529
+E 2026-09-11;W;Restaurace 7;Restaurace 7;285
+E 2026-09-12;W;Potraviny A;Potraviny A;1873
+E 2026-09-16;D;Firma;Firma;34056
+E 2026-09-16;W;Obchod 20;Obchod 20;2749
+E 2026-09-17;W;Trh;Trh;749
+E 2026-09-18;W;Energie;Energie;3430
+E 2026-09-18;W;Potraviny B;Potraviny B;700
+E 2026-09-19;W;Trh;Trh;1813
+E 2026-09-19;W;Restaurace 5;Restaurace 5;136
+E 2026-09-19;W;Benzín;Benzín;1354
+E 2026-09-20;W;Potraviny B;Potraviny B;752
+E 2026-09-20;W;Benzín;Benzín;1580
+E 2026-09-20;W;Obchod 21;Obchod 21;1061
+E 2026-09-21;W;Potraviny A;Potraviny A;479
+E 2026-09-25;W;Benzín;Benzín;1403
+E 2026-09-25;W;Obchod 2;Obchod 2;2229
+E 2026-09-26;W;Potraviny A;Potraviny A;1838
+E 2026-09-27;W;Trh;Trh;305
+E 2026-09-28;W;Potraviny A;Potraviny A;711
+E 2026-09-29;W;Trh;Trh;550
+E 2026-09-30;W;Obchod 34;Obchod 34;1111
+E 2026-10-01;D;Úřad;Úřad;22501
+E 2026-10-01;W;Restaurace 0;Restaurace 0;639
+E 2026-10-02;W;Nájem;Nájem;15433
+E 2026-10-02;W;Potraviny A;Potraviny A;688
+E 2026-10-02;W;Restaurace 2;Restaurace 2;128
+E 2026-10-03;W;Trh;Trh;1657
+E 2026-10-04;W;Obchod 27;Obchod 27;1573
+E 2026-10-05;W;Potraviny A;Potraviny A;481
+E 2026-10-06;W;Restaurace 6;Restaurace 6;131
+E 2026-10-07;W;Netflix;Netflix;239
+E 2026-10-07;W;Obchod 14;Obchod 14;1226
+E 2026-10-08;W;Trh;Trh;265
+E 2026-10-08;W;Restaurace 3;Restaurace 3;288
+E 2026-10-09;W;Restaurace 1;Restaurace 1;273
+E 2026-10-10;W;Potraviny A;Potraviny A;1135
+E 2026-10-10;W;Restaurace 8;Restaurace 8;675
+E 2026-10-12;W;Operátor;Operátor;449
+E 2026-10-12;W;Restaurace 0;Restaurace 0;558
+E 2026-10-16;D;Firma;Firma;35025
+E 2026-10-16;W;Potraviny B;Potraviny B;593
+E 2026-10-17;W;Potraviny B;Potraviny B;1765
+E 2026-10-17;W;Restaurace 8;Restaurace 8;404
+E 2026-10-18;W;Obchod 29;Obchod 29;1472
+E 2026-10-19;W;Energie;Energie;3430
+E 2026-10-19;W;Obchod 10;Obchod 10;1900
+E 2026-10-20;W;Pojišťovna;Pojišťovna;2858
+E 2026-10-21;W;Obchod 33;Obchod 33;2822
+E 2026-10-21;D;Vrácení 31;Vrácení 31;2613
+E 2026-10-22;W;Potraviny A;Potraviny A;646
+E 2026-10-22;W;Restaurace 0;Restaurace 0;383
+E 2026-10-24;W;Trh;Trh;1289
+E 2026-10-25;W;Obchod 19;Obchod 19;1064
+E 2026-10-26;W;Trh;Trh;676
+E 2026-10-28;W;Restaurace 6;Restaurace 6;327
+E 2026-10-29;W;Obchod 17;Obchod 17;2061
+E 2026-10-30;W;Restaurace 5;Restaurace 5;482
+E 2026-10-31;W;Potraviny B;Potraviny B;1284
+E 2026-10-31;W;Obchod 5;Obchod 5;2463
+E 2026-11-02;D;Úřad;Úřad;21071
+E 2026-11-03;W;Nájem;Nájem;15433
+E 2026-11-04;W;Potraviny A;Potraviny A;478
+E 2026-11-05;W;Restaurace 7;Restaurace 7;268
+E 2026-11-06;W;Potraviny A;Potraviny A;788
+E 2026-11-07;W;Netflix;Netflix;239
+E 2026-11-07;W;Potraviny A;Potraviny A;1055
+E 2026-11-08;W;Potraviny B;Potraviny B;446
+E 2026-11-09;W;Restaurace 7;Restaurace 7;594
+E 2026-11-10;W;Potraviny B;Potraviny B;619
+E 2026-11-10;W;Restaurace 6;Restaurace 6;302
+E 2026-11-11;W;Potraviny A;Potraviny A;757
+E 2026-11-12;W;Operátor;Operátor;449
+E 2026-11-16;D;Firma;Firma;34165
+E 2026-11-17;W;Potraviny A;Potraviny A;643
+E 2026-11-17;W;Restaurace 5;Restaurace 5;432
+E 2026-11-18;W;Energie;Energie;3430
+E 2026-11-18;W;Jednorázově 53;Jednorázově 53;17535
+E 2026-11-19;W;Potraviny B;Potraviny B;613
+E 2026-11-20;W;Potraviny A;Potraviny A;740
+E 2026-11-21;W;Potraviny B;Potraviny B;294
+E 2026-11-22;W;Potraviny B;Potraviny B;407
+E 2026-11-23;W;Potraviny A;Potraviny A;746
+E 2026-11-23;W;Restaurace 4;Restaurace 4;217
+E 2026-11-26;W;Potraviny B;Potraviny B;647
+E 2026-11-27;W;Trh;Trh;738
+E 2026-11-27;W;Obchod 26;Obchod 26;838
+E 2026-11-28;W;Potraviny A;Potraviny A;921
+E 2026-12-01;D;Úřad;Úřad;23297
+E 2026-12-01;W;Benzín;Benzín;1394
+E 2026-12-02;W;Restaurace 6;Restaurace 6;236
+E 2026-12-03;W;Nájem;Nájem;15433
+E 2026-12-03;W;Potraviny B;Potraviny B;701
+E 2026-12-03;W;Obchod 11;Obchod 11;1304
+E 2026-12-04;W;Restaurace 6;Restaurace 6;615
+E 2026-12-05;W;Potraviny A;Potraviny A;1337
+E 2026-12-06;W;Benzín;Benzín;1459
+E 2026-12-06;W;Obchod 27;Obchod 27;489
+E 2026-12-07;W;Netflix;Netflix;239
+E 2026-12-07;W;Potraviny B;Potraviny B;544
+E 2026-12-08;W;Restaurace 8;Restaurace 8;225
+E 2026-12-09;W;Potraviny B;Potraviny B;750
+E 2026-12-11;W;Operátor;Operátor;449
+E 2026-12-11;W;Trh;Trh;586
+E 2026-12-11;W;Obchod 1;Obchod 1;1548
+E 2026-12-12;W;Trh;Trh;527
+E 2026-12-12;W;Restaurace 8;Restaurace 8;135
+E 2026-12-16;D;Firma;Firma;35943
+E 2026-12-16;W;Trh;Trh;509
+E 2026-12-18;W;Energie;Energie;3430
+E 2026-12-18;W;Potraviny A;Potraviny A;793
+E 2026-12-19;W;Potraviny A;Potraviny A;845
+E 2026-12-20;W;Restaurace 0;Restaurace 0;307
+E 2026-12-21;W;Restaurace 6;Restaurace 6;199
+E 2026-12-21;W;Obchod 2;Obchod 2;2131
+O 30;7494.43;-6476.79;21465.65
+O 60;17846.87;-2649.84;38343.58
+O 90;28199.30;2223.15;54175.45
+M 0.00
+F Nájem;15433;2027-01-03
+F Energie;3430;2027-01-18
+F Pojišťovna;2858;2027-01-20
+F Operátor;449;2027-01-12
+F Netflix;239;2027-01-07
+H noSource
+E 2025-11-17;W;Restaurace 6;Restaurace 6;365
+E 2025-11-18;W;Energie;Energie;3355
+E 2025-11-19;W;Trh;Trh;771
+E 2025-11-20;W;Potraviny A;Potraviny A;344
+E 2025-11-20;W;Restaurace 2;Restaurace 2;152
+E 2025-11-20;W;Obchod 37;Obchod 37;733
+E 2025-11-22;W;Potraviny A;Potraviny A;563
+E 2025-11-22;W;Obchod 9;Obchod 9;2314
+E 2025-11-23;W;Trh;Trh;342
+E 2025-11-23;W;Restaurace 7;Restaurace 7;365
+E 2025-11-24;W;Restaurace 5;Restaurace 5;666
+E 2025-11-25;W;Potraviny A;Potraviny A;310
+E 2025-11-28;W;Restaurace 0;Restaurace 0;634
+E 2025-11-29;W;Trh;Trh;902
+E 2025-11-29;W;Restaurace 6;Restaurace 6;131
+E 2025-12-02;W;Restaurace 2;Restaurace 2;568
+E 2025-12-03;W;Potraviny A;Potraviny A;639
+E 2025-12-04;W;Potraviny A;Potraviny A;464
+E 2025-12-04;W;Benzín;Benzín;1469
+E 2025-12-06;W;Trh;Trh;699
+E 2025-12-06;W;Restaurace 1;Restaurace 1;623
+E 2025-12-07;W;Netflix;Netflix;199
+E 2025-12-08;W;Benzín;Benzín;1413
+E 2025-12-09;D;;Mzda 12/2025;57561
+E 2025-12-09;W;Nájem;Nájem;15099
+E 2025-12-10;W;Potraviny A;Potraviny A;347
+E 2025-12-11;W;Trh;Trh;281
+E 2025-12-12;W;Operátor;Operátor;449
+E 2025-12-12;W;Potraviny B;Potraviny B;780
+E 2025-12-13;W;Potraviny A;Potraviny A;425
+E 2025-12-15;W;Trh;Trh;239
+E 2025-12-16;W;Restaurace 7;Restaurace 7;567
+E 2025-12-18;W;Energie;Energie;3355
+E 2025-12-18;W;Restaurace 7;Restaurace 7;249
+E 2025-12-19;W;Restaurace 8;Restaurace 8;438
+E 2025-12-20;W;Potraviny A;Potraviny A;1194
+E 2025-12-20;W;Restaurace 5;Restaurace 5;343
+E 2025-12-20;W;Obchod 4;Obchod 4;2328
+E 2025-12-26;W;Potraviny B;Potraviny B;717
+E 2025-12-27;W;Potraviny B;Potraviny B;707
+E 2025-12-28;W;Restaurace 3;Restaurace 3;177
+E 2025-12-29;W;Jednorázově 90;Jednorázově 90;22122
+E 2025-12-30;W;Trh;Trh;237
+E 2026-01-01;W;Potraviny A;Potraviny A;580
+E 2026-01-01;W;Restaurace 8;Restaurace 8;135
+E 2026-01-03;W;Potraviny A;Potraviny A;411
+E 2026-01-06;W;Potraviny B;Potraviny B;703
+E 2026-01-06;W;Dovolená;Dovolená;4265
+E 2026-01-07;W;Netflix;Netflix;199
+E 2026-01-07;W;Dovolená;Dovolená;1989
+E 2026-01-07;W;Trh;Trh;555
+E 2026-01-08;W;Dovolená;Dovolená;3790
+E 2026-01-09;D;;Mzda 01/2026;55584
+E 2026-01-09;W;Nájem;Nájem;15099
+E 2026-01-09;W;Dovolená;Dovolená;2837
+E 2026-01-09;W;Restaurace 2;Restaurace 2;197
+E 2026-01-09;W;Obchod 3;Obchod 3;1368
+E 2026-01-10;W;Trh;Trh;1383
+E 2026-01-11;W;Dovolená;Dovolená;3646
+E 2026-01-12;W;Operátor;Operátor;449
+E 2026-01-12;W;Dovolená;Dovolená;3225
+E 2026-01-15;W;Restaurace 2;Restaurace 2;260
+E 2026-01-15;W;Benzín;Benzín;1061
+E 2026-01-16;W;Restaurace 0;Restaurace 0;573
+E 2026-01-17;W;Potraviny A;Potraviny A;500
+E 2026-01-17;W;Restaurace 8;Restaurace 8;113
+E 2026-01-17;W;Benzín;Benzín;1585
+E 2026-01-18;W;Benzín;Benzín;1333
+E 2026-01-19;W;Energie;Energie;3355
+E 2026-01-19;W;Potraviny B;Potraviny B;376
+E 2026-01-20;W;Pojišťovna;Pojišťovna;2796
+E 2026-01-21;W;Benzín;Benzín;971
+E 2026-01-24;W;Potraviny A;Potraviny A;392
+E 2026-01-26;W;Obchod 10;Obchod 10;2499
+E 2026-01-27;W;Potraviny A;Potraviny A;704
+E 2026-01-27;W;Restaurace 4;Restaurace 4;270
+E 2026-01-27;W;Benzín;Benzín;1416
+E 2026-01-29;W;Restaurace 6;Restaurace 6;594
+E 2026-01-31;W;Potraviny B;Potraviny B;1074
+E 2026-01-31;W;Obchod 38;Obchod 38;2648
+E 2026-02-03;W;Restaurace 1;Restaurace 1;458
+E 2026-02-04;W;Potraviny B;Potraviny B;372
+E 2026-02-05;W;Trh;Trh;508
+E 2026-02-07;W;Netflix;Netflix;199
+E 2026-02-07;W;Potraviny A;Potraviny A;1322
+E 2026-02-07;W;Benzín;Benzín;927
+E 2026-02-08;W;Trh;Trh;280
+E 2026-02-09;D;;Mzda 02/2026;57839
+E 2026-02-09;W;Nájem;Nájem;15099
+E 2026-02-11;W;Trh;Trh;275
+E 2026-02-12;W;Operátor;Operátor;449
+E 2026-02-12;W;Restaurace 2;Restaurace 2;667
+E 2026-02-13;W;Restaurace 4;Restaurace 4;219
+E 2026-02-14;W;Auto pojištění;Auto pojištění;8388
+E 2026-02-14;W;Potraviny B;Potraviny B;929
+E 2026-02-15;W;Potraviny B;Potraviny B;507
+E 2026-02-15;W;Restaurace 4;Restaurace 4;529
+E 2026-02-16;W;Potraviny B;Potraviny B;366
+E 2026-02-17;W;Trh;Trh;267
+E 2026-02-18;W;Energie;Energie;3355
+E 2026-02-19;W;Potraviny B;Potraviny B;521
+E 2026-02-20;W;Potraviny B;Potraviny B;654
+E 2026-02-20;W;Restaurace 3;Restaurace 3;166
+E 2026-02-21;W;Trh;Trh;1277
+E 2026-02-22;W;Potraviny A;Potraviny A;593
+E 2026-02-24;W;Restaurace 6;Restaurace 6;392
+E 2026-02-25;W;Potraviny A;Potraviny A;439
+E 2026-02-25;W;Obchod 7;Obchod 7;1009
+E 2026-02-26;W;Potraviny B;Potraviny B;443
+E 2026-02-26;W;Restaurace 4;Restaurace 4;253
+E 2026-02-26;W;Benzín;Benzín;947
+E 2026-02-28;W;Potraviny B;Potraviny B;725
+E 2026-02-28;W;Benzín;Benzín;1110
+E 2026-03-02;W;Potraviny A;Potraviny A;597
+E 2026-03-02;W;Benzín;Benzín;1021
+E 2026-03-03;W;Benzín;Benzín;1137
+E 2026-03-07;W;Netflix;Netflix;199
+E 2026-03-07;W;Potraviny B;Potraviny B;1628
+E 2026-03-08;D;Vrácení 11;Vrácení 11;3079
+E 2026-03-09;D;;Mzda 03/2026;56612
+E 2026-03-09;W;Nájem;Nájem;15099
+E 2026-03-10;W;Trh;Trh;764
+E 2026-03-10;W;Obchod 29;Obchod 29;2148
+E 2026-03-11;W;Obchod 30;Obchod 30;2641
+E 2026-03-12;W;Operátor;Operátor;449
+E 2026-03-12;W;Potraviny A;Potraviny A;547
+E 2026-03-13;W;Potraviny A;Potraviny A;488
+E 2026-03-13;W;Benzín;Benzín;1528
+E 2026-03-14;W;Trh;Trh;1379
+E 2026-03-15;W;Obchod 23;Obchod 23;445
+E 2026-03-17;W;Potraviny B;Potraviny B;633
+E 2026-03-17;W;Restaurace 1;Restaurace 1;137
+E 2026-03-18;W;Energie;Energie;3355
+E 2026-03-18;D;Vrácení 26;Vrácení 26;1213
+E 2026-03-19;W;Potraviny A;Potraviny A;235
+E 2026-03-20;W;Benzín;Benzín;1600
+E 2026-03-20;W;Obchod 33;Obchod 33;906
+E 2026-03-21;W;Benzín;Benzín;1143
+E 2026-03-21;W;Obchod 32;Obchod 32;675
+E 2026-03-22;W;Obchod 5;Obchod 5;2574
+E 2026-03-25;W;Potraviny B;Potraviny B;755
+E 2026-03-26;W;Potraviny A;Potraviny A;430
+E 2026-03-28;W;Trh;Trh;1192
+E 2026-03-28;D;Vrácení 23;Vrácení 23;402
+E 2026-03-29;W;Restaurace 5;Restaurace 5;652
+E 2026-04-04;W;Potraviny B;Potraviny B;1837
+E 2026-04-06;W;Restaurace 2;Restaurace 2;604
+E 2026-04-06;W;Benzín;Benzín;1357
+E 2026-04-07;W;Netflix;Netflix;199
+E 2026-04-09;D;;Mzda 04/2026;54172
+E 2026-04-09;W;Nájem;Nájem;15099
+E 2026-04-10;W;Potraviny B;Potraviny B;323
+E 2026-04-11;W;Potraviny B;Potraviny B;890
+E 2026-04-12;W;Benzín;Benzín;1430
+E 2026-04-13;W;Operátor;Operátor;449
+E 2026-04-14;W;Obchod 9;Obchod 9;2555
+E 2026-04-14;D;Vrácení 17;Vrácení 17;656
+E 2026-04-17;W;Energie;Energie;3355
+E 2026-04-17;W;Restaurace 0;Restaurace 0;330
+E 2026-04-17;W;Benzín;Benzín;1626
+E 2026-04-18;W;Trh;Trh;484
+E 2026-04-19;W;Obchod 14;Obchod 14;1672
+E 2026-04-20;W;Pojišťovna;Pojišťovna;2796
+E 2026-04-20;W;Restaurace 2;Restaurace 2;479
+E 2026-04-20;D;Vrácení 7;Vrácení 7;3119
+E 2026-04-21;W;Trh;Trh;229
+E 2026-04-21;W;Obchod 23;Obchod 23;1893
+E 2026-04-22;W;Potraviny B;Potraviny B;479
+E 2026-04-22;W;Benzín;Benzín;948
+E 2026-04-23;W;Restaurace 7;Restaurace 7;220
+E 2026-04-24;W;Restaurace 8;Restaurace 8;153
+E 2026-04-25;W;Trh;Trh;1393
+E 2026-04-27;W;Potraviny A;Potraviny A;402
+E 2026-04-27;W;Restaurace 6;Restaurace 6;552
+E 2026-04-30;W;Restaurace 4;Restaurace 4;583
+E 2026-04-30;W;Obchod 8;Obchod 8;2154
+E 2026-05-01;W;Trh;Trh;513
+E 2026-05-01;W;Benzín;Benzín;1564
+E 2026-05-02;W;Potraviny B;Potraviny B;1041
+E 2026-05-03;W;Potraviny A;Potraviny A;458
+E 2026-05-04;W;Potraviny A;Potraviny A;729
+E 2026-05-04;W;Benzín;Benzín;992
+E 2026-05-05;W;Obchod 14;Obchod 14;1297
+E 2026-05-06;W;Restaurace 5;Restaurace 5;453
+E 2026-05-06;W;Benzín;Benzín;1264
+E 2026-05-07;W;Netflix;Netflix;199
+E 2026-05-07;W;Potraviny A;Potraviny A;479
+E 2026-05-07;W;Benzín;Benzín;946
+E 2026-05-08;D;;Mzda 05/2026;57243
+E 2026-05-08;W;Nájem;Nájem;15099
+E 2026-05-09;W;Potraviny A;Potraviny A;653
+E 2026-05-10;W;Potraviny B;Potraviny B;593
+E 2026-05-10;W;Restaurace 7;Restaurace 7;629
+E 2026-05-11;W;Restaurace 3;Restaurace 3;659
+E 2026-05-12;W;Operátor;Operátor;449
+E 2026-05-12;W;Trh;Trh;728
+E 2026-05-13;W;Restaurace 6;Restaurace 6;121
+E 2026-05-16;W;Potraviny B;Potraviny B;1114
+E 2026-05-16;W;Restaurace 6;Restaurace 6;534
+E 2026-05-17;W;Trh;Trh;684
+E 2026-05-18;W;Energie;Energie;3355
+E 2026-05-19;W;Potraviny B;Potraviny B;460
+E 2026-05-20;W;Potraviny A;Potraviny A;660
+E 2026-05-20;W;Benzín;Benzín;878
+E 2026-05-21;W;Benzín;Benzín;1160
+E 2026-05-22;W;Potraviny B;Potraviny B;736
+E 2026-05-22;W;Restaurace 4;Restaurace 4;386
+E 2026-05-23;W;Restaurace 3;Restaurace 3;350
+E 2026-05-23;W;Obchod 38;Obchod 38;2508
+E 2026-05-25;W;Restaurace 4;Restaurace 4;480
+E 2026-05-26;W;Trh;Trh;720
+E 2026-05-27;W;Restaurace 0;Restaurace 0;259
+E 2026-05-28;W;Restaurace 7;Restaurace 7;568
+E 2026-05-28;D;Vrácení 90;Vrácení 90;1774
+E 2026-05-29;W;Restaurace 6;Restaurace 6;125
+E 2026-05-30;W;Trh;Trh;1330
+E 2026-05-30;W;Restaurace 8;Restaurace 8;500
+E 2026-06-01;W;Benzín;Benzín;1198
+E 2026-06-02;W;Restaurace 0;Restaurace 0;645
+E 2026-06-02;W;Benzín;Benzín;925
+E 2026-06-03;W;Potraviny B;Potraviny B;280
+E 2026-06-04;W;Potraviny A;Potraviny A;244
+E 2026-06-04;W;Restaurace 3;Restaurace 3;476
+E 2026-06-06;W;Trh;Trh;318
+E 2026-06-06;W;Obchod 0;Obchod 0;1089
+E 2026-06-07;W;Netflix;Netflix;199
+E 2026-06-07;W;Benzín;Benzín;1649
+E 2026-06-08;W;Restaurace 6;Restaurace 6;519
+E 2026-06-08;W;Benzín;Benzín;1594
+E 2026-06-09;D;;Mzda 06/2026;57812
+E 2026-06-09;W;Nájem;Nájem;15099
+E 2026-06-10;W;Potraviny A;Potraviny A;257
+E 2026-06-11;W;Restaurace 7;Restaurace 7;216
+E 2026-06-12;W;Operátor;Operátor;449
+E 2026-06-12;W;Potraviny B;Potraviny B;317
+E 2026-06-12;W;Obchod 5;Obchod 5;1578
+E 2026-06-14;W;Restaurace 3;Restaurace 3;198
+E 2026-06-16;W;Potraviny B;Potraviny B;275
+E 2026-06-18;W;Energie;Energie;3355
+E 2026-06-20;W;Potraviny B;Potraviny B;1506
+E 2026-06-20;W;Restaurace 2;Restaurace 2;631
+E 2026-06-21;W;Potraviny B;Potraviny B;530
+E 2026-06-21;W;Obchod 1;Obchod 1;1106
+E 2026-06-23;W;Benzín;Benzín;959
+E 2026-06-24;W;Potraviny A;Potraviny A;593
+E 2026-06-24;W;Restaurace 4;Restaurace 4;608
+E 2026-06-24;W;Benzín;Benzín;1660
+E 2026-06-24;W;Obchod 6;Obchod 6;2023
+E 2026-06-25;W;Restaurace 3;Restaurace 3;458
+E 2026-06-27;W;Potraviny A;Potraviny A;1755
+E 2026-06-28;W;Obchod 5;Obchod 5;1455
+E 2026-06-30;W;Potraviny B;Potraviny B;410
+E 2026-06-30;W;Benzín;Benzín;1133
+E 2026-06-30;W;Obchod 17;Obchod 17;748
+E 2026-07-01;W;Restaurace 4;Restaurace 4;361
+E 2026-07-02;W;Potraviny B;Potraviny B;677
+E 2026-07-02;W;Restaurace 8;Restaurace 8;591
+E 2026-07-03;W;Potraviny A;Potraviny A;726
+E 2026-07-04;W;Potraviny B;Potraviny B;850
+E 2026-07-06;W;Potraviny A;Potraviny A;578
+E 2026-07-07;W;Netflix;Netflix;239
+E 2026-07-08;W;Trh;Trh;512
+E 2026-07-08;W;Restaurace 6;Restaurace 6;333
+E 2026-07-09;D;;Mzda 07/2026;55793
+E 2026-07-09;W;Nájem;Nájem;15099
+E 2026-07-09;W;Benzín;Benzín;1503
+E 2026-07-10;W;Trh;Trh;401
+E 2026-07-10;W;Restaurace 7;Restaurace 7;287
+E 2026-07-11;W;Trh;Trh;1665
+E 2026-07-12;W;Benzín;Benzín;1094
+E 2026-07-13;W;Operátor;Operátor;449
+E 2026-07-13;W;Potraviny B;Potraviny B;568
+E 2026-07-15;W;Restaurace 7;Restaurace 7;298
+E 2026-07-15;W;Benzín;Benzín;1457
+E 2026-07-16;W;Potraviny B;Potraviny B;687
+E 2026-07-16;W;Benzín;Benzín;1190
+E 2026-07-17;W;Energie;Energie;3355
+E 2026-07-18;W;Trh;Trh;1158
+E 2026-07-20;W;Pojišťovna;Pojišťovna;2796
+E 2026-07-23;W;Restaurace 7;Restaurace 7;269
+E 2026-07-24;W;Potraviny A;Potraviny A;447
+E 2026-07-25;W;Potraviny A;Potraviny A;1177
+E 2026-07-26;W;Benzín;Benzín;996
+E 2026-07-28;W;Restaurace 2;Restaurace 2;630
+E 2026-07-30;W;Trh;Trh;242
+E 2026-07-30;W;Restaurace 4;Restaurace 4;264
+E 2026-07-30;W;Obchod 36;Obchod 36;2394
+E 2026-08-01;W;Potraviny B;Potraviny B;1187
+E 2026-08-01;W;Restaurace 0;Restaurace 0;278
+E 2026-08-06;W;Potraviny A;Potraviny A;665
+E 2026-08-06;W;Restaurace 7;Restaurace 7;512
+E 2026-08-07;W;Netflix;Netflix;239
+E 2026-08-07;W;Potraviny B;Potraviny B;281
+E 2026-08-07;W;Restaurace 2;Restaurace 2;200
+E 2026-08-08;W;Trh;Trh;1198
+E 2026-08-09;W;Benzín;Benzín;1351
+E 2026-08-10;D;;Mzda 08/2026;55352
+E 2026-08-10;W;Nájem;Nájem;15099
+E 2026-08-12;W;Operátor;Operátor;449
+E 2026-08-13;W;Potraviny B;Potraviny B;329
+E 2026-08-14;W;Trh;Trh;638
+E 2026-08-14;W;Restaurace 1;Restaurace 1;307
+E 2026-08-15;W;Potraviny B;Potraviny B;753
+E 2026-08-17;W;Trh;Trh;347
+E 2026-08-18;W;Energie;Energie;3355
+E 2026-08-18;W;Jednorázově 60;Jednorázově 60;10859
+E 2026-08-19;W;Trh;Trh;599
+E 2026-08-20;W;Restaurace 7;Restaurace 7;288
+E 2026-08-20;W;Obchod 13;Obchod 13;1458
+E 2026-08-20;D;Vrácení 35;Vrácení 35;3952
+E 2026-08-21;W;Potraviny B;Potraviny B;438
+E 2026-08-21;W;Benzín;Benzín;1347
+E 2026-08-22;W;Potraviny B;Potraviny B;1137
+E 2026-08-23;W;Trh;Trh;572
+E 2026-08-25;W;Potraviny A;Potraviny A;495
+E 2026-08-27;W;Benzín;Benzín;1149
+E 2026-08-28;W;Potraviny A;Potraviny A;667
+E 2026-08-28;W;Obchod 23;Obchod 23;2621
+E 2026-08-29;W;Potraviny A;Potraviny A;1291
+E 2026-08-31;W;Potraviny B;Potraviny B;615
+E 2026-08-31;W;Restaurace 2;Restaurace 2;230
+E 2026-09-01;W;Potraviny B;Potraviny B;400
+E 2026-09-03;W;Restaurace 3;Restaurace 3;355
+E 2026-09-04;W;Benzín;Benzín;1126
+E 2026-09-05;W;Trh;Trh;1267
+E 2026-09-05;W;Restaurace 8;Restaurace 8;344
+E 2026-09-05;W;Dovolená;Dovolená;2574
+E 2026-09-06;W;Trh;Trh;364
+E 2026-09-06;W;Obchod 16;Obchod 16;1233
+E 2026-09-07;W;Netflix;Netflix;239
+E 2026-09-07;W;Dovolená;Dovolená;3992
+E 2026-09-07;W;Potraviny B;Potraviny B;736
+E 2026-09-08;W;Dovolená;Dovolená;2080
+E 2026-09-09;D;;Mzda 09/2026;57037
+E 2026-09-09;W;Nájem;Nájem;15099
+E 2026-09-09;W;Dovolená;Dovolená;3721
+E 2026-09-10;W;Dovolená;Dovolená;5313
+E 2026-09-10;W;Trh;Trh;307
+E 2026-09-10;W;Restaurace 8;Restaurace 8;448
+E 2026-09-10;W;Dovolená;Dovolená;5508
+E 2026-09-11;W;Operátor;Operátor;449
+E 2026-09-11;W;Dovolená;Dovolená;2460
+E 2026-09-11;W;Dovolená;Dovolená;3623
+E 2026-09-11;W;Trh;Trh;276
+E 2026-09-11;W;Obchod 5;Obchod 5;1047
+E 2026-09-12;W;Dovolená;Dovolená;2034
+E 2026-09-12;W;Potraviny B;Potraviny B;1623
+E 2026-09-13;W;Restaurace 5;Restaurace 5;296
+E 2026-09-13;W;Benzín;Benzín;1499
+E 2026-09-14;W;Dovolená;Dovolená;1831
+E 2026-09-14;W;Benzín;Benzín;1645
+E 2026-09-15;W;Dovolená;Dovolená;3389
+E 2026-09-15;W;Obchod 20;Obchod 20;1769
+E 2026-09-16;W;Dovolená;Dovolená;5490
+E 2026-09-16;W;Potraviny A;Potraviny A;755
+E 2026-09-16;W;Jednorázově 55;Jednorázově 55;6658
+E 2026-09-18;W;Energie;Energie;3355
+E 2026-09-18;W;Obchod 36;Obchod 36;1743
+E 2026-09-19;W;Potraviny A;Potraviny A;1523
+E 2026-09-22;W;Restaurace 4;Restaurace 4;394
+E 2026-09-23;W;Potraviny B;Potraviny B;375
+E 2026-09-25;W;Trh;Trh;458
+E 2026-09-26;W;Trh;Trh;1335
+E 2026-09-28;W;Potraviny A;Potraviny A;391
+E 2026-09-28;W;Restaurace 3;Restaurace 3;334
+E 2026-09-29;W;Trh;Trh;706
+E 2026-10-01;W;Potraviny A;Potraviny A;246
+E 2026-10-01;W;Restaurace 7;Restaurace 7;558
+E 2026-10-02;W;Restaurace 5;Restaurace 5;149
+E 2026-10-03;W;Potraviny B;Potraviny B;514
+E 2026-10-04;W;Restaurace 2;Restaurace 2;438
+E 2026-10-05;W;Trh;Trh;227
+E 2026-10-06;W;Potraviny A;Potraviny A;288
+E 2026-10-06;W;Restaurace 0;Restaurace 0;154
+E 2026-10-07;W;Netflix;Netflix;239
+E 2026-10-08;W;Obchod 38;Obchod 38;603
+E 2026-10-09;D;;Mzda 10/2026;54461
+E 2026-10-09;W;Nájem;Nájem;15099
+E 2026-10-09;W;Potraviny B;Potraviny B;723
+E 2026-10-09;W;Restaurace 2;Restaurace 2;429
+E 2026-10-10;W;Trh;Trh;1208
+E 2026-10-11;W;Restaurace 0;Restaurace 0;597
+E 2026-10-12;W;Operátor;Operátor;449
+E 2026-10-12;W;Restaurace 6;Restaurace 6;134
+E 2026-10-13;W;Restaurace 6;Restaurace 6;298
+E 2026-10-17;W;Potraviny B;Potraviny B;1391
+E 2026-10-17;W;Benzín;Benzín;1175
+E 2026-10-19;W;Energie;Energie;3355
+E 2026-10-19;W;Restaurace 7;Restaurace 7;299
+E 2026-10-19;W;Benzín;Benzín;1092
+E 2026-10-20;W;Pojišťovna;Pojišťovna;2796
+E 2026-10-23;W;Potraviny B;Potraviny B;286
+E 2026-10-23;W;Restaurace 6;Restaurace 6;509
+E 2026-10-24;W;Potraviny A;Potraviny A;1535
+E 2026-10-24;W;Restaurace 0;Restaurace 0;357
+E 2026-10-26;W;Potraviny A;Potraviny A;606
+E 2026-10-29;W;Restaurace 3;Restaurace 3;634
+E 2026-10-31;W;Trh;Trh;1534
+E 2026-11-04;W;Potraviny A;Potraviny A;486
+E 2026-11-04;W;Restaurace 7;Restaurace 7;399
+E 2026-11-07;W;Netflix;Netflix;239
+E 2026-11-07;W;Trh;Trh;618
+E 2026-11-08;W;Restaurace 8;Restaurace 8;615
+E 2026-11-09;D;;Mzda 11/2026;54982
+E 2026-11-09;W;Nájem;Nájem;15099
+E 2026-11-10;W;Trh;Trh;397
+E 2026-11-12;W;Operátor;Operátor;449
+E 2026-11-12;W;Potraviny A;Potraviny A;350
+E 2026-11-12;W;Obchod 34;Obchod 34;2197
+E 2026-11-13;W;Trh;Trh;310
+E 2026-11-13;W;Restaurace 3;Restaurace 3;457
+E 2026-11-14;W;Trh;Trh;704
+E 2026-11-14;W;Restaurace 0;Restaurace 0;326
+E 2026-11-16;W;Restaurace 3;Restaurace 3;443
+E 2026-11-18;W;Energie;Energie;3355
+E 2026-11-18;W;Potraviny A;Potraviny A;705
+E 2026-11-18;W;Restaurace 2;Restaurace 2;404
+E 2026-11-19;W;Benzín;Benzín;1150
+E 2026-11-20;W;Restaurace 0;Restaurace 0;548
+E 2026-11-21;W;Potraviny B;Potraviny B;1737
+E 2026-11-22;W;Potraviny A;Potraviny A;658
+E 2026-11-22;W;Obchod 36;Obchod 36;609
+E 2026-11-23;W;Restaurace 0;Restaurace 0;576
+E 2026-11-25;W;Restaurace 5;Restaurace 5;415
+E 2026-11-25;W;Obchod 2;Obchod 2;544
+E 2026-11-26;W;Restaurace 8;Restaurace 8;608
+E 2026-11-28;W;Trh;Trh;1093
+E 2026-11-29;W;Obchod 29;Obchod 29;891
+E 2026-11-30;W;Potraviny B;Potraviny B;513
+E 2026-11-30;W;Restaurace 7;Restaurace 7;210
+E 2026-12-01;W;Potraviny A;Potraviny A;327
+E 2026-12-02;W;Potraviny A;Potraviny A;728
+E 2026-12-02;W;Restaurace 5;Restaurace 5;490
+E 2026-12-04;W;Benzín;Benzín;992
+E 2026-12-06;W;Benzín;Benzín;1051
+E 2026-12-07;W;Netflix;Netflix;239
+E 2026-12-08;W;Trh;Trh;298
+E 2026-12-09;D;;Mzda 12/2026;56683
+E 2026-12-09;W;Nájem;Nájem;15099
+E 2026-12-09;W;Restaurace 1;Restaurace 1;417
+E 2026-12-10;W;Restaurace 6;Restaurace 6;427
+E 2026-12-11;W;Operátor;Operátor;449
+E 2026-12-11;W;Restaurace 5;Restaurace 5;324
+E 2026-12-11;W;Obchod 30;Obchod 30;1694
+E 2026-12-12;W;Potraviny A;Potraviny A;378
+E 2026-12-12;W;Benzín;Benzín;1080
+E 2026-12-14;W;Potraviny A;Potraviny A;384
+E 2026-12-17;W;Restaurace 5;Restaurace 5;226
+E 2026-12-18;W;Energie;Energie;3355
+E 2026-12-18;W;Trh;Trh;247
+E 2026-12-19;W;Potraviny B;Potraviny B;841
+E 2026-12-19;W;Restaurace 1;Restaurace 1;323
+E 2026-12-21;W;Potraviny A;Potraviny A;440
+E 2026-12-21;W;Restaurace 4;Restaurace 4;547
+E 2026-12-22;W;Restaurace 1;Restaurace 1;405
+O 30;6175.72;-10494.62;22846.06
+O 60;15147.45;-9309.04;39603.94
+O 90;24119.17;-6875.34;55113.68
+M 1047.46
+F Nájem;15099;2027-01-09
+F Energie;3355;2027-01-18
+F Pojišťovna;2796;2027-01-20
+F Operátor;449;2027-01-12
+F Netflix;239;2027-01-07
+H freelance
+E 2025-11-17;W;Potraviny B;Potraviny B;783
+E 2025-11-18;W;Energie;Energie;3560
+E 2025-11-19;W;Benzín;Benzín;1591
+E 2025-11-20;W;Potraviny A;Potraviny A;546
+E 2025-11-21;W;Benzín;Benzín;1482
+E 2025-11-22;W;Potraviny B;Potraviny B;686
+E 2025-11-22;W;Benzín;Benzín;1430
+E 2025-11-23;W;Potraviny A;Potraviny A;553
+E 2025-11-24;W;Nájem;Nájem;16021
+E 2025-11-24;W;Trh;Trh;655
+E 2025-11-26;W;Obchod 35;Obchod 35;2339
+E 2025-11-27;W;Potraviny A;Potraviny A;600
+E 2025-11-28;W;Restaurace 8;Restaurace 8;126
+E 2025-11-29;W;Potraviny B;Potraviny B;674
+E 2025-11-30;W;Restaurace 6;Restaurace 6;290
+E 2025-11-30;W;Obchod 39;Obchod 39;1355
+E 2025-12-01;W;Potraviny A;Potraviny A;601
+E 2025-12-02;W;Trh;Trh;793
+E 2025-12-02;D;Vrácení 92;Vrácení 92;824
+E 2025-12-03;W;Potraviny A;Potraviny A;561
+E 2025-12-04;W;Benzín;Benzín;1509
+E 2025-12-05;W;Potraviny A;Potraviny A;480
+E 2025-12-06;W;Trh;Trh;1578
+E 2025-12-07;W;Netflix;Netflix;199
+E 2025-12-08;W;Restaurace 2;Restaurace 2;300
+E 2025-12-09;W;Potraviny A;Potraviny A;624
+E 2025-12-12;W;Operátor;Operátor;449
+E 2025-12-13;W;Potraviny B;Potraviny B;1172
+E 2025-12-13;W;Restaurace 1;Restaurace 1;653
+E 2025-12-15;W;Potraviny A;Potraviny A;577
+E 2025-12-17;W;Potraviny B;Potraviny B;535
+E 2025-12-18;W;Energie;Energie;3560
+E 2025-12-19;D;Vrácení 28;Vrácení 28;4106
+E 2025-12-20;W;Trh;Trh;1636
+E 2025-12-20;W;Restaurace 2;Restaurace 2;282
+E 2025-12-23;D;Klient 2;Klient 2;55795
+E 2025-12-23;W;Nájem;Nájem;16021
+E 2025-12-24;W;Benzín;Benzín;1010
+E 2025-12-25;W;Obchod 33;Obchod 33;432
+E 2025-12-26;W;Potraviny A;Potraviny A;619
+E 2025-12-27;W;Potraviny B;Potraviny B;1386
+E 2025-12-27;W;Benzín;Benzín;1029
+E 2025-12-29;W;Restaurace 4;Restaurace 4;421
+E 2025-12-30;W;Benzín;Benzín;1743
+E 2025-12-30;W;Obchod 12;Obchod 12;1221
+E 2026-01-01;W;Potraviny B;Potraviny B;370
+E 2026-01-02;W;Potraviny B;Potraviny B;238
+E 2026-01-03;W;Trh;Trh;449
+E 2026-01-04;W;Benzín;Benzín;925
+E 2026-01-05;W;Trh;Trh;478
+E 2026-01-05;W;Benzín;Benzín;1345
+E 2026-01-05;W;Obchod 12;Obchod 12;1294
+E 2026-01-06;W;Benzín;Benzín;1632
+E 2026-01-07;W;Netflix;Netflix;199
+E 2026-01-07;W;Benzín;Benzín;958
+E 2026-01-08;W;Potraviny B;Potraviny B;679
+E 2026-01-09;W;Trh;Trh;678
+E 2026-01-10;W;Potraviny B;Potraviny B;1381
+E 2026-01-10;W;Restaurace 1;Restaurace 1;258
+E 2026-01-11;W;Obchod 34;Obchod 34;1449
+E 2026-01-12;W;Operátor;Operátor;449
+E 2026-01-12;W;Potraviny A;Potraviny A;656
+E 2026-01-13;W;Restaurace 5;Restaurace 5;137
+E 2026-01-14;W;Restaurace 3;Restaurace 3;262
+E 2026-01-14;W;Benzín;Benzín;1524
+E 2026-01-15;W;Restaurace 7;Restaurace 7;504
+E 2026-01-17;W;Trh;Trh;1444
+E 2026-01-18;W;Obchod 12;Obchod 12;536
+E 2026-01-19;W;Energie;Energie;3560
+E 2026-01-20;W;Pojišťovna;Pojišťovna;2967
+E 2026-01-21;W;Benzín;Benzín;1141
+E 2026-01-22;W;Benzín;Benzín;951
+E 2026-01-23;W;Nájem;Nájem;16021
+E 2026-01-23;W;Potraviny B;Potraviny B;804
+E 2026-01-23;W;Restaurace 8;Restaurace 8;651
+E 2026-01-24;W;Potraviny A;Potraviny A;1930
+E 2026-01-24;W;Restaurace 5;Restaurace 5;605
+E 2026-01-24;W;Obchod 3;Obchod 3;2859
+E 2026-01-26;W;Trh;Trh;535
+E 2026-01-26;W;Restaurace 2;Restaurace 2;428
+E 2026-01-27;D;Klient 1;Klient 1;18872
+E 2026-01-27;W;Obchod 3;Obchod 3;1382
+E 2026-01-28;W;Restaurace 3;Restaurace 3;318
+E 2026-01-30;W;Potraviny A;Potraviny A;380
+E 2026-01-30;W;Benzín;Benzín;1758
+E 2026-01-31;W;Trh;Trh;918
+E 2026-02-01;W;Trh;Trh;459
+E 2026-02-04;W;Restaurace 7;Restaurace 7;495
+E 2026-02-06;W;Trh;Trh;532
+E 2026-02-07;W;Netflix;Netflix;199
+E 2026-02-08;W;Benzín;Benzín;1211
+E 2026-02-09;W;Restaurace 7;Restaurace 7;657
+E 2026-02-11;D;Vrácení 85;Vrácení 85;3643
+E 2026-02-12;W;Operátor;Operátor;449
+E 2026-02-12;W;Restaurace 6;Restaurace 6;633
+E 2026-02-14;W;Auto pojištění;Auto pojištění;8900
+E 2026-02-14;W;Restaurace 3;Restaurace 3;594
+E 2026-02-15;W;Trh;Trh;360
+E 2026-02-15;W;Restaurace 4;Restaurace 4;226
+E 2026-02-17;W;Obchod 36;Obchod 36;875
+E 2026-02-18;W;Energie;Energie;3560
+E 2026-02-18;W;Trh;Trh;638
+E 2026-02-19;W;Restaurace 1;Restaurace 1;290
+E 2026-02-21;D;Klient 2;Klient 2;19960
+E 2026-02-21;W;Trh;Trh;291
+E 2026-02-21;W;Restaurace 8;Restaurace 8;574
+E 2026-02-23;W;Nájem;Nájem;16021
+E 2026-02-23;W;Trh;Trh;526
+E 2026-02-23;W;Restaurace 5;Restaurace 5;478
+E 2026-02-23;W;Obchod 34;Obchod 34;715
+E 2026-02-26;W;Potraviny A;Potraviny A;731
+E 2026-02-26;W;Restaurace 5;Restaurace 5;472
+E 2026-02-27;W;Restaurace 5;Restaurace 5;398
+E 2026-02-28;W;Trh;Trh;883
+E 2026-03-02;W;Potraviny B;Potraviny B;632
+E 2026-03-03;W;Benzín;Benzín;1675
+E 2026-03-04;W;Restaurace 6;Restaurace 6;547
+E 2026-03-04;W;Obchod 11;Obchod 11;1054
+E 2026-03-06;W;Benzín;Benzín;955
+E 2026-03-07;W;Netflix;Netflix;199
+E 2026-03-07;W;Potraviny B;Potraviny B;1964
+E 2026-03-09;W;Benzín;Benzín;1765
+E 2026-03-11;W;Trh;Trh;239
+E 2026-03-11;W;Restaurace 2;Restaurace 2;330
+E 2026-03-12;W;Operátor;Operátor;449
+E 2026-03-13;W;Benzín;Benzín;1263
+E 2026-03-14;W;Trh;Trh;292
+E 2026-03-15;W;Potraviny B;Potraviny B;720
+E 2026-03-15;W;Obchod 21;Obchod 21;2031
+E 2026-03-16;W;Restaurace 3;Restaurace 3;618
+E 2026-03-18;W;Energie;Energie;3560
+E 2026-03-19;W;Potraviny B;Potraviny B;591
+E 2026-03-20;W;Trh;Trh;761
+E 2026-03-21;W;Potraviny A;Potraviny A;323
+E 2026-03-23;W;Nájem;Nájem;16021
+E 2026-03-24;W;Potraviny A;Potraviny A;780
+E 2026-03-24;W;Restaurace 6;Restaurace 6;452
+E 2026-03-25;W;Potraviny B;Potraviny B;741
+E 2026-03-28;W;Trh;Trh;369
+E 2026-03-29;W;Benzín;Benzín;1570
+E 2026-03-30;W;Trh;Trh;609
+E 2026-03-30;W;Benzín;Benzín;1216
+E 2026-04-02;W;Trh;Trh;293
+E 2026-04-02;W;Restaurace 3;Restaurace 3;400
+E 2026-04-03;W;Obchod 36;Obchod 36;366
+E 2026-04-04;W;Potraviny A;Potraviny A;842
+E 2026-04-04;W;Restaurace 5;Restaurace 5;527
+E 2026-04-04;W;Obchod 14;Obchod 14;1300
+E 2026-04-05;W;Obchod 7;Obchod 7;1313
+E 2026-04-07;W;Netflix;Netflix;199
+E 2026-04-07;W;Benzín;Benzín;913
+E 2026-04-09;W;Potraviny B;Potraviny B;639
+E 2026-04-09;W;Restaurace 2;Restaurace 2;238
+E 2026-04-10;W;Restaurace 4;Restaurace 4;544
+E 2026-04-11;W;Trh;Trh;1401
+E 2026-04-12;W;Restaurace 1;Restaurace 1;307
+E 2026-04-13;W;Operátor;Operátor;449
+E 2026-04-14;W;Potraviny A;Potraviny A;398
+E 2026-04-15;W;Restaurace 5;Restaurace 5;135
+E 2026-04-17;D;Klient 1;Klient 1;27883
+E 2026-04-17;W;Energie;Energie;3560
+E 2026-04-18;W;Potraviny B;Potraviny B;801
+E 2026-04-18;W;Restaurace 5;Restaurace 5;393
+E 2026-04-18;W;Obchod 26;Obchod 26;991
+E 2026-04-19;D;Klient 1;Klient 1;18402
+E 2026-04-19;W;Trh;Trh;794
+E 2026-04-20;W;Pojišťovna;Pojišťovna;2967
+E 2026-04-20;W;Restaurace 4;Restaurace 4;447
+E 2026-04-20;W;Obchod 0;Obchod 0;2150
+E 2026-04-22;W;Trh;Trh;787
+E 2026-04-22;W;Obchod 7;Obchod 7;1092
+E 2026-04-23;W;Nájem;Nájem;16021
+E 2026-04-23;D;Vrácení 84;Vrácení 84;1062
+E 2026-04-24;W;Restaurace 4;Restaurace 4;605
+E 2026-04-24;W;Dovolená;Dovolená;4849
+E 2026-04-25;W;Trh;Trh;442
+E 2026-04-26;W;Dovolená;Dovolená;2704
+E 2026-04-26;W;Potraviny B;Potraviny B;547
+E 2026-04-27;W;Dovolená;Dovolená;5878
+E 2026-04-27;W;Trh;Trh;822
+E 2026-04-27;W;Restaurace 5;Restaurace 5;124
+E 2026-04-27;W;Obchod 18;Obchod 18;1449
+E 2026-04-28;W;Dovolená;Dovolená;5079
+E 2026-04-29;W;Dovolená;Dovolená;4637
+E 2026-04-29;W;Trh;Trh;475
+E 2026-04-30;W;Dovolená;Dovolená;4799
+E 2026-05-02;D;Klient 4;Klient 4;21726
+E 2026-05-02;W;Potraviny A;Potraviny A;1612
+E 2026-05-03;W;Potraviny A;Potraviny A;498
+E 2026-05-05;W;Restaurace 0;Restaurace 0;428
+E 2026-05-06;W;Restaurace 1;Restaurace 1;306
+E 2026-05-07;W;Netflix;Netflix;199
+E 2026-05-09;W;Potraviny B;Potraviny B;750
+E 2026-05-09;W;Restaurace 8;Restaurace 8;545
+E 2026-05-11;W;Restaurace 8;Restaurace 8;331
+E 2026-05-11;W;Benzín;Benzín;1012
+E 2026-05-11;W;Obchod 22;Obchod 22;316
+E 2026-05-12;W;Operátor;Operátor;449
+E 2026-05-14;W;Potraviny B;Potraviny B;294
+E 2026-05-15;W;Obchod 25;Obchod 25;1323
+E 2026-05-16;W;Trh;Trh;971
+E 2026-05-18;W;Energie;Energie;3560
+E 2026-05-18;W;Restaurace 7;Restaurace 7;511
+E 2026-05-21;W;Restaurace 0;Restaurace 0;503
+E 2026-05-21;W;Benzín;Benzín;1052
+E 2026-05-22;W;Nájem;Nájem;16021
+E 2026-05-23;W;Potraviny A;Potraviny A;977
+E 2026-05-24;W;Benzín;Benzín;1738
+E 2026-05-28;W;Trh;Trh;417
+E 2026-05-28;W;Benzín;Benzín;1363
+E 2026-05-29;W;Trh;Trh;381
+E 2026-05-29;W;Benzín;Benzín;1472
+E 2026-05-30;W;Potraviny B;Potraviny B;1408
+E 2026-06-01;W;Restaurace 0;Restaurace 0;353
+E 2026-06-02;W;Trh;Trh;711
+E 2026-06-02;W;Restaurace 6;Restaurace 6;247
+E 2026-06-04;W;Restaurace 7;Restaurace 7;648
+E 2026-06-05;W;Trh;Trh;737
+E 2026-06-06;W;Potraviny B;Potraviny B;428
+E 2026-06-07;W;Netflix;Netflix;199
+E 2026-06-07;W;Obchod 16;Obchod 16;917
+E 2026-06-10;W;Trh;Trh;664
+E 2026-06-12;D;Klient 2;Klient 2;15160
+E 2026-06-12;W;Operátor;Operátor;449
+E 2026-06-13;W;Potraviny A;Potraviny A;1994
+E 2026-06-14;W;Restaurace 4;Restaurace 4;329
+E 2026-06-16;W;Potraviny A;Potraviny A;477
+E 2026-06-16;W;Restaurace 0;Restaurace 0;362
+E 2026-06-17;W;Potraviny A;Potraviny A;560
+E 2026-06-17;W;Obchod 27;Obchod 27;1448
+E 2026-06-18;W;Energie;Energie;3560
+E 2026-06-20;W;Potraviny B;Potraviny B;1427
+E 2026-06-23;W;Nájem;Nájem;16021
+E 2026-06-23;W;Dovolená;Dovolená;6850
+E 2026-06-24;W;Dovolená;Dovolená;5374
+E 2026-06-25;D;Klient 1;Klient 1;55347
+E 2026-06-25;W;Dovolená;Dovolená;5582
+E 2026-06-25;W;Potraviny A;Potraviny A;394
+E 2026-06-26;W;Dovolená;Dovolená;1896
+E 2026-06-26;W;Trh;Trh;668
+E 2026-06-26;W;Benzín;Benzín;1298
+E 2026-06-27;W;Dovolená;Dovolená;4940
+E 2026-06-27;W;Trh;Trh;832
+E 2026-06-28;W;Dovolená;Dovolená;6477
+E 2026-06-28;W;Restaurace 1;Restaurace 1;168
+E 2026-06-30;W;Restaurace 0;Restaurace 0;194
+E 2026-07-01;W;Potraviny A;Potraviny A;594
+E 2026-07-02;W;Potraviny B;Potraviny B;578
+E 2026-07-02;W;Restaurace 2;Restaurace 2;669
+E 2026-07-03;W;Restaurace 7;Restaurace 7;496
+E 2026-07-04;W;Potraviny B;Potraviny B;624
+E 2026-07-04;W;Restaurace 6;Restaurace 6;201
+E 2026-07-05;W;Trh;Trh;546
+E 2026-07-06;W;Restaurace 1;Restaurace 1;170
+E 2026-07-07;W;Netflix;Netflix;239
+E 2026-07-08;W;Benzín;Benzín;1457
+E 2026-07-09;W;Trh;Trh;539
+E 2026-07-09;W;Restaurace 6;Restaurace 6;174
+E 2026-07-11;W;Potraviny B;Potraviny B;1609
+E 2026-07-12;W;Potraviny A;Potraviny A;734
+E 2026-07-13;W;Operátor;Operátor;449
+E 2026-07-13;W;Potraviny A;Potraviny A;686
+E 2026-07-13;W;Restaurace 7;Restaurace 7;589
+E 2026-07-15;W;Restaurace 7;Restaurace 7;700
+E 2026-07-16;D;Klient 1;Klient 1;48198
+E 2026-07-17;W;Energie;Energie;3560
+E 2026-07-18;W;Trh;Trh;408
+E 2026-07-18;W;Obchod 18;Obchod 18;2778
+E 2026-07-19;W;Potraviny A;Potraviny A;577
+E 2026-07-20;W;Pojišťovna;Pojišťovna;2967
+E 2026-07-22;W;Restaurace 4;Restaurace 4;637
+E 2026-07-22;W;Benzín;Benzín;1374
+E 2026-07-23;W;Nájem;Nájem;16021
+E 2026-07-24;W;Potraviny B;Potraviny B;652
+E 2026-07-25;W;Trh;Trh;1347
+E 2026-07-25;W;Benzín;Benzín;1544
+E 2026-07-26;W;Potraviny B;Potraviny B;484
+E 2026-07-27;W;Obchod 3;Obchod 3;2046
+E 2026-07-28;W;Jednorázově 61;Jednorázově 61;9624
+E 2026-07-29;W;Benzín;Benzín;1468
+E 2026-07-30;W;Restaurace 0;Restaurace 0;183
+E 2026-07-30;W;Obchod 32;Obchod 32;703
+E 2026-08-01;W;Trh;Trh;329
+E 2026-08-03;W;Trh;Trh;591
+E 2026-08-03;W;Obchod 36;Obchod 36;1727
+E 2026-08-04;W;Restaurace 3;Restaurace 3;618
+E 2026-08-05;W;Potraviny A;Potraviny A;652
+E 2026-08-06;W;Potraviny B;Potraviny B;364
+E 2026-08-06;W;Restaurace 1;Restaurace 1;466
+E 2026-08-07;W;Netflix;Netflix;239
+E 2026-08-07;W;Restaurace 3;Restaurace 3;550
+E 2026-08-07;W;Obchod 13;Obchod 13;1854
+E 2026-08-08;W;Potraviny A;Potraviny A;1699
+E 2026-08-08;W;Restaurace 2;Restaurace 2;379
+E 2026-08-09;W;Trh;Trh;662
+E 2026-08-09;W;Jednorázově 0;Jednorázově 0;8537
+E 2026-08-12;W;Operátor;Operátor;449
+E 2026-08-12;W;Potraviny A;Potraviny A;389
+E 2026-08-12;D;Vrácení 60;Vrácení 60;947
+E 2026-08-14;W;Restaurace 4;Restaurace 4;206
+E 2026-08-15;W;Potraviny B;Potraviny B;991
+E 2026-08-16;W;Restaurace 2;Restaurace 2;434
+E 2026-08-17;W;Obchod 2;Obchod 2;1292
+E 2026-08-18;W;Energie;Energie;3560
+E 2026-08-20;W;Obchod 24;Obchod 24;1434
+E 2026-08-21;W;Potraviny A;Potraviny A;292
+E 2026-08-21;W;Benzín;Benzín;1029
+E 2026-08-22;W;Potraviny A;Potraviny A;1461
+E 2026-08-23;W;Potraviny A;Potraviny A;327
+E 2026-08-24;W;Nájem;Nájem;16021
+E 2026-08-24;W;Trh;Trh;517
+E 2026-08-25;W;Restaurace 2;Restaurace 2;646
+E 2026-08-28;W;Potraviny B;Potraviny B;253
+E 2026-08-29;W;Potraviny A;Potraviny A;552
+E 2026-08-30;W;Trh;Trh;448
+E 2026-08-30;W;Restaurace 3;Restaurace 3;392
+E 2026-08-31;D;Vrácení 91;Vrácení 91;1911
+E 2026-09-02;W;Trh;Trh;256
+E 2026-09-02;W;Obchod 29;Obchod 29;491
+E 2026-09-04;W;Potraviny A;Potraviny A;811
+E 2026-09-05;W;Potraviny B;Potraviny B;1071
+E 2026-09-06;W;Obchod 23;Obchod 23;2660
+E 2026-09-07;W;Netflix;Netflix;239
+E 2026-09-07;W;Potraviny A;Potraviny A;443
+E 2026-09-08;W;Restaurace 1;Restaurace 1;318
+E 2026-09-09;W;Trh;Trh;410
+E 2026-09-11;W;Operátor;Operátor;449
+E 2026-09-12;W;Trh;Trh;474
+E 2026-09-13;W;Potraviny B;Potraviny B;401
+E 2026-09-14;W;Potraviny B;Potraviny B;429
+E 2026-09-14;W;Benzín;Benzín;1470
+E 2026-09-15;W;Trh;Trh;624
+E 2026-09-15;W;Benzín;Benzín;1300
+E 2026-09-16;W;Restaurace 1;Restaurace 1;675
+E 2026-09-18;W;Energie;Energie;3560
+E 2026-09-18;W;Restaurace 6;Restaurace 6;217
+E 2026-09-19;W;Potraviny B;Potraviny B;368
+E 2026-09-21;W;Trh;Trh;720
+E 2026-09-22;D;Klient 3;Klient 3;48001
+E 2026-09-23;W;Nájem;Nájem;16021
+E 2026-09-24;W;Potraviny B;Potraviny B;748
+E 2026-09-25;D;Klient 1;Klient 1;21381
+E 2026-09-26;W;Potraviny B;Potraviny B;1099
+E 2026-09-30;W;Potraviny B;Potraviny B;248
+E 2026-09-30;W;Restaurace 5;Restaurace 5;625
+E 2026-10-03;W;Potraviny B;Potraviny B;1493
+E 2026-10-04;W;Restaurace 4;Restaurace 4;329
+E 2026-10-06;D;Klient 3;Klient 3;15922
+E 2026-10-07;W;Netflix;Netflix;239
+E 2026-10-07;W;Restaurace 5;Restaurace 5;637
+E 2026-10-10;W;Potraviny B;Potraviny B;2002
+E 2026-10-10;W;Obchod 38;Obchod 38;1289
+E 2026-10-11;W;Benzín;Benzín;1546
+E 2026-10-12;D;Klient 3;Klient 3;54512
+E 2026-10-12;W;Operátor;Operátor;449
+E 2026-10-12;W;Potraviny A;Potraviny A;769
+E 2026-10-13;W;Obchod 23;Obchod 23;2876
+E 2026-10-14;W;Potraviny B;Potraviny B;280
+E 2026-10-14;W;Restaurace 2;Restaurace 2;409
+E 2026-10-16;W;Potraviny B;Potraviny B;823
+E 2026-10-17;W;Restaurace 0;Restaurace 0;632
+E 2026-10-18;W;Restaurace 2;Restaurace 2;698
+E 2026-10-19;W;Energie;Energie;3560
+E 2026-10-20;W;Pojišťovna;Pojišťovna;2967
+E 2026-10-20;W;Restaurace 4;Restaurace 4;172
+E 2026-10-21;W;Restaurace 7;Restaurace 7;141
+E 2026-10-22;W;Trh;Trh;553
+E 2026-10-23;W;Nájem;Nájem;16021
+E 2026-10-23;W;Jednorázově 33;Jednorázově 33;5977
+E 2026-10-24;W;Trh;Trh;284
+E 2026-10-27;W;Trh;Trh;518
+E 2026-10-30;W;Trh;Trh;536
+E 2026-10-30;W;Benzín;Benzín;1096
+E 2026-10-30;W;Obchod 27;Obchod 27;1600
+E 2026-10-31;W;Trh;Trh;1574
+E 2026-11-01;W;Trh;Trh;619
+E 2026-11-01;W;Restaurace 7;Restaurace 7;371
+E 2026-11-04;W;Obchod 16;Obchod 16;1278
+E 2026-11-07;W;Netflix;Netflix;239
+E 2026-11-07;W;Trh;Trh;968
+E 2026-11-07;W;Restaurace 8;Restaurace 8;573
+E 2026-11-07;W;Obchod 36;Obchod 36;1567
+E 2026-11-08;W;Restaurace 2;Restaurace 2;186
+E 2026-11-09;W;Restaurace 2;Restaurace 2;685
+E 2026-11-12;W;Operátor;Operátor;449
+E 2026-11-12;W;Restaurace 2;Restaurace 2;600
+E 2026-11-13;W;Benzín;Benzín;1566
+E 2026-11-14;W;Trh;Trh;488
+E 2026-11-14;W;Benzín;Benzín;905
+E 2026-11-15;W;Obchod 11;Obchod 11;703
+E 2026-11-16;W;Trh;Trh;574
+E 2026-11-18;W;Energie;Energie;3560
+E 2026-11-18;W;Jednorázově 37;Jednorázově 37;7921
+E 2026-11-20;W;Trh;Trh;497
+E 2026-11-21;W;Potraviny B;Potraviny B;1547
+E 2026-11-23;W;Nájem;Nájem;16021
+E 2026-11-23;W;Benzín;Benzín;978
+E 2026-11-25;W;Potraviny A;Potraviny A;628
+E 2026-11-25;W;Restaurace 7;Restaurace 7;645
+E 2026-11-26;W;Potraviny A;Potraviny A;259
+E 2026-11-28;W;Potraviny B;Potraviny B;1849
+E 2026-11-29;W;Restaurace 6;Restaurace 6;567
+E 2026-11-30;W;Potraviny A;Potraviny A;767
+E 2026-11-30;W;Restaurace 4;Restaurace 4;411
+E 2026-12-02;W;Dovolená;Dovolená;6981
+E 2026-12-02;W;Trh;Trh;442
+E 2026-12-02;W;Obchod 10;Obchod 10;1678
+E 2026-12-02;D;Vrácení 7;Vrácení 7;3546
+E 2026-12-04;W;Dovolená;Dovolená;1975
+E 2026-12-04;W;Restaurace 4;Restaurace 4;602
+E 2026-12-05;W;Dovolená;Dovolená;3455
+E 2026-12-05;W;Restaurace 1;Restaurace 1;712
+E 2026-12-06;W;Dovolená;Dovolená;3887
+E 2026-12-06;W;Trh;Trh;456
+E 2026-12-07;W;Netflix;Netflix;239
+E 2026-12-07;W;Dovolená;Dovolená;3454
+E 2026-12-07;W;Trh;Trh;763
+E 2026-12-08;W;Potraviny A;Potraviny A;348
+E 2026-12-08;W;Benzín;Benzín;1483
+E 2026-12-10;W;Potraviny A;Potraviny A;680
+E 2026-12-11;W;Operátor;Operátor;449
+E 2026-12-12;W;Potraviny B;Potraviny B;1597
+E 2026-12-13;W;Potraviny A;Potraviny A;794
+E 2026-12-14;W;Potraviny B;Potraviny B;412
+E 2026-12-14;W;Restaurace 8;Restaurace 8;349
+E 2026-12-16;W;Potraviny A;Potraviny A;827
+E 2026-12-16;W;Benzín;Benzín;1025
+E 2026-12-16;W;Obchod 8;Obchod 8;1300
+E 2026-12-17;W;Benzín;Benzín;1075
+E 2026-12-18;W;Energie;Energie;3560
+E 2026-12-19;W;Potraviny B;Potraviny B;948
+E 2026-12-21;W;Potraviny A;Potraviny A;698
+E 2026-12-21;W;Obchod 39;Obchod 39;2413
+E 2026-12-22;W;Restaurace 3;Restaurace 3;216
+O 30;-35463.84;-64399.83;-6527.85
+O 60;-67960.69;-110411.72;-25509.66
+O 90;-100457.53;-154257.10;-46657.96
+M 0.00
+F Nájem;16021;2026-12-23
+F Energie;3560;2027-01-18
+F Pojišťovna;2967;2027-01-20
+F Operátor;449;2027-01-12
+F Netflix;239;2027-01-07
