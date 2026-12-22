@@ -5,6 +5,7 @@ import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
@@ -48,7 +49,7 @@ data class RankedAmount(
 data class ReportBudget(
     val name: String,
     val spent: BigDecimal,
-    /** Null = none, or one for another stretch of time than the report: their ratio would say nothing. */
+    /** Null = none, or limits for another stretch of time than [spent]: their ratio would say nothing. */
     val limit: BigDecimal?,
     val currency: Currency,
 )
@@ -105,20 +106,43 @@ internal fun ranked(items: List<NamedAmount>, currency: Currency, otherName: Str
     return if (rest.signum() > 0) lines + RankedAmount(otherName, rest, share(rest), isOther = true) else lines
 }
 
-internal fun reportBudgets(budgets: List<Budget>, primary: Currency, period: Period): List<ReportBudget> =
-    budgets.flatMap { budget ->
+/**
+ * What was spent from each budget in [period], one line per currency, against its limits in that currency (added up like
+ * Firefly III does). The limits are given only when they lie inside the period and leave no day of it out.
+ *
+ * A period that is still running is told as it stands on [today], like its balances ([FinancialReport.balancesAt]), so
+ * its limits have to reach today only: the months of a year that have not begun usually have no limit yet, and nothing
+ * is spent in them. (Payments entered ahead count in, as they do in the expenses.)
+ */
+internal fun reportBudgets(budgets: List<Budget>, primary: Currency, period: Period, today: LocalDate): List<ReportBudget> {
+    val until = if (today >= period.start && today < period.end) today else period.end
+    return budgets.flatMap { budget ->
         val currencies = listOf(primary) + budget.limits.map { it.currency } + budget.spent.map { it.currency }
         currencies.distinctBy { it.code }.map { currency ->
             val limits = budget.limits.filter { it.currency.code == currency.code }
-            val inside = limits.isNotEmpty() && limits.all { it.start >= period.start && it.end <= period.end }
+            val comparable = limits.all { it.start >= period.start && it.end <= period.end } && covers(limits, period.start, until)
             ReportBudget(
                 name = budget.name,
                 spent = (budget.spent.amountIn(currency) ?: BigDecimal.ZERO).abs(),
-                limit = if (inside) limits.map { it.amount }.total() else null,
+                limit = if (comparable) limits.map { it.amount }.total() else null,
                 currency = currency,
             )
         }
     }.filter { it.limit != null || it.spent.signum() > 0 }
+}
+
+/**
+ * Whether [limits] form one stretch without gaps from [start] at least to [until]. A day in two limits counts once: two
+ * limits for January do not make up for February.
+ */
+private fun covers(limits: List<BudgetLimit>, start: LocalDate, until: LocalDate): Boolean {
+    var uncovered = start
+    for (limit in limits.sortedBy { it.start }) {
+        if (limit.start > uncovered) return false
+        uncovered = maxOf(uncovered, limit.end.plusDays(1))
+    }
+    return uncovered > until
+}
 
 /** The length of one bar of the income and expenses chart. */
 internal fun flowPeriodOf(period: Period): ChartPeriod = when {
@@ -199,7 +223,7 @@ internal suspend fun loadReport(
         flowMonths = monthsPerBar(flow),
         categories = rankedCategories,
         merchants = rankedMerchants,
-        budgets = reportBudgets(budgets.await(), currency, period),
+        budgets = reportBudgets(budgets.await(), currency, period, today),
         accounts = accounts.mapNotNull { account ->
             val points = balances[account.id]?.points.orEmpty()
             if (points.isEmpty()) null else ReportAccount(account, points.first().value, points.last().value)

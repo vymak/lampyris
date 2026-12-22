@@ -66,6 +66,7 @@
     <string name="piggy_editor_has_target_off">Bez cíle, pokladnička jen vyčleňuje peníze</string>
     <string name="piggy_editor_target_amount">Cílová částka</string>
     <string name="piggy_editor_start_date">Začátek spoření</string>
+    <string name="piggy_editor_start_date_none">Nenastaveno</string>
     <string name="piggy_editor_target_date">Cílové datum</string>
     <string name="piggy_editor_target_date_none">Bez termínu</string>
     <!-- Accessibility label of the clear button next to a date, e.g. "Odebrat: Cílové datum". -->

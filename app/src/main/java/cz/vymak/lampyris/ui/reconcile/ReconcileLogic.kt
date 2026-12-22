@@ -1,6 +1,8 @@
 package cz.vymak.lampyris.ui.reconcile
 
+import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
@@ -175,6 +177,12 @@ internal fun correctionDraft(
             ),
         ),
     )
+}
+
+/** Firefly III's balance of the account at the end of [date] (with its virtual balance), or null when it gives none. */
+internal suspend fun FireflyRepository.balanceAt(accountId: String, date: LocalDate): BigDecimal? {
+    val series = accountBalanceHistory(date, date, ChartPeriod.DAY, listOf(accountId))
+    return (series.firstOrNull { it.id == accountId } ?: series.firstOrNull())?.points?.lastOrNull()?.value
 }
 
 /** The server's offset on [date], as its closest transaction has it; without any, the phone's. */

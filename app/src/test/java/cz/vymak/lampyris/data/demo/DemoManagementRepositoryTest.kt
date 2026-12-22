@@ -550,7 +550,10 @@ class DemoManagementRepositoryTest {
         assertSameAmount(BigDecimal("2000"), moved.currentAmount, "kept accounts keep their money")
 
         val holiday = demo.piggyBanks().single { it.name == "Dovolená u moře" }
-        val lowered = management.updatePiggyBank(holiday.id, management.piggyBankDraft(holiday.id).copy(targetAmount = BigDecimal("10000")))
+        val low = management.piggyBankDraft(holiday.id).copy(targetAmount = BigDecimal("10000"))
+        assertKeys(validation { management.updatePiggyBank(holiday.id, low) }, "target_amount")
+        assertKeys(validation { management.updatePiggyBank(bike.id, management.piggyBankDraft(bike.id).copy(accountIds = listOf("2"))) }, "accounts")
+        val lowered = management.updatePiggyBank(holiday.id, low.copy(moneyRemovalConfirmed = true))
         assertSameAmount(BigDecimal("10000"), lowered.currentAmount, "the excess over a lower target is removed")
         assertEquals(100.0, lowered.percentage!!, 0.001)
         val noTarget = management.updatePiggyBank(holiday.id, management.piggyBankDraft(holiday.id).copy(targetAmount = null))

@@ -37,6 +37,14 @@ fun amountExpressionPreview(text: String, amount: BigDecimal?, currency: Currenc
     return "= $value"
 }
 
+/**
+ * Decimals of an amount in a currency known only by its ISO [code] (typed by the user, read from a receipt): three for
+ * KWD, TND and the like, else two. With two, "12,345" would be twelve thousand.
+ */
+fun decimalsOfCode(code: String?): Int =
+    runCatching { java.util.Currency.getInstance(code.orEmpty().trim().uppercase()).defaultFractionDigits }
+        .getOrDefault(2).coerceAtLeast(2)
+
 /** True when [text] contains an operator after its first character, i.e. it is a calculation, not a signed number. */
 fun isAmountExpression(text: String): Boolean {
     val s = text.trim()

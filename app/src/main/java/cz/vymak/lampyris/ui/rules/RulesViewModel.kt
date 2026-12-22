@@ -101,6 +101,18 @@ internal fun List<RuleGroupSection>.filterByRuleTitle(query: String): List<RuleG
 }
 
 /**
+ * The rules of [groupId] in the order of [ruleIds] (rules not listed there last); only the order changes, a rule that
+ * was edited or switched meanwhile stays as it is.
+ */
+internal fun List<RuleGroupSection>.withRuleOrder(groupId: String, ruleIds: List<String>): List<RuleGroupSection> {
+    val position = ruleIds.withIndex().associate { (index, id) -> id to index }
+    return map { section ->
+        if (section.group.id != groupId) section
+        else section.copy(rules = section.rules.sortedBy { position[it.id] ?: Int.MAX_VALUE })
+    }
+}
+
+/**
  * @param aiTipDismissed the stored "Skrýt tip" of the AI tips (SettingsRepository.aiTipDismissed, the same flag as the
  *   editor's tip: both point to the AI key in Settings); [persistAiTipDismissed] stores it.
  */
@@ -258,7 +270,7 @@ class RulesViewModel(
         }
     }
 
-    /** Moves a rule one place up (-1) or down (+1) inside its group. */
+    /** Moves a rule one place up (-1) or down (+1) inside its group; the order comes back when the request fails. */
     fun moveRule(rule: Rule, delta: Int) {
         if (rule.id in _state.value.busyRuleIds) return
         val section = sections().firstOrNull { s -> s.rules.any { it.id == rule.id } } ?: return
@@ -279,7 +291,11 @@ class RulesViewModel(
         viewModelScope.launch {
             val result = rulesCatching { management.moveRule(rule.id, delta) }
             _state.update { it.copy(busyRuleIds = it.busyRuleIds - rule.id) }
-            result.onFailure { e -> _events.send(RulesEvent.Failure(e)) }
+            result.onFailure { e ->
+                // Not left to the reload below: without a connection it fails too.
+                updateSections { it.withRuleOrder(section.group.id, section.rules.map(Rule::id)) }
+                _events.send(RulesEvent.Failure(e))
+            }
             // The server renumbers the neighbours; always show its order.
             load(LoadMode.SILENT)
         }

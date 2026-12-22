@@ -35,6 +35,8 @@ data class StatementRow(
     val operation: String? = null,
     /** The bank's id of the payment: stored as external_id, so a re-import finds it. */
     val externalId: String? = null,
+    /** [externalId] is only a number that starts again in the next statement: the day has to agree as well. */
+    val isWeakId: Boolean = false,
     /** Amount in the original currency (positive) when it differs from the account currency. */
     val foreignAmount: BigDecimal? = null,
     val foreignCurrency: String? = null,
@@ -64,11 +66,14 @@ data class ParsedStatement(
 
 /** Authorisation times in the notes, which tell equal card payments apart. The text is stored, so it never changes. */
 internal object CardStamp {
-    private val NOTE = Regex("Autorizace (\\d{2}\\.\\d{2}\\.\\d{4} \\d{2}:\\d{2}:\\d{2})")
+    private val NOTE = Regex("(?:Autorizace|Authorization) (\\d{2}\\.\\d{2}\\.\\d{4} \\d{2}:\\d{2}:\\d{2})")
 
     fun note(stamp: String): String = "Autorizace $stamp"
 
-    /** The authorisation time in the notes of a transaction imported from a card payment e-mail, or null. */
+    /**
+     * The authorisation time in the notes of a transaction imported from a card payment e-mail, or null. The web app
+     * writes the note in its own language.
+     */
     fun of(notes: String?): String? = NOTE.find(notes.orEmpty())?.groupValues?.get(1)
 }
 

@@ -191,6 +191,11 @@ data class PiggyBankDraft(
     val notes: String? = null,
     /** "" = remove from group; null = unchanged. */
     val groupTitle: String? = null,
+    /**
+     * Update only: the user confirmed that saving takes money out of the piggy bank (what is saved on accounts missing
+     * from [accountIds], and what exceeds [targetAmount]). False = such an update is refused.
+     */
+    val moneyRemovalConfirmed: Boolean = false,
 )
 
 // ---------------------------------------------------------------------------------------------- Rules

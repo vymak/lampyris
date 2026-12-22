@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import java.lang.reflect.Proxy
 import java.time.LocalDate
 import cz.vymak.lampyris.domain.ai.RuleSuggestion as AiRuleSuggestion
@@ -82,12 +83,16 @@ private class FakeManagement : ManagementRepository by unsupported<ManagementRep
     val createdGroups = mutableListOf<RuleGroupDraft>()
     val createdRules = mutableListOf<RuleDraft>()
     val failTitles = mutableSetOf<String>()
+
+    /** Titles the server stores, but whose answer never arrives. */
+    val loseAnswer = mutableSetOf<String>()
+    var offline = false
     val tested = mutableListOf<Triple<String, LocalDate, LocalDate>>()
     val applied = mutableListOf<Triple<String, LocalDate, LocalDate>>()
     var testResult: List<TransactionGroup> = emptyList()
 
     override suspend fun ruleGroups(): List<RuleGroup> = groups.toList()
-    override suspend fun rules(): List<Rule> = existingRules.toList()
+    override suspend fun rules(): List<Rule> = if (offline) throw FireflyException.Network(IOException("offline")) else existingRules.toList()
 
     override suspend fun createRuleGroup(draft: RuleGroupDraft): RuleGroup {
         createdGroups += draft
@@ -105,6 +110,10 @@ private class FakeManagement : ManagementRepository by unsupported<ManagementRep
             stopProcessing = draft.stopProcessing, moment = draft.moment, triggers = draft.triggers, actions = draft.actions,
         )
         existingRules += rule
+        if (loseAnswer.remove(draft.title)) {
+            offline = true
+            throw FireflyException.Network(IOException("offline"))
+        }
         return rule
     }
 
@@ -354,6 +363,44 @@ class RuleSuggestionsViewModelTest {
             management.createdRules[0].triggers,
         )
         assertEquals(0, vm.state.value.pendingCount)
+    }
+
+    private fun afterALostAnswer(management: FakeManagement): RuleSuggestionsViewModel {
+        management.groups += RuleGroup(id = "7", title = "Nákupy", description = null, order = 1, active = true)
+        management.loseAnswer += "Rohlík → Potraviny"
+        val vm = viewModel(management = management, ai = FakeAi().apply { answer = listOf(rohlikSuggestion) })
+        vm.start()
+        vm.onConsentAgreed()
+        vm.createSelected()
+        assertInstanceOf(SuggestionStatus.Failed::class.java, vm.state.value.items.single().status)
+        return vm
+    }
+
+    @Test
+    fun aRetryAfterALostAnswerFindsTheRuleInsteadOfCreatingASecondOne() {
+        val management = FakeManagement()
+        val vm = afterALostAnswer(management)
+
+        // Still without a connection: nothing is created blindly.
+        vm.createSelected()
+        assertNull(vm.state.value.creating)
+        assertEquals(1, management.createdRules.size)
+
+        management.offline = false
+        vm.createSelected()
+        assertEquals(SuggestionStatus.Created("r1", "Rohlík → Potraviny"), vm.state.value.items.single().status)
+        assertEquals(listOf("Rohlík → Potraviny"), management.createdRules.map { it.title })
+        assertEquals(0, vm.state.value.pendingCount)
+    }
+
+    @Test
+    fun aProposalChangedAfterALostAnswerIsAnotherRule() {
+        val management = FakeManagement()
+        val vm = afterALostAnswer(management)
+        management.offline = false
+        vm.setActionValue(vm.state.value.items.single().key, "Auto")
+        vm.createSelected()
+        assertEquals(listOf("Potraviny", "Auto"), management.createdRules.map { it.actions.single().value })
     }
 
     @Test

@@ -110,6 +110,7 @@ class ReceiptBatchTest {
         assertEquals("7", split.budgetId)
         assertEquals("x", split.notes)
         assertEquals("2026-12-10T00:00+01:00", split.date.toString())
+        assertTrue(split.dateOnly)
 
         val byName = testRow {
             copy(amount = "50", merchant = "Nový obchod", description = "Svačina", foreignAmount = "2", foreignCurrency = "EUR")

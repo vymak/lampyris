@@ -3,6 +3,8 @@ package cz.vymak.lampyris.statements.mail
 import cz.vymak.lampyris.domain.ai.MailPayment
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.statements.Candidate
 import cz.vymak.lampyris.statements.Duplicate
 import cz.vymak.lampyris.statements.DuplicateReason
 import cz.vymak.lampyris.statements.ImportRow
@@ -322,8 +324,93 @@ class EmailSyncTest {
         assertEquals(mapOf(id("st") to id("mail")), repeats(card.copy(duplicate = written), booked, emptySet()))
         assertEquals(mapOf(id("mail") to id("st")), repeats(card, booked.copy(duplicate = written), chosen))
         val files = listOf(file("mail", "1", card), file("st", "1", booked))
-        val shown = EmailBatch.shown(files, EmailBatch.repeats(files)).getValue("mail").single()
+        val shown = EmailBatch.shown(files).getValue("mail").single()
         assertEquals(listOf(true, true, false), listOf(shown.batchDuplicate, shown.canTakeOver, shown.selected))
+    }
+
+    // ---- Payments that share no id ----
+
+    private fun ImportRow.weak() = copy(row = row.copy(isWeakId = true))
+
+    private val december = LocalDate.of(2026, 12, 1)..LocalDate.of(2026, 12, 31)
+
+    private fun PlannedFile.of(format: StatementFormat, period: ClosedRange<LocalDate> = december) = copy(format = format, period = period)
+
+    @Test
+    fun `the same statement in two formats is imported once, unless the user says otherwise`() {
+        val gpc = file("gpc", "1", row(0, "-1249", id = "283746519:1001"), row(1, "-65", id = "283746519:1002")).of(StatementFormat.GPC)
+        val xml = file("xml", "1", row(0, "-1249", id = "261202-0001"), row(1, "-65", id = "261202-0002", date = "2026-12-12"), row(2, "-65", id = "261202-0003"))
+            .of(StatementFormat.CAMT053)
+        val files = listOf(gpc, xml)
+        // One row each: the closest payment of 65 Kč is the same one, the other is new.
+        val repeats = EmailBatch.repeats(files)
+        assertEquals(mapOf(id("xml", 0) to id("gpc", 0), id("xml", 2) to id("gpc", 1)), repeats)
+        val shown = EmailBatch.shown(files).getValue("xml")
+        assertEquals(listOf(true, false, true), shown.map { it.maybeRepeat && it.canTakeOver && !it.selected })
+        // Ticked, it is a payment of its own.
+        assertEquals(setOf(id("xml", 2)), EmailBatch.repeats(files, setOf(id("xml", 0))).keys)
+        assertFalse(EmailBatch.shown(files, setOf(id("xml", 0))).getValue("xml")[0].batchDuplicate)
+        // One format has its own ids, and a statement of other days cannot contain the payment.
+        assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(listOf(gpc, xml.copy(format = StatementFormat.GPC))))
+        val november = LocalDate.of(2026, 11, 1)..LocalDate.of(2026, 12, 9)
+        assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(listOf(gpc.copy(period = november), xml)))
+    }
+
+    @Test
+    fun `document numbers that start again in every statement do not hide payments`() {
+        val days = (1..3).map { file("d$it", "1", row(0, "-65", id = "283746519:1", date = "2026-12-0$it").weak()).of(StatementFormat.GPC) }
+        assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(days))
+        assertEquals(1, EmailBatch.repeats(days + days[0].copy(key = "again")).size)
+    }
+
+    @Test
+    fun `a card payment abroad is its statement row although the bank booked another amount`() {
+        fun ImportRow.abroad(amount: String) = copy(row = row.copy(foreignAmount = BigDecimal(amount), foreignCurrency = "EUR"))
+        val card = row(0, "-309.38", date = "2026-12-14", cardTime = "08:00:00").abroad("12.5")
+        val booked = row(0, "-312.15", date = "2026-12-16").abroad("12.50")
+        val files = listOf(file("mail", "1", card), file("st", "1", booked))
+        assertEquals(mapOf(id("mail") to id("st")), EmailBatch.repeats(files))
+        assertTrue(EmailBatch.shown(files).getValue("mail").single().let { it.maybeRepeat && it.canTakeOver })
+        // The user may choose the card payment instead, or both.
+        assertEquals(mapOf(id("st") to id("mail")), EmailBatch.repeats(files, setOf(id("mail"))))
+        assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(files, setOf(id("mail"), id("st"))))
+        val other = file("st", "1", booked.abroad("13"))
+        assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(listOf(file("mail", "1", card), other)))
+    }
+
+    @Test
+    fun `both sides of a transfer between currencies are one transaction`() {
+        fun ImportRow.into(currency: String, foreign: String, foreignCurrency: String) =
+            copy(row = row.copy(currency = currency, foreignAmount = BigDecimal(foreign), foreignCurrency = foreignCurrency))
+        val out = row(0, "-2500", id = "OUT", transferTo = assetAccount("2", "b")).into("CZK", "100", "EUR")
+        val into = row(0, "100", id = "IN", transferTo = assetAccount("1", "a")).into("EUR", "2500", "CZK")
+        assertEquals(mapOf(id("b") to id("a")), EmailBatch.repeats(listOf(file("a", "1", out), file("b", "2", into))))
+        val another = into.into("EUR", "2600", "CZK").let { it.copy(row = it.row.copy(amount = BigDecimal("104"))) }
+        assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(listOf(file("a", "1", out), file("b", "2", another))))
+    }
+
+    /** Planned one by one, four card payments of 65 Kč all find the only one in Firefly III. */
+    @Test
+    fun `a stored transaction stands for one payment of the whole sync`() {
+        val lunch = stored("lunch", TransactionType.WITHDRAWAL, "2026-12-15", "65")
+        fun mail(day: Int, vararg near: Pair<TransactionGroup, Double>) = file(
+            "m$day", "1",
+            row(0, "-65", date = "2026-12-$day", cardTime = "12:0${day - 14}:00", duplicate = Duplicate(near[0].first, DuplicateReason.AMOUNT_DATE))
+                .copy(candidates = near.map { Candidate(it.first, it.second) }),
+        )
+        val mails = listOf(mail(16, lunch to 1.0), mail(15, lunch to 0.0), mail(17, lunch to 2.0))
+        val settled = EmailBatch.settle(mails).map { it.rows!!.single() }
+        assertEquals(listOf(null, "lunch", null), settled.map { it.duplicate?.group?.id })
+        assertEquals(listOf(true, false, true), settled.map { it.selected })
+        // With another one stored, the second closest payment gets it.
+        val second = stored("second", TransactionType.WITHDRAWAL, "2026-12-16", "65")
+        val two = listOf(mail(15, lunch to 0.0, second to 1.0), mail(15, lunch to 0.0, second to 1.0).copy(key = "other", rows = mail(17, lunch to 0.0, second to 1.0).rows))
+        assertEquals(setOf("lunch", "second"), EmailBatch.settle(two).map { it.rows!!.single().duplicate?.group?.id }.toSet())
+        // The statement row of the same payment shares it.
+        val booked = file("st", "1", row(0, "-65", date = "2026-12-15", duplicate = Duplicate(lunch, DuplicateReason.EXTERNAL_ID)))
+        assertEquals(listOf(mails[1], booked), EmailBatch.settle(listOf(mails[1], booked)))
+        val withStatement = EmailBatch.settle(listOf(booked) + mails).map { it.rows!!.single().duplicate?.group?.id }
+        assertEquals(listOf("lunch", null, "lunch", null), withStatement)
     }
 
     @Test

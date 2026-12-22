@@ -76,13 +76,42 @@ class FinancialReportTest {
         fun budget(name: String, spent: Int, vararg limits: BudgetLimit) =
             Budget(name, name, true, listOf(Money(big(spent), czk)), limits.toList(), null, null, null, null, null)
         fun lines(period: Period, vararg budgets: Budget) =
-            reportBudgets(budgets.toList(), czk, period).map { "${it.name} ${it.currency.code} ${it.spent} ${it.limit}" }
+            reportBudgets(budgets.toList(), czk, period, today).map { "${it.name} ${it.currency.code} ${it.spent} ${it.limit}" }
 
         assertEquals(listOf("b CZK 5 null"), lines(november, budget("a", 0), budget("b", 5)))
         val limited = budget("c", 5, limit(czk), limit(eur))
         assertEquals(listOf("c CZK 5 100", "c EUR 0 100"), lines(november, limited))
         // A week against the limit of a month would say nothing.
         assertEquals(listOf("c CZK 5 null"), lines(period("2026-11-28", "2026-12-04"), limited))
+    }
+
+    @Test
+    fun `a limit is shown only when the limits leave no day of the period out`() {
+        fun limited(period: Period, vararg limits: Pair<String, String>): BigDecimal? {
+            val list = limits.map { (start, end) ->
+                BudgetLimit("l", "c", LocalDate.parse(start), LocalDate.parse(end), big(100), czk, spent = null, period = null)
+            }
+            val budget = Budget("c", "c", true, listOf(Money(big(-5), czk)), list, null, null, null, null, null)
+            return reportBudgets(listOf(budget), czk, period, today).single().limit
+        }
+        val autumn = period("2026-09-01", "2026-11-30")
+        val september = "2026-09-01" to "2026-09-30"
+        val october = "2026-10-01" to "2026-10-31"
+        val november = "2026-11-01" to "2026-11-30"
+        assertEquals(big(300), limited(autumn, november, september, october))
+        assertNull(limited(autumn, october), "one month of three")
+        assertNull(limited(autumn, september, november), "a gap")
+        assertNull(limited(autumn, september, september, october), "a month twice is not two months")
+        assertEquals(big(400), limited(autumn, september, september, october, november))
+        assertNull(limited(autumn, "2026-09-02" to "2026-09-30", october, november), "the first day")
+
+        // A running period needs limits up to today (2026-12-16), a finished or a coming one all of them.
+        val winter = period("2026-12-01", "2027-02-28")
+        assertEquals(big(100), limited(winter, "2026-12-01" to "2026-12-31"))
+        assertEquals(big(100), limited(winter, "2026-12-01" to "2026-12-16"))
+        assertNull(limited(winter, "2026-12-01" to "2026-12-15"))
+        assertNull(limited(winter, "2026-12-01" to "2026-12-31", "2027-02-01" to "2027-02-28"), "a gap ahead")
+        assertNull(limited(period("2027-01-01", "2027-02-28"), "2027-01-01" to "2027-01-31"))
     }
 
     @Test

@@ -453,7 +453,6 @@ private fun TargetSection(state: PiggyBankEditorUiState, actions: PiggyBankEdito
     val form = state.form
     val currency = state.currency
     val decimals = currency?.decimals ?: 2
-    var showStartPicker by rememberSaveable { mutableStateOf(false) }
     EditorSection(title = stringResource(R.string.piggy_editor_section_goal)) {
         SwitchRow(
             title = stringResource(R.string.piggy_editor_has_target),
@@ -480,21 +479,23 @@ private fun TargetSection(state: PiggyBankEditorUiState, actions: PiggyBankEdito
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
             )
         }
-        ClickableField(
-            value = formatDate(form.startDate),
+        OptionalDateField(
+            value = form.startDate,
             label = stringResource(R.string.piggy_editor_start_date),
-            onClick = { showStartPicker = true },
-            leadingIcon = Icons.Rounded.CalendarMonth,
-            trailingIcon = null,
-            error = state.error(PiggyField.START_DATE).text(),
+            placeholder = stringResource(R.string.piggy_editor_start_date_none),
+            icon = Icons.Rounded.CalendarMonth,
+            pickerInitial = form.startDate ?: state.today,
+            onChange = actions::onStartDateChange,
             enabled = enabled,
+            error = state.error(PiggyField.START_DATE).text(),
+            canClear = state.canClearStartDate,
         )
         OptionalDateField(
             value = form.targetDate,
             label = stringResource(R.string.piggy_editor_target_date),
             placeholder = stringResource(R.string.piggy_editor_target_date_none),
             icon = Icons.Rounded.Flag,
-            pickerInitial = form.targetDate ?: maxOf(form.startDate, state.today).plusMonths(6),
+            pickerInitial = form.targetDate ?: maxOf(form.startDate ?: state.today, state.today).plusMonths(6),
             onChange = actions::onTargetDateChange,
             enabled = enabled,
             error = state.error(PiggyField.TARGET_DATE).text(),
@@ -522,16 +523,6 @@ private fun TargetSection(state: PiggyBankEditorUiState, actions: PiggyBankEdito
                 tone = BannerTone.Warning,
             )
         }
-    }
-    if (showStartPicker) {
-        SingleDatePickerDialog(
-            initial = form.startDate,
-            onDismiss = { showStartPicker = false },
-            onConfirm = {
-                actions.onStartDateChange(it)
-                showStartPicker = false
-            },
-        )
     }
 }
 
@@ -631,7 +622,7 @@ private fun OtherSection(state: PiggyBankEditorUiState, actions: PiggyBankEditor
 
 // ---- Small building blocks ----
 
-/** A date that can be empty: the field opens a date picker, the clear button removes it. */
+/** A date that can be empty: the field opens a date picker, the clear button (with [canClear]) removes it. */
 @Composable
 private fun OptionalDateField(
     value: LocalDate?,
@@ -642,6 +633,7 @@ private fun OptionalDateField(
     onChange: (LocalDate?) -> Unit,
     enabled: Boolean,
     error: String?,
+    canClear: Boolean = true,
 ) {
     var showPicker by rememberSaveable { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.Top) {
@@ -656,7 +648,7 @@ private fun OptionalDateField(
             enabled = enabled,
             modifier = Modifier.weight(1f),
         )
-        if (value != null) {
+        if (value != null && canClear) {
             IconButton(
                 onClick = { onChange(null) },
                 enabled = enabled,
@@ -821,7 +813,7 @@ private object PreviewPiggyBankEditorActions : PiggyBankEditorActions {
     override fun onToggleAccount(accountId: String) = Unit
     override fun onHasTargetChange(enabled: Boolean) = Unit
     override fun onTargetAmountChange(text: String) = Unit
-    override fun onStartDateChange(date: LocalDate) = Unit
+    override fun onStartDateChange(date: LocalDate?) = Unit
     override fun onTargetDateChange(date: LocalDate?) = Unit
     override fun onNotesChange(text: String) = Unit
     override fun onGroupChange(text: String) = Unit

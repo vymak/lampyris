@@ -167,15 +167,17 @@ internal fun EditorForm.withParsedSentence(
     } else {
         null
     }
-    val filled = first.copy(
-        amount = when {
+    val counted = first.withFilledAmount(
+        when {
             amount != null && otherCurrency != null -> ""
             amount != null -> formatAmountPlain(amount, currency?.decimals ?: 2)
             else -> first.amount
         },
-        foreignAmount = foreign?.amount ?: first.foreignAmount,
-        foreignCurrencyCode = foreign?.currencyCode ?: first.foreignCurrencyCode,
-        knownForeignCurrency = if (foreign != null) foreign.currency else first.knownForeignCurrency,
+    )
+    val filled = counted.copy(
+        foreignAmount = foreign?.amount ?: counted.foreignAmount,
+        foreignCurrencyCode = foreign?.currencyCode ?: counted.foreignCurrencyCode,
+        knownForeignCurrency = if (foreign != null) foreign.currency else counted.knownForeignCurrency,
         description = description ?: first.description,
         counterparty = fitting ?: first.counterparty,
         category = category ?: first.category,

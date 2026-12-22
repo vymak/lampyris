@@ -12,6 +12,7 @@ import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.format.evaluateAmount
+import cz.vymak.lampyris.ui.format.formatAmountPlain
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -81,6 +82,37 @@ internal fun budgetLimitInfo(budget: Budget, start: LocalDate, end: LocalDate, p
         autoAmount = budget.autoBudgetAmount,
         autoPeriod = BudgetPeriod.fromApi(budget.autoBudgetPeriod),
     )
+}
+
+/**
+ * What the user did in the limit sheet so far. [text] is the amount they typed or picked, null = untouched (the stored
+ * limit is shown). [currencyCode] is the currency the sheet showed at that moment: the primary currency is loaded
+ * after the sheet opens and may lead to another limit, but an amount meant in euros must not end up in the limit in
+ * korunas.
+ */
+@Immutable
+data class LimitEntry(val text: String? = null, val currencyCode: String? = null) {
+    /** The entry after an action of the user in the currency [shown]; the first one decides. */
+    fun touched(shown: Currency?, text: String? = this.text): LimitEntry =
+        LimitEntry(text = text, currencyCode = currencyCode ?: shown?.code)
+}
+
+/** What the limit sheet shows: the limit it edits and the amount in the field, always in [BudgetLimitInfo.currency]. */
+@Immutable
+data class LimitSheetContent(val info: BudgetLimitInfo, val text: String)
+
+internal fun limitSheetContent(
+    budget: Budget,
+    start: LocalDate,
+    end: LocalDate,
+    primary: Currency?,
+    entry: LimitEntry,
+): LimitSheetContent {
+    val known = listOfNotNull(primary) + budget.limits.map { it.currency } + budget.spent.map { it.currency }
+    val preferred = entry.currencyCode?.let { code -> known.firstOrNull { it.code == code } } ?: primary
+    val info = budgetLimitInfo(budget, start, end, preferred)
+    val text = entry.text ?: info.exact?.let { formatAmountPlain(it.amount, it.currency.decimals) }.orEmpty()
+    return LimitSheetContent(info, text)
 }
 
 /** Result of checking a typed amount (of a limit or an auto-budget). */

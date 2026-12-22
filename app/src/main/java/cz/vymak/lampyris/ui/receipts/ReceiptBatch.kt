@@ -18,6 +18,7 @@ import cz.vymak.lampyris.ui.editor.ScannableKind
 import cz.vymak.lampyris.ui.editor.appendNotes
 import cz.vymak.lampyris.ui.editor.receiptAttachmentName
 import cz.vymak.lampyris.ui.editor.receiptCurrencyMismatch
+import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import java.io.File
@@ -212,7 +213,7 @@ internal fun ReceiptRow.withScan(result: ReceiptScan, match: AccountSuggestion?)
             total != null -> formatAmountPlain(total, currency?.decimals ?: 2)
             else -> amount
         },
-        foreignAmount = if (foreign != null && total != null) formatAmountPlain(total, 2) else "",
+        foreignAmount = if (foreign != null && total != null) formatAmountPlain(total, decimalsOfCode(foreign)) else "",
         foreignCurrency = foreign,
         receiptCurrency = result.currencyCode?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.length == 3 },
         merchant = merchantName.ifEmpty { merchant },
@@ -229,7 +230,7 @@ internal fun ReceiptRow.parsedAmount(): BigDecimal? =
 
 /** The receipt total in its own currency (only for a receipt in another currency). */
 internal fun ReceiptRow.parsedForeignAmount(): BigDecimal? =
-    if (foreignCurrency == null) null else evaluateAmount(foreignAmount)?.takeIf { it.signum() > 0 }
+    if (foreignCurrency == null) null else evaluateAmount(foreignAmount, decimalsOfCode(foreignCurrency))?.takeIf { it.signum() > 0 }
 
 /** What is missing before a new transaction can be created from the row. */
 internal enum class RowProblem { AMOUNT, DESCRIPTION, ACCOUNT }
@@ -257,8 +258,9 @@ internal fun ReceiptRow.toDraft(zone: ZoneId = ZoneId.systemDefault()): Transact
         type = TransactionType.WITHDRAWAL,
         splits = listOf(
             SplitDraft(
-                // A receipt says the day, not the time: midnight, which the app shows as "no time".
+                // A receipt says the day, not the time.
                 date = date.atTime(LocalTime.MIDNIGHT).atZone(zone).toOffsetDateTime(),
+                dateOnly = true,
                 amount = amount,
                 description = text,
                 sourceId = accountId,

@@ -105,6 +105,7 @@ import cz.vymak.lampyris.ui.components.rememberAmountFieldState
 import cz.vymak.lampyris.ui.format.NBSP
 import cz.vymak.lampyris.ui.format.amountExpressionPreview
 import cz.vymak.lampyris.ui.format.currencySymbol
+import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatTime
@@ -774,7 +775,7 @@ internal fun ForeignAmountSection(
                 var amountFocused by remember { mutableStateOf(false) }
                 val amountSupporting = amountError ?: amountExpressionPreview(
                     amount,
-                    evaluateAmount(amount, calculatorDecimals(lockedCurrency)),
+                    evaluateAmount(amount, lockedCurrency?.let(::calculatorDecimals) ?: decimalsOfCode(currencyCode)),
                     lockedCurrency,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {

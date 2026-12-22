@@ -43,6 +43,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.RuleGroup
 import cz.vymak.lampyris.domain.model.RuleGroupDraft
+import cz.vymak.lampyris.ui.common.rememberSaveableOf
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 
 /** State of the rule group dialog owned by a ViewModel. [group] null = new group. */
@@ -67,10 +68,10 @@ fun RuleGroupDialog(
     onSave: (RuleGroupDraft) -> Unit,
 ) {
     val group = state.group
-    var title by rememberSaveable(group?.id) { mutableStateOf(group?.title.orEmpty()) }
-    var description by rememberSaveable(group?.id) { mutableStateOf(group?.description.orEmpty()) }
-    var active by rememberSaveable(group?.id) { mutableStateOf(group?.active ?: true) }
-    var showLocalError by rememberSaveable(group?.id) { mutableStateOf(false) }
+    var title by rememberSaveableOf(group?.id) { group?.title.orEmpty() }
+    var description by rememberSaveableOf(group?.id) { group?.description.orEmpty() }
+    var active by rememberSaveableOf(group?.id) { group?.active ?: true }
+    var showLocalError by rememberSaveableOf(group?.id) { false }
     var serverErrorVisible by rememberSaveable(state.error) { mutableStateOf(true) }
 
     val trimmed = title.trim()

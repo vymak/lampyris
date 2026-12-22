@@ -61,6 +61,7 @@ import cz.vymak.lampyris.ui.components.MoneyText
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.moneyString
 import cz.vymak.lampyris.ui.editor.ScannableKind
+import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatNumber
 import cz.vymak.lampyris.ui.theme.financeColors
@@ -173,7 +174,7 @@ private fun RowAmounts(row: ReceiptRow) {
         val foreign = row.parsedForeignAmount()
         if (foreign != null && row.foreignCurrency != null && !LocalHideAmounts.current) {
             Text(
-                text = stringResource(R.string.receipts_foreign_amount, formatNumber(foreign, 2), row.foreignCurrency),
+                text = stringResource(R.string.receipts_foreign_amount, formatNumber(foreign, decimalsOfCode(row.foreignCurrency)), row.foreignCurrency),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

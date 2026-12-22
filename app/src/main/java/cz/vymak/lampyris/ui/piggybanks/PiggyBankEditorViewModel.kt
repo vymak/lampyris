@@ -35,7 +35,7 @@ internal interface PiggyBankEditorActions {
     fun onToggleAccount(accountId: String)
     fun onHasTargetChange(enabled: Boolean)
     fun onTargetAmountChange(text: String)
-    fun onStartDateChange(date: LocalDate)
+    fun onStartDateChange(date: LocalDate?)
     fun onTargetDateChange(date: LocalDate?)
     fun onNotesChange(text: String)
     fun onGroupChange(text: String)
@@ -114,7 +114,8 @@ class PiggyBankEditorViewModel(
             accountIds = options.filter { it.saved != null || it.id in draft.accountIds }.map { it.id },
             hasTarget = target != null,
             targetAmount = target?.let { formatAmountPlain(it, decimals) }.orEmpty(),
-            startDate = draft.startDate ?: piggy.startDate ?: today(),
+            // Without a stored start date the field stays empty: today's date would be written with any other change.
+            startDate = draft.startDate ?: piggy.startDate,
             targetDate = draft.targetDate,
             notes = draft.notes.orEmpty(),
             group = draft.groupTitle.orEmpty(),
@@ -188,7 +189,7 @@ class PiggyBankEditorViewModel(
     override fun onTargetAmountChange(text: String) =
         updateForm(PiggyField.TARGET_AMOUNT) { it.copy(targetAmount = text) }
 
-    override fun onStartDateChange(date: LocalDate) =
+    override fun onStartDateChange(date: LocalDate?) =
         updateForm(PiggyField.START_DATE, PiggyField.TARGET_DATE) { it.copy(startDate = date) }
 
     override fun onTargetDateChange(date: LocalDate?) =
@@ -221,14 +222,14 @@ class PiggyBankEditorViewModel(
             _confirmation.value = confirmation
             return
         }
-        save()
+        save(moneyRemovalConfirmed = false)
     }
 
     /** "Uložit" in the confirmation dialog. */
     fun confirmSave() {
         if (_confirmation.value == null) return
         _confirmation.value = null
-        save()
+        save(moneyRemovalConfirmed = true)
     }
 
     fun dismissConfirmation() {
@@ -253,7 +254,7 @@ class PiggyBankEditorViewModel(
         )
     }
 
-    private fun save() {
+    private fun save(moneyRemovalConfirmed: Boolean) {
         val current = _state.value
         if (!current.canSave) return
         val decimals = current.currency?.decimals ?: 2
@@ -262,6 +263,7 @@ class PiggyBankEditorViewModel(
             decimals = decimals,
             initial = if (current.isNew) null else current.initialForm,
             storedCurrency = current.storedCurrency,
+            moneyRemovalConfirmed = moneyRemovalConfirmed,
         )
         serverErrors = emptyMap()
         _state.update { it.copy(saving = true).withErrors() }

@@ -18,6 +18,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -80,6 +81,28 @@ class WriteRequestsTest {
         for (key in listOf("reconciled", "currency_code", "currency_id", "transaction_journal_id", "subscription_id")) {
             assertFalse(split.containsKey(key), key)
         }
+    }
+
+    @Test
+    fun `a day alone is sent without a time, so that a server in another zone stores that day`() {
+        val split = SplitDraft(date = date, amount = BigDecimal("1"), description = "Oběd", sourceId = "1", journalId = "9", dateOnly = true)
+        val draft = TransactionDraft(type = TransactionType.WITHDRAWAL, splits = listOf(split))
+        assertEquals("2026-12-10", json(WriteRequests.createTransaction(draft)).split(0).str("date"))
+        assertEquals("2026-12-10", json(WriteRequests.updateTransaction(draft)).split(0).str("date"))
+    }
+
+    @Test
+    fun `a cleared account is sent as empty on update, an unknown one is left out`() {
+        fun names(name: String?, update: Boolean): String? {
+            val split = SplitDraft(date = date, amount = BigDecimal("1"), description = "x", sourceId = "1", destinationName = name)
+            val draft = TransactionDraft(type = TransactionType.WITHDRAWAL, splits = listOf(split))
+            return json(if (update) WriteRequests.updateTransaction(draft) else WriteRequests.createTransaction(draft))
+                .split(0).str("destination_name")
+        }
+        assertEquals("", names("", update = true))
+        assertNull(names(null, update = true))
+        assertNull(names("", update = false))
+        assertEquals("Albert", names("Albert", update = true))
     }
 
     @Test

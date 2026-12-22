@@ -6,12 +6,14 @@ import cz.vymak.lampyris.data.api.ApiErrors
 import cz.vymak.lampyris.data.api.FireflyApi
 import cz.vymak.lampyris.data.api.FireflyApi.Companion.AUTOCOMPLETE_LIMIT
 import cz.vymak.lampyris.data.api.FireflyApi.Companion.PAGE_SIZE
+import cz.vymak.lampyris.data.api.ServerClock
 import cz.vymak.lampyris.data.api.dto.AutocompleteAccountDto
 import cz.vymak.lampyris.data.api.dto.AutocompleteItemDto
 import cz.vymak.lampyris.data.api.dto.ChartDataSetDto
 import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.ListResponse
 import cz.vymak.lampyris.data.api.dto.Resource
+import cz.vymak.lampyris.data.api.dto.TransactionGroupAttributes
 import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
 import cz.vymak.lampyris.domain.BulkChange
 import cz.vymak.lampyris.domain.BulkItemResult
@@ -65,6 +67,8 @@ import kotlinx.serialization.json.JsonElement
 import retrofit2.HttpException
 import java.math.BigDecimal
 import java.time.Clock
+import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 
 /**
@@ -121,6 +125,17 @@ class RemoteFireflyRepository internal constructor(
 
     private fun notifyChanged() {
         mutableChanges.tryEmit(Unit)
+    }
+
+    /**
+     * [call] for a change of a stored transaction. Without an answer it may have been made, and one that is gone is
+     * still in the lists: they have to load again as after a success.
+     */
+    private suspend fun <T> writing(block: suspend (Session) -> T): T = try {
+        call(block)
+    } catch (e: FireflyException) {
+        if (e.writeOutcomeUnknown || e is FireflyException.NotFound) notifyChanged()
+        throw e
     }
 
     // ---- Server ----
@@ -261,6 +276,8 @@ class RemoteFireflyRepository internal constructor(
         val credentials: Credentials,
         val draft: TransactionDraft,
         val body: TransactionWriteRequest,
+        /** When the first attempt was sent, on the server's clock. */
+        val sentAt: Instant,
     )
 
     @Volatile
@@ -271,12 +288,14 @@ class RemoteFireflyRepository internal constructor(
      * in a way that may have stored it anyway ([writeOutcomeUnknown]: timeout while rules run, connection reset,
      * proxy 502/504, 5xx), the exact body is kept, and saving the SAME draft again resends that body (same date
      * string, so the same hash) with error_if_duplicate_hash=true. The server's 422 "Duplicate of transaction #N."
-     * then means the first attempt was stored: group N is returned as the result. A changed draft is a new create.
+     * then means the first attempt was stored: group N is returned as the result, unless N is older than that attempt
+     * (two equal tickets of one day), see [storedSince]. A changed draft is a new create.
      */
     override suspend fun createTransaction(draft: TransactionDraft): TransactionGroup {
         val credentials = settings.credentials()
         val pending = pendingCreate?.takeIf { it.draft == draft && it.credentials == credentials }
         val body = pending?.body ?: WriteRequests.createTransaction(draft)
+        val sentAt = pending?.sentAt ?: ServerClock.now()
         try {
             return call { s ->
                 val response = s.api.createTransaction(body)
@@ -290,13 +309,20 @@ class RemoteFireflyRepository internal constructor(
                 // The first attempt was stored as group N. The pending body is kept until N could be read, so a
                 // failing read followed by another Save still cannot create a duplicate.
                 return try {
-                    call { s ->
-                        val stored = s.api.transaction(duplicateOf).data.toTransactionGroup()
-                            ?: throw FireflyException.Server(0, "Transaction $duplicateOf has no readable split")
+                    val lost = call { s ->
+                        val found = s.api.transaction(duplicateOf).data
+                        val stored = if (isOlder(found, sentAt)) storedSince(s, found, draft, sentAt) else found
+                        if (stored == null) return@call null
+                        val group = stored.toTransactionGroup()
+                            ?: throw FireflyException.Server(0, "Transaction ${stored.id} has no readable split")
                         pendingCreate = null
                         notifyChanged()
-                        stored
+                        group
                     }
+                    if (lost != null) return lost
+                    // Only an older twin is stored, so the first attempt was not: this is a payment of its own.
+                    pendingCreate = null
+                    createTransaction(draft)
                 } catch (_: FireflyException.NotFound) {
                     // The duplicate was deleted meanwhile (the hash lookup includes deleted ones): create it anew.
                     pendingCreate = null
@@ -305,7 +331,7 @@ class RemoteFireflyRepository internal constructor(
             }
             when {
                 e.writeOutcomeUnknown && credentials != null -> {
-                    pendingCreate = PendingCreate(credentials, draft, body.copy(errorIfDuplicateHash = true))
+                    pendingCreate = PendingCreate(credentials, draft, body.copy(errorIfDuplicateHash = true), sentAt)
                     // The lists show the transaction if it was stored after all.
                     withContext(ioDispatcher) { notifyChanged() }
                 }
@@ -313,6 +339,39 @@ class RemoteFireflyRepository internal constructor(
             }
             throw e
         }
+    }
+
+    /** [found] was in Firefly III before [sentAt]; unknown counts as not. The margin covers what the clocks may differ. */
+    private fun isOlder(found: Resource<TransactionGroupAttributes>, sentAt: Instant): Boolean =
+        parseOffsetDateTime(found.attributes.createdAt)?.toInstant()?.isBefore(sentAt.minus(CLOCK_MARGIN)) == true
+
+    /**
+     * The transaction stored from [draft] since [sentAt]: the server names the oldest duplicate ([twin]), also when the
+     * lost attempt was stored as well. Both have the same date; the description is not compared, a rule may have
+     * changed it.
+     */
+    private suspend fun storedSince(
+        s: Session,
+        twin: Resource<TransactionGroupAttributes>,
+        draft: TransactionDraft,
+        sentAt: Instant,
+    ): Resource<TransactionGroupAttributes>? {
+        val day = parseOffsetDateTime(twin.attributes.transactions.firstOrNull()?.date)?.toLocalDate() ?: return null
+        fun isStored(found: Resource<TransactionGroupAttributes>): Boolean {
+            val splits = found.toTransactionGroup()?.splits ?: return false
+            return found.id != twin.id && !isOlder(found, sentAt) && splits.size == draft.splits.size &&
+                splits.zip(draft.splits).all { (stored, sent) ->
+                    stored.amount.compareTo(sent.amount) == 0 &&
+                        (sent.sourceId.isNullOrBlank() || stored.sourceId == sent.sourceId) &&
+                        (sent.destinationId.isNullOrBlank() || stored.destinationId == sent.destinationId)
+                }
+        }
+        for (page in 1..MAX_TWIN_PAGES) {
+            val response = s.api.transactions(page, PAGE_SIZE, day.toApi(), day.toApi(), null)
+            response.data.firstOrNull(::isStored)?.let { return it }
+            if (!response.toTransactionPage().hasMore) return null
+        }
+        return null
     }
 
     /** Group id of a 422 "Duplicate of transaction #N." (untranslated server text), or null. */
@@ -327,7 +386,7 @@ class RemoteFireflyRepository internal constructor(
      */
     override suspend fun updateTransaction(id: String, draft: TransactionDraft): TransactionGroup {
         val body = WriteRequests.updateTransaction(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.updateTransaction(id, body)
             notifyChanged()
             val group = response.data.toTransactionGroup()
@@ -338,7 +397,7 @@ class RemoteFireflyRepository internal constructor(
     }
 
     override suspend fun deleteTransaction(id: String) {
-        call { s ->
+        writing { s ->
             s.deleteTransaction(id)
             notifyChanged()
         }
@@ -694,6 +753,12 @@ class RemoteFireflyRepository internal constructor(
 
         /** Limit of the unfiltered category list (every category; the AI receipt prompt trims it itself). */
         private const val ALL_CATEGORIES_LIMIT = 1000
+
+        /** How far the clocks of this device and the server may still differ (ServerClock knows whole seconds). */
+        private val CLOCK_MARGIN: Duration = Duration.ofMinutes(1)
+
+        /** Pages of one day's transactions searched for a lost one. */
+        private const val MAX_TWIN_PAGES = 10
 
         /** 422 of error_if_duplicate_hash: "Duplicate of transaction #N." (sprintf, not translated). */
         private val DUPLICATE_PATTERN = Regex("""Duplicate of transaction #(\d+)""")

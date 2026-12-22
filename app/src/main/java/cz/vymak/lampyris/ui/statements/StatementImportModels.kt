@@ -68,6 +68,8 @@ data class ReviewFile(
         rows = rows.takeIf { isPlanned },
         // Statements of other accounts in the file were left out: the e-mail is not finished.
         failed = problem != null || contextError != null || (statement?.skippedStatements ?: 0) > 0,
+        format = statement?.format,
+        period = statement?.let { it.start..it.end },
     )
 
     /** Another target account: everything planned for the old one is dropped. */
@@ -180,7 +182,7 @@ data class StatementImportUiState(
     fun derived(): StatementImportUiState {
         val planned = files.map { it.planned() }
         val repeats = if (mail == null) emptyMap() else EmailBatch.repeats(planned, takenOver)
-        val shown = EmailBatch.shown(planned, repeats)
+        val shown = EmailBatch.shown(planned, takenOver)
         return copy(repeats = repeats, files = files.map { it.copy(shown = shown[it.key].orEmpty()) })
     }
 }

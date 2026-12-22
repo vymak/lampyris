@@ -156,7 +156,8 @@ internal object Camt053 {
         val indicator = entry.textAt("CdtDbtInd")
         if (indicator != "DBIT" && indicator != "CRDT") throw badField(number, "CdtDbtInd", indicator)
         val entryDebit = indicator == "DBIT"
-        val entryRef = entry.textAt("AcctSvcrRef").provided() ?: entry.textAt("NtryRef").provided()
+        val servicerRef = entry.textAt("AcctSvcrRef").provided()
+        val entryRef = servicerRef ?: entry.textAt("NtryRef").provided()
         val entryInfo = entry.textAt("AddtlNtryInf").provided()
         val operation = entryInfo ?: entry.textAt("BkTxCd/Prtry/Cd").provided()
         val details = entry.childrenNamed("NtryDtls").flatMap { it.childrenNamed("TxDtls") }
@@ -180,8 +181,11 @@ internal object Camt053 {
             val additional = tx?.textAt("AddtlTxInf").provided()
             val refs = tx?.child("Refs")
             val endToEnd = refs?.textAt("EndToEndId").provided()
-            val txRef = refs?.textAt("AcctSvcrRef").provided() ?: refs?.textAt("TxId").provided() ?: endToEnd
+            val bankRef = refs?.textAt("AcctSvcrRef").provided() ?: refs?.textAt("TxId").provided()
+            val txRef = bankRef ?: endToEnd
             val externalId = if (batch) txRef ?: entryRef?.let { "$it-${i + 1}" } else entryRef ?: txRef
+            // The bank's own reference is unique; the entry's number in the statement and the payer's reference are not.
+            val unique = if (batch) bankRef ?: servicerRef.takeIf { endToEnd == null } else servicerRef ?: bankRef.takeIf { entryRef == null }
             // ČSOB writes the place and the day of a card payment only into a text.
             val card = CsobCardMessage.payment(message, currency) ?: CsobCardMessage.payment(additional, currency)
             val instructed = amountOf(tx?.at("AmtDtls/InstdAmt/Amt"))
@@ -199,6 +203,7 @@ internal object Camt053 {
                 description = description,
                 operation = operation,
                 externalId = externalId,
+                isWeakId = externalId != null && unique == null,
                 foreignAmount = if (instructed != null) instructed.value.abs() else card?.foreignAmount,
                 foreignCurrency = if (instructed != null) instructed.currency else card?.foreignCurrency,
                 notes = noteOf(

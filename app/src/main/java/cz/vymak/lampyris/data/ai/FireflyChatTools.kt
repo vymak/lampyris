@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.ai
 
+import cz.vymak.lampyris.data.repository.ChartBuckets
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ai.ChatTool
@@ -27,6 +28,7 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.format.DateTimeParseException
 
 /**
@@ -65,8 +67,9 @@ class FireflyChatTools(
             ChatTool(
                 name = GET_SUMMARY,
                 description = "Totals for a period: earned (income, positive), spent (expenses, negative), balance " +
-                    "(earned + spent), subscriptions paid and still unpaid, left to spend from budgets, and the net " +
-                    "worth at the end of the period. One entry per currency.",
+                    "(earned + spent), subscriptions paid and still unpaid, left to spend from budgets (left_to_spend, " +
+                    "only when the period is one whole calendar month), and the net worth at the end of the period. " +
+                    "One entry per currency.",
                 parameters = periodSchema(),
             ),
         )
@@ -90,8 +93,8 @@ class FireflyChatTools(
             ChatTool(
                 name = INCOME_EXPENSE_HISTORY,
                 description = "Income (earned) and expenses (spent) per day, week, month, quarter or year in a " +
-                    "period, for trends and comparisons. Transfers are not counted. Long ranges may be returned in " +
-                    "coarser steps.",
+                    "period, for trends and comparisons. Transfers are not counted. At most ${ChartBuckets.MAX_BUCKETS} " +
+                    "steps in one call: split a longer period.",
                 parameters = periodSchema(required = listOf("start", "end", "step")) {
                     putJsonObject("step") {
                         put("type", "string")
@@ -257,7 +260,10 @@ class FireflyChatTools(
             putMoney("balance", summary.balance)
             putMoney("subscriptions_paid", summary.billsPaid)
             putMoney("subscriptions_unpaid", summary.billsUnpaid)
-            putMoney("left_to_spend", summary.leftToSpend)
+            // Firefly III counts the budget limits of the month (its view range) that contains the first day, whatever
+            // the last one is: as a total of a year it would be January's.
+            val month = YearMonth.from(start)
+            if (start == month.atDay(1) && end == month.atEndOfMonth()) putMoney("left_to_spend", summary.leftToSpend)
             putMoney("net_worth", summary.netWorth)
         }
     }
@@ -270,6 +276,14 @@ class FireflyChatTools(
             "quarter" -> ChartPeriod.QUARTER
             "year" -> ChartPeriod.YEAR
             else -> throw ToolArgumentException("step must be one of day, week, month, quarter, year.")
+        }
+        // The repository would answer with coarser steps, and weekly sums would pass for days.
+        val max = ChartBuckets.MAX_BUCKETS
+        if (ChartBuckets.buckets(start, end, period, limit = max + 1).size > max) {
+            throw ToolArgumentException(
+                "More than $max steps of one ${step ?: "month"}: use a longer step, or several calls with a part of the " +
+                    "period each.",
+            )
         }
         val series = repository.incomeExpenseHistory(start, end, period)
         return buildJsonObject {
@@ -295,6 +309,7 @@ class FireflyChatTools(
     private suspend fun budgets(start: LocalDate, end: LocalDate): JsonObject {
         val budgets = repository.budgets(start, end)
         return buildJsonObject {
+            put("total_count", budgets.size)
             putJsonArray("budgets") {
                 budgets.take(MAX_LIST).forEach { budget ->
                     addJsonObject {
@@ -367,6 +382,7 @@ class FireflyChatTools(
     private suspend fun subscriptions(start: LocalDate, end: LocalDate): JsonObject {
         val subscriptions = repository.subscriptions(start, end)
         return buildJsonObject {
+            put("total_count", subscriptions.size)
             putJsonArray("subscriptions") {
                 subscriptions.take(MAX_LIST).forEach { sub ->
                     addJsonObject {
@@ -390,6 +406,7 @@ class FireflyChatTools(
     private suspend fun piggyBanks(): JsonObject {
         val piggyBanks = repository.piggyBanks()
         return buildJsonObject {
+            put("total_count", piggyBanks.size)
             putJsonArray("piggy_banks") {
                 piggyBanks.take(MAX_LIST).forEach { piggy ->
                     addJsonObject {
@@ -451,7 +468,13 @@ class FireflyChatTools(
     /** A description or an account name as it may leave the device: without IBANs and account numbers. */
     private fun safe(text: String): String = PrivacyMask.maskAccounts(text)
 
+    /** The largest [MAX_LIST] of [items]; the rest is told as its number and sums, so that totals can still be right. */
     private fun namedAmounts(items: List<NamedAmount>): JsonObject = buildJsonObject {
+        put("total_count", items.size)
+        val rest = items.drop(MAX_LIST).groupBy { it.currency.code }.map { (_, same) ->
+            Money(same.fold(BigDecimal.ZERO) { sum, item -> sum + item.amount }, same.first().currency)
+        }
+        if (rest.isNotEmpty()) moneyArray("sum_of_items_not_listed", rest)
         putJsonArray("items") {
             items.take(MAX_LIST).forEach { item ->
                 addJsonObject {

@@ -126,11 +126,17 @@ fun BudgetLimitDialog(
     val saving = save?.saving == true
     val busy = saving || save?.done == true
 
-    val info = remember(budget, start, end, state.primary) { budgetLimitInfo(budget, start, end, state.primary) }
+    var typed by rememberSaveable(session) { mutableStateOf<String?>(null) }
+    var typedCurrency by rememberSaveable(session) { mutableStateOf<String?>(null) }
+    val entry = LimitEntry(typed, typedCurrency)
+    val (info, text) = remember(budget, start, end, state.primary, entry) {
+        limitSheetContent(budget, start, end, state.primary, entry)
+    }
     val currency = info.currency
     val decimals = currency?.decimals ?: 2
-    var text by rememberSaveable(session) {
-        mutableStateOf(info.exact?.let { formatAmountPlain(it.amount, it.currency.decimals) }.orEmpty())
+    val touch: (LimitEntry) -> Unit = {
+        typed = it.text
+        typedCurrency = it.currencyCode
     }
     var attempted by rememberSaveable(session) { mutableStateOf(false) }
     var confirmRemove by rememberSaveable(session) { mutableStateOf(false) }
@@ -202,7 +208,7 @@ fun BudgetLimitDialog(
             text = text,
             onTextChange = { value ->
                 if (value.length <= MAX_AMOUNT_EXPRESSION_LENGTH && value == amountInputFilter(value)) {
-                    text = value
+                    touch(entry.touched(currency, value))
                     viewModel.clearError(session)
                 }
             },
@@ -212,7 +218,13 @@ fun BudgetLimitDialog(
             saving = busy,
             canSave = validPeriod && ready,
             validPeriod = validPeriod,
-            onRemove = { if (!busy) confirmRemove = true },
+            onRemove = {
+                if (!busy) {
+                    // The confirmation names this limit: it must not turn into the one in another currency.
+                    touch(entry.touched(currency))
+                    confirmRemove = true
+                }
+            },
             onCancel = close,
             onSave = submit,
         )

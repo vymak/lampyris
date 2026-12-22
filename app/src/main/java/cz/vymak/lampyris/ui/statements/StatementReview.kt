@@ -79,6 +79,7 @@ import cz.vymak.lampyris.ui.editor.AutocompleteField
 import cz.vymak.lampyris.ui.editor.BudgetField
 import cz.vymak.lampyris.ui.editor.SuggestionItem
 import cz.vymak.lampyris.ui.format.amountInputFilter
+import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatPeriod
@@ -435,6 +436,7 @@ private fun RowBadges(row: ImportRow) {
         row.duplicate?.reason == DuplicateReason.EXTERNAL_ID ->
             StatusBadge(stringResource(R.string.import_status_duplicate_id))
         row.duplicate != null -> StatusBadge(stringResource(R.string.import_status_duplicate_amount))
+        row.maybeRepeat -> StatusBadge(stringResource(R.string.imap_status_batch_maybe))
         row.batchDuplicate -> StatusBadge(stringResource(R.string.imap_status_batch))
         else -> StatusBadge(stringResource(R.string.import_status_new), BannerTone.Success)
     }
@@ -547,7 +549,7 @@ internal fun RowEditSheet(
         else -> TransactionType.WITHDRAWAL
     }
     val missingCurrency = row.copy(type = type, transferAccount = transferAccount).missingCurrency
-    val enteredAmount = evaluateAmount(entered)?.takeIf { it.signum() > 0 }
+    val enteredAmount = evaluateAmount(entered, decimalsOfCode(missingCurrency))?.takeIf { it.signum() > 0 }
 
     val categories by produceState(emptyList<Suggestion>()) { value = loadCategories() }
     var parties by remember { mutableStateOf(emptyList<Suggestion>()) }

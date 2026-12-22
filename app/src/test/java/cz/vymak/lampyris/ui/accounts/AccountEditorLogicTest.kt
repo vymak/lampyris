@@ -86,6 +86,22 @@ class AccountEditorLogicTest {
     }
 
     @Test
+    fun aStoredNegativeVirtualBalanceIsShownAndKept() {
+        val stored = AccountDraft(name = "Karta", type = AccountType.ASSET, role = AccountRole.DEFAULT, virtualBalance = BigDecimal("-5000.00"))
+        val form = stored.toForm(today)
+        assertEquals("-5000", form.virtualBalance.filterNot { it.isWhitespace() }.replace('\u2212', '-').substringBefore(','))
+        assertTrue(form.copy(name = "Karta 2").validate(2).isEmpty())
+        assertAmount("-5000", form.copy(name = "Karta 2").toDraft(stored, 2).virtualBalance)
+
+        // Another negative amount is refused, a positive one or none replaces it.
+        val other = form.copy(virtualBalance = "-4000")
+        assertEquals(R.string.accounts_error_virtual_positive, other.validate(2)[AccountFormField.VIRTUAL_BALANCE]?.res)
+        assertNull(other.toDraft(stored, 2).virtualBalance)
+        assertAmount("4000", form.copy(virtualBalance = "4000").toDraft(stored, 2).virtualBalance)
+        assertNull(form.copy(virtualBalance = "").toDraft(stored, 2).virtualBalance)
+    }
+
+    @Test
     fun virtualBalanceMustBePositive() {
         val zero = asset({ it.copy(virtualBalance = "0") }).validate(2)[AccountFormField.VIRTUAL_BALANCE]
         assertEquals(AccountLocalError(R.string.accounts_error_virtual_positive, eager = true), zero)

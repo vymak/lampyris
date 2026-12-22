@@ -1,14 +1,18 @@
 package cz.vymak.lampyris.statements.mail
 
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.statements.Duplicate
 import cz.vymak.lampyris.statements.DuplicateReason
 import cz.vymak.lampyris.statements.ImportPlan
 import cz.vymak.lampyris.statements.ImportRow
 import cz.vymak.lampyris.statements.ParsedStatement
 import cz.vymak.lampyris.statements.StatementException
+import cz.vymak.lampyris.statements.StatementFormat
 import cz.vymak.lampyris.statements.StatementParser
+import cz.vymak.lampyris.statements.StatementRow
 import cz.vymak.lampyris.statements.orNullIfBlank
 import cz.vymak.lampyris.statements.sameAs
 import java.math.BigDecimal
@@ -143,6 +147,10 @@ data class PlannedFile(
     val accountId: String?,
     val rows: List<ImportRow>?,
     val failed: Boolean = false,
+    /** Of the statement; two formats of one statement have different bank ids. */
+    val format: StatementFormat? = null,
+    /** The days the statement covers. */
+    val period: ClosedRange<LocalDate>? = null,
 )
 
 /** A row of a file within the sync. */
@@ -150,7 +158,19 @@ data class RowId(val file: String, val row: String)
 
 internal object EmailBatch {
 
-    private class Transfer(val id: RowId, val account: String, val from: String, val to: String, val amount: BigDecimal, val date: LocalDate)
+    /** One side of a transfer between own accounts, with its amount in every currency the statement gives. */
+    private class Transfer(val id: RowId, val account: String, val from: String, val to: String, row: StatementRow) {
+        val date: LocalDate = row.date
+        private val amounts = listOfNotNull(
+            row.currency to row.amount.abs(),
+            row.foreignCurrency?.let { currency -> row.foreignAmount?.let { currency to it.abs() } },
+        )
+
+        fun isOtherSideOf(side: Transfer): Boolean =
+            account != side.account && from == side.from && to == side.to &&
+                amounts.any { (currency, amount) -> side.amounts.any { it.first == currency && it.second.sameAs(amount) } } &&
+                ImportPlan.daysBetween(date, side.date) <= ImportPlan.DAY_TOLERANCE
+    }
 
     /** The rows seen so far by what they have in common and, within their file, by how many equal ones came before. */
     private class Occurrences {
@@ -164,58 +184,80 @@ internal object EmailBatch {
         }
     }
 
+    /** A row of the sync with its file and target account. */
+    private class Entry(val file: PlannedFile, val account: String, val row: ImportRow) {
+        val id = RowId(file.key, row.key)
+        val isCard: Boolean get() = row.row.cardStamp != null
+
+        fun daysTo(day: LocalDate): Long = listOfNotNull(row.row.date, row.row.valueDate).minOf { ImportPlan.daysBetween(it, day) }
+
+        /** The same payment in another format of the bank's statement, as far as can be told without a common id. */
+        fun maybeSameAs(other: Entry): Boolean {
+            val mine = file.period ?: return false
+            val theirs = other.file.period ?: return false
+            return account == other.account && file.key != other.file.key &&
+                file.format != null && other.file.format != null && file.format != other.file.format &&
+                row.row.currency == other.row.row.currency && row.row.amount.sameAs(other.row.row.amount) &&
+                // Otherwise the other statement cannot contain it: two payments.
+                row.row.date in theirs && other.row.row.date in mine &&
+                daysTo(other.row.row.date) <= ImportPlan.DAY_TOLERANCE
+        }
+    }
+
+    /** [repeats]: id of the later row → id of the first one; [maybe]: those of them that are only a guess. */
+    private class Matches(val repeats: Map<RowId, RowId>, val maybe: Set<RowId>)
+
     /** Rows found in Firefly III before the sync do not count; rows imported in this sync still do. */
     private val ImportRow.counts: Boolean get() = duplicate == null || duplicate.reason == DuplicateReason.IMPORTED
 
-    private fun rowsOf(files: List<PlannedFile>): List<Triple<RowId, String, ImportRow>> = files.flatMap { file ->
+    private fun entriesOf(files: List<PlannedFile>): List<Entry> = files.flatMap { file ->
         val account = file.accountId ?: return@flatMap emptyList()
-        file.rows.orEmpty().filter { it.counts }.map { Triple(RowId(file.key, it.key), account, it) }
+        file.rows.orEmpty().map { Entry(file, account, it) }
     }
 
     /**
      * Rows that repeat a row of an earlier file: id of the later row → id of the first one. The same account, amount
-     * and bank id, or without an id the same day, amount and description; a transfer between two own accounts also
-     * matches the other account's side. Equal rows of ONE file are different payments: the second one repeats only
-     * the second one of another file.
+     * and bank id (and day, for an id that is not unique), or without one the same day and description; a transfer between two own accounts also matches the
+     * other account's side (in either currency). Equal rows of ONE file are different payments: the second one repeats
+     * only the second one of another file.
+     *
+     * Two formats of one statement have different bank ids: a row of the same amount within the tolerance repeats the
+     * other format's closest one, unless the user ticks it ([takenOver]) as a payment of its own.
      *
      * A card payment from an e-mail repeats the same authorisation in another e-mail, or a statement row of that
-     * amount within the tolerance (each row stands for one payment), wherever the statement is. For the card rows in
-     * [takenOver] it is the other way round: the statement row (unless already imported) repeats them.
+     * amount within the tolerance (each row stands for one payment), wherever the statement is; also one booked with
+     * another amount when both name the same amount abroad. For the card rows in [takenOver] it is the other way round:
+     * the statement row (unless already imported) repeats them.
      */
-    fun repeats(files: List<PlannedFile>, takenOver: Set<RowId> = emptySet()): Map<RowId, RowId> {
+    fun repeats(files: List<PlannedFile>, takenOver: Set<RowId> = emptySet()): Map<RowId, RowId> =
+        match(entriesOf(files).filter { it.row.counts }, takenOver).repeats
+
+    private fun match(entries: List<Entry>, takenOver: Set<RowId>): Matches {
         val repeats = LinkedHashMap<RowId, RowId>()
-        val (cards, booked) = rowsOf(files).partition { it.third.row.cardStamp != null }
+        val maybe = HashSet<RowId>()
+        val (cards, booked) = entries.partition { it.isCard }
         val seen = Occurrences()
         val transfers = mutableListOf<Transfer>()
-        for ((id, account, row) in booked) {
-            val bankId = row.row.externalId.orNullIfBlank()
-            val amount = row.row.amount.stripTrailingZeros()
+        for (entry in booked) {
+            val row = entry.row.row
+            val amount = row.amount.stripTrailingZeros()
+            val bankId = row.externalId.orNullIfBlank()
             val first = seen.add(
-                id,
-                if (bankId != null) listOf(account, bankId, amount) else listOf(account, row.row.date, amount, row.row.description),
+                entry.id,
+                listOf(entry.account, amount, bankId ?: row.description, row.date.takeIf { bankId == null || row.isWeakId }),
             )
             if (first != null) {
-                repeats[id] = first
+                repeats[entry.id] = first
                 continue
             }
-            val other = row.transferAccount?.id
-            if (row.type == TransactionType.TRANSFER && other != null) {
-                val out = row.row.amount.signum() < 0
-                val side = Transfer(
-                    id = id,
-                    account = account,
-                    from = if (out) account else other,
-                    to = if (out) other else account,
-                    amount = row.row.amount.abs(),
-                    date = row.row.date,
-                )
+            val other = entry.row.transferAccount?.id
+            if (entry.row.type == TransactionType.TRANSFER && other != null) {
+                val out = row.amount.signum() < 0
+                val side = Transfer(entry.id, entry.account, if (out) entry.account else other, if (out) other else entry.account, row)
                 // The other side is in the other account's statement; two equal rows of one account are two transfers.
-                val match = transfers.firstOrNull {
-                    it.account != account && it.from == side.from && it.to == side.to && it.amount.sameAs(side.amount) &&
-                        ImportPlan.daysBetween(it.date, side.date) <= ImportPlan.DAY_TOLERANCE
-                }
+                val match = transfers.firstOrNull { it.isOtherSideOf(side) }
                 if (match != null) {
-                    repeats[id] = match.id
+                    repeats[entry.id] = match.id
                     transfers -= match
                     continue
                 }
@@ -223,48 +265,115 @@ internal object EmailBatch {
             }
         }
 
-        val taken = HashSet<RowId>()
-        for ((id, account, row) in cards) {
-            val first = seen.add(id, listOf(account, row.row.cardStamp, row.row.amount.stripTrailingZeros(), row.row.description))
-            if (first != null) {
-                repeats[id] = first
-                continue
-            }
-            val (bookedId, bookedRow) = booked
-                .filter { (other, otherAccount, r) ->
-                    otherAccount == account && other !in taken && other !in repeats && r.row.amount.sameAs(row.row.amount)
+        // Another format of the same statement, file by file; each row stands for one row of every other format.
+        val used = HashSet<Pair<RowId, StatementFormat?>>()
+        val earlier = ArrayList<Entry>()
+        for ((file, own) in booked.groupBy { it.file }) {
+            val open = own.filter { it.id !in repeats }
+            open.filter { it.id !in takenOver }
+                .flatMap { later -> earlier.filter { it.maybeSameAs(later) }.map { Triple(later, it, it.daysTo(later.row.row.date)) } }
+                .sortedBy { it.third }
+                .forEach { (later, first, _) ->
+                    if (later.id !in repeats && used.add(first.id to file.format)) {
+                        repeats[later.id] = first.id
+                        maybe += later.id
+                    }
                 }
-                .map { (other, _, r) -> Triple(other, r, daysApart(r, row.row.date)) }
-                .filter { it.third <= ImportPlan.DAY_TOLERANCE }
-                .minByOrNull { it.third } ?: continue
-            taken += bookedId
-            // A card payment imported in this sync keeps its statement row a repeat.
-            if (bookedRow.duplicate == null && (id in takenOver || row.duplicate != null)) {
-                repeats[bookedId] = id
-            } else {
-                repeats[id] = bookedId
-            }
+            earlier += open.filter { it.id !in repeats }
         }
-        return repeats
+
+        for (card in cards) {
+            val row = card.row.row
+            seen.add(card.id, listOf(card.account, row.cardStamp, row.amount.stripTrailingZeros(), row.description))?.let { repeats[card.id] = it }
+        }
+        val paired = HashSet<RowId>()
+        /** Pairs the cards with the statement rows that [fit], the closest days first; [sure] or only a guess. */
+        fun pair(sure: Boolean, fit: (card: StatementRow, booked: StatementRow) -> Boolean) {
+            val open = booked.filter { it.id !in repeats && it.id !in paired }
+            cards.filter { it.id !in repeats && it.id !in paired }
+                .flatMap { card ->
+                    open.filter { it.account == card.account && fit(card.row.row, it.row.row) }
+                        .filter { sure || it.id !in takenOver || card.id !in takenOver }
+                        .map { Triple(card, it, it.daysTo(card.row.row.date)) }
+                }
+                .filter { it.third <= ImportPlan.DAY_TOLERANCE }
+                .sortedBy { it.third }
+                .forEach { (card, statement, _) ->
+                    if (card.id in paired || statement.id in paired) return@forEach
+                    paired += card.id
+                    paired += statement.id
+                    // A card payment imported in this sync keeps its statement row a repeat.
+                    val chosen = card.id in takenOver || card.row.duplicate != null
+                    val (later, first) = if (statement.row.duplicate == null && chosen) statement to card else card to statement
+                    repeats[later.id] = first.id
+                    if (!sure) maybe += later.id
+                }
+        }
+        pair(sure = true) { card, statement -> statement.amount.sameAs(card.amount) }
+        // The bank books a payment abroad at another rate than the one it announced.
+        pair(sure = false) { card, statement ->
+            val abroad = card.foreignAmount
+            abroad != null && statement.foreignAmount?.sameAs(abroad) == true && statement.foreignCurrency == card.foreignCurrency &&
+                statement.amount.signum() == card.amount.signum()
+        }
+        return Matches(repeats, maybe)
     }
 
-    private fun daysApart(booked: ImportRow, day: LocalDate): Long =
-        listOfNotNull(booked.row.date, booked.row.valueDate).minOf { ImportPlan.daysBetween(it, day) }
+    /**
+     * [files] with every stored transaction standing for one payment of the whole sync. Each file is planned on its
+     * own, so four card payments of 65 Kč in four e-mails all find the one of 65 Kč in Firefly III, and three real
+     * payments would be left out. The closest payment keeps it, the others look for another one or are new. Rows that
+     * are the same payment (a card payment and its statement row, two formats of a statement) share it.
+     */
+    fun settle(files: List<PlannedFile>): List<PlannedFile> {
+        val entries = entriesOf(files)
+        val repeats = match(entries, emptySet()).repeats
+        fun rootOf(id: RowId): RowId = generateSequence(id) { repeats[it] }.last()
+        val changed = HashMap<RowId, ImportRow>()
+        for (ofAccount in entries.groupBy { it.account }.values) {
+            val payments = ofAccount.groupBy { rootOf(it.id) }.values
+            val claims = payments.map { payment -> payment.mapNotNull { it.row.duplicate?.group?.id }.toSet() }
+            if (claims.flatten().groupingBy { it }.eachCount().values.none { it > 1 }) continue
+            val (fixed, open) = payments.partition { p -> p.any { it.row.duplicate != null && it.row.duplicate.reason != DuplicateReason.AMOUNT_DATE } }
+            val used = fixed.flatMap { p -> p.mapNotNull { it.row.duplicate?.group?.id } }.toHashSet()
+            val found = HashMap<RowId, TransactionGroup>()
+            open.flatMap { payment -> payment.flatMap { e -> e.row.candidates.map { rootOf(e.id) to it } } }
+                .sortedBy { it.second.distance }
+                .forEach { (payment, candidate) ->
+                    if (payment !in found && used.add(candidate.group.id)) found[payment] = candidate.group
+                }
+            for (entry in open.flatten()) {
+                val group = found[rootOf(entry.id)]
+                if (group?.id == entry.row.duplicate?.group?.id) continue
+                changed[entry.id] = entry.row.copy(
+                    duplicate = group?.let { Duplicate(it, DuplicateReason.AMOUNT_DATE) },
+                    nearMatch = entry.row.nearMatch.takeIf { group == null },
+                    selected = group == null && entry.row.nearMatch == null,
+                )
+            }
+        }
+        if (changed.isEmpty()) return files
+        return files.map { file -> file.copy(rows = file.rows?.map { changed[RowId(file.key, it.key)] ?: it }) }
+    }
 
     /**
      * The rows as the review shows them: a repeat is not imported again; a card payment repeating a statement row that
-     * is not imported yet may be chosen instead of it.
+     * is not imported yet may be chosen instead of it, and a repeat that is only a guess can be ticked.
      */
-    fun shown(files: List<PlannedFile>, repeats: Map<RowId, RowId>): Map<String, List<ImportRow>> {
+    fun shown(files: List<PlannedFile>, takenOver: Set<RowId> = emptySet()): Map<String, List<ImportRow>> {
+        val matches = match(entriesOf(files).filter { it.row.counts }, takenOver)
         val yielding = files.flatMap { file ->
             file.rows.orEmpty().filter { it.row.cardStamp == null && it.duplicate == null }.map { RowId(file.key, it.key) }
         }.toSet()
         return files.mapNotNull { file -> file.rows?.let { file to it } }.associate { (file, rows) ->
             file.key to rows.map { row ->
-                val origin = repeats[RowId(file.key, row.key)] ?: return@map row
+                val id = RowId(file.key, row.key)
+                val origin = matches.repeats[id] ?: return@map row
+                val maybe = id in matches.maybe
                 row.copy(
                     batchDuplicate = true,
-                    canTakeOver = row.row.cardStamp != null && row.duplicate == null && origin in yielding,
+                    maybeRepeat = maybe,
+                    canTakeOver = row.duplicate == null && (maybe || (row.row.cardStamp != null && origin in yielding)),
                     selected = false,
                 )
             }

@@ -3,6 +3,7 @@ package cz.vymak.lampyris.data.ai
 import cz.vymak.lampyris.data.demo.DemoFireflyRepository
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.Summary
 import cz.vymak.lampyris.domain.model.TransactionGroup
@@ -25,6 +26,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
@@ -84,6 +86,43 @@ class FireflyChatToolsTest {
             args("start" to "2026-06-01", "end" to "2026-12-10", "step" to "month"),
         )
         assertTrue(history["series"]!!.jsonArray.isNotEmpty())
+    }
+
+    @Test
+    fun `a history with more steps than it gets is refused, instead of passing weeks for days`() = runTest {
+        suspend fun days(end: String) = tools.call(
+            FireflyChatTools.INCOME_EXPENSE_HISTORY,
+            args("start" to "2026-11-01", "end" to end, "step" to "day"),
+        )
+        val november = days("2026-11-30")
+        assertTrue(november["error"]!!.jsonPrimitive.content.contains("24 steps of one day"), november.toString())
+        assertNull(november["series"])
+        assertNull(days("2026-11-24")["error"])
+    }
+
+    @Test
+    fun `what is left to spend is told only for a whole calendar month`() = runTest {
+        suspend fun left(start: String, end: String) =
+            tools.call(FireflyChatTools.GET_SUMMARY, args("start" to start, "end" to end))["left_to_spend"]
+        assertNotNull(left("2026-12-01", "2026-12-31"))
+        assertNull(left("2026-01-01", "2026-12-31"))
+        assertNull(left("2026-12-01", "2026-12-10"))
+    }
+
+    @Test
+    fun `a long list says how much of it is left out`() = runTest {
+        val demo = DemoFireflyRepository(clock = clock, latencyMs = 0)
+        val currency = demo.primaryCurrency()
+        val many = object : FireflyRepository by demo {
+            override suspend fun expensesByCategory(start: LocalDate, end: LocalDate): List<NamedAmount> =
+                (0 until 103).map { NamedAmount("$it", "C$it", BigDecimal(if (it < 100) 200 else 5), currency) }
+        }
+        val result = FireflyChatTools(many)
+            .call(FireflyChatTools.EXPENSES_BY_CATEGORY, args("start" to "2026-12-01", "end" to "2026-12-31"))
+        assertEquals(103, result["total_count"]!!.jsonPrimitive.int)
+        assertEquals(100, result["items"]!!.jsonArray.size)
+        val rest = result["sum_of_items_not_listed"]!!.jsonArray.single().jsonObject
+        assertEquals("15", rest["amount"]!!.jsonPrimitive.content)
     }
 
     @Test

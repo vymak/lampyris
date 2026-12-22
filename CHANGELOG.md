@@ -1,5 +1,38 @@
 # Changelog
 
+## Unreleased
+
+A **full review of the app** found mistakes in amounts, imports and writes with a bad connection. They are fixed.
+
+### Changes
+
+- **Saving without an answer:** when the connection drops while a transaction is being saved, saving it again no longer
+  takes an older equal payment of the same day for the lost one (the second of two equal tickets was never stored). The
+  lists load again after a change or a deletion whose answer was lost.
+- **Transaction editor:** changing the date keeps the day the server shows also in another time zone, an emptied payee is
+  really removed, switching the accounts of a transfer between two currencies switches the amounts too, and amounts take
+  as many decimals as their currency has.
+- **Statement and email import:** two equal payments of one day are no longer taken for one, a payment that may already
+  be stored is marked and left to you, card payments pair with the closest day, and the balance check uses the day the
+  statement ends. In a CSV file a quotation mark inside a text (a 24" monitor) no longer swallows the payments behind
+  it, and a file with an unclosed one is refused.
+- **Receipts:** what you typed is never overwritten by the AI that started reading in the meantime.
+- **Overview:** the balance of the month covers the whole month like the tiles above it, and a new month never shows the
+  figures of the last one.
+- **Budgets:** the limit sheet no longer saves an amount of one currency into another, and the PDF report compares
+  spending with limits only when they cover the whole period.
+- **Piggy banks:** removing an account with savings or lowering the target works after you confirm it, and a piggy bank
+  without a start date stays without one.
+- **Accounts:** an account with a negative virtual balance can be edited.
+- **Rules:** a rule whose answer was lost is not created twice, and a failed move puts the rule back.
+- **AI:** account and card numbers are masked in more ways of writing them, while amounts and dates next to them stay
+  readable. "Left to spend" is given only for a whole calendar month and long lists say what was left out of them.
+- Dialogs restored by the system no longer show the texts typed for another tag, category, group or piggy bank.
+
+### Upgrading
+
+Nothing to do. Your server, token and settings are kept.
+
 ## 0.13.0 – 2026-12-21
 
 Lampyris can now **wear your color**: rose, orange, yellow, green, blue or violet instead of the Lampyris colors,

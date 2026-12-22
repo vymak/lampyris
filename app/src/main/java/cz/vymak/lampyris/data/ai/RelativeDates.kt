@@ -79,6 +79,10 @@ internal object RelativeDates {
         "července", "srpna", "září", "října", "listopadu", "prosince",
     )
 
+    /** Czech months in the other cases ("v prosinci", "prosinec"). */
+    private const val CS_MONTH_FORMS = "led(?:en|na|nu)|únor[au]?|břez(?:en|na|nu)|dub(?:en|na|nu)|květ(?:en|na|nu)|" +
+        "červ(?:en|na|nu|enec|ence|enci)|srp(?:en|na|nu)|září|říj(?:en|na|nu)|listopadu?|prosin(?:ec|ce|ci)"
+
     /** English month names and abbreviations; the month is the index of the first three letters in [EN_MONTH_KEYS]. */
     private const val EN_MONTHS = "january|february|march|april|may|june|july|august|september|october|november|" +
         "december|jan|feb|mar|apr|jun|jul|aug|sept|sep|oct|nov|dec"
@@ -137,6 +141,16 @@ internal object RelativeDates {
             "upcoming|following|before\\s+last)$NOT_LETTER_AFTER)",
     )
 
+    /**
+     * What makes a phrase with "yesterday" or a weekday mean another day: "v pátek před týdnem", "Friday two weeks ago",
+     * "první pátek v prosinci", "last Friday of November", "v pátek 4.12" (any number but a time of day).
+     */
+    private val ELSEWHERE = Regex(
+        "\\d|$NOT_LETTER_BEFORE(?:týdn|první|druh[áéý]|třetí|(?:před|ago|first|second|third|fourth|fifth|weeks|" +
+            "months?|$CS_MONTH_FORMS|$EN_MONTHS)$NOT_LETTER_AFTER)",
+    )
+    private val CLOCK_TIME = Regex("\\d{1,2}:\\d{2}|\\d{1,2}\\s*(?:hod(?:in[ayu]?)?|h|am|pm)$NOT_LETTER_AFTER")
+
     /** Name of [day] in [language], e.g. "čtvrtek" or "Thursday". */
     fun dayName(day: DayOfWeek, language: UiLanguage = AppTexts.language): String = when (language) {
         UiLanguage.CS -> CS_NAMES.getValue(day)
@@ -190,13 +204,14 @@ internal object RelativeDates {
      * forms: an explicit date ("5. 12.", "5. 12. 2026", "24. prosince", "2026-12-05", "Dec 5", "5th of December 2026";
      * without a year the current year, or the previous one when the date would lie in the future), "dnes" / "today",
      * "včera" / "yesterday", "předevčírem" / "the day before yesterday", and a weekday (see the class comment).
-     * Ambiguous forms ("příští pátek", "tento pátek", "před týdnem", "next Friday", "this Friday", "12/5") are left to
-     * the model.
+     * Ambiguous forms ("příští pátek", "tento pátek", "next Friday", "this Friday", "12/5") and those that count from
+     * another day (see [ELSEWHERE]) are left to the model.
      */
     fun resolve(phrase: String?, today: LocalDate): LocalDate? {
         val text = phrase?.lowercase()?.replace(Regex("\\s+"), " ")?.trim()?.takeIf { it.isNotEmpty() } ?: return null
         explicitDate(text, today)?.let { return it }
         if (EXPLICIT_DATES.any { it.containsMatchIn(text) }) return null // invalid explicit date
+        if (ELSEWHERE.containsMatchIn(text.replace(CLOCK_TIME, ""))) return null
         if (DAY_BEFORE_YESTERDAY.containsMatchIn(text)) return today.minusDays(2)
         if (YESTERDAY.containsMatchIn(text)) return today.minusDays(1)
         if (TODAY.containsMatchIn(text)) return today

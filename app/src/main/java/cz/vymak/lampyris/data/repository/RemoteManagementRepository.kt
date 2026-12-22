@@ -46,6 +46,7 @@ import cz.vymak.lampyris.domain.model.TagDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -130,6 +131,17 @@ class RemoteManagementRepository internal constructor(
         mutableChanges.tryEmit(Unit)
     }
 
+    /**
+     * [call] for a write. Without an answer it may have been stored, and what is gone is still in the lists: they have
+     * to load again as after a success.
+     */
+    private suspend fun <T> writing(block: suspend (Session) -> T): T = try {
+        call(block)
+    } catch (e: FireflyException) {
+        if (e.writeOutcomeUnknown || e is FireflyException.NotFound) notifyChanged()
+        throw e
+    }
+
     private fun today(): LocalDate = LocalDate.now(clock)
 
     // ---- Accounts ----
@@ -138,7 +150,7 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun createAccount(draft: AccountDraft): Account {
         val body = ManagementWriteRequests.createAccount(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.createAccount(body)
             notifyChanged()
             response.data.toAccount()
@@ -146,7 +158,7 @@ class RemoteManagementRepository internal constructor(
     }
 
     /** Reads the account first and sends only real changes (see [ManagementWriteRequests.updateAccount]). */
-    override suspend fun updateAccount(id: String, draft: AccountDraft): Account = call { s ->
+    override suspend fun updateAccount(id: String, draft: AccountDraft): Account = writing { s ->
         val current = s.api.accountDetail(id).data.attributes
         val body = ManagementWriteRequests.updateAccount(draft, current)
         val response = s.api.updateAccount(id, body)
@@ -154,7 +166,7 @@ class RemoteManagementRepository internal constructor(
         response.data.toAccount()
     }
 
-    override suspend fun deleteAccount(id: String) = call { s ->
+    override suspend fun deleteAccount(id: String) = writing { s ->
         s.api.deleteAccount(id).requireSuccess()
         notifyChanged()
     }
@@ -167,7 +179,7 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun createCategory(draft: CategoryDraft): Category {
         val body = ManagementWriteRequests.createCategory(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.createCategory(body)
             notifyChanged()
             response.data.toCategory()
@@ -176,14 +188,14 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun updateCategory(id: String, draft: CategoryDraft): Category {
         val body = ManagementWriteRequests.updateCategory(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.updateCategory(id, body)
             notifyChanged()
             response.data.toCategory()
         }
     }
 
-    override suspend fun deleteCategory(id: String) = call { s ->
+    override suspend fun deleteCategory(id: String) = writing { s ->
         s.api.deleteCategory(id).requireSuccess()
         notifyChanged()
     }
@@ -192,7 +204,7 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun createTag(draft: TagDraft): Tag {
         val body = ManagementWriteRequests.createTag(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.createTag(body)
             s.tagPaths.clear() // the new name may shadow the id of another tag
             notifyChanged()
@@ -201,7 +213,7 @@ class RemoteManagementRepository internal constructor(
     }
 
     /** Reads the tag first (verified by id) and sends its location back unchanged. */
-    override suspend fun updateTag(id: String, draft: TagDraft): Tag = call { s ->
+    override suspend fun updateTag(id: String, draft: TagDraft): Tag = writing { s ->
         val (path, current) = verifiedTag(s, id)
         val body = ManagementWriteRequests.updateTag(draft, current)
         val response = s.api.updateTag(path, body)
@@ -210,7 +222,7 @@ class RemoteManagementRepository internal constructor(
         response.data.toTag()
     }
 
-    override suspend fun deleteTag(id: String) = call { s ->
+    override suspend fun deleteTag(id: String) = writing { s ->
         val (path, _) = verifiedTag(s, id)
         s.api.deleteTag(path).requireSuccess()
         s.tagPaths.clear()
@@ -304,7 +316,7 @@ class RemoteManagementRepository internal constructor(
         if (order != null && order < 1) {
             throw ManagementWriteRequests.validation("order", AppTexts.string(R.string.data_group_order_min))
         }
-        return call { s ->
+        return writing { s ->
             val response = s.api.updateObjectGroup(id, ObjectGroupUpdateRequest(title = name, order = order))
             notifyChanged()
             runCatchingRead { s.api.objectGroup(id).data.toObjectGroup() } ?: response.data.toObjectGroup()
@@ -316,7 +328,7 @@ class RemoteManagementRepository internal constructor(
      * an empty title), then deletes the group: the server itself detaches only piggy banks and would leave orphan
      * links that break later account and category reads. Nothing but the group membership changes.
      */
-    override suspend fun deleteObjectGroup(id: String) = call { s ->
+    override suspend fun deleteObjectGroup(id: String) = writing { s ->
         val members = loadMembers(s, id)
         var wrote = false
         try {
@@ -341,7 +353,7 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun createBudget(draft: BudgetDraft): Budget {
         val body = ManagementWriteRequests.createBudget(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.createBudget(body)
             notifyChanged()
             response.data.toBudget()
@@ -350,14 +362,14 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun updateBudget(id: String, draft: BudgetDraft): Budget {
         val body = ManagementWriteRequests.updateBudget(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.updateBudget(id, body)
             notifyChanged()
             response.data.toBudget()
         }
     }
 
-    override suspend fun deleteBudget(id: String) = call { s ->
+    override suspend fun deleteBudget(id: String) = writing { s ->
         s.api.deleteBudget(id).requireSuccess()
         notifyChanged()
     }
@@ -377,7 +389,7 @@ class RemoteManagementRepository internal constructor(
     ): BudgetLimit? {
         val newAmount = ManagementWriteRequests.budgetLimitAmount(start, end, amount)
         val code = currencyCode?.trim()?.takeIf { it.isNotEmpty() }
-        return call { s ->
+        return writing { s ->
             val sameDates = allPages { page -> s.api.budgetLimits(budgetId, start.toApi(), end.toApi(), page, PAGE_SIZE) }
                 .filter { parseLocalDate(it.attributes.start) == start && parseLocalDate(it.attributes.end) == end }
             val existing = pickLimit(s, sameDates, code)
@@ -423,7 +435,7 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun createSubscription(draft: SubscriptionDraft): Subscription {
         val body = ManagementWriteRequests.createSubscription(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.createSubscription(body)
             notifyChanged()
             val today = today()
@@ -435,7 +447,7 @@ class RemoteManagementRepository internal constructor(
      * Reads the subscription first; a group change goes into a SECOND PUT (in the same PUT the server would skip
      * renaming the rules that point to the subscription).
      */
-    override suspend fun updateSubscription(id: String, draft: SubscriptionDraft): Subscription = call { s ->
+    override suspend fun updateSubscription(id: String, draft: SubscriptionDraft): Subscription = writing { s ->
         val current = s.api.subscription(id).data.attributes
         val body = ManagementWriteRequests.updateSubscription(draft, current)
         var response = s.api.updateSubscription(id, body)
@@ -448,7 +460,7 @@ class RemoteManagementRepository internal constructor(
         response.data.toSubscription(today, today, today)
     }
 
-    override suspend fun deleteSubscription(id: String) = call { s ->
+    override suspend fun deleteSubscription(id: String) = writing { s ->
         s.api.deleteSubscription(id).requireSuccess()
         notifyChanged()
     }
@@ -463,7 +475,7 @@ class RemoteManagementRepository internal constructor(
         return createPiggyBankChecked(draft)
     }
 
-    private suspend fun createPiggyBankChecked(draft: PiggyBankDraft): PiggyBank = call { s ->
+    private suspend fun createPiggyBankChecked(draft: PiggyBankDraft): PiggyBank = writing { s ->
         val firstAccount = draft.accountIds.first { it.isNotBlank() }
         val currencyId = draft.currencyId?.trim()?.takeIf { it.isNotEmpty() }
             ?: s.api.accountDetail(firstAccount.trim()).data.attributes.currencyId?.trim()?.takeIf { it.isNotEmpty() }
@@ -478,7 +490,7 @@ class RemoteManagementRepository internal constructor(
     }
 
     /** Reads the piggy bank first: the account list it sends keeps every linked account's CURRENT saved amount. */
-    override suspend fun updatePiggyBank(id: String, draft: PiggyBankDraft): PiggyBank = call { s ->
+    override suspend fun updatePiggyBank(id: String, draft: PiggyBankDraft): PiggyBank = writing { s ->
         val current = s.api.piggyBank(id).data.attributes
         val body = ManagementWriteRequests.updatePiggyBank(draft, current)
         val response = s.api.updatePiggyBank(id, body)
@@ -486,7 +498,7 @@ class RemoteManagementRepository internal constructor(
         response.data.toPiggyBank()
     }
 
-    override suspend fun deletePiggyBank(id: String) = call { s ->
+    override suspend fun deletePiggyBank(id: String) = writing { s ->
         s.api.deletePiggyBank(id).requireSuccess()
         notifyChanged()
     }
@@ -503,7 +515,7 @@ class RemoteManagementRepository internal constructor(
     /** Re-reads the group: the POST response can carry a temporary order. */
     override suspend fun createRuleGroup(draft: RuleGroupDraft): RuleGroup {
         val body = ManagementWriteRequests.createRuleGroup(draft)
-        return call { s ->
+        return writing { s ->
             val created = s.api.createRuleGroup(body).data
             notifyChanged()
             runCatchingRead { s.api.ruleGroup(created.id).data.toRuleGroup() } ?: created.toRuleGroup()
@@ -512,14 +524,14 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun updateRuleGroup(id: String, draft: RuleGroupDraft): RuleGroup {
         val body = ManagementWriteRequests.updateRuleGroup(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.updateRuleGroup(id, body)
             notifyChanged()
             response.data.toRuleGroup()
         }
     }
 
-    override suspend fun deleteRuleGroup(id: String) = call { s ->
+    override suspend fun deleteRuleGroup(id: String) = writing { s ->
         s.api.deleteRuleGroup(id).requireSuccess()
         notifyChanged()
     }
@@ -538,7 +550,7 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun createRule(draft: RuleDraft): Rule {
         val body = ManagementWriteRequests.rule(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.createRule(body)
             notifyChanged()
             response.data.toRule()
@@ -547,7 +559,7 @@ class RemoteManagementRepository internal constructor(
 
     override suspend fun updateRule(id: String, draft: RuleDraft): Rule {
         val body = ManagementWriteRequests.rule(draft)
-        return call { s ->
+        return writing { s ->
             val response = s.api.updateRule(id, body)
             notifyChanged()
             response.data.toRule()
@@ -555,13 +567,13 @@ class RemoteManagementRepository internal constructor(
     }
 
     /** Partial PUT with only `active`: without `triggers`/`actions` keys the server keeps the stored lists. */
-    override suspend fun setRuleActive(id: String, active: Boolean): Rule = call { s ->
+    override suspend fun setRuleActive(id: String, active: Boolean): Rule = writing { s ->
         val response = s.api.updateRuleActive(id, RuleActiveRequest(active = active))
         notifyChanged()
         response.data.toRule()
     }
 
-    override suspend fun deleteRule(id: String) = call { s ->
+    override suspend fun deleteRule(id: String) = writing { s ->
         s.api.deleteRule(id).requireSuccess()
         notifyChanged()
     }
@@ -571,8 +583,8 @@ class RemoteManagementRepository internal constructor(
      * neighbour's POSITION in the server's own order (stored orders can have gaps, and the server renumbers the
      * group 1..n before it moves the rule); nothing is sent at either end of the group.
      */
-    override suspend fun moveRule(id: String, delta: Int) = call { s ->
-        if (delta == 0) return@call
+    override suspend fun moveRule(id: String, delta: Int) = writing { s ->
+        if (delta == 0) return@writing
         val rule = s.api.rule(id).data
         val groupId = rule.attributes.ruleGroupId?.trim()?.takeIf { it.isNotEmpty() }
             ?: throw FireflyException.Server(0, "Rule $id has no group")
@@ -580,7 +592,7 @@ class RemoteManagementRepository internal constructor(
         val index = siblings.indexOfFirst { it.id == rule.id }
         if (index < 0) throw FireflyException.NotFound("Rule $id is not in group $groupId")
         val target = index + delta.coerceIn(-1, 1)
-        if (target !in siblings.indices) return@call
+        if (target !in siblings.indices) return@writing
         s.api.updateRuleOrder(id, RuleOrderRequest(order = target + 1))
         notifyChanged()
     }
@@ -653,7 +665,7 @@ class RemoteManagementRepository internal constructor(
      */
     override suspend fun createRecurrence(draft: RecurrenceDraft): Recurrence {
         ManagementWriteRequests.createRecurrence(draft) // validates before any request
-        return call { s ->
+        return writing { s ->
             val withCurrency = if (draft.currencyCode.isNullOrBlank()) {
                 val assetSide = if (draft.type == TransactionType.DEPOSIT) draft.destinationId else draft.sourceId
                 val account = s.api.accountDetail(assetSide.trim()).data.attributes
@@ -670,7 +682,7 @@ class RemoteManagementRepository internal constructor(
     }
 
     /** Reads the recurrence first (stored transaction id; one repetition and one transaction; same type). */
-    override suspend fun updateRecurrence(id: String, draft: RecurrenceDraft): Recurrence = call { s ->
+    override suspend fun updateRecurrence(id: String, draft: RecurrenceDraft): Recurrence = writing { s ->
         val current = s.api.recurrence(id).data.attributes
         val body = ManagementWriteRequests.updateRecurrence(draft, current)
         val response = s.api.updateRecurrence(id, body)
@@ -678,14 +690,14 @@ class RemoteManagementRepository internal constructor(
         response.data.toRecurrence() ?: throw FireflyException.Server(0, "Updated recurrence is unreadable")
     }
 
-    override suspend fun setRecurrenceActive(id: String, active: Boolean): Recurrence = call { s ->
+    override suspend fun setRecurrenceActive(id: String, active: Boolean): Recurrence = writing { s ->
         val current = s.api.recurrence(id).data.attributes
         val response = s.api.updateRecurrence(id, ManagementWriteRequests.recurrenceActive(active, current))
         notifyChanged()
         response.data.toRecurrence() ?: throw FireflyException.Server(0, "Updated recurrence is unreadable")
     }
 
-    override suspend fun deleteRecurrence(id: String) = call { s ->
+    override suspend fun deleteRecurrence(id: String) = writing { s ->
         s.api.deleteRecurrence(id).requireSuccess()
         notifyChanged()
     }

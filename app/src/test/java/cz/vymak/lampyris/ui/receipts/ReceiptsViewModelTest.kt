@@ -240,6 +240,25 @@ class ReceiptsViewModelTest {
         assertTrue(ai.state.value.consentGiven)
     }
 
+    /** The consent dialog comes after the last file is copied: the user may be editing the first one by then. */
+    @Test
+    fun `what the user typed wins over the AI that started meanwhile`() = runTest {
+        val ai = FakeAi(ready = true).apply { gate = CompletableDeferred() }
+        val vm = viewModel(ai)
+        vm.onShared(shared("a.jpg", "b.jpg", "c.jpg"))
+        advanceUntilIdle()
+        val (reading, _, queued) = vm.state.value.rows
+        listOf(reading, queued).forEach { row ->
+            vm.onEdit(row.key, ReceiptEdit(row.date, "99", "", null, "Kiosek", null, "Noviny", "1", "", null, ""))
+        }
+        ai.gate?.complete(Unit)
+        advanceUntilIdle()
+        val rows = vm.state.value.rows
+        assertEquals(listOf("99", "1275,50", "99"), rows.map { it.amount })
+        assertEquals(listOf(ScanState.IDLE, ScanState.DONE, ScanState.IDLE), rows.map { it.scan })
+        assertFalse("c.jpg" in ai.scanned)
+    }
+
     @Test
     fun `shared receipts go to the AI only when the user left that on`() = runTest {
         val ai = FakeAi(ready = true, autoExtract = false)

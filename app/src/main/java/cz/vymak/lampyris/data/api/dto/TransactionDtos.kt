@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
  */
 @Serializable
 data class TransactionGroupAttributes(
+    @SerialName("created_at") val createdAt: String? = null,
     @SerialName("group_title") val groupTitle: String? = null,
     @Serializable(with = FlexibleListSerializer::class)
     val transactions: List<TransactionSplitDto> = emptyList(),

@@ -29,7 +29,9 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
@@ -359,6 +361,18 @@ class RemoteManagementRepositoryTest {
     }
 
     @Test
+    fun `a write whose answer was lost emits a change, a refused one does not`() = runTest {
+        val repository = repository()
+        var changes = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.changes.collect { changes++ } }
+        for ((code, expected) in listOf(502 to 1, 404 to 2, 422 to 2, 403 to 2)) {
+            routes["DELETE categories/3"] = { json("""{"message":"boom"}""", code) }
+            assertTrue(runCatching { repository.deleteCategory("3") }.exceptionOrNull() is FireflyException, "$code")
+            assertEquals(expected, changes, "$code")
+        }
+    }
+
+    @Test
     fun `account delete answers 204 and emits a change`() = runTest {
         onNoContent("DELETE", "accounts/5")
         val repository = repository()
@@ -377,6 +391,21 @@ class RemoteManagementRepositoryTest {
     fun `currencies are enabled first, then by code`() = runTest {
         on("GET", "currencies", "mgmt_currencies.json")
         assertEquals(listOf("CZK", "USD", "EUR", "GBP"), repository().currencies().map { it.code })
+    }
+
+    @Test
+    fun `an unchanged negative virtual balance is left out and a cleared one is reset`() = runTest {
+        val stored = Fixtures.read("mgmt_account_asset.json").replace("\"virtual_balance\": \"0.00\"", "\"virtual_balance\": \"-5000.00\"")
+        routes["GET accounts/5"] = { json(stored) }
+        on("PUT", "accounts/5", "account_single.json")
+        val repository = repository()
+        val draft = repository.accountDraft("5")
+        assertEquals(0, BigDecimal("-5000").compareTo(draft.virtualBalance))
+
+        repository.updateAccount("5", draft.copy(name = "Karta"))
+        assertFalse(requests().writes().single().jsonBody().containsKey("virtual_balance"))
+        repository.updateAccount("5", draft.copy(virtualBalance = null))
+        assertEquals(JsonNull, requests().writes().single().jsonBody()["virtual_balance"])
     }
 
     // ---- Errors ----
@@ -664,6 +693,42 @@ class RemoteManagementRepositoryTest {
         }
         assertTrue(lowTarget.fieldErrors.containsKey("target_amount"))
         assertTrue(requests().writes().isEmpty())
+    }
+
+    @Test
+    fun `a confirmed loss of saved money is sent, the server drops the share and the excess`() = runTest {
+        on("GET", "piggy-banks/1", "piggy_bank_single.json")
+        on("PUT", "piggy-banks/1", "piggy_bank_single.json")
+        val repository = repository()
+        val draft = repository.piggyBankDraft("1")
+
+        repository.updatePiggyBank(
+            "1",
+            draft.copy(accountIds = listOf("2"), targetAmount = BigDecimal("3000"), moneyRemovalConfirmed = true),
+        )
+
+        val body = requests().writes().single().jsonBody()
+        // The kept account goes with what is saved on it: Firefly III itself takes the excess over the target.
+        val account = body.arr("accounts").single().jsonObject
+        assertEquals(JsonPrimitive(2), account["account_id"])
+        assertEquals("5000.00", account.str("current_amount"))
+        assertEquals("3000", body.str("target_amount"))
+    }
+
+    @Test
+    fun `a piggy bank without a start date is saved without one`() = runTest {
+        val stored = Fixtures.read("piggy_bank_single.json").replace(Regex("\"start_date\"\\s*:\\s*\"[^\"]*\""), "\"start_date\": null")
+        routes["GET piggy-banks/1"] = { json(stored) }
+        routes["PUT piggy-banks/1"] = { json(stored) }
+        val repository = repository()
+        val draft = repository.piggyBankDraft("1")
+        assertNull(draft.startDate)
+
+        repository.updatePiggyBank("1", draft.copy(name = "Kolo", targetDate = today.minusDays(1)))
+
+        val body = requests().writes().single().jsonBody()
+        assertFalse(body.containsKey("start_date"))
+        assertEquals("2026-12-09", body.str("target_date"))
     }
 
     @Test

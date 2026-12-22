@@ -19,9 +19,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -33,6 +31,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.ui.common.rememberSaveableOf
 import cz.vymak.lampyris.ui.components.errorMessage
 
 /**
@@ -48,10 +47,10 @@ internal fun GroupRenameDialog(
     onInputChange: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var text by rememberSaveable(state.session, stateSaver = TextFieldValue.Saver) {
-        mutableStateOf(TextFieldValue(state.group.title, selection = TextRange(0, state.group.title.length)))
+    var text by rememberSaveableOf(state.group.id, state.session, stateSaver = TextFieldValue.Saver) {
+        TextFieldValue(state.group.title, selection = TextRange(0, state.group.title.length))
     }
-    var attempted by rememberSaveable(state.session) { mutableStateOf(false) }
+    var attempted by rememberSaveableOf(state.group.id, state.session) { false }
     val localError = validateGroupTitle(text.text, otherTitles)
     val localMessage = when (if (attempted || text.text.isNotEmpty()) localError else null) {
         GroupTitleError.EMPTY -> stringResource(R.string.groups_rename_error_empty)

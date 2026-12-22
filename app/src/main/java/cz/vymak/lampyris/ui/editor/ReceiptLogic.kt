@@ -68,8 +68,7 @@ internal fun EditorForm.withReceipt(
     val counterpartyType = receiptCounterpartyType(type)
     val fitting = fittingCounterparty(counterparty, counterpartyType)
     val fillCounterparty = counterpartyType != null && fitting != null
-    val filled = first.copy(
-        amount = total?.let { formatAmountPlain(it, amountDecimals) } ?: first.amount,
+    val filled = first.withFilledAmount(total?.let { formatAmountPlain(it, amountDecimals) } ?: first.amount).copy(
         description = description ?: first.description,
         counterparty = if (fillCounterparty) requireNotNull(fitting) else first.counterparty,
         category = scan.categoryName?.trim()?.ifEmpty { null } ?: first.category,

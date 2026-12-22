@@ -138,14 +138,24 @@ internal object WriteRequests {
         return TransactionSplitWrite(
             transactionJournalId = if (update) journalId.nonBlank() else null,
             type = type,
-            // A device clock running ahead would put a "now" transaction in the server's future (missing from balances).
-            date = cz.vymak.lampyris.data.api.ServerClock.clampNearFuture(date).toApiDateTime(),
+            // A day alone is midnight of the server. A device clock running ahead would put a "now" transaction in the
+            // server's future (missing from balances).
+            date = if (dateOnly) {
+                date.toLocalDate().toString()
+            } else {
+                cz.vymak.lampyris.data.api.ServerClock.clampNearFuture(date).toApiDateTime()
+            },
             amount = amount.toPlainString(),
             description = description,
             sourceId = source,
-            sourceName = if (source == null) sourceName.nonBlank() else null,
+            // An omitted account keeps the stored one; "" makes it the cash account, as an omitted one does on create.
+            sourceName = if (source == null) sourceName.nonBlank() ?: clear.takeIf { sourceName != null } else null,
             destinationId = destination,
-            destinationName = if (destination == null) destinationName.nonBlank() else null,
+            destinationName = if (destination == null) {
+                destinationName.nonBlank() ?: clear.takeIf { destinationName != null }
+            } else {
+                null
+            },
             categoryName = categoryName?.trim().nonBlank() ?: clear,
             // A budget is only stored for withdrawals. On PUT the server touches the budget only when budget_id is
             // present (and removes it by itself only for transfers), so other types send "" to drop a stale budget.

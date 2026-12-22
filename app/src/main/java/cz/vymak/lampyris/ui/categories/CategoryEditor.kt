@@ -38,7 +38,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +55,7 @@ import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.Category
 import cz.vymak.lampyris.domain.model.CategoryDraft
+import cz.vymak.lampyris.ui.common.rememberSaveableOf
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.ConfirmDialog
@@ -246,13 +246,14 @@ internal fun CategoryEditorSheet(
                 groupTitle = state.category?.groupTitle.orEmpty(),
             )
         }
-        var name by rememberSaveable(state.session) { mutableStateOf(initial.name) }
-        var notes by rememberSaveable(state.session) { mutableStateOf(initial.notes) }
-        var group by rememberSaveable(state.session) { mutableStateOf(initial.groupTitle) }
+        val owner = state.category?.id
+        var name by rememberSaveableOf(owner) { initial.name }
+        var notes by rememberSaveableOf(owner) { initial.notes }
+        var group by rememberSaveableOf(owner) { initial.groupTitle }
         val input = CategoryInput(name, notes, group)
         val dirty = input != initial
 
-        var showDiscard by rememberSaveable(state.session) { mutableStateOf(false) }
+        var showDiscard by rememberSaveableOf(owner) { false }
         // Read directly (not through rememberUpdatedState): it is set right before hide() in the same frame.
         val allowHide = remember(state.session) { mutableStateOf(false) }
         val dirtyState = rememberUpdatedState(dirty)
@@ -352,7 +353,7 @@ internal fun CategoryEditorForm(
     modifier: Modifier = Modifier,
     autoFocusName: Boolean = false,
 ) {
-    var attempted by rememberSaveable(state.session) { mutableStateOf(false) }
+    var attempted by rememberSaveableOf(state.category?.id, state.session) { false }
     val input = CategoryInput(name, notes, groupTitle)
     val localErrors = validateCategoryInput(input)
     val enabled = !state.saving && !state.completed

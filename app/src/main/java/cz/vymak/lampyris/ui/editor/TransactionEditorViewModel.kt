@@ -947,9 +947,7 @@ class TransactionEditorViewModel(
     }
 
     override fun onSwapTransferAccounts() {
-        updateForm(FieldKey(EditorField.ASSET), FieldKey(EditorField.DESTINATION)) { form ->
-            if (form.type != TransactionType.TRANSFER) form else form.copy(asset = form.destination, destination = form.asset)
-        }
+        updateForm(FieldKey(EditorField.ASSET), FieldKey(EditorField.DESTINATION)) { it.withSwappedAccounts() }
     }
 
     // ---- Save ----
@@ -982,7 +980,8 @@ class TransactionEditorViewModel(
                     originalDate = baseline?.date,
                     originalTime = baseline?.time,
                 )
-                val draft = form.toDraft(dateTime, state.assetCurrency)
+                val dateOnly = form.isDateOnly(originalDateTime, baseline?.date, baseline?.time)
+                val draft = form.toDraft(dateTime, state.assetCurrency, dateOnly)
                 if (mode == EditorMode.EDIT) {
                     repository.updateTransaction(requireNotNull(transactionId), draft)
                 } else {

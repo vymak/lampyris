@@ -365,7 +365,8 @@ class RuleSuggestionsViewModel(
             }
             // Created rules deleted or renamed meanwhile (e.g. in the editor behind "Otevřít pravidlo") are followed.
             val items = s.items.map { item ->
-                val synced = RuleSuggestionLogic.syncCreated(item, loaded.reference.existingRules)
+                val known = RuleSuggestionLogic.recoverSent(item, loaded.reference.existingRules)
+                val synced = RuleSuggestionLogic.syncCreated(known, loaded.reference.existingRules)
                 RuleSuggestionLogic.revalidate(synced, s.batch, loaded.reference)
             }
             s.copy(
@@ -427,7 +428,10 @@ class RuleSuggestionsViewModel(
 
     // ---- Creating ----
 
-    /** Creates the selected proposals one by one; a failure is shown on its card and the rest continue. */
+    /**
+     * Creates the selected proposals one by one; a failure is shown on its card and the rest continue. Proposals that
+     * failed before are looked up first: when only the answer was lost, the rule exists and is not created again.
+     */
     fun createSelected() {
         val s = _state.value
         if (s.stage != SuggestStage.REVIEW || s.isBusy || s.apply != null) return
@@ -444,6 +448,7 @@ class RuleSuggestionsViewModel(
         _state.update { it.copy(creating = CreateProgress(0, keys.size)) }
         viewModelScope.launch {
             val groupId = try {
+                recoverSentRules(keys)
                 ensureTargetGroup()
             } catch (e: CancellationException) {
                 throw e
@@ -459,10 +464,16 @@ class RuleSuggestionsViewModel(
             var failed = 0
             keys.forEachIndexed { index, key ->
                 val item = _state.value.items.firstOrNull { it.key == key } ?: return@forEachIndexed
+                if (item.isCreated) {
+                    created++
+                    _state.update { it.copy(creating = CreateProgress(index + 1, keys.size)) }
+                    return@forEachIndexed
+                }
                 setStatus(key, SuggestionStatus.Creating)
                 val title = RuleSuggestionLogic.uniqueTitle(item.title, taken)
                 taken += title
-                rulesCatching { management.createRule(item.toDraft(groupId, title)) }
+                val draft = item.toDraft(groupId, title)
+                rulesCatching { management.createRule(draft) }
                     .onSuccess { rule ->
                         created++
                         taken += rule.title
@@ -470,13 +481,25 @@ class RuleSuggestionsViewModel(
                     }
                     .onFailure { e ->
                         failed++
-                        setStatus(key, SuggestionStatus.Failed(e))
+                        setStatus(key, SuggestionStatus.Failed(e, sent = draft))
                     }
                 _state.update { it.copy(creating = CreateProgress(index + 1, keys.size)) }
             }
             _state.update { it.copy(creating = null) }
             _events.send(SuggestEvent.Created(created, failed))
             refreshReference()
+        }
+    }
+
+    /** Reads the rules again when some of [keys] failed before, and marks the ones that are on the server as created. */
+    private suspend fun recoverSentRules(keys: List<Int>) {
+        if (_state.value.items.none { it.key in keys && (it.status as? SuggestionStatus.Failed)?.sent != null }) return
+        val rules = management.rules()
+        _state.update { s ->
+            s.copy(
+                reference = s.reference.copy(existingRules = rules),
+                items = s.items.map { if (it.key in keys) RuleSuggestionLogic.recoverSent(it, rules) else it },
+            )
         }
     }
 

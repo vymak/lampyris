@@ -36,6 +36,9 @@ enum class DuplicateReason { EXTERNAL_ID, AMOUNT_DATE, IMPORTED }
 
 data class Duplicate(val group: TransactionGroup, val reason: DuplicateReason)
 
+/** A stored transaction that may be a row by amount and date, and how many days apart they are. */
+data class Candidate(val group: TransactionGroup, val distance: Double)
+
 enum class SuggestedBy { RULE, HISTORY, AI }
 
 data class ImportRow(
@@ -61,8 +64,15 @@ data class ImportRow(
     val selected: Boolean = true,
     /** E-mail sync: the same payment is in another statement of this sync and is imported from there. */
     val batchDuplicate: Boolean = false,
-    /** A [batchDuplicate] card payment the user may still choose: the statement's row then gives way to it. */
+    /**
+     * A [batchDuplicate] the user may still choose: a card payment, to which the statement's row then gives way, or a
+     * row that only looks like the other one ([maybeRepeat]).
+     */
     val canTakeOver: Boolean = false,
+    /** The [batchDuplicate] is a guess (another format of the statement, another booked amount): it can be ticked. */
+    val maybeRepeat: Boolean = false,
+    /** The transactions it may be by amount and date: each stands for one payment of a whole e-mail sync. */
+    val candidates: List<Candidate> = emptyList(),
     /** Currency of the statement's account in Firefly III. */
     val accountCurrency: String = row.currency,
     /** The amount in [missingCurrency] the user typed (positive). */
@@ -130,7 +140,7 @@ data class ImportRow(
         val party = counterparty.trim().ifEmpty { text }
         val out = row.amount.signum() < 0
         val other = transferAccount?.id?.takeIf { type == TransactionType.TRANSFER }
-        // Midnight of the booking day; a card payment from an e-mail has its time.
+        // The booking day alone; a card payment from an e-mail has its time.
         val time = row.cardStamp?.let { LocalTime.of(it.substring(11, 13).toInt(), it.substring(14, 16).toInt()) }
         val booked = requireNotNull(bookedAmount) { "The amount in the account's currency is missing" }.abs()
         // The receipt's or the bank's amount in another currency, kept as the foreign amount.
@@ -159,6 +169,7 @@ data class ImportRow(
             foreignAmount = foreign?.first,
             foreignCurrencyCode = foreign?.second,
             externalId = row.externalId,
+            dateOnly = time == null,
         )
         return TransactionDraft(type = type, splits = listOf(split))
     }
@@ -221,13 +232,14 @@ internal object ImportPlan {
         fun isOtherCardPayment(row: StatementRow) = row.cardStamp != null && stamp != null && stamp != row.cardStamp
     }
 
-    private class Candidate(val row: StatementRow, val existing: Existing, val distance: Double)
+    private class Fit(val row: StatementRow, val existing: Existing, val distance: Double)
 
     fun plan(rows: List<StatementRow>, context: ImportContext): List<ImportRow> {
         val accountId = context.account.id
         val existing = context.existing.map { Existing(it, accountId) }
         val used = HashSet<String>()
         val duplicates = duplicates(rows, existing, used)
+        val owned = duplicates.values.filter { it.reason == DuplicateReason.EXTERNAL_ID }.map { it.group.id }.toSet()
         val others = context.ownAccounts.filter { it.id != accountId && it.type == AccountType.ASSET }
         val history = HistoryIndex(context.history)
 
@@ -271,6 +283,12 @@ internal object ImportPlan {
                 type = type,
                 transferAccount = transferAccount,
                 duplicate = duplicate,
+                candidates = if (duplicate?.reason == DuplicateReason.EXTERNAL_ID) {
+                    emptyList()
+                } else {
+                    existing.filter { it.group.id !in owned }
+                        .mapNotNull { e -> distance(row, e)?.let { Candidate(e.group, it) } }
+                },
                 nearMatch = nearMatch,
                 description = row.description,
                 counterparty = past?.counterparty ?: row.counterpartyName ?: row.description,
@@ -296,16 +314,20 @@ internal object ImportPlan {
     ): Map<Int, Duplicate> {
         val found = HashMap<Int, Duplicate>()
         // All rows by id first, so layer 2 never takes a group that a later row owns by its id.
-        // Some ids are only document numbers that start again in every statement: the amount has to agree too.
+        // The amount has to agree too. A number that starts again in every statement also needs the day: on another one
+        // it may be the next payment with that number, which layer 2 or 3 leaves to the user.
         val withIds = existing.filter { it.ids.isNotEmpty() }
         for (row in rows) {
-            val match = withIds.firstOrNull { it.hasIdOf(row) && it.hasAmountOf(row) && it.group.id !in used } ?: continue
+            val match = withIds.firstOrNull {
+                it.group.id !in used && it.hasIdOf(row) && it.hasAmountOf(row) &&
+                    (!row.isWeakId || it.within(row.date, 0) || it.within(row.valueDate, 0))
+            } ?: continue
             used += match.group.id
             found[row.index] = Duplicate(match.group, DuplicateReason.EXTERNAL_ID)
         }
         // The closest pairs of all rows first, so a row never takes the transaction that fits another row better.
         val pairs = rows.filter { it.index !in found }.flatMap { row ->
-            existing.filter { it.group.id !in used }.mapNotNull { e -> distance(row, e)?.let { Candidate(row, e, it) } }
+            existing.filter { it.group.id !in used }.mapNotNull { e -> distance(row, e)?.let { Fit(row, e, it) } }
         }
         for (pair in pairs.sortedBy { it.distance }) {
             if (pair.row.index in found || !used.add(pair.existing.group.id)) continue

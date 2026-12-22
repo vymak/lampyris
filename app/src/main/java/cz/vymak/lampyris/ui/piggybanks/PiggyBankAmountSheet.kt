@@ -43,7 +43,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -64,6 +63,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.PiggyBankAccount
+import cz.vymak.lampyris.ui.common.rememberSaveableOf
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.InfoBanner
@@ -138,9 +138,11 @@ private fun PiggyBankAmountForm(
 ) {
     val currency = piggyBank.currency
     val accounts = piggyBank.accounts
-    var selectedAccountId by rememberSaveable(session) { mutableStateOf(defaultAccountId(piggyBank, mode)) }
-    var text by rememberSaveable(session) { mutableStateOf("") }
-    var attempted by rememberSaveable(session) { mutableStateOf(false) }
+    // An amount typed for adding must not come back in the sheet for withdrawing either.
+    val owner = "${piggyBank.id}:$mode"
+    var selectedAccountId by rememberSaveableOf(owner, session) { defaultAccountId(piggyBank, mode) }
+    var text by rememberSaveableOf(owner, session) { "" }
+    var attempted by rememberSaveableOf(owner, session) { false }
     val account = accounts.firstOrNull { it.accountId == selectedAccountId } ?: accounts.firstOrNull()
     val validation = validateAmount(text, mode, piggyBank, account)
     // A calculation being typed ("100+", "100-200") is not an error until the user tries to save it.

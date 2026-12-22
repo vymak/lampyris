@@ -233,7 +233,7 @@ phones, navigation rail when the window is wide). The shell shows the bottom bar
   (e.g. chart `entries`, `pc_entries`), so map-like fields must accept both `{}` and `[]`.
 - `pc_*` fields are amounts converted to the primary currency; they are often null. Prefer the plain field and the
   item's own currency.
-- Writes emit on `FireflyRepository.changes`.
+- Writes emit on `FireflyRepository.changes`, also when their answer was lost (the change may have been made).
 
 ## Security
 

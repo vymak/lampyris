@@ -146,7 +146,7 @@ internal object Gpc {
                 seen[it] = count
                 if (count == 1) it else "$it#$count"
             }
-            rowOf(item, index, externalId)
+            rowOf(item, index, externalId).copy(isWeakId = item.bankId == null)
         }
         if (rows.isEmpty()) throw StatementException(StatementException.Code.NO_ROWS)
         val last = headers.sortedBy { it.date }.last()

@@ -280,6 +280,9 @@ class TextFeaturesLogicTest {
     @Test
     fun `masking hides cards, accounts, IBANs, e-mails and long numbers but keeps short ones`() {
         assertEquals("PLATBA KARTOU [číslo] ALBERT", PrivacyMask.mask("PLATBA KARTOU 516844******1234 ALBERT"))
+        // A whole card number next to one the bank has masked already.
+        assertEquals("[číslo] 516844******1234", PrivacyMask.maskAccounts("4111 1111 1111 1111 516844******1234"))
+        assertEquals("4111111111111111*", PrivacyMask.maskAccounts("4111111111111111*"))
         assertEquals("Na účet [účet]", PrivacyMask.mask("Na účet 123-1234567890/0800"))
         assertEquals("Na účet [účet]", PrivacyMask.mask("Na účet 2000145399/0800"))
         assertEquals("IBAN [IBAN] konec", PrivacyMask.mask("IBAN CZ65 0800 0000 1920 0014 5399 konec"))
@@ -305,6 +308,14 @@ class TextFeaturesLogicTest {
         // A mistyped IBAN in capitals is still masked whole; words that only begin like one are not.
         assertEquals("[IBAN]", PrivacyMask.maskAccounts("CZ66 0800 0000 1920 0014 5399"))
         assertEquals("ab12 cdefghijklmno pqrs", PrivacyMask.maskAccounts("ab12 cdefghijklmno pqrs"))
+        // The IBAN is found behind a word that looks like the start of one, whatever it starts with.
+        assertEquals("FV2026 na [IBAN]", PrivacyMask.maskAccounts("FV2026 na CZ65 0800 0000 1920 0014 5399"))
+        assertEquals("KS0308 najem [IBAN]", PrivacyMask.maskAccounts("KS0308 najem DE89 3704 0044 0532 0130 00"))
+        assertEquals("DE2026 NA [IBAN]", PrivacyMask.maskAccounts("DE2026 NA CZ65 0800 0000 1920 0014 5399"))
+        assertEquals("[IBAN] [IBAN]", PrivacyMask.maskAccounts("CZ65 0800 0000 1920 0014 5399 CZ65 0800 0000 1920 0014 5399"))
+        // Symbols and invoice numbers are no IBANs, and the amount behind a mistyped IBAN stays.
+        assertEquals("VS2026001234 100 000,00 CZK", PrivacyMask.maskAccounts("VS2026001234 100 000,00 CZK"))
+        assertEquals("[IBAN] 1 250,00 CZK", PrivacyMask.maskAccounts("CZ66 0800 0000 1920 0014 5399 1 250,00 CZK"))
     }
 
     @Test
@@ -323,6 +334,16 @@ class TextFeaturesLogicTest {
     fun `maskAccounts hides a whole card number, not other long numbers`() {
         assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 4111 1111 1111 1111"))
         assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 4111-1111-1111-1111"))
+        // A date or an amount before or behind the card number.
+        assertEquals("PLATBA [číslo] 22.12.2026 ALBERT", PrivacyMask.maskAccounts("PLATBA 4111 1111 1111 1111 22.12.2026 ALBERT"))
+        assertEquals("Dne 22.12.2026 [číslo]", PrivacyMask.maskAccounts("Dne 22.12.2026 4111 1111 1111 1111"))
+        assertEquals("Karta [číslo] 12/27", PrivacyMask.maskAccounts("Karta 4111 1111 1111 1111 12/27"))
+        assertEquals("[číslo] 22.12.2026", PrivacyMask.maskAccounts("4111111111111111 22.12.2026"))
+        assertEquals("Karta [číslo] 250,00 CZK", PrivacyMask.maskAccounts("Karta 4111 1111 1111 1111 250,00 CZK"))
+        assertEquals("Karta [číslo] 250,00 CZK", PrivacyMask.maskAccounts("Karta 3782 822463 10005 250,00 CZK"))
+        assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 4111\u00a01111\u00a01111\u00a01111"))
+        // Numbers next to each other that make no card.
+        assertEquals("VS 1234567890 Tel. 777 123 456", PrivacyMask.maskAccounts("VS 1234567890 Tel. 777 123 456"))
         assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 4111111111111111"))
         assertEquals("Karta [číslo]", PrivacyMask.maskAccounts("Karta 378282246310005"))
         // No valid check digit: an order number.

@@ -73,10 +73,11 @@ internal fun statementRow(
     party: String? = null,
     partyAccount: String? = null,
     cardTime: String? = null,
+    weakId: Boolean = false,
 ) = StatementRow(
     index = index, date = day(date), valueDate = valueDate?.let(::day), amount = BigDecimal(amount), currency = "CZK",
     counterpartyAccount = partyAccount, counterpartyName = party, description = description, externalId = externalId,
-    cardStamp = cardTime?.let { "15.12.2026 $it" },
+    cardStamp = cardTime?.let { "15.12.2026 $it" }, isWeakId = weakId,
 )
 
 class ImportPlanTest {
@@ -116,6 +117,19 @@ class ImportPlanTest {
         assertEquals(listOf(false, false, false, true), rows.map { it.selected })
         // The same payment id cannot be imported again; an equal amount may be another payment.
         assertEquals(listOf(false, true), rows.take(2).map { it.canImport })
+    }
+
+    /** Item 1 of every daily statement: the second lunch must not pass for the first one. */
+    @Test
+    fun `a document number that starts again counts only on the same day`() {
+        val lunch = stored("lunch", W, "2026-12-01", "65", externalId = "283746519:1")
+        fun on(day: String) = plan(statementRow(0, day, "-65", externalId = "283746519:1", weakId = true), existing = listOf(lunch)).single()
+        assertEquals(DuplicateReason.EXTERNAL_ID, on("2026-12-01").duplicate?.reason)
+        assertEquals(DuplicateReason.AMOUNT_DATE, on("2026-12-02").duplicate?.reason)
+        assertTrue(on("2026-12-02").canImport)
+        assertNull(on("2026-12-11").duplicate)
+        assertEquals("lunch", on("2026-12-11").nearMatch?.id)
+        assertTrue(on("2026-12-11").canImport)
     }
 
     @Test
@@ -206,7 +220,13 @@ class ImportPlanTest {
         ).single()
         assertEquals("morning", booked.duplicate?.group?.id)
         val prague = ZoneId.of("Europe/Prague")
-        assertEquals("2026-12-15T15:00+01:00", rows[0].draft(CHECKING, prague).splits.single().date.toString())
+        rows[0].draft(CHECKING, prague).splits.single().let {
+            assertEquals("2026-12-15T15:00+01:00", it.date.toString())
+            assertFalse(it.dateOnly)
+        }
+        // A statement row has only its booking day, which must not depend on the server's time zone.
+        val statement = plan(statementRow(0, "2026-12-17", "-45")).single()
+        assertTrue(statement.draft(CHECKING, prague).splits.single().dateOnly)
     }
 
     @Test

@@ -74,6 +74,14 @@ class ReceiptLogicTest {
     @Test
     fun `a whole total is written without decimals and a negative one as its size`() {
         assertEquals("250", form().withReceipt(scan(total = "250.00"), null, 2).splits.single().amount)
+        // The foreign amount of a duplicated payment abroad belongs to its old amount only.
+        val abroad = form().let { f -> f.copy(splits = f.splits.map { it.copy(amount = "450", foreignAmount = "18", foreignCurrencyCode = "EUR") }) }
+        abroad.withReceipt(scan(total = "200"), null, 2).splits.single().let {
+            assertEquals("200", it.amount)
+            assertEquals("", it.foreignAmount)
+            assertEquals("", it.foreignCurrencyCode)
+        }
+        assertEquals("18", abroad.withReceipt(scan(total = "450"), null, 2).splits.single().foreignAmount)
         assertEquals("99,90", form().withReceipt(scan(total = "-99.90"), null, 2).splits.single().amount)
     }
 

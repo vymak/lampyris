@@ -32,10 +32,12 @@ import cz.vymak.lampyris.statements.StatementParser
 import cz.vymak.lampyris.statements.mail.AiCardMail
 import cz.vymak.lampyris.statements.mail.AiMailReader
 import cz.vymak.lampyris.statements.mail.AiReadException
+import cz.vymak.lampyris.statements.mail.EmailBatch
 import cz.vymak.lampyris.statements.mail.EmailFiles
 import cz.vymak.lampyris.statements.mail.RowId
 import cz.vymak.lampyris.statements.mail.statementProblem
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.reconcile.balanceAt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -269,9 +271,18 @@ class StatementImportViewModel internal constructor(
         } catch (e: FireflyException) {
             file.copy(contextError = e)
         }
-        // The user may have chosen another account meanwhile.
-        updateFile(file.key) { current -> if (current.accountId == account.id) result.copy(filter = current.filter) else current }
+        updateDerived { s ->
+            val files = s.files.map { current ->
+                // The user may have chosen another account meanwhile.
+                if (current.key == file.key && current.accountId == account.id) result.copy(filter = current.filter) else current
+            }
+            s.copy(files = if (s.mail == null) files else files.settled())
+        }
     }
+
+    /** Every transaction in Firefly III stands for one payment of the whole sync, not of each file. */
+    private fun List<ReviewFile>.settled(): List<ReviewFile> =
+        zip(EmailBatch.settle(map { it.planned() })) { file, settled -> settled.rows?.let { file.copy(rows = it) } ?: file }
 
     fun retryPlan(file: String) {
         updateFile(file) { it.copy(contextError = null, plannedFor = null) }
@@ -491,7 +502,9 @@ class StatementImportViewModel internal constructor(
         val closing = statement.closingBalance ?: return
         try {
             val account = repository.account(file.accountId ?: return)
-            _state.update { it.copy(balance = BalanceCheck(account.balance - account.virtualBalance, closing, account, Period(statement.start, statement.end))) }
+            // The balance of the statement's last day, not today's: later payments are no difference.
+            val stored = repository.balanceAt(account.id, statement.end) ?: return
+            _state.update { it.copy(balance = BalanceCheck(stored - account.virtualBalance, closing, account, Period(statement.start, statement.end))) }
         } catch (_: FireflyException) {
             // Only a hint.
         }

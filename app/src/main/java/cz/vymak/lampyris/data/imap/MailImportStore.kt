@@ -46,9 +46,11 @@ data class MailboxSettings(
     /** Look at messages of the last N days. */
     val sinceDays: Int = DEFAULT_SINCE_DAYS,
 ) {
-    /** The same mailbox on the server, whatever the options. */
+    /** The same mailbox on the server, whatever the options, the letter case and spaces around the texts. */
     fun isSameAs(other: MailboxSettings?): Boolean =
-        other != null && host == other.host && port == other.port && user.equals(other.user, ignoreCase = true)
+        other != null && port == other.port &&
+            host.trim().equals(other.host.trim(), ignoreCase = true) &&
+            user.trim().equals(other.user.trim(), ignoreCase = true)
 
     companion object {
         const val PORT_TLS = 993

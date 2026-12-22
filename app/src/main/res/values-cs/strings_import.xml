@@ -78,6 +78,7 @@
     <string name="import_error_entry">Položka %1$d: %2$s</string>
     <string name="import_csv_column">chybí sloupec „%1$s“</string>
     <string name="import_csv_field">sloupec „%1$s“ má neplatnou hodnotu „%2$s“</string>
+    <string name="import_csv_quote">uvozovky nejsou uzavřené</string>
     <string name="import_csv_other_account">účet %1$s se liší od účtu výpisu %2$s</string>
     <string name="import_camt_field">prvek %1$s má neplatnou hodnotu „%2$s“</string>
     <string name="import_camt_batch_amount">část %1$d hromadné platby nemá částku</string>

@@ -8,11 +8,13 @@ import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.RepeatFrequency
+import cz.vymak.lampyris.domain.model.RuleDraft
 import cz.vymak.lampyris.domain.model.RuleGroupDraft
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.format.formatAmountPlain
+import cz.vymak.lampyris.ui.rules.findSent
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -76,6 +78,9 @@ class SubscriptionEditorViewModel(
 
     /** Captured when the subscription was created, for retrying the rule. */
     private var pendingRule: MatchingRuleRequest? = null
+
+    /** The rule of the last attempt: when only its answer was lost, the server has it already. */
+    private var sentRule: RuleDraft? = null
     private var loadJob: Job? = null
 
     init {
@@ -343,6 +348,8 @@ class SubscriptionEditorViewModel(
     }
 
     private suspend fun createMatchingRule(request: MatchingRuleRequest) {
+        val existingRules = management.rules()
+        if (sentRule?.let(existingRules::findSent) != null) return
         val groups = management.ruleGroups()
         // Rules in an inactive group never run automatically, so only an active group will do.
         val group = groups.firstOrNull { it.active } ?: management.createRuleGroup(
@@ -353,13 +360,14 @@ class SubscriptionEditorViewModel(
             ),
         )
         // Rule titles are unique across all rules (a deleted subscription leaves its rule behind).
-        val existingTitles = management.rules().map { it.title }
         val title = uniqueTitle(
             base = String.format(ruleTexts.ruleTitleFormat, request.subscriptionName),
-            existing = existingTitles,
+            existing = existingRules.map { it.title },
             maxLength = MAX_RULE_TITLE_LENGTH,
         )
-        management.createRule(buildMatchingRule(request, group.id, title, ruleTexts.ruleDescription))
+        val rule = buildMatchingRule(request, group.id, title, ruleTexts.ruleDescription)
+        sentRule = rule
+        management.createRule(rule)
     }
 
     /** "Zkusit znovu" in the rule failure dialog. */

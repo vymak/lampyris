@@ -10,6 +10,7 @@ import cz.vymak.lampyris.domain.model.LiabilityDirection
 import cz.vymak.lampyris.domain.model.LiabilityType
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.dataOrNull
+import java.math.BigDecimal
 import java.time.LocalDate
 
 /*
@@ -66,6 +67,11 @@ data class AccountForm(
     val openingBalanceDate: LocalDate,
     /** Asset only, must be > 0 when given. */
     val virtualBalance: String = "",
+    /**
+     * A negative virtual balance the account has on the server (null = none). The web form of Firefly III accepts
+     * one, the API does not: it stays in [virtualBalance] as it is and is not sent, any other value must be positive.
+     */
+    val storedNegativeVirtualBalance: BigDecimal? = null,
     // ---- Bank details ----
     val accountNumber: String = "",
     val iban: String = "",

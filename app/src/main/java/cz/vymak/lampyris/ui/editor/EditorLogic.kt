@@ -11,6 +11,7 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.format.formatAmountPlain
+import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.isAmountExpression
 import java.math.BigDecimal
@@ -65,7 +66,7 @@ internal val EditorForm.foreignRequired: Boolean
 
 /**
  * Currency whose decimals the foreign amount of [split] is typed in: the destination's for a transfer in two
- * currencies, otherwise the stored foreign currency while the code is unchanged (null = 2 decimals).
+ * currencies, otherwise the stored foreign currency while the code is unchanged; null for a code the user typed.
  */
 internal fun EditorForm.foreignCurrencyOf(split: SplitForm): Currency? =
     if (foreignRequired) {
@@ -73,6 +74,44 @@ internal fun EditorForm.foreignCurrencyOf(split: SplitForm): Currency? =
     } else {
         split.knownForeignCurrency?.takeIf { it.code.equals(split.foreignCurrencyCode.trim(), ignoreCase = true) }
     }
+
+/** Decimals the foreign amount of [split] is read with: its currency's, else those usual for the typed code. */
+internal fun EditorForm.foreignDecimalsOf(split: SplitForm): Int =
+    foreignCurrencyOf(split)?.decimals ?: decimalsOfCode(split.foreignCurrencyCode)
+
+/** The foreign amount of [split]; null when it is empty or malformed. */
+internal fun EditorForm.foreignAmountOf(split: SplitForm): BigDecimal? =
+    evaluateAmount(split.foreignAmount, maxFractionDigits = foreignDecimalsOf(split))
+
+/**
+ * A transfer in the other direction. Between accounts in different currencies the amounts change places as well: each
+ * belongs to its own account's currency.
+ */
+internal fun EditorForm.withSwappedAccounts(): EditorForm {
+    if (type != TransactionType.TRANSFER) return this
+    val swapped = copy(asset = destination, destination = asset)
+    if (!foreignRequired) return swapped
+    return swapped.copy(
+        splits = splits.map { split ->
+            split.copy(
+                amount = split.foreignAmount,
+                foreignAmount = split.amount,
+                foreignCurrencyCode = asset.currency?.code.orEmpty(),
+                knownForeignCurrency = asset.currency,
+            )
+        },
+    )
+}
+
+/**
+ * This split with a new [amount] filled in by the AI. A foreign amount belongs to the amount it was entered with: once
+ * that is replaced, it says nothing (a duplicated payment abroad, then another receipt).
+ */
+internal fun SplitForm.withFilledAmount(amount: String): SplitForm = if (amount == this.amount) {
+    this
+} else {
+    copy(amount = amount, foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
+}
 
 // ---- Account helpers ----
 
@@ -263,10 +302,7 @@ private fun TransactionSplit.destinationField(currency: Currency?) = AccountFiel
     currency = currency,
 )
 
-/**
- * The special "Cash account" is shown as an empty counterparty: an empty field means cash for the server anyway
- * (and on update an omitted account stays unchanged).
- */
+/** The special "Cash account" is shown as an empty counterparty: an empty field means cash for the server anyway. */
 private fun AccountField.withoutCashAccount(): AccountField =
     if (type.equals(API_TYPE_CASH, ignoreCase = true)) AccountField() else this
 
@@ -392,7 +428,7 @@ internal fun EditorForm.validate(assetCurrency: Currency?): Map<FieldKey, LocalE
                 errors[foreignKey] = LocalError(R.string.editor_error_foreign_amount_required, eager = false)
             }
         } else {
-            val foreign = parseAmountFor(split.foreignAmount, foreignCurrencyOf(split))
+            val foreign = foreignAmountOf(split)
             when {
                 foreign == null -> errors[foreignKey] =
                     LocalError(R.string.editor_error_amount_invalid, eager = !isAmountExpression(split.foreignAmount))
@@ -411,7 +447,9 @@ internal fun EditorForm.validate(assetCurrency: Currency?): Map<FieldKey, LocalE
 
 /**
  * Date and time to send: the stored value when the user did not change date or time (keeps the server's offset),
- * otherwise the chosen local date and time in the device's time zone.
+ * otherwise the chosen local date and time. A new transaction has them in the device's time zone. The form shows a
+ * stored one's as the server wrote them, so a change is meant there too (with a server in another zone "14:00" changed
+ * to "15:00" must not become 14:00 again).
  */
 internal fun EditorForm.dateTime(
     original: OffsetDateTime?,
@@ -420,14 +458,21 @@ internal fun EditorForm.dateTime(
     zone: ZoneId = ZoneId.systemDefault(),
 ): OffsetDateTime {
     if (original != null && date == originalDate && time == originalTime) return original
-    return LocalDateTime.of(date, time ?: LocalTime.MIDNIGHT).atZone(zone).toOffsetDateTime()
+    val chosen = LocalDateTime.of(date, time ?: LocalTime.MIDNIGHT)
+    val elsewhere = original?.offset?.takeIf { it != zone.rules.getOffset(original.toInstant()) }
+    return if (elsewhere != null) chosen.atOffset(elsewhere) else chosen.atZone(zone).toOffsetDateTime()
 }
+
+/** Whether only the day is sent ([SplitDraft.dateOnly]): there is no time, and it is no stored value kept as it is. */
+internal fun EditorForm.isDateOnly(original: OffsetDateTime?, originalDate: LocalDate?, originalTime: LocalTime?): Boolean =
+    time == null && !(original != null && date == originalDate && originalTime == null)
 
 /**
  * The draft for the repository. Expects a form without [validate] errors. Accounts picked from suggestions are sent
- * by id, typed ones by name (the server finds or creates expense/revenue accounts). Rules and webhooks run.
+ * by id, typed ones by name (the server finds or creates expense/revenue accounts); an empty counterparty of a stored
+ * split is sent as "", so that a cleared one is really removed. Rules and webhooks run.
  */
-internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currency?): TransactionDraft {
+internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currency?, dateOnly: Boolean = false): TransactionDraft {
     val foreignRequired = foreignRequired
     val withdrawal = type == TransactionType.WITHDRAWAL
     return TransactionDraft(
@@ -439,9 +484,8 @@ internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currenc
                 TransactionType.DEPOSIT -> split.counterparty to asset
                 else -> asset to destination
             }
-            val foreignAmount = split.foreignAmount.takeIf { it.isNotBlank() }
-                ?.let { parseAmountFor(it, foreignCurrencyOf(split)) }
-                ?.takeIf { it.signum() > 0 }
+            val foreignAmount = foreignAmountOf(split)?.takeIf { it.signum() > 0 }
+            val noName = if (split.journalId != null) "" else null
             val foreignCode = if (foreignRequired) {
                 destination.currency?.code
             } else {
@@ -453,9 +497,9 @@ internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currenc
                 amount = parseAmountFor(split.amount, assetCurrency) ?: BigDecimal.ZERO,
                 description = split.description.trim(),
                 sourceId = source.id,
-                sourceName = source.text.trim().ifEmpty { null },
+                sourceName = source.text.trim().ifEmpty { noName },
                 destinationId = target.id,
-                destinationName = target.text.trim().ifEmpty { null },
+                destinationName = target.text.trim().ifEmpty { noName },
                 categoryName = split.category.trim().ifEmpty { null },
                 budgetId = if (withdrawal) split.budgetId else null,
                 tags = mergeTags(split.tags, parseTagInput(split.tagInput)),
@@ -464,6 +508,7 @@ internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currenc
                 foreignAmount = if (foreignCode != null) foreignAmount else null,
                 foreignCurrencyCode = if (foreignAmount != null) foreignCode else null,
                 subscriptionId = if (withdrawal) split.subscriptionId else null,
+                dateOnly = dateOnly,
             )
         },
         applyRules = true,

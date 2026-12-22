@@ -157,6 +157,7 @@ data class SplitDraft(
     val amount: BigDecimal,
     val description: String,
     val sourceId: String? = null,
+    /** On an update null keeps the stored account and "" clears it (the cash account); so does [destinationName]. */
     val sourceName: String? = null,
     val destinationId: String? = null,
     val destinationName: String? = null,
@@ -172,6 +173,11 @@ data class SplitDraft(
     val externalId: String? = null,
     /** Create only: stored as already reconciled (the correction of a reconciliation). */
     val reconciled: Boolean = false,
+    /**
+     * Only the day of [date] counts (a statement row, a receipt, no time in the editor): stored as that day wherever
+     * the server is. Sent as the phone's midnight, a server further west would store the evening before.
+     */
+    val dateOnly: Boolean = false,
 )
 
 data class Page<T>(

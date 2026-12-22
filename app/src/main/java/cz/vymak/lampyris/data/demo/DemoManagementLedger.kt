@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.data.demo
 
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.data.repository.withoutTrailingZeros
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountDraft
@@ -896,6 +897,31 @@ internal fun DemoLedger.piggyBankDraft(id: String): PiggyBankDraft {
     )
 }
 
+/** The same refusals as for a server (ManagementWriteRequests.updatePiggyBank) until the user confirmed the loss. */
+private fun DemoLedger.checkNoMoneyRemoved(
+    existing: DemoPiggyBank,
+    linked: List<DemoAccount>,
+    target: BigDecimal?,
+    errors: DemoLedger.Errors,
+) {
+    val linkedIds = linked.mapTo(HashSet()) { it.id }
+    val (kept, dropped) = existing.savedByAccount.entries.partition { it.key in linkedIds }
+    dropped.firstOrNull { it.value.signum() > 0 }?.let { (accountId, amount) ->
+        val name = findAccount(accountId)?.name ?: accountId
+        errors.add(
+            "accounts",
+            AppTexts.string(R.string.data_piggy_account_holds_money, name, amount.withoutTrailingZeros().toPlainString()),
+        )
+    }
+    val saved = kept.fold(BigDecimal.ZERO) { sum, entry -> sum + entry.value }
+    if (target != null && target.signum() > 0 && saved > target) {
+        errors.add(
+            "target_amount",
+            AppTexts.string(R.string.data_piggy_target_below_saved, saved.withoutTrailingZeros().toPlainString()),
+        )
+    }
+}
+
 private fun DemoLedger.checkPiggyBank(draft: PiggyBankDraft, existing: DemoPiggyBank?, today: LocalDate): DemoPiggyBank {
     val errors = DemoLedger.Errors()
     val name = draft.name.trim()
@@ -926,13 +952,15 @@ private fun DemoLedger.checkPiggyBank(draft: PiggyBankDraft, existing: DemoPiggy
     }
     val target = draft.targetAmount?.money()?.takeIf { it.signum() != 0 }
     if (target != null && target.signum() < 0) errors.add("target_amount", AppTexts.string(R.string.demo_piggy_target_negative))
-    val startDate = draft.startDate ?: existing?.startDate ?: today
+    // An existing piggy bank may have no start date; only a new one gets today's.
+    val startDate = draft.startDate ?: if (existing == null) today else existing.startDate
     val targetDate = draft.targetDate
-    if (targetDate != null && !targetDate.isAfter(startDate)) {
+    if (targetDate != null && startDate != null && !targetDate.isAfter(startDate)) {
         errors.add("target_date", AppTexts.string(R.string.demo_piggy_target_date_before_start))
     }
     val notes = draft.notes.clean()
     errors.checkNotes(notes, 65000)
+    if (existing != null && !draft.moneyRemovalConfirmed) checkNoMoneyRemoved(existing, linked, target, errors)
     errors.throwIfAny()
 
     // Kept accounts keep their saved amount, new ones start empty, removed ones lose their share (like PUT).

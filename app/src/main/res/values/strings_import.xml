@@ -78,6 +78,7 @@
     <string name="import_error_entry">Entry %1$d: %2$s</string>
     <string name="import_csv_column">the column “%1$s” is missing</string>
     <string name="import_csv_field">the column “%1$s” has an invalid value “%2$s”</string>
+    <string name="import_csv_quote">a quotation mark is not closed</string>
     <string name="import_csv_other_account">the account %1$s differs from the statement account %2$s</string>
     <string name="import_camt_field">the element %1$s has an invalid value “%2$s”</string>
     <string name="import_camt_batch_amount">part %1$d of the batch payment has no amount</string>

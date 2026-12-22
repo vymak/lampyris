@@ -11,7 +11,6 @@ import cz.vymak.lampyris.domain.BulkStatus
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Account
-import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.mergePage
 import cz.vymak.lampyris.i18n.AppTexts
@@ -261,13 +260,10 @@ class ReconcileViewModel(
     }
 
     /** Firefly III's balance of the account at the end of [date]. */
-    private suspend fun balanceAt(date: LocalDate): BigDecimal {
-        val series = repository.accountBalanceHistory(date, date, ChartPeriod.DAY, listOf(accountId))
-        val points = (series.firstOrNull { it.id == accountId } ?: series.firstOrNull())?.points.orEmpty()
+    private suspend fun balanceAt(date: LocalDate): BigDecimal =
         // Never a guess: a wrong opening balance would look like a difference.
-        return points.lastOrNull()?.value
+        repository.balanceAt(accountId, date)
             ?: throw StatementUnavailableException(AppTexts.string(R.string.reconcile_no_balance, formatDate(date)))
-    }
 
     private suspend fun transactions(range: Period): List<TransactionGroup> {
         var groups = emptyList<TransactionGroup>()

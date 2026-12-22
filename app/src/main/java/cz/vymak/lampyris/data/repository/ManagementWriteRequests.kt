@@ -107,7 +107,8 @@ internal object ManagementWriteRequests {
     /**
      * PUT accounts/{id}, built against the [current] stored account so that only real changes of optional values
      * are sent: an unchanged opening balance is not rewritten, a cleared one is deleted (`opening_balance: null`), a
-     * cleared virtual balance is reset (`null`), cleared IBAN/BIC/number/notes are removed, the role (with the credit
+     * cleared virtual balance is reset (`null`), an unchanged one is left out (the API refuses a negative one, which
+     * the server's web form can store), cleared IBAN/BIC/number/notes are removed, the role (with the credit
      * card fields) only when it changes. Never sends `type` (the family comes from [current], [AccountDraft.type] is
      * ignored), `order`, location or `object_group_id`.
      * For liabilities `liability_direction` is always sent, because the server needs it next to an opening balance.
@@ -437,8 +438,10 @@ internal object ManagementWriteRequests {
     /**
      * PUT piggy-banks/{id}. The `accounts` list REPLACES the linked set, so it lists every account of the draft:
      * already linked ones with their CURRENT saved amount exactly as read from [current], new ones with "0".
-     * Unlinking an account that holds money, or a target below the saved total, is rejected here: the server would
-     * silently drop that money from the piggy bank. start_date is never null (null would clear it).
+     * Unlinking an account that holds money, or a target below the saved total, is rejected here unless the user
+     * confirmed it ([PiggyBankDraft.moneyRemovalConfirmed]): the server drops the share of an unlinked account, then
+     * takes what exceeds the target from the linked ones (ModifiesPiggyBanks::update), without a word about either.
+     * start_date is never null (null would clear it); without one here and on the server it is left out.
      */
     fun updatePiggyBank(draft: PiggyBankDraft, current: PiggyBankAttributes): JsonObject {
         val name = requireText(draft.name, "name", maxLength = 255)
@@ -446,25 +449,7 @@ internal object ManagementWriteRequests {
         val stored = current.accounts.mapNotNull { account ->
             account.accountId.text()?.let { it to (account.currentAmount.text() ?: "0") }
         }.toMap()
-        stored.forEach { (accountId, amount) ->
-            if (accountId !in accounts && (amount.toDecimalOrNull()?.signum() ?: 0) > 0) {
-                val accountName = current.accounts.firstOrNull { it.accountId.text() == accountId }?.name.text() ?: accountId
-                val saved = amount.toDecimalOrNull()?.withoutTrailingZeros()?.toPlainString() ?: amount
-                throw validation(
-                    "accounts",
-                    AppTexts.string(R.string.data_piggy_account_holds_money, accountName, saved),
-                )
-            }
-        }
-        val savedTotal = stored.filterKeys { it in accounts }.values
-            .fold(BigDecimal.ZERO) { acc, amount -> acc + (amount.toDecimalOrNull() ?: BigDecimal.ZERO) }
-        val target = draft.targetAmount?.takeIf { it.signum() > 0 }
-        if (target != null && savedTotal > target) {
-            throw validation(
-                "target_amount",
-                AppTexts.string(R.string.data_piggy_target_below_saved, savedTotal.withoutTrailingZeros().toPlainString()),
-            )
-        }
+        if (!draft.moneyRemovalConfirmed) checkNoMoneyRemoved(draft, accounts, stored, current)
         val start = draft.startDate ?: parseLocalDate(current.startDate)
         if (start != null) checkPiggyDates(start, draft.targetDate)
         return buildJsonObject {
@@ -490,6 +475,34 @@ internal object ManagementWriteRequests {
                     put("object_group_title", requireLength(title, "object_group_title", 255))
                 }
             }
+        }
+    }
+
+    /** Refuses an update after which the piggy bank would hold less money ([stored] = saved amount by account id). */
+    private fun checkNoMoneyRemoved(
+        draft: PiggyBankDraft,
+        accounts: List<String>,
+        stored: Map<String, String>,
+        current: PiggyBankAttributes,
+    ) {
+        stored.forEach { (accountId, amount) ->
+            if (accountId !in accounts && (amount.toDecimalOrNull()?.signum() ?: 0) > 0) {
+                val accountName = current.accounts.firstOrNull { it.accountId.text() == accountId }?.name.text() ?: accountId
+                val saved = amount.toDecimalOrNull()?.withoutTrailingZeros()?.toPlainString() ?: amount
+                throw validation(
+                    "accounts",
+                    AppTexts.string(R.string.data_piggy_account_holds_money, accountName, saved),
+                )
+            }
+        }
+        val savedTotal = stored.filterKeys { it in accounts }.values
+            .fold(BigDecimal.ZERO) { acc, amount -> acc + (amount.toDecimalOrNull() ?: BigDecimal.ZERO) }
+        val target = draft.targetAmount?.takeIf { it.signum() > 0 }
+        if (target != null && savedTotal > target) {
+            throw validation(
+                "target_amount",
+                AppTexts.string(R.string.data_piggy_target_below_saved, savedTotal.withoutTrailingZeros().toPlainString()),
+            )
         }
     }
 

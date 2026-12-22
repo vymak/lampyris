@@ -96,6 +96,7 @@
     <string name="imap_skip_text">E-mail se ve schránce označí jako zpracovaný a příští synchronizace ho vynechá. Nic se z něj neimportuje.</string>
     <string name="imap_status_processed">Označeno jako zpracované</string>
     <string name="imap_status_batch">Už v jiném výpisu této synchronizace</string>
+    <string name="imap_status_batch_maybe">Nejspíš i v jiném výpisu této synchronizace</string>
     <string name="imap_confirm_text">Zapíšou se nové transakce: %1$d (příjmy %2$s, výdaje %3$s). Účty: %4$s. E-maily, jejichž všechny řádky pak budou ve Firefly III, se ve schránce označí jako zpracované.</string>
     <string name="imap_import_file">Importovat jen tyto (%1$d)</string>
     <string name="imap_nothing_left">Všechny řádky už jsou ve Firefly III.</string>

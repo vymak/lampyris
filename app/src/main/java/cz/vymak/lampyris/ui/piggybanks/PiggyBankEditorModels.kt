@@ -60,7 +60,8 @@ data class PiggyBankForm(
     /** "Cílová částka" switch; off = "Bez cíle". */
     val hasTarget: Boolean = true,
     val targetAmount: String = "",
-    val startDate: LocalDate,
+    /** Null = the stored piggy bank has none and the user has not set one: nothing is sent then. */
+    val startDate: LocalDate?,
     val targetDate: LocalDate? = null,
     val notes: String = "",
     val group: String = "",
@@ -99,6 +100,9 @@ data class PiggyBankEditorUiState(
         get() = accounts.filter { option ->
             option.id in initialForm.accountIds && option.id !in form.accountIds && (option.saved?.signum() ?: 0) > 0
         }
+
+    /** Only a start date the server does not have can be emptied again: the API is never asked to clear one. */
+    val canClearStartDate: Boolean get() = initialForm.startDate == null
 
     fun error(field: PiggyField): PiggyFieldError? = errors[field]
 }
@@ -150,7 +154,7 @@ private fun inApiRange(date: LocalDate): Boolean = !date.isBefore(PIGGY_MIN_DATE
 
 /**
  * Local checks: name 1..255, at least one account and all accounts in one currency, a positive target (when the
- * switch is on) with the currency's decimals, the target date strictly after the start date.
+ * switch is on) with the currency's decimals, the target date strictly after the start date (when there is one).
  */
 internal fun validatePiggyBank(
     form: PiggyBankForm,
@@ -184,10 +188,10 @@ internal fun validatePiggyBank(
         }
     }
 
-    if (!inApiRange(form.startDate)) add(PiggyField.START_DATE, R.string.piggy_editor_error_date_range, eager = true)
+    if (form.startDate != null && !inApiRange(form.startDate)) add(PiggyField.START_DATE, R.string.piggy_editor_error_date_range, eager = true)
     form.targetDate?.let { target ->
         when {
-            !target.isAfter(form.startDate) ->
+            form.startDate != null && !target.isAfter(form.startDate) ->
                 add(PiggyField.TARGET_DATE, R.string.piggy_editor_error_target_date_after_start, eager = true)
             !inApiRange(target) -> add(PiggyField.TARGET_DATE, R.string.piggy_editor_error_date_range, eager = true)
         }
@@ -211,13 +215,15 @@ internal fun visiblePiggyErrors(
  * Builds the draft for the API. [initial] is the loaded form when editing (null = new); [storedCurrency] the stored
  * currency. The currency id comes from the first chosen account and, when editing, is only sent when it changes
  * (the server changes it without checking the accounts). The group is only sent when it changed ("" removes it).
- * Call only after [validatePiggyBank] returned no problems.
+ * [moneyRemovalConfirmed] = the user agreed to the [SaveConfirmation]. Call only after [validatePiggyBank] returned no
+ * problems.
  */
 internal fun PiggyBankForm.toDraft(
     accounts: List<PiggyAccountOption>,
     decimals: Int,
     initial: PiggyBankForm?,
     storedCurrency: Currency?,
+    moneyRemovalConfirmed: Boolean = false,
 ): PiggyBankDraft {
     val chosen = accountIds.mapNotNull { id -> accounts.firstOrNull { it.id == id } }
     val currency = chosen.first().currency
@@ -241,6 +247,7 @@ internal fun PiggyBankForm.toDraft(
             trimmedGroup == initial.group.trim() -> null
             else -> trimmedGroup
         },
+        moneyRemovalConfirmed = moneyRemovalConfirmed,
     )
 }
 
@@ -267,7 +274,7 @@ internal fun isCompatible(option: PiggyAccountOption, selected: List<PiggyAccoun
 internal fun monthlyToSave(
     target: BigDecimal?,
     saved: BigDecimal,
-    startDate: LocalDate,
+    startDate: LocalDate?,
     targetDate: LocalDate?,
     today: LocalDate,
     decimals: Int,
@@ -275,7 +282,7 @@ internal fun monthlyToSave(
     if (target == null || targetDate == null || targetDate.isBefore(today)) return null
     val left = target.subtract(saved)
     if (left.signum() <= 0) return null
-    val from = if (startDate.isAfter(today)) startDate else today
+    val from = if (startDate != null && startDate.isAfter(today)) startDate else today
     val months = ChronoUnit.MONTHS.between(from, targetDate)
     val result = if (months > 0) left.divide(BigDecimal.valueOf(months), decimals.coerceIn(0, 8), RoundingMode.CEILING) else left
     return result.takeIf { it.signum() > 0 }

@@ -253,7 +253,8 @@ internal class ReceiptsViewModel(
             } else if (shared) {
                 _events.send(ReceiptsEvent.AddedFromShare(added))
             }
-            requestScan(waiting)
+            // The user may have filled some in while the others were still being copied.
+            requestScan(waiting.filterNot { row(it)?.edited == true })
         }
     }
 
@@ -566,9 +567,12 @@ internal class ReceiptsViewModel(
     fun onEdit(key: Long, edit: ReceiptEdit) {
         if (_state.value.saving) return
         val account = _state.value.accountList.firstOrNull { it.id == edit.accountId }
+        // The AI started on the row while its dialog was open: what the user typed wins.
+        scanQueue -= key
+        scanJobs[key]?.cancel()
         updateRow(key) { row ->
             // With an unanswered creation open, the stored copy is looked up by these very values.
-            if (row.isStored || row.isReading || row.attempt != null) return@updateRow row
+            if (row.isStored || row.attempt != null) return@updateRow row
             val merchant = edit.merchant.trim()
             val edited = row.copy(
                 date = edit.date,
@@ -576,6 +580,7 @@ internal class ReceiptsViewModel(
                 foreignAmount = edit.foreignAmount.trim(),
                 foreignCurrency = edit.foreignCurrency,
                 edited = true,
+                scan = if (row.isReading) ScanState.IDLE else row.scan,
                 merchant = merchant,
                 merchantId = edit.merchantId.takeIf { merchant.isNotEmpty() },
                 description = edit.description.trim(),

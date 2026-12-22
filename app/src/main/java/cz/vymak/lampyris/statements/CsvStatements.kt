@@ -6,8 +6,8 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.util.Locale
 
-/** A CSV record with the (1-based) line it starts on. */
-internal class CsvLine(val line: Int, val cells: List<String>)
+/** A CSV record with the (1-based) line it starts on; [isOpen]: the file ends inside its quoted field. */
+internal class CsvLine(val line: Int, val cells: List<String>, val isOpen: Boolean = false)
 
 /**
  * CSV exports of Czech banks:
@@ -25,7 +25,10 @@ internal object CsvStatements {
     private val CARD = Regex("kartou", RegexOption.IGNORE_CASE)
     private val FOREIGN = Regex("^(-?[\\d\\s\u00a0.,]+)[\\s\u00a0]+([A-Za-z]{3})$")
 
-    /** Splits CSV text into records; "" escapes a quote, quoted fields may span lines; blank records are dropped. */
+    /**
+     * Splits CSV text into records; "" escapes a quote, quoted fields may span lines; blank records are dropped. Only a
+     * quote at the start of a field opens a quoted one: in `monitor 24" LG` it is a part of the text.
+     */
     fun lines(text: String, separator: Char = ';'): List<CsvLine> {
         val rows = mutableListOf<CsvLine>()
         var row = mutableListOf<String>()
@@ -52,7 +55,10 @@ internal object CsvStatements {
                     if (c == '\n') line++
                     field.append(c)
                 }
-                c == '"' -> quoted = true
+                c == '"' && field.isBlank() -> {
+                    field.setLength(0)
+                    quoted = true
+                }
                 c == separator -> endField()
                 c == '\n' || c == '\r' -> {
                     if (c == '\r' && text.getOrNull(i + 1) == '\n') i++
@@ -68,7 +74,7 @@ internal object CsvStatements {
         }
         if (field.isNotEmpty() || row.isNotEmpty()) {
             endField()
-            rows += CsvLine(start, row)
+            rows += CsvLine(start, row, isOpen = quoted)
         }
         return rows.filter { record -> record.cells.any { it.isNotEmpty() } }
     }
@@ -111,6 +117,10 @@ internal object CsvStatements {
         if (at < 0) throw StatementException(StatementException.Code.UNKNOWN_FORMAT)
         val header = rows[at]
         val index = header.cells.withIndex().associate { (i, cell) -> fold(cell) to i }
+        // The quoted field has swallowed every payment behind it.
+        rows.lastOrNull()?.takeIf { it.isOpen }?.let {
+            throw StatementException.atLine(it.line, AppTexts.string(R.string.import_csv_quote))
+        }
         required.firstOrNull { it !in index }?.let {
             throw StatementException.atLine(header.line, AppTexts.string(R.string.import_csv_column, it))
         }

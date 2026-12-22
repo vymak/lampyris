@@ -58,7 +58,8 @@ internal fun AccountDraft.toForm(today: LocalDate): AccountForm = AccountForm(
         ?.let { amountText(if (type == AccountType.LIABILITY) it.abs() else it) }
         .orEmpty(),
     openingBalanceDate = openingBalanceDate ?: today,
-    virtualBalance = virtualBalance?.takeIf { it.signum() > 0 }?.let(::amountText).orEmpty(),
+    virtualBalance = virtualBalance?.takeIf { it.signum() != 0 }?.let(::amountText).orEmpty(),
+    storedNegativeVirtualBalance = virtualBalance?.takeIf { it.signum() < 0 },
     accountNumber = accountNumber.orEmpty(),
     iban = iban?.takeIf { it.isNotBlank() }?.let(::formatIban).orEmpty(),
     bic = bic.orEmpty(),
@@ -145,7 +146,8 @@ internal fun AccountForm.validate(fractionDigits: Int): Map<AccountFormField, Ac
         val value = parseAmount(virtualBalance, fractionDigits)
         when {
             value == null -> add(AccountFormField.VIRTUAL_BALANCE, R.string.accounts_error_amount_invalid, eager = true)
-            value.signum() <= 0 -> add(AccountFormField.VIRTUAL_BALANCE, R.string.accounts_error_virtual_positive, eager = true)
+            value.signum() <= 0 && !keepsStoredVirtualBalance(value) ->
+                add(AccountFormField.VIRTUAL_BALANCE, R.string.accounts_error_virtual_positive, eager = true)
         }
     }
 
@@ -189,6 +191,10 @@ internal fun AccountForm.validate(fractionDigits: Int): Map<AccountFormField, Ac
     return errors
 }
 
+/** Whether [value] is the negative virtual balance the account already has (see the form's KDoc). */
+private fun AccountForm.keepsStoredVirtualBalance(value: BigDecimal): Boolean =
+    storedNegativeVirtualBalance != null && value.compareTo(storedNegativeVirtualBalance) == 0
+
 /**
  * Errors to show: eager local errors always, the others for [touched] fields, server errors for fields that are
  * shown (a server error wins over a local one for the same field).
@@ -219,6 +225,8 @@ internal fun AccountForm.differsFrom(baseline: AccountForm, mode: AccountEditorM
  *   are sent as null ("unchanged"), so the server does not touch them.
  * - Opening balance "0" or blank means none (on edit this deletes the stored opening balance). Liability start
  *   amounts are positive; the direction gives the sign.
+ * - Virtual balance blank means none (on edit this resets the stored one); a stored negative one that was not touched
+ *   goes back as it is, which the repository sees as unchanged and does not send.
  * - Liability interest blank = 0 (the server rejects null).
  * Call only when [validate] returned no errors.
  */
@@ -245,7 +253,11 @@ internal fun AccountForm.toDraft(original: AccountDraft?, fractionDigits: Int): 
         accountNumber = accountNumber.trim().ifEmpty { null },
         openingBalance = opening,
         openingBalanceDate = if (opening != null) openingBalanceDate else null,
-        virtualBalance = if (isAsset) parseAmount(virtualBalance, fractionDigits)?.takeIf { it.signum() > 0 } else null,
+        virtualBalance = if (isAsset) {
+            parseAmount(virtualBalance, fractionDigits)?.takeIf { it.signum() > 0 || keepsStoredVirtualBalance(it) }
+        } else {
+            null
+        },
         active = active,
         includeInNetWorth = includeInNetWorth,
         notes = notes.trim().ifEmpty { null },

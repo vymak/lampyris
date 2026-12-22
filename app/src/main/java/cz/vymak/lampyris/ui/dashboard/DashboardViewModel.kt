@@ -135,11 +135,13 @@ class DashboardViewModel(
         mutableState.update { it.copy(refreshError = null) }
     }
 
-    private fun load(mode: LoadMode) {
+    private fun load(requested: LoadMode) {
         loadJob?.cancel()
         sectionJobs.values.forEach { it.cancel() }
         sectionJobs.clear()
         val date = clock()
+        // The title moves on to the new month at once: a failed reload must not leave last month's figures below it.
+        val mode = if (YearMonth.from(date) != YearMonth.from(mutableState.value.today)) LoadMode.INITIAL else requested
         mutableState.update { current ->
             val base = current.copy(today = date, isRefreshing = mode == LoadMode.PULL)
             if (mode == LoadMode.INITIAL) base.withAllLoading() else base
@@ -191,7 +193,8 @@ class DashboardViewModel(
             DashboardSection.CASH_FLOW ->
                 runSection<CashFlowData?>(keep, { it.cashFlow }, { copy(cashFlow = it) }) {
                     val first = month.minusMonths((CASH_FLOW_MONTHS - 1).toLong()).atDay(1)
-                    cashFlowData(repository.incomeExpenseHistory(first, date, ChartPeriod.MONTH), month)
+                    // The whole month like the tiles above: with payments entered ahead both say the same.
+                    cashFlowData(repository.incomeExpenseHistory(first, monthEnd, ChartPeriod.MONTH), month)
                 }
             DashboardSection.SPENDING_PACE ->
                 runSection<SpendingPaceData?>(keep, { it.spendingPace }, { copy(spendingPace = it) }) {

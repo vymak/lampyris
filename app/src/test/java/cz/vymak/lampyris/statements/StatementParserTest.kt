@@ -37,6 +37,19 @@ class StatementParserTest {
     private fun put(line: String, from: Int, value: String) =
         line.replaceRange(from - 1, from - 1 + value.length, value)
 
+    /** A single inch mark must not swallow the payments behind it. */
+    @Test
+    fun `a quote inside a CSV field is text, one that is never closed stops the import`() {
+        val header = "číslo účtu;datum zaúčtování;částka;měna;zpráva"
+        fun csv(vararg messages: String) =
+            messages.withIndex().joinToString("\n", prefix = "$header\n") { (i, m) -> "123456789/0300;0${i + 1}.12.2026;-${i + 1}00;CZK;$m" }
+        val rows = StatementParser.parse(csv("a", "monitor 24\" LG", "\"b; \"\"c\"\"\"", "d").toByteArray()).statement.rows
+        assertEquals(listOf("-100", "-200", "-300", "-400"), rows.map { it.amount.toPlainString() })
+        val error = assertThrows<StatementException> { StatementParser.parse(csv("a", "\"b", "c").toByteArray()) }
+        assertEquals(StatementException.Code.MALFORMED, error.code)
+        assertTrue(error.detail!!.contains("3"), error.detail)
+    }
+
     @Test
     fun `KB CSV gives the account, the period and the rows`() {
         val statement = StatementParser.parse(kb)

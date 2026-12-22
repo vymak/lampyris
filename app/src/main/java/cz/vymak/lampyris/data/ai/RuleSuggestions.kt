@@ -42,12 +42,23 @@ internal object PrivacyMask {
     /** The placeholders of both languages. */
     val ALL_TOKENS: List<String> = listOf(IBAN_TOKEN, "[účet]", "[e-mail]", "[číslo]", "[account]", "[email]", "[number]")
 
+    /** The length of an IBAN by country (the ISO 13616 registry). Other letters ("VS2026…", "FV2026…") start no IBAN. */
+    private val IBAN_LENGTHS: Map<String, Int> = (
+        "AD24 AE23 AL28 AT20 AZ28 BA20 BE16 BG22 BH22 BI27 BR29 BY28 CH21 CR22 CY28 CZ24 DE22 DJ27 DK18 DO28 EE20 EG29 ES24 FI18 FK18 FO18 FR27 GB22 GE22 GI23 " +
+            "GL18 GR27 GT28 HN28 HR21 HU28 IE22 IL23 IQ23 IS26 IT27 JO30 KW30 KZ20 LB28 LC32 LI21 LT20 LU20 LV21 LY25 MC27 MD24 ME22 MK19 MN20 MR27 MT31 MU30 NI28 " +
+            "NL18 NO15 OM23 PK24 PL28 PS29 PT25 QA29 RO24 RS22 RU33 SA24 SC31 SD18 SE24 SI19 SK24 SM27 SO23 ST25 SV28 TL23 TN24 TR26 UA29 VA22 VG24 XK20 YE30"
+        ).split(' ').associate { it.take(2) to it.drop(2).toInt() }
+
+    /** Where an IBAN may start, in capital or small letters. */
+    private val IBAN_START = Regex("(?<![A-Z0-9])[A-Z]{2}\\d{2}", RegexOption.IGNORE_CASE)
+
     /**
-     * An IBAN as people write it: capital or small letters, groups split by a space (also a non-breaking one) or a
-     * hyphen. The match may run on into the words or numbers behind the IBAN, see [maskIban].
+     * An IBAN as people write it: groups split by a space (also a non-breaking one) or a hyphen. The run may go on into
+     * the words or numbers behind the IBAN, see [ibanEnd].
      */
-    private val IBAN = Regex("\\b[A-Z]{2}\\d{2}(?:[ \u00a0\u202f-]?[A-Z0-9]){10,30}\\b", RegexOption.IGNORE_CASE)
-    private const val IBAN_SEPARATORS = " \u00a0\u202f-"
+    private val IBAN_RUN = Regex("[A-Z]{2}\\d{2}(?:[ \u00a0\u202f-]?[A-Z0-9]){10,30}", RegexOption.IGNORE_CASE)
+    private const val SEPARATORS = " \u00a0\u202f-"
+
     /**
      * "19-2000145399/0800", "2000145399/0800", "123 456 789 / 0800", "12345/0800": an optional prefix, the number
      * (whole, or in groups of three) and the bank code, with spaces allowed around the hyphen and the slash. Whether a
@@ -57,11 +68,19 @@ internal object PrivacyMask {
         "(?<!\\d)(?:(\\d{1,6})[ \u00a0\u202f]?-[ \u00a0\u202f]?)?(\\d{1,3}(?:[ \u00a0\u202f]\\d{3}){1,3}|\\d{2,10})" +
             "[ \u00a0\u202f]?/[ \u00a0\u202f]?(\\d{4})(?!\\d)",
     )
-    /** A whole card number: 13 to 19 digits, alone or in groups. Only one with a valid check digit is masked. */
-    private val CARD = Regex("(?<![\\d*])\\d(?:[ -]?\\d){12,18}(?![\\d*])")
+
+    /**
+     * Digits in groups, as long as they go: a card number in it may have a date or an amount before or behind it.
+     * Possessive (the second "+"): otherwise Java's matcher goes one call deeper with every digit and a text of a
+     * megabyte overflows the stack.
+     */
+    private val NUMBER_RUN = Regex("(?<![\\d*])\\d(?:[ \u00a0\u202f-]?\\d){12,}+")
+
+    /** How card numbers are grouped, the usual way first; one written together is a group of 13 to 19 digits. */
+    private val CARD_GROUPS = listOf(listOf(4, 4, 4, 4), listOf(4, 6, 5), listOf(4, 6, 4), listOf(4, 4, 4, 4, 3))
     private val YEAR = Regex("(?:19|20)\\d\\d")
     private val EMAIL = Regex("[\\w.+-]+@[\\w-]+\\.[\\w.]+")
-    private val DIGIT_RUN = Regex("\\d[\\d *\\-/.]*\\d")
+    private val DIGIT_RUN = Regex("\\d[\\d \u00a0\u202f*\\-/.]*\\d")
 
     fun mask(text: String): String {
         val email = EMAIL_TOKEN
@@ -79,26 +98,87 @@ internal object PrivacyMask {
     fun maskAccounts(text: String): String {
         val account = ACCOUNT_TOKEN
         val number = NUMBER_TOKEN
-        return text
-            .replace(IBAN) { maskIban(it.value) }
+        return maskIbans(maskIbans(text, valid = true), valid = false)
             .replace(CZ_ACCOUNT) { if (isCzAccount(it.groups[1]?.value, it.groupValues[2], it.groupValues[3])) account else it.value }
-            .replace(CARD) { if (luhnValid(it.value.filter(Char::isDigit))) number else it.value }
+            .let { masked ->
+                masked.replace(NUMBER_RUN) { run ->
+                    // "… 516844******1234": the digits right before the stars belong to a card that is already masked.
+                    val stars = masked.getOrNull(run.range.last + 1) == '*'
+                    val whole = if (stars) run.value.substring(0, run.value.lastIndexOfAny(SEPARATORS.toCharArray()).coerceAtLeast(0)) else run.value
+                    if (whole.count(Char::isDigit) < 13) run.value else maskCards(whole, number) + run.value.substring(whole.length)
+                }
+            }
     }
 
     /**
-     * The IBAN at the start of [value] (a match of [IBAN]) masked, the rest kept. The IBAN is the longest run of whole
-     * groups with a valid check sum (ISO 13616, mod 97), so "CZ65 0800 … 5399 1 250,00" keeps its amount and small
-     * letters behind the IBAN are not swallowed. Without a valid check sum the old rule holds: capital letters with 8
-     * or more digits are masked whole (a mistyped IBAN), anything else is a word like "CZ12 ALBERT VYSOCANY".
+     * [text] with its IBANs masked, wherever they start: "FV2026 na CZ65 …" as well. With [valid] only those with a
+     * valid check sum (ISO 13616, mod 97); without it mistyped ones too. Two rounds, so that a word before an IBAN is
+     * never taken for the beginning of a mistyped one.
      */
-    private fun maskIban(value: String): String {
-        for (end in value.length downTo 1) {
-            if (end < value.length && value[end] !in IBAN_SEPARATORS) continue
-            val compact = value.substring(0, end).filter { it !in IBAN_SEPARATORS }
-            if (compact.length < 15) break
-            if (compact.length <= 34 && ibanCheckSumValid(compact)) return IBAN_TOKEN + value.substring(end)
+    private fun maskIbans(text: String, valid: Boolean): String {
+        val out = StringBuilder()
+        var done = 0
+        for (start in IBAN_START.findAll(text)) {
+            val index = start.range.first
+            if (index < done) continue
+            val run = IBAN_RUN.find(text, index)?.takeIf { it.range.first == index }?.value ?: continue
+            val end = ibanEnd(run, valid)
+            if (end == 0) continue
+            out.append(text, done, index).append(IBAN_TOKEN)
+            done = index + end
         }
-        return if (value == value.uppercase() && value.count(Char::isDigit) >= 8) IBAN_TOKEN else value
+        return out.append(text, done, text.length).toString()
+    }
+
+    /**
+     * Where the IBAN at the start of [run] ends, or 0 when there is none. It ends with a whole group and has the length
+     * of its country, so "CZ65 0800 … 5399 1 250,00" keeps its amount. A mistyped one (not [valid]) is in capital
+     * letters with 8 or more digits and may be shorter; anything else is a word like "CZ12 ALBERT VYSOCANY".
+     */
+    private fun ibanEnd(run: String, valid: Boolean): Int {
+        val length = IBAN_LENGTHS[run.take(2).uppercase()] ?: return 0
+        var mistyped = 0
+        for (end in 1..run.length) {
+            if (end < run.length && run[end] !in SEPARATORS) continue
+            val part = run.substring(0, end)
+            val compact = part.filter { it !in SEPARATORS }
+            if (valid && compact.length == length) return if (ibanCheckSumValid(compact)) end else 0
+            // The longest that still fits, or the first one that does not when the letters and digits are not split.
+            val fits = compact.length >= 15 && (compact.length <= length || mistyped == 0)
+            if (fits && part == part.uppercase() && part.count(Char::isDigit) >= 8) mistyped = end
+        }
+        return if (valid) 0 else mistyped
+    }
+
+    /** The card numbers in [run] (a match of [NUMBER_RUN]) replaced by [token]; only those with a valid check digit. */
+    private fun maskCards(run: String, token: String): String {
+        val groups = run.split(*SEPARATORS.toCharArray())
+        fun isCard(from: Int, sizes: List<Int>): Boolean =
+            sizes.indices.all { groups.getOrNull(from + it)?.length == sizes[it] } && groups[from][0] in '2'..'6' &&
+                luhnValid(groups.subList(from, from + sizes.size).joinToString(""))
+        val out = StringBuilder()
+        var at = 0
+        var found = false
+        var i = 0
+        while (i < groups.size) {
+            val alone = groups[i].length in 13..19 && luhnValid(groups[i])
+            val count = if (alone) 1 else CARD_GROUPS.firstOrNull { isCard(i, it) }?.size ?: 0
+            val taken = maxOf(count, 1)
+            val length = groups.subList(i, i + taken).sumOf { it.length } + taken - 1
+            if (count > 0) out.append(token) else out.append(run, at, at + length)
+            if (count > 0) found = true
+            at += length
+            if (at < run.length) out.append(run[at])
+            at++
+            i += taken
+        }
+        if (found) return out.toString()
+        // Grouped evenly in another way ("41 11 11 …"): the whole run. Uneven groups are several numbers next to each
+        // other.
+        val digits = groups.joinToString("")
+        val size = groups.first().length
+        val even = groups.dropLast(1).all { it.length == size } && groups.last().length <= size
+        return if (even && digits.length <= 19 && luhnValid(digits)) token else run
     }
 
     private fun ibanCheckSumValid(compact: String): Boolean {

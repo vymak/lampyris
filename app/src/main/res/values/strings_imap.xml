@@ -96,6 +96,7 @@
     <string name="imap_skip_text">The email is marked as processed in the mailbox and the next sync leaves it out. Nothing from it is imported.</string>
     <string name="imap_status_processed">Marked as processed</string>
     <string name="imap_status_batch">Already in another statement of this sync</string>
+    <string name="imap_status_batch_maybe">Probably also in another statement of this sync</string>
     <string name="imap_confirm_text">New transactions to be written: %1$d (income %2$s, expenses %3$s). Accounts: %4$s. Emails whose rows are then all in Firefly III are marked as processed in the mailbox.</string>
     <string name="imap_import_file">Import only these (%1$d)</string>
     <string name="imap_nothing_left">Every row is already in Firefly III.</string>

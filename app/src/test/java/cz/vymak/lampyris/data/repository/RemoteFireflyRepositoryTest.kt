@@ -382,7 +382,7 @@ class RemoteFireflyRepositoryTest {
                 422,
             ),
         )
-        server.enqueue(fixture("transaction_single.json"))
+        server.enqueue(json(ticket("502", OffsetDateTime.now())))
         val changed = watchChanges(repository)
         val group = repository.createTransaction(simpleDraft())
 
@@ -400,6 +400,73 @@ class RemoteFireflyRepositoryTest {
         server.enqueue(fixture("transaction_single.json"))
         repository.createTransaction(simpleDraft())
         assertEquals("false", take().jsonBody().str("error_if_duplicate_hash"))
+    }
+
+    /** simpleDraft() as the server stored it at [createdAt]. */
+    private fun ticketData(id: String, createdAt: OffsetDateTime) = """{"type":"transactions","id":"$id","attributes":{
+        "created_at":"$createdAt","group_title":null,"transactions":[${
+        simpleDraft().splits.joinToString(",") { split ->
+            """{"transaction_journal_id":"${id}1","type":"withdrawal","date":"$date","amount":"${split.amount.toPlainString()}",
+            "description":"x","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,"source_id":"${split.sourceId}",
+            "source_name":"Běžný účet","source_type":"Asset account","destination_id":"${split.destinationId ?: "10"}",
+            "destination_name":"Obchod","destination_type":"Expense account"}"""
+        }
+    }]}}"""
+
+    private fun ticket(id: String, createdAt: OffsetDateTime) = """{"data":${ticketData(id, createdAt)}}"""
+
+    private fun listOfTickets(vararg data: String) = """{"data":[${data.joinToString(",")}],"meta":{"pagination":
+        {"total":${data.size},"count":${data.size},"per_page":50,"current_page":1,"total_pages":1}}}"""
+
+    private fun duplicateOf(id: String) = json(
+        """{"message":"Duplicate of transaction #$id.","errors":{"transactions.0.description":["Duplicate of transaction #$id."]}}""",
+        422,
+    )
+
+    /** Two equal tickets of one day: the server takes the second one for a duplicate of the first. */
+    @Test
+    fun `an older equal transaction does not pass for the lost one`() = runTest {
+        val repository = repository()
+        val yesterday = OffsetDateTime.now().minusDays(1)
+        server.enqueue(json("""{"message":"boom"}""", 500))
+        expectThrows(FireflyException.Server::class.java) { repository.createTransaction(simpleDraft()) }
+        take()
+        // The first attempt never arrived: only the older one is there, so this one is created.
+        server.enqueue(duplicateOf("500"))
+        server.enqueue(json(ticket("500", yesterday)))
+        server.enqueue(json(listOfTickets(ticketData("500", yesterday))))
+        server.enqueue(json(ticket("510", OffsetDateTime.now())))
+        assertEquals("510", repository.createTransaction(simpleDraft()).id)
+        assertEquals("true", take().jsonBody().str("error_if_duplicate_hash"))
+        assertEquals("transactions/500", take().endpoint())
+        assertEquals("transactions", take().endpoint())
+        assertEquals("false", take().jsonBody().str("error_if_duplicate_hash"))
+
+        // It was stored after all: found next to the older one, nothing is created.
+        server.enqueue(json("""{"message":"boom"}""", 500))
+        expectThrows(FireflyException.Server::class.java) { repository.createTransaction(simpleDraft()) }
+        server.enqueue(duplicateOf("500"))
+        server.enqueue(json(ticket("500", yesterday)))
+        server.enqueue(json(listOfTickets(ticketData("500", yesterday), ticketData("511", OffsetDateTime.now()))))
+        assertEquals("511", repository.createTransaction(simpleDraft()).id)
+    }
+
+    @Test
+    fun `a delete or an update without an answer reloads the lists, a refused one does not`() = runTest {
+        val repository = repository()
+        val changes = countChanges(repository)
+        server.enqueue(json("""{"message":"boom"}""", 502))
+        expectThrows(FireflyException.Server::class.java) { repository.deleteTransaction("5") }
+        assertEquals(1, changes())
+        server.enqueue(json("""{"message":"boom"}""", 504))
+        expectThrows(FireflyException.Server::class.java) { repository.updateTransaction("5", simpleDraft()) }
+        assertEquals(2, changes())
+        server.enqueue(fixture("error_404.json", 404))
+        expectThrows(FireflyException.NotFound::class.java) { repository.deleteTransaction("5") }
+        assertEquals(3, changes())
+        server.enqueue(fixture("error_422_laravel.json", 422))
+        expectThrows(FireflyException.Validation::class.java) { repository.updateTransaction("5", simpleDraft()) }
+        assertEquals(3, changes())
     }
 
     @Test

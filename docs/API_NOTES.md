@@ -700,6 +700,7 @@ Most steps return early if earlier rules already produced errors, so the user se
   ```
   The text comes from `sprintf` and is not translated. The group id can be parsed with `#(\d+)`.
 - The lookup uses `TransactionJournalMeta::withTrashed()` with a raw `leftJoin` on `transaction_journals` and no `deleted_at` filter. So soft-deleted transactions probably also count as duplicates. **UNVERIFIED live.**
+- **The 422 names the OLDEST transaction with that hash**, not necessarily the lost one: the second of two equal tickets of one day has the same hash as the first. The app therefore compares `created_at` of the named group with the time of the first attempt (server clock from the `Date` header, 1 minute of tolerance). An older one is not the result: the app looks through that day's transactions for one stored since then with the same amounts and accounts, and creates the transaction anew (`error_if_duplicate_hash: false`) when there is none.
 - Source: SRC:app/Factory/TransactionJournalFactory.php (`hashArray`, `errorIfDuplicate`), SRC:app/Rules/IsDuplicateTransaction.php.
 
 ## 3. Source and destination rules
@@ -814,7 +815,12 @@ Sources:
   - In that case any of these keys gives 422 `transactions.N.<field>` "This transaction is already reconciled, you cannot change the \":field\"": `amount`, `foreign_amount`, `currency_id`, `currency_code`, `foreign_currency_id`, `foreign_currency_code`, `source_id`, `source_name`, `source_number`, `source_iban`, `destination_id`, `destination_name`, `destination_number`, `destination_iban`.
   - A missing `reconciled` key counts as false, so the check is skipped. **Do not echo `reconciled: true` back when editing amounts or accounts.** Send `reconciled: false` to un-reconcile.
 
+- **A write without an answer** (timeout, broken connection, 5xx) or a 404 on PUT/DELETE may have changed something: the app emits a change so that the lists load again.
+- **Dates:** a date with an offset is converted to the server's `app.timezone`; a plain `yyyy-MM-dd` (accepted on POST and PUT) is midnight of the server. The app sends a plain date for a transaction that has no time (`SplitDraft.dateOnly`), so the day never shifts.
+
 ### 4.4 Clearing and changing values on PUT
+
+`destination_name: ""` on a withdrawal and `source_name: ""` on a deposit (without the id) move the split to the cash account: that is how the app removes a payee. An omitted name leaves the payee alone.
 
 Server-side `""` becomes null, and an explicit key with null or `""` means "set empty":
 
@@ -1038,7 +1044,7 @@ interface FireflyTxApi {
 - Non-idempotent POST:
   - Generate the payload once (fixed timestamp, plus optionally a client UUID in `external_id`) and persist it.
   - Retry the exact same JSON with `error_if_duplicate_hash: true`.
-  - Treat 422 "Duplicate of transaction #N" as success and GET `/transactions/N`.
+  - Treat 422 "Duplicate of transaction #N" as success and GET `/transactions/N`, unless N is older than the first attempt (see §2.5).
   - Treat a POST 500 as "maybe created". It can happen after creation when a rule deleted the transaction.
   - This is a design recommendation derived from the hash code, not tested live.
 

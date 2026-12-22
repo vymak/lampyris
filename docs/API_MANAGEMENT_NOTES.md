@@ -1007,7 +1007,7 @@ Field-by-field behaviour on PUT:
 | `liability_direction` | `credit` or `debit` (null gives 422); updates meta only. The existing opening balance is not re-signed unless `opening_balance` is sent too |
 | `liability_type` | `loan`, `debt` or `mortgage`; changes the liability's type |
 | `currency_id` / `currency_code` | changes the currency meta only; existing transactions are **not converted** (code: only meta is written). **422 `piggy_no_change_currency`** if the account has piggy banks and the currency differs [A-UR withValidator] |
-| `virtual_balance` | null or `""` resets to 0; `"0"` or negative gives 422 [IVPA]; positive sets it. The update service does not check the account type, so send it only for assets [AUS updateAccount] |
+| `virtual_balance` | null or `""` resets to 0; `"0"` or negative gives 422 [IVPA]; positive sets it. The update service does not check the account type, so send it only for assets [AUS updateAccount]. The server's web form accepts a negative one: the app shows it and leaves it out of the PUT while it is unchanged. |
 | `opening_balance` + `opening_balance_date` | Asset/Loan/Debt/Mortgage only: creates or updates the Opening balance journal. **For liabilities `liability_direction` MUST be in the same body.** The code reads `$data['liability_direction']` unguarded, so a missing key gives a PHP undefined-key error, i.e. 500 (code-derived). Sign is forced: credit is positive, debit is negative [AUS updateOpeningBalance] |
 | `opening_balance: null` (or `""`) | **deletes** the Opening balance journal (date can be omitted) [AST isEmptyOBData] |
 | `opening_balance: "0"` + date | **nothing happens**: neither update nor delete |
@@ -1148,9 +1148,9 @@ Partial for scalar fields:
 | Field | Effect |
 |---|---|
 | `name` | rename (null or `""` gives 422) |
-| `target_amount` | value, or null meaning 0 (no target). If the saved amount is then greater than target (target ≠ 0), the excess is removed from the accounts automatically [MPB removeAmountFromAll] |
+| `target_amount` | value, or null meaning 0 (no target). If the saved amount is then greater than target (target ≠ 0), the excess is removed from the accounts automatically [MPB removeAmountFromAll]. The app asks for a confirmation first (`PiggyBankDraft.moneyRemovalConfirmed`), the same for unlinking an account that holds money. |
 | `target_date` | null **clears** it |
-| `start_date` | null sets start_date to NULL, so **never send null** |
+| `start_date` | null sets start_date to NULL, so **never send null**. A piggy bank stored without one stays so: the key is left out. |
 | `notes` | null or `""` deletes |
 | `order` | moves and shifts the others |
 | `transaction_currency_id` | integer: changes currency **without checking the accounts' currencies** (no withValidator on PUT). **null gives 500**: `Amount::getTransactionCurrencyById(0)` throws [AMT]. Omit it unless changing |

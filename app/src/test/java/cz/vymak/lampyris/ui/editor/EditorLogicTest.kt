@@ -458,6 +458,63 @@ class EditorLogicTest {
         assertEquals(OffsetDateTime.of(2026, 12, 10, 14, 35, 0, 0, ZoneOffset.ofHours(1)), fresh)
     }
 
+    /** The phone in Prague, the server on UTC: the form shows the server's 14:35. */
+    @Test
+    fun aChangedTimeOfAServerInAnotherZoneIsMeantThere() {
+        val prague = ZoneId.of("Europe/Prague")
+        val utc = OffsetDateTime.of(2026, 12, 10, 14, 35, 0, 0, ZoneOffset.UTC)
+        val later = form().copy(time = LocalTime.of(15, 35)).dateTime(utc, date, LocalTime.of(14, 35), prague)
+        assertEquals(OffsetDateTime.of(2026, 12, 10, 15, 35, 0, 0, ZoneOffset.UTC), later)
+        // The same zone: summer time counts again when the date moves there.
+        val summer = form().copy(date = LocalDate.of(2026, 7, 1)).dateTime(stored, date, LocalTime.of(14, 35), prague)
+        assertEquals(ZoneOffset.ofHours(2), summer.offset)
+    }
+
+    @Test
+    fun withoutATimeOnlyTheDayIsSent() {
+        val midnight = stored.toLocalDate().atStartOfDay().atOffset(stored.offset)
+        assertTrue(form().copy(time = null).isDateOnly(null, null, null), "new")
+        assertTrue(form().copy(time = null).isDateOnly(stored, date, LocalTime.of(14, 35)), "the time removed")
+        assertTrue(form().copy(time = null, date = date.plusDays(1)).isDateOnly(midnight, date, null), "another day")
+        assertFalse(form().copy(time = null).isDateOnly(midnight, date, null), "unchanged: the stored value goes back")
+        assertFalse(form().isDateOnly(null, null, null), "with a time")
+        assertTrue(form().copy(time = null).toDraft(stored, czk, dateOnly = true).splits.all { it.dateOnly })
+    }
+
+    @Test
+    fun swappingATransferBetweenCurrenciesSwapsTheAmounts() {
+        val transfer = form(splits = listOf(SplitForm(key = 1, amount = "100", foreignAmount = "2500", description = "x")))
+            .copy(type = TransactionType.TRANSFER, asset = euroAccount, destination = checking)
+        val split = transfer.withSwappedAccounts().also { assertTrue(it.validate(czk).isEmpty()) }.toDraft(stored, czk).splits.single()
+        assertEquals("2500", split.amount.toPlainString())
+        assertEquals("100", split.foreignAmount?.toPlainString())
+        assertEquals("EUR", split.foreignCurrencyCode)
+        // One currency: only the accounts change places.
+        val same = transfer.copy(asset = checking.copy(id = "9"), destination = checking).withSwappedAccounts()
+        assertEquals("100", same.splits.single().amount)
+    }
+
+    @Test
+    fun aTypedCurrencyWithThreeDecimalsIsNotReadAsThousands() {
+        val form = form(
+            splits = listOf(SplitForm(key = 1, amount = "100", description = "x", foreignAmount = "12,345", foreignCurrencyCode = "tnd")),
+        )
+        assertTrue(form.validate(czk).isEmpty())
+        assertEquals("12.345", form.toDraft(stored, czk).splits.single().foreignAmount?.toPlainString())
+        val euro = form.copy(splits = form.splits.map { it.copy(foreignAmount = "12 345", foreignCurrencyCode = "EUR") })
+        assertEquals("12345", euro.toDraft(stored, czk).splits.single().foreignAmount?.toPlainString())
+    }
+
+    @Test
+    fun aClearedCounterpartyOfAStoredSplitIsSentAsEmpty() {
+        val stored = withdrawalGroup().toEditorForm(keepJournalIds = true, date = date, time = null, nextKey = keys())
+        val cleared = stored.copy(splits = stored.splits.map { it.copy(counterparty = AccountField()) }).toDraft(this.stored, czk)
+        assertEquals("", cleared.splits.first().destinationName)
+        assertNull(cleared.splits.first().destinationId)
+        // A new split without one is a cash payment anyway.
+        assertNull(form(splits = listOf(SplitForm(key = 1, amount = "1", description = "x"))).toDraft(this.stored, czk).splits.single().destinationName)
+    }
+
     // ---- Server errors ----
 
     @Test

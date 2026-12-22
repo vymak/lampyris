@@ -60,6 +60,7 @@
     <string name="piggy_editor_has_target_off">No goal: the piggy bank just sets money aside</string>
     <string name="piggy_editor_target_amount">Target amount</string>
     <string name="piggy_editor_start_date">Start date</string>
+    <string name="piggy_editor_start_date_none">Not set</string>
     <string name="piggy_editor_target_date">Target date</string>
     <string name="piggy_editor_target_date_none">No deadline</string>
     <!-- Accessibility label of the clear button next to a date, e.g. "Remove: Target date". -->

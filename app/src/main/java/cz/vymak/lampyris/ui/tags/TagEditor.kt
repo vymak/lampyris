@@ -42,7 +42,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -67,6 +66,7 @@ import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.domain.model.TagDraft
+import cz.vymak.lampyris.ui.common.rememberSaveableOf
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.ConfirmDialog
@@ -244,13 +244,14 @@ internal fun TagEditorSheet(
         val initial = remember(state.session) {
             TagInput(name = state.tag?.name.orEmpty(), description = state.tag?.description.orEmpty(), date = state.tag?.date)
         }
-        var name by rememberSaveable(state.session) { mutableStateOf(initial.name) }
-        var description by rememberSaveable(state.session) { mutableStateOf(initial.description) }
-        var dateEpochDay by rememberSaveable(state.session) { mutableStateOf(initial.date?.toEpochDay()) }
+        val owner = state.tag?.id
+        var name by rememberSaveableOf(owner) { initial.name }
+        var description by rememberSaveableOf(owner) { initial.description }
+        var dateEpochDay by rememberSaveableOf(owner) { initial.date?.toEpochDay() }
         val input = TagInput(name, description, dateEpochDay?.let(LocalDate::ofEpochDay))
         val dirty = input != initial
 
-        var showDiscard by rememberSaveable(state.session) { mutableStateOf(false) }
+        var showDiscard by rememberSaveableOf(owner) { false }
         // Read directly (not through rememberUpdatedState): it is set right before hide() in the same frame.
         val allowHide = remember(state.session) { mutableStateOf(false) }
         val dirtyState = rememberUpdatedState(dirty)
@@ -351,8 +352,8 @@ internal fun TagEditorForm(
     modifier: Modifier = Modifier,
     autoFocusName: Boolean = false,
 ) {
-    var attempted by rememberSaveable(state.session) { mutableStateOf(false) }
-    var showDatePicker by rememberSaveable(state.session) { mutableStateOf(false) }
+    var attempted by rememberSaveableOf(state.tag?.id, state.session) { false }
+    var showDatePicker by rememberSaveableOf(state.tag?.id, state.session) { false }
     val input = TagInput(name, description, date)
     val localErrors = validateTagInput(input)
     val enabled = !state.saving && !state.completed

@@ -70,6 +70,30 @@ class BudgetManagementLogicTest {
     }
 
     @Test
+    fun theAmountInTheLimitSheetFollowsTheCurrencyUntilTheUserActs() {
+        val both = budget(listOf(limit("e", start, end, "200", currency = eur), limit("m", start, end, "5000")))
+        fun sheet(primary: Currency?, entry: LimitEntry) = limitSheetContent(both, start, end, primary, entry).let {
+            Triple(it.info.exact?.id, it.info.currency?.code, it.text.filterNot(Char::isWhitespace).substringBefore(','))
+        }
+        // The primary currency is loaded after the sheet opened: the untouched amount changes with the limit.
+        val untouched = LimitEntry()
+        assertEquals(Triple("e", "EUR", "200"), sheet(null, untouched))
+        assertEquals(Triple("m", "CZK", "5000"), sheet(czk, untouched))
+
+        // What the user typed (or a limit they are removing) stays, and so does its currency.
+        val typed = untouched.touched(eur, "250")
+        assertEquals(Triple("e", "EUR", "250"), sheet(czk, typed))
+        assertEquals(LimitEntry("300", "EUR"), typed.touched(czk, "300"))
+        assertEquals(Triple("e", "EUR", "200"), sheet(czk, untouched.touched(eur)))
+        assertEquals(Triple("m", "CZK", ""), sheet(czk, untouched.touched(czk, "")))
+
+        // Typed before any currency was known: the primary currency.
+        val blank = limitSheetContent(budget(emptyList()), start, end, czk, untouched.touched(null, "100"))
+        assertEquals("CZK", blank.info.currency?.code)
+        assertEquals("100", blank.text)
+    }
+
+    @Test
     fun limitInfoWithoutLimitsUsesPrimaryCurrencyAndBudgetSpending() {
         val info = budgetLimitInfo(budget(emptyList(), spent = listOf(Money(BigDecimal("-120"), eur), Money(BigDecimal("300"), czk))), start, end, czk)
         assertNull(info.exact)

@@ -56,7 +56,9 @@ sealed interface SuggestionStatus {
     data object Idle : SuggestionStatus
     data object Creating : SuggestionStatus
     data class Created(val ruleId: String, val title: String) : SuggestionStatus
-    data class Failed(val error: Throwable) : SuggestionStatus
+
+    /** [sent] is the rule that was asked for: it may be on the server when only the answer was lost. */
+    data class Failed(val error: Throwable, val sent: RuleDraft? = null) : SuggestionStatus
 }
 
 /**
@@ -416,6 +418,17 @@ object RuleSuggestionLogic {
         val rule = rules.firstOrNull { it.id == created.ruleId }
             ?: return item.copy(status = SuggestionStatus.Idle, selected = false)
         return if (rule.title == created.title) item else item.copy(status = created.copy(title = rule.title))
+    }
+
+    /**
+     * A failed proposal whose rule is among [rules] after all (only the answer was lost) becomes created, so that it is
+     * not created again under another title. One the user has changed since is another rule and stays as it is.
+     */
+    fun recoverSent(item: SuggestionItem, rules: List<Rule>): SuggestionItem {
+        val sent = (item.status as? SuggestionStatus.Failed)?.sent ?: return item
+        if (item.triggers() != sent.triggers || item.actions() != sent.actions) return item
+        val rule = rules.findSent(sent) ?: return item
+        return item.copy(status = SuggestionStatus.Created(rule.id, rule.title), selected = false)
     }
 
     // ---- Titles ----

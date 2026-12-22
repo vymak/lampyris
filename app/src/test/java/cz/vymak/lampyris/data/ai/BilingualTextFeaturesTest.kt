@@ -49,6 +49,15 @@ class BilingualTextFeaturesTest {
     @Test
     fun `English date phrases are resolved in the Czech UI as well`() {
         fun resolve(phrase: String) = RelativeDates.resolve(phrase, today)
+        // Counted from another day, in a named month, or with a number: the model's date counts, not the nearest such day.
+        for (phrase in listOf(
+            "v pátek 4.12", "v pátek před týdnem", "včera před týdnem", "první pátek v prosinci",
+            "poslední pátek v listopadu", "friday two weeks ago", "a week ago yesterday", "friday the 4th",
+            "last friday of november",
+        )) assertNull(resolve(phrase), phrase)
+        // A time of day is no date.
+        assertEquals(resolve("včera"), resolve("včera v 18:30"))
+        assertEquals(resolve("friday"), resolve("friday at 6 pm"))
         assertEquals(today, resolve("today"))
         assertEquals(today, resolve("Tonight"))
         assertEquals(today, resolve("this morning"))
