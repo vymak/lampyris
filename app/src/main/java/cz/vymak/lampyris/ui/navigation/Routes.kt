@@ -120,8 +120,15 @@ import java.time.LocalDate
 @Serializable data object AboutRoute
 
 // ---- Management (phase 2) ----
-/** [type] = AccountType name for a new account (ASSET, EXPENSE, REVENUE, LIABILITY). */
-@Serializable data class AccountEditorRoute(val accountId: String? = null, val type: String? = null)
+/**
+ * [type] = AccountType name for a new account (ASSET, EXPENSE, REVENUE, LIABILITY). [forScreenBelow]: the screen below
+ * needs the new account, so saving returns there with its id instead of opening the account's detail.
+ */
+@Serializable data class AccountEditorRoute(
+    val accountId: String? = null,
+    val type: String? = null,
+    val forScreenBelow: Boolean = false,
+)
 @Serializable data object TagsRoute
 @Serializable data class TagDetailRoute(val tagId: String)
 @Serializable data object ObjectGroupsRoute

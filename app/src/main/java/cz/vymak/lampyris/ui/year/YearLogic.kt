@@ -122,6 +122,8 @@ data class YearReview(
     val netWorthStart: BigDecimal?,
     val netWorthEnd: BigDecimal?,
     val otherCurrencies: List<String>,
+    /** The user has no transaction in any year yet (known only for an empty year). */
+    val nothingYet: Boolean = false,
 ) {
     val saved: BigDecimal get() = income - expenses
     val isWholeYear: Boolean get() = range.isWholeYear

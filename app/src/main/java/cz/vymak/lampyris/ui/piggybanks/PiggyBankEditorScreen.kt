@@ -93,7 +93,11 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ThemeMode
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.ui.accounts.NewAccount
+import cz.vymak.lampyris.ui.accounts.NewAccountButton
+import cz.vymak.lampyris.ui.accounts.NewAccountEffect
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
@@ -125,7 +129,8 @@ private val MaxFormWidth = 640.dp
 /**
  * Full-screen editor of a piggy bank ("Pokladnička"; [piggyBankId] null = new): name, linked asset accounts (one
  * currency), optional target amount and dates, notes and group. Money is added and withdrawn on the list screen;
- * here the saved amounts are only shown. Close (X) asks before discarding changes, delete is confirmed.
+ * here the saved amounts are only shown. Close (X) asks before discarding changes, delete is confirmed. Without any
+ * account to link the form leads to a new one ([newAccount]).
  */
 @Composable
 fun PiggyBankEditorScreen(
@@ -133,6 +138,7 @@ fun PiggyBankEditorScreen(
     onClose: () -> Unit,
     onSaved: (piggyBankId: String) -> Unit,
     onDeleted: () -> Unit,
+    newAccount: NewAccount = NewAccount(),
 ) {
     val container = LocalAppContainer.current
     val viewModel: PiggyBankEditorViewModel = viewModel(key = "piggyBankEditor:" + (piggyBankId ?: "new")) {
@@ -171,6 +177,8 @@ fun PiggyBankEditorScreen(
         }
     }
 
+    NewAccountEffect(newAccount, viewModel::onAccountCreated)
+
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     val requestClose: () -> Unit = {
@@ -189,6 +197,7 @@ fun PiggyBankEditorScreen(
         snackbarHostState = snackbarHostState,
         onCloseClick = requestClose,
         onDeleteClick = { showDeleteDialog = true },
+        onNewAccount = { newAccount.open(AccountType.ASSET) },
     )
 
     if (showDiscardDialog) {
@@ -274,6 +283,7 @@ internal fun PiggyBankEditorContent(
     onCloseClick: () -> Unit,
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onNewAccount: () -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -311,7 +321,13 @@ internal fun PiggyBankEditorContent(
                 1 -> (state.load as? LoadState.Error)?.let { error ->
                     ErrorState(error = error.error, onRetry = actions::onRetryLoad, modifier = Modifier.padding(padding))
                 }
-                else -> PiggyBankFormContent(state = state, actions = actions, padding = padding, onDeleteClick = onDeleteClick)
+                else -> PiggyBankFormContent(
+                    state = state,
+                    actions = actions,
+                    padding = padding,
+                    onDeleteClick = onDeleteClick,
+                    onNewAccount = onNewAccount,
+                )
             }
         }
     }
@@ -323,6 +339,7 @@ private fun PiggyBankFormContent(
     actions: PiggyBankEditorActions,
     padding: PaddingValues,
     onDeleteClick: () -> Unit,
+    onNewAccount: () -> Unit,
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val enabled = !state.busy
@@ -361,7 +378,7 @@ private fun PiggyBankFormContent(
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                 )
             }
-            AccountsSection(state = state, actions = actions, enabled = enabled)
+            AccountsSection(state = state, actions = actions, enabled = enabled, onNewAccount = onNewAccount)
             TargetSection(state = state, actions = actions, enabled = enabled)
             if (!state.isNew) SavedSection(state)
             OtherSection(state = state, actions = actions, enabled = enabled)
@@ -381,7 +398,12 @@ private fun PiggyBankFormContent(
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-private fun AccountsSection(state: PiggyBankEditorUiState, actions: PiggyBankEditorActions, enabled: Boolean) {
+private fun AccountsSection(
+    state: PiggyBankEditorUiState,
+    actions: PiggyBankEditorActions,
+    enabled: Boolean,
+    onNewAccount: () -> Unit,
+) {
     val selected = state.selectedAccounts
     val mixedCurrencies = state.accounts.map { it.currency.code }.distinct().size > 1
     EditorSection(title = stringResource(R.string.common_accounts)) {
@@ -391,7 +413,11 @@ private fun AccountsSection(state: PiggyBankEditorUiState, actions: PiggyBankEdi
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         if (state.accounts.isEmpty()) {
-            InfoBanner(text = stringResource(R.string.piggy_editor_no_accounts), tone = BannerTone.Warning)
+            InfoBanner(
+                text = stringResource(R.string.piggy_editor_no_accounts),
+                tone = BannerTone.Warning,
+                actionBelow = { NewAccountButton(onClick = onNewAccount, enabled = enabled) },
+            )
         } else {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 state.accounts.forEach { option ->

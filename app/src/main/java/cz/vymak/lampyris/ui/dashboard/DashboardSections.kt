@@ -89,6 +89,7 @@ import cz.vymak.lampyris.ui.components.SectionHeader
 import cz.vymak.lampyris.ui.components.SkeletonBlock
 import cz.vymak.lampyris.ui.components.SkeletonList
 import cz.vymak.lampyris.ui.components.TransactionListItem
+import cz.vymak.lampyris.ui.accounts.NewAccountButton
 import cz.vymak.lampyris.ui.accounts.shortAccountNumber
 import cz.vymak.lampyris.ui.components.accountSubtitleUnlessName
 import cz.vymak.lampyris.ui.components.moneyString
@@ -115,10 +116,15 @@ import java.time.temporal.ChronoUnit
 // Accounts
 // ---------------------------------------------------------------------------------------------------------------
 
-/** "Účty": a horizontal row of compact cards of the active asset accounts. */
+/**
+ * "Účty": a horizontal row of compact cards of the active asset accounts. Without any account ([hasAccounts] false, a new
+ * user) it is the place to start: the button leads to the first one.
+ */
 @Composable
 internal fun AccountsSection(
     state: LoadState<List<Account>>,
+    hasAccounts: Boolean,
+    onAddAccount: () -> Unit,
     onOpenAccount: (accountId: String) -> Unit,
     onOpenAllAccounts: () -> Unit,
     onRetry: () -> Unit,
@@ -140,8 +146,18 @@ internal fun AccountsSection(
                 DashboardCard {
                     SectionMessage(
                         icon = Icons.Rounded.AccountBalanceWallet,
-                        text = stringResource(R.string.dashboard_accounts_empty),
+                        text = stringResource(
+                            if (hasAccounts) R.string.dashboard_accounts_empty else R.string.dashboard_accounts_empty_start,
+                        ),
                     )
+                    if (!hasAccounts) {
+                        NewAccountButton(
+                            onClick = onAddAccount,
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .padding(top = 8.dp),
+                        )
+                    }
                 }
             } else {
                 LazyRow(

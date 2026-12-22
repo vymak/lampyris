@@ -112,7 +112,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
-import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.model.Currency
@@ -136,7 +135,6 @@ import cz.vymak.lampyris.ui.format.formatPeriod
 import cz.vymak.lampyris.ui.settings.aiErrorMessage
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.financeColors
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -166,8 +164,6 @@ fun RuleSuggestionsScreen(
             management = container.management,
             ai = container.ai,
             newGroupTitle = newGroupTitle,
-            // The demo data has no has_no_category search operator; its list is filtered in the app instead.
-            serverSearch = { container.settingsRepository.settings.first().connectionMode == ConnectionMode.SERVER },
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)

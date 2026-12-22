@@ -36,8 +36,6 @@ class RoutingAttachmentRepository(
         ConnectionMode.NONE -> throw FireflyException.NotConfigured()
     }
 
-    override suspend fun isAvailable() = route().isAvailable()
-
     override suspend fun transactionAttachments(groupId: String) = route().transactionAttachments(groupId)
 
     override suspend fun upload(journalId: String, file: File, fileName: String, title: String?) =

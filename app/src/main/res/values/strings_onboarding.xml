@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Onboarding (prefix onboarding_). -->
 <resources>
-    <string name="onboarding_tagline">Your Firefly III in your pocket</string>
+    <string name="onboarding_tagline">Your finances in your pocket</string>
     <string name="onboarding_form_title">Connect to your server</string>
     <string name="onboarding_form_subtitle">Enter the address of your Firefly III server and an access token.</string>
 

@@ -63,7 +63,7 @@ data class Account(
     val groupId: String? = null,
     /**
      * Firefly III's virtual balance (e.g. a card's credit limit). The server counts it into [balance] and into every
-     * balance history, but no bank statement has it. Zero in the demo, whose balances do not contain it.
+     * balance history (not into the net worth), but no bank statement has it. So do the demo and the offline mode.
      */
     val virtualBalance: BigDecimal = BigDecimal.ZERO,
 )
@@ -238,7 +238,7 @@ data class Budget(
     val active: Boolean,
     /** Spent in the requested period, as positive amounts, per currency. */
     val spent: List<Money>,
-    /** Budget limits overlapping the requested period. */
+    /** Budget limits overlapping the requested period; none while the budget is inactive. */
     val limits: List<BudgetLimit>,
     val autoBudgetType: String?,
     val autoBudgetAmount: BigDecimal?,
@@ -314,7 +314,7 @@ data class Subscription(
     val repeatFrequency: String,
     val skip: Int,
     val active: Boolean,
-    /** Expected payment dates inside the requested period. */
+    /** Expected payment dates inside the requested period, only those after the last one of [paidDates]. */
     val payDates: List<LocalDate>,
     /** Matched (paid) transactions inside the requested period. */
     val paidDates: List<PaidDate>,

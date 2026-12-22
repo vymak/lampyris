@@ -1,5 +1,8 @@
 package cz.vymak.lampyris.ui.rules
 
+import cz.vymak.lampyris.data.local.LocalFiles
+import cz.vymak.lampyris.data.local.LocalFireflyRepository
+import cz.vymak.lampyris.data.local.MemoryStore
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
@@ -7,6 +10,7 @@ import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.domain.ai.RuleCandidate
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.Rule
 import cz.vymak.lampyris.domain.model.RuleDraft
@@ -14,7 +18,9 @@ import cz.vymak.lampyris.domain.model.RuleGroup
 import cz.vymak.lampyris.domain.model.RuleGroupDraft
 import cz.vymak.lampyris.domain.model.RuleTrigger
 import cz.vymak.lampyris.domain.model.RuleTriggerMoment
+import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
@@ -23,9 +29,12 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -34,9 +43,14 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneId
 import cz.vymak.lampyris.domain.ai.RuleSuggestion as AiRuleSuggestion
 
 /** An implementation of [T] that throws for every member a fake does not override. */
@@ -188,13 +202,11 @@ class RuleSuggestionsViewModelTest {
         firefly: FakeFirefly = serverFirefly(),
         management: FakeManagement = FakeManagement(),
         ai: FakeAi = FakeAi(),
-        serverSearch: Boolean = true,
     ) = RuleSuggestionsViewModel(
         repository = firefly,
         management = management,
         ai = ai,
         newGroupTitle = "Návrhy AI",
-        serverSearch = { serverSearch },
         today = { today },
     )
 
@@ -243,21 +255,35 @@ class RuleSuggestionsViewModelTest {
     }
 
     @Test
-    fun demoDataIsFilteredFromTheTransactionList() {
-        val firefly = FakeFirefly(
-            listResults = mapOf(
-                TransactionListType.WITHDRAWAL to listOf(rohlik1, categorised),
-                TransactionListType.DEPOSIT to listOf(salary),
-            ),
+    fun offlineAnUncategorisedExpenseIsFoundBehindManyOthers(@TempDir directory: File) = runBlocking<Unit> {
+        val zone = ZoneId.of("Europe/Prague")
+        val clock = Clock.fixed(today.atTime(12, 0).atZone(zone).toInstant(), zone)
+        val local = LocalFireflyRepository(MemoryStore(), LocalFiles(directory), clock)
+        local.create("CZK")
+        local.writeLedger { _ ->
+            val bank = addAccount("Banka", AccountType.ASSET)
+            fun expense(day: LocalDate, description: String, category: String?) = createGroup(
+                TransactionDraft(
+                    type = TransactionType.WITHDRAWAL,
+                    splits = listOf(
+                        SplitDraft(
+                            date = day.atTime(12, 0).atZone(zone).toOffsetDateTime(), amount = BigDecimal.TEN,
+                            description = description, sourceId = bank.id, destinationName = "Obchod", categoryName = category,
+                        ),
+                    ),
+                ),
+            )
+            expense(start90, "ROHLIK.CZ", category = null)
+            repeat(600) { expense(today.minusDays(it % 80L), "Nákup $it", category = "Potraviny") }
+        }
+        val ai = FakeAi()
+        val vm = RuleSuggestionsViewModel(
+            repository = local, management = FakeManagement(), ai = ai, newGroupTitle = "Návrhy AI", today = { today },
         )
-        val ai = FakeAi().apply { answer = listOf(rohlikSuggestion) }
-        val vm = viewModel(firefly = firefly, ai = ai, serverSearch = false)
         vm.start()
         vm.onConsentAgreed()
-        assertTrue(firefly.queries.isEmpty())
-        assertEquals(setOf(TransactionListType.WITHDRAWAL, TransactionListType.DEPOSIT), firefly.listCalls.map { it.first }.toSet())
-        assertTrue(firefly.listCalls.all { it.second == start90 && it.third == today })
-        assertEquals(2, ai.calls.single().first.size)
+        withTimeout(30_000) { vm.state.first { it.stage == SuggestStage.NO_SUGGESTIONS || it.stage == SuggestStage.FAILED } }
+        assertEquals(listOf("ROHLIK.CZ"), ai.calls.single().first.map { it.description })
     }
 
     @Test
@@ -272,6 +298,8 @@ class RuleSuggestionsViewModelTest {
         vm.onConsentAgreed()
         assertEquals(SuggestStage.REVIEW, vm.state.value.stage)
         assertEquals(1, ai.calls.single().first.size)
+        assertEquals(setOf(TransactionListType.WITHDRAWAL, TransactionListType.DEPOSIT), firefly.listCalls.map { it.first }.toSet())
+        assertTrue(firefly.listCalls.all { it.second == start90 && it.third == today })
     }
 
     @Test

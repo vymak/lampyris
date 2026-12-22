@@ -10,6 +10,7 @@ import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.evaluateAmount
@@ -185,6 +186,25 @@ internal fun transferDestinationTypes(sourceType: String?): List<String> = when 
     sourceType.equals(API_TYPE_ASSET, ignoreCase = true) -> listOf(API_TYPE_ASSET)
     API_LIABILITY_TYPES.any { it.equals(sourceType, ignoreCase = true) } -> API_LIABILITY_TYPES
     else -> API_OWN_ACCOUNT_TYPES
+}
+
+/** Why the open account picker is empty; null while it offers something, or does not know yet. */
+internal fun EditorUiState.emptyPicker(): EmptyPicker? {
+    val picker = picker ?: return null
+    val found = (picker.results as? LoadState.Success)?.data ?: return null
+    return when {
+        found.isNotEmpty() -> null
+        // Results of a text the user has just deleted say nothing about all accounts.
+        picker.query.isNotBlank() || picker.resultsQuery.isNotBlank() -> EmptyPicker.NO_MATCH
+        picker.target == PickerTarget.DESTINATION && !form.asset.isBlank -> EmptyPicker.NO_OTHER_ACCOUNT
+        else -> EmptyPicker.NO_ACCOUNT
+    }
+}
+
+/** The type of a new account that can be chosen for [target]: a transfer from a liability leads to another one. */
+internal fun EditorForm.newAccountType(target: PickerTarget): AccountType = when (target) {
+    PickerTarget.ASSET -> AccountType.ASSET
+    PickerTarget.DESTINATION -> accountKindOf(transferDestinationTypes(asset.type).first()).first
 }
 
 /** Whether [destination] can receive a transfer from [source] (unknown types are allowed). */

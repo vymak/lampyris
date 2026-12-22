@@ -2,10 +2,10 @@
 
 **English** | [Čeština](README.cs.md)
 
-A native Android app that connects to your own [Firefly III](https://firefly-iii.org) server through the REST API v1.
-It has been verified against Firefly III v6.7.15, and the API changes up to v6.7.23 have been reviewed for
-compatibility. It is written in Kotlin (Jetpack Compose, Material 3). The user interface is available in English and
-Czech.
+A native Android app for your finances. It connects to your own [Firefly III](https://firefly-iii.org) server through
+the REST API v1, or works without a server with the data encrypted in your phone. It has been verified against
+Firefly III v6.7.15, and the API changes up to v6.7.23 have been reviewed for compatibility. It is written in Kotlin
+(Jetpack Compose, Material 3). The user interface is available in English and Czech.
 
 Project website: [www.lampyris.app](https://www.lampyris.app) · Web version (runs in Docker next to your server):
 [github.com/vymak/lampyris-web-app](https://github.com/vymak/lampyris-web-app)
@@ -13,9 +13,9 @@ Project website: [www.lampyris.app](https://www.lampyris.app) · Web version (ru
 You can try the app without a server in **Demo** mode: the sample data lives only in memory and nothing is sent
 anywhere.
 
-Lampyris also works **without a server** for your own accounts, transactions and categories: they stay encrypted in your
-phone, and you back them up to a file protected with your password. Budgets, piggy banks, subscriptions, rules, recurring
-transactions and attachments need a Firefly III server.
+Lampyris also works **without a server**: your accounts, transactions, budgets, piggy banks, subscriptions, rules,
+recurring transactions and attachments stay encrypted in your phone, and you back them up to a file protected with your
+password. See [Without a server](#without-a-server).
 
 Lampyris is an unofficial client. It is not affiliated with the Firefly III project or its author.
 
@@ -59,29 +59,30 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   payments that repeat without being a subscription, which you can add in one tap or hide.
 - Emergency fund: how many months you would manage without an income, with all your expenses or with regular payments only,
   how far your goal is, and what share of your income you save. You choose the accounts that count.
-- All of this is calculated on the phone from your own data; nothing is written to Firefly III or sent anywhere else.
+- All of this is calculated on the phone from your own data; nothing is written or sent anywhere.
 
 **Transactions**
 - Withdrawals, deposits and transfers, including split transactions and foreign currency. You can create, edit,
   duplicate and delete them.
 - Amount fields count for you: type "120+85,50" or use the + − × ÷ keys under the field.
 - Templates: save a transaction you enter often as a template, fill a new one from it in one tap or add it to the
-  home screen. Templates are kept only on the phone and are not backed up.
+  home screen. Templates are kept only on the phone; only the backup of the mode without a server includes them.
 - Search, filters by type and period, and daily totals.
 - Bulk edits: long press a transaction, select more and set their category, budget or tags, or delete them.
-- Receipts: add many receipt photos and PDFs at once. A receipt whose payment is already in Firefly III is attached to
+- Receipts: add many receipt photos and PDFs at once. A receipt whose payment is already recorded is attached to
   it, the others become new expenses. With AI set up the receipts are read for you.
 - Attachments: take a photo or pick a file, open it in another app, and delete it.
 - Transaction links, for example a refund or a reimbursement.
-- CSV export for a chosen period: the server prepares the file, and the app then shares or saves it.
+- CSV export for a chosen period: the server prepares the file (without a server the app does), and the app then shares
+  or saves it.
 - Financial overview as PDF: income, expenses, categories, merchants, budgets and account balances of a period,
   optionally with every transaction. It is made on the phone.
 - Account reconciliation: tick off the transactions of an asset account against a bank statement, find what explains a
-  difference, mark them as reconciled in Firefly III and keep a PDF report.
+  difference, mark them as reconciled and keep a PDF report.
 
 **Statement import**
 - Bank statements from a file: CSV from KB+ and ČSOB, ISO 20022 camt.053 XML and GPC (ABO). Lampyris finds what is
-  already in Firefly III, recognizes transfers between your accounts, suggests categories and budgets from your rules
+  already recorded, recognizes transfers between your accounts, suggests categories and budgets from your rules
   and earlier transactions, and writes nothing until you confirm.
 - Statements from e-mail (optional): the app signs in directly to your mailbox over IMAP (Gmail, Seznam, iCloud or
   another server; most need an app password), picks the statements by your rules, also from password-protected ZIP
@@ -117,8 +118,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   - an account below an amount you set,
   - a daily reminder to add the day's expenses, skipped on a day you already saved something.
 - The checks run in the background about every 6 hours and shortly after you save something, only when your server
-  can be reached (at home, for a server on your home network); nothing comes between 9 pm and 8 am. A tap opens the
-  subscription list, the budget or the account.
+  can be reached (at home, for a server on your home network); without a server they need no internet. Nothing comes
+  between 9 pm and 8 am. A tap opens the subscription list, the budget or the account.
 
 **Artificial intelligence (optional, a one-time purchase on Google Play and your own Google AI Studio key)**
 - The AI features are unlocked by a one-time purchase in the app installed from Google Play (Settings → Artificial
@@ -165,6 +166,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - The privacy policy is at [www.lampyris.app/en/privacy](https://www.lampyris.app/en/privacy); About → Privacy
   links to it.
 - The Personal Access Token is encrypted with a key from the Android Keystore. It is never displayed or backed up.
+- Without a server, the data and the attachments are encrypted with a key from the Android Keystore too. Android does
+  not back them up, so make your own backups; "Delete all data" in Settings removes everything for good.
 - Optional app lock (fingerprint, face or device lock) and hiding of amounts. It asks again right after you leave the
   app, after 1 minute (the default) or after 5 minutes. Turning the lock off, a longer delay and opening the stored
   custom headers need the same verification, and with the lock on the app does not show in the recent apps overview (on Android 8–12 this also
@@ -172,9 +175,9 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Signing out removes the server address and token, the cached attachments, receipt photos and exports, the widget's
   figures, the notification thresholds of that server, the recent searches and the mailbox for e-mail statements with
   its passwords. The AI setup stays until you remove the key.
-- Notifications ask only your own server. On the lock screen they show only the kind of alert when the system hides
-  sensitive content, and with hidden amounts or the app lock on they contain no amounts.
-- The widget also asks only your own server; with hidden amounts or the app lock on it shows no amounts.
+- Notifications ask only your own server or the data in the phone. On the lock screen they show only the kind of alert
+  when the system hides sensitive content, and with hidden amounts or the app lock on they contain no amounts.
+- The widget does the same; with hidden amounts or the app lock on it shows no amounts.
 - The purchase that unlocks the AI is handled entirely by Google Play: the app only asks the Play Store on the phone
   whether you own it and sends nothing about it anywhere.
 - Shared files are copied into the app. With AI set up, a shared receipt photo or PDF is sent to the Google Gemini API
@@ -193,7 +196,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 
 ## Installation
 
-Requirements: Android 8.0 (API 26) or newer and a Firefly III 6.x server.
+Requirements: Android 8.0 (API 26) or newer and, unless you use the app without a server, a Firefly III 6.x server.
 
 Build (Git Bash, JDK bundled with Android Studio):
 
@@ -224,6 +227,22 @@ Without Google Play it is installed over wireless debugging:
 
 4. Open Lampyris on the phone once; the watch then shows this month's figures. Add the tiles from the watch's tile
    list and the complications from your watch face's settings.
+
+## Without a server
+
+Choose **Use without a server** on the first screen and your main currency (it cannot be changed later). Everything
+described above works without the internet, except the AI features and the statements from e-mail.
+
+- What a Firefly III server does by itself, the app does the first time it reads your data on a new day, also in the
+  background: it creates the due recurring transactions, with their own dates also for the days you did not open the
+  app, and the limits of automatic budgets. Your rules run when you save or edit a transaction, and on recurring ones
+  unless you turn that off.
+- There are no exchange rates: amounts in different currencies are shown separately and never added up.
+- The data is in one phone only and is not synchronized. **Settings → Back up** writes everything into one file
+  encrypted with your password: the accounting with the attachments, and also templates, low balance limits, the
+  default account, the planned income and your choices in the statistics. The look of the app, the AI key and the
+  mailbox with its passwords are not in it. **Restore from a backup** (in Settings or on the first screen) replaces the
+  data in the phone with the file. Nobody can open the file without the password.
 
 ## Connecting to your server
 

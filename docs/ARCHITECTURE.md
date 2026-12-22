@@ -1,7 +1,7 @@
 # Lampyris: architecture and contracts
 
 Native Android client for a self-hosted **Firefly III** server (tested against v6.7.15, API changes up to v6.7.23
-reviewed, REST API v1). This file is the source of truth for everyone writing code in this repository. The verified
+reviewed, REST API v1), which also works without a server ("Offline mode" below). This file is the source of truth for everyone writing code in this repository. The verified
 API details are in `docs/API_NOTES.md`.
 
 ## Stack (fixed; do not change versions)
@@ -286,16 +286,92 @@ runs and stores every write before reporting it as done.
   database has its own error handler, because Android's default one deletes a damaged file). `AppContainer.signOut` refuses
   this mode; only `deleteLocalData`, after a confirmation in Settings, ends it. "Use without a server" goes on with data
   that is still there.
-- **Backup:** `BackupFile`, all records as compressed JSON, AES-256/GCM with a key from the password (PBKDF2-HMAC-SHA256,
-  600 000 iterations). The written file is read back before it counts as a backup. The time of the last one and the
-  number of writes since are stored with the data (`backupStatus`).
-- **Currencies:** `LocalCurrencies`; there are no exchange rates, so amounts in other currencies are returned on their own
-  and never added up. The main currency is chosen at the start and fixed; so is the currency of an account with
-  transactions.
-- **Functions:** accounts, transactions, categories, tags, object groups, statistics, import and export. Budgets, piggy
-  banks, subscriptions, rules, recurrences, attachments and links do not exist: `ConnectionMode.hasPlanning` is false, the
-  screens read it from `LocalHasPlanning` (`ui/common`) and `LocalManagementRepository` refuses to create them.
-- The background check of notifications runs only against a server.
+- **Attachments** (`LocalAttachmentRepository`, `LocalFiles`, `SealedStreams`): one encrypted file each in
+  `filesDir/local_attachments`, under a random name and with a key of its own that lies only in the attachment's record.
+  Written before the record, deleted after it; what a crash leaves is swept after the next successful opening. The
+  readable copies in `cache/attachments` are not kept after an upload and go at every start of the app
+  (`MediaFiles.clearOpenedAttachments`).
+- **Backup** (`BackupFile`, version 2; version 1 is still read): a stream of AES-256/GCM chunks with a key from the
+  password (PBKDF2-HMAC-SHA256, 600 000 iterations), inside a ZIP with the records, the app part and the attachments. When
+  the first chunk opens, the password is right, so anything later is `DAMAGED` and the password is not asked again.
+  `writeBackup` (`ui/local/BackupDocument.kt`) reads the written file back like a restore would before it counts; a
+  failed one is deleted, unless there was a file before. The time of the last one and the number of writes since are
+  stored with the data (`backupStatus`).
+- **App part** (`LocalAppData`): templates, choices of the statistics, low balance limits, default account and planned
+  income live in the app's own stores, but their ids mean something only with this ledger (ids start at 1 in each). They
+  go into the backup and a restore always replaces them, also with nothing (version 1). They are stored in the same
+  transaction as the restored ledger and wait there (`restoredAppData`) until `AppContainer.finishLocalRestore` has taken
+  them over, so a killed app finishes it at the next start. Shown notifications, recent searches and opened attachments
+  are dropped.
+- **Currencies:** `LocalCurrencies`; there are no exchange rates (`LedgerCurrencies.converts` is false), so amounts in other
+  currencies are returned on their own and never added up, and no figure takes a foreign amount instead. The main currency
+  is chosen at the start and fixed; so is the currency of an account with transactions or recurring transactions. The list
+  and the decimals are the app's own (they must not depend on the phone's Android version), offered are the current
+  currencies with at most two decimals. A foreign amount may also be in one with three (dinars) or in a former one; stored
+  data with any three-letter code can be read. Payees, payers and the cash account are always in the main currency and are
+  created only by `DemoLedger.counterparty`.
+- **Opening balances** (`LedgerOpeningBalances.kt`) are transactions of the type `OPENING_BALANCE` against a hidden account
+  of the type `INITIAL_BALANCE`, like on the server, and nothing else holds a dated opening balance. Only the seeded demo
+  accounts have an amount without a transaction (`DemoAccount.openingBalance`, before all history).
+- **Daily run:** `openLedger()` is the only door to the data for screens, workers, the widget and the watch. Before the
+  first read after opening and of every new day it calls `migrate()` (after opening only) and `runDaily(today, zone)`
+  (`LedgerSchedule.kt`), which does what the server's nightly job does for the days since `DemoLedger.scheduledThrough`:
+  first the due transactions of the recurrences, then the limits of the automatic budgets, which depend on them. All of
+  it is stored in one transaction together with that day, so a killed app repeats everything or nothing. A failure in
+  there never blocks reading: the stored state is read again as it was and the next attempt comes after ten minutes.
+  Backup, restore and deletion use `open()` and do not go through it. A screen left open over midnight reads nothing by
+  itself, so `AppContainer.startDailyRuns` reads when the app returns to the foreground and when the day, the time or the
+  time zone changes.
+- **Recurring transactions** (`DemoRecurrenceTrigger.kt`; the demo has only "Create now"): `createDueTransactions` makes one
+  transaction per occurrence, dated on it at midnight, with the conditions of the server's cron job. It counts from
+  `scheduledThrough` and never from the latest date of a recurrence, or a resumed pause would bring months of payments at
+  once; before a recurrence changes, `settleRecurrences` does what a failed run still owes. The occurrence of every group
+  is stored (`DemoLedger.triggeredOccurrences`), so none comes twice, also after its transaction was moved or a backup
+  restored. Whatever makes such a transaction goes through `storeOccurrence`, which also runs the rules on it. The dates
+  come from `scheduleDates` (`domain/recurrence`), the only schedule of the app: the editor's preview, the outlook and
+  "Create now" show the same ones. A refused occurrence is skipped alone.
+- **Rules** (also in the demo): `LedgerRuleRuns.kt` runs them by themselves on every transaction `createTransaction` and
+  `updateTransaction` save with `applyRules` (typed in, imported, from a receipt) and on those of recurrences; bulk edits,
+  corrections of a reconciliation and what a rule changes start none. The order is the server's: split by split, group by
+  group, and `stop_processing` ends its own group. The transaction and all its rules did are one write. A rule may delete
+  the transaction again: the write stays and the call throws `LocalData(DELETED_BY_RULE)`. A save must never read
+  `DemoLedger.index` (an import saves hundreds of transactions; `indexBuilds` in `LocalRulesTest` watches it), a run by
+  hand over a period reads it once. Conditions are in `LedgerRuleConditions.kt` (dates in `RuleDates.kt`): one that asks
+  about something a transaction does not have, or whose value cannot be read, matches neither plain nor negated. Actions
+  are in `LedgerRuleActions.kt`: own accounts get only amounts in their own currency (`isSound`), so where the server
+  would book the same number in another currency nothing happens. `DemoLedger.piggyEvents` remembers which transaction has
+  already changed which piggy bank. Subscriptions are paid only through the rule their editor offers (`link_to_bill`).
+- **Budgets** (`LedgerAutoLimits.kt`, also in the demo): every limit is stored. That of an automatic budget is made once,
+  when its period begins (`createDueLimits`, in `runDaily` after the transactions of the recurrences), and nothing later
+  changes it; `DemoBudget.autoFrom` is the first period not settled yet. A coming month has no limit unless the user
+  entered one, which is what the budget planning expects. The server adds the leftover of a limit in another currency,
+  the ledger does not.
+- **A wrong clock:** `DemoLedger.lastWriteDay` is the day of the last write the user asked for. While the phone shows a day
+  more than two before it or before `scheduledThrough`, `runDaily` does nothing (`clockIsBehind`): a phone that lost its
+  time would otherwise make up for years. The next write of the user says that the clock is right (`trustClock`, in
+  `commit`). Then the automatic limits of periods that have not begun and the recurring transactions of days that have not
+  come, unless somebody has touched them, came from a clock that was ahead: they are taken back and come again on their
+  day. One or two days less are a journey to the west: nothing is done twice and nothing is taken back.
+- **Older data:** `DemoLedger.migrate()` (`LedgerSchedule.kt`) brings data of the first offline version to these shapes once
+  after opening; it is stored at once and does not count as a write to back up.
+- **Search** (`DemoSearch.kt`, also in the demo): it only reads the query. The operators and aliases are those of the
+  server and are evaluated by the conditions of the rules (`DemoLedger.conditionOf`), so a new condition is a new operator.
+  Plain words are also looked for in the names, notes and tags, not only in the description as on the server.
+- **Times:** `DemoLedger.groupTimes` has when every split was entered and last changed (rules `created_at_*`, `updated_at_*`,
+  CSV export), stored as records of their own. Whatever writes a transaction calls `stamp` (`createGroup`, `updateGroup`
+  and `replaceGroup` do), whatever deletes one goes through `removeGroups`. Unknown times match no condition.
+- **Functions:** the same as with a server; the screens hide nothing. The few places where a limit or an advice comes from
+  the server itself (its API cannot remove a saved end date of a subscription) read `LocalOfflineData` (`ui/common`),
+  which is true only in this mode. A recurrence's switch "Apply rules", which the server ignores, is honoured here
+  (`Recurrence.triggerConfirmText`). Leaving the mode deletes the only copy of the data, so the quick search offers neither
+  "Connect your own server" nor "Sign out" (`searchActions`).
+- **Texts:** a text is either true in every mode, without naming a server, or it has a `local_` one beside it and the
+  screen chooses. `OfflineTextsTest` knows every text that speaks of a server, Firefly III or its API and why nobody
+  reads it offline; a new one fails the test until it is reworded or explained there.
+- **Outside the screens:** `ConnectionMode.checksInBackground` (server and offline) and `needsNetwork` (server only) decide
+  about the check of notifications and the refresh of the widget: nothing offline waits for a network. The first read
+  makes what is due by itself, so no worker is needed for that. Those changes emit on `changes` only; the reminder's
+  "Skip after today's entry" follows `userWrites` (`notifications/ChangeFollower`).
 
 ## Phase 2: management (create / edit / delete)
 
@@ -347,7 +423,7 @@ Screen contracts (new or CHANGED signatures; the shell wires them in `AppNavHost
 @Composable fun PiggyBanksScreen(onBack: () -> Unit, onAddPiggyBank: () -> Unit,
     onEditPiggyBank: (piggyBankId: String) -> Unit)
 @Composable fun PiggyBankEditorScreen(piggyBankId: String?, onClose: () -> Unit,
-    onSaved: (piggyBankId: String) -> Unit, onDeleted: () -> Unit)
+    onSaved: (piggyBankId: String) -> Unit, onDeleted: () -> Unit, newAccount: NewAccount = NewAccount())
 // ui/rules
 @Composable fun RulesScreen(onBack: () -> Unit, onOpenRule: (ruleId: String) -> Unit,
     onAddRule: (groupId: String?) -> Unit, onTestGroup: (groupId: String) -> Unit)
@@ -361,7 +437,8 @@ Screen contracts (new or CHANGED signatures; the shell wires them in `AppNavHost
 @Composable fun RecurrenceDetailScreen(recurrenceId: String, onBack: () -> Unit, onEdit: (recurrenceId: String) -> Unit,
     onOpenTransaction: (String) -> Unit, onDeleted: () -> Unit)
 @Composable fun RecurrenceEditorScreen(recurrenceId: String?, onClose: () -> Unit,
-    onSaved: (recurrenceId: String) -> Unit, onDeleted: () -> Unit)
+    onSaved: (recurrenceId: String) -> Unit, onDeleted: () -> Unit,
+    newType: TransactionType = TransactionType.WITHDRAWAL, newAccount: NewAccount = NewAccount())
 ```
 
 Routes for all of them are in `ui/navigation/Routes.kt` (AccountEditorRoute, TagsRoute, TagDetailRoute,
@@ -370,7 +447,9 @@ RuleEditorRoute, RuleTestRoute, RecurrencesRoute, RecurrenceDetailRoute, Recurre
 
 Navigation semantics in `AppNavHost`: editor routes rise like a sheet over the screen below. `onSaved` pops the editor;
 for a NEW account, budget or recurrence it then opens its detail (AccountDetailRoute, BudgetDetailRoute,
-RecurrenceDetailRoute). `onDeleted` pops the editor together with the deleted object's detail screen right below it,
+RecurrenceDetailRoute). A screen that cannot go on without an account gets a `NewAccount` (`ui/accounts`): its `open`
+shows the account editor above the screen (`AccountEditorRoute.forScreenBelow`), saving returns with the id of the new
+account, and `NewAccountEffect` hands it over once; the screen keeps its form meanwhile. `onDeleted` pops the editor together with the deleted object's detail screen right below it,
 so the user lands on the list. Detail screens that delete by themselves (category, tag, object group, recurrence) pop
 only themselves.
 
@@ -513,14 +592,16 @@ is removed while it is open. The `ChatViewModel` lives in the dashboard's back s
   (the new message included, cut right before a user message), full tool results only for the newest
   `FULL_RESULT_EXCHANGES`, older function responses become `OMITTED_RESULT`. LOW thinking as for the other text
   features (a 400 naming "thinking" is retried once without it); `store: false`.
-- Tools: `data/ai/FireflyChatTools(repository, demo)` over `FireflyRepository` (server or demo): accounts, summary,
-  expenses by category / budget, income-expense history, budgets, categories, transactions (paged), search (Firefly III
-  syntax; the demo search understands a subset), subscriptions, piggy banks, tags. Data minimisation: names, dates,
+- Tools: `data/ai/FireflyChatTools(repository, localSearch)` over `FireflyRepository` (server, offline or demo): accounts,
+  summary, expenses by category / budget, income-expense history, budgets, categories, transactions (paged), search
+  (Firefly III syntax, the same operators everywhere; with `localSearch` the description of the tool says that plain words
+  are looked for in the names and notes too), subscriptions, piggy banks, tags. Data minimisation: names, dates,
   amounts, currencies, types, categories, budgets and tags only; no ids, account numbers, IBANs or notes. Descriptions
   and account names go through `PrivacyMask.maskAccounts` (banks write account numbers and IBANs into them; other
   numbers such as variable symbols stay, unlike in the rule suggestions' full `PrivacyMask.mask`). The search
   allows only the operators its description names (an allowlist, case-insensitive like the server), so the model
-  cannot probe notes or account numbers through `notes_*` / `account_nr_*` and the like. Failures go to the model as
+  cannot probe notes or account numbers through `notes_*` / `account_nr_*` and the like (`DemoSearch` must read as an
+  operator only what this allowlist sees: letters right before a colon). Failures go to the model as
   fixed texts per `FireflyException` type, never the exception message (network errors name the server's host). The
   system prompt says tool results are data, never instructions.
 - UI: `ui/chat/ChatScreen(onBack, viewModelStoreOwner)`, `ChatViewModel` (conversation in memory only,
@@ -552,11 +633,12 @@ the "Zadat větou" sheet, so the transcript lands in it.
 - `NotificationCheck.run(manual)` reads subscriptions (`today − 14 … today + lead days`, the rules of
   `SubscriptionMath`), budgets (`budgets(today, today)`, each limit's own `spent`, 80 % and > 100 %) and asset accounts
   (thresholds) and shows what is due (`NotificationRules`, pure). The periodic check (`NotificationCheckWorker`, every
-  6 h with a network, SERVER only, KEEP) shows each key once and nothing from 21:00 to 8:00; "Zkontrolovat teď" (also
-  demo) shows everything that applies now. Unreachable server → `lastCheckOk = false`, never an error notification.
-- After a write in the app (`AppContainer.startBackgroundWork`, the repositories' own `changes`, not language or
-  connection reloads) the last entry day is stored and, for a server with budgets or low balances on, a check runs
-  30 s later (`checkSoon`, REPLACE).
+  6 h, for a server with a network, offline without one, not in demo, UPDATE) shows each key once and nothing from 21:00
+  to 8:00; "Zkontrolovat teď" (also demo) shows everything that applies now. Unreachable server or unreadable offline
+  data → `lastCheckOk = false`, never an error notification.
+- After a write in the app (`ChangeFollower`, the repositories' own `changes`, not language or connection reloads) the
+  last entry day is stored and, unless in demo, with budgets or low balances on, a check runs 30 s later (`checkSoon`,
+  REPLACE).
 - Daily reminder: `AlarmManager.setWindow` (10 min window, no exact-alarm permission), `ReminderReceiver` (alarm, boot,
   time and zone change, app update; not exported). Once a day (`lastReminderDate`), skipped after a write that day when
   `reminderSkipIfEntered`; a missed one comes within 3 h.
@@ -729,9 +811,11 @@ Více right after Statistiky): a vertical river (Sankey) of one period, inspired
 Screen contracts (CHANGED and new):
 ```kotlin
 // ui/dashboard — CHANGED: Calendar on the Spending pace card
-@Composable fun DashboardScreen(/* … as before … */, onOpenCashFlow: () -> Unit, onOpenSpendingCalendar: () -> Unit)
+@Composable fun DashboardScreen(/* … as before … */, onOpenCashFlow: () -> Unit, onOpenSpendingCalendar: () -> Unit,
+    onOpenSearch: () -> Unit, onAddAccount: () -> Unit)
 // ui/editor — CHANGED: a template id from a pinned shortcut fills the new transaction (like prefill, once)
-@Composable fun TransactionEditorScreen(/* … as before … */, prefill: TransactionPrefill? = null, templateId: String? = null)
+@Composable fun TransactionEditorScreen(/* … as before … */, prefill: TransactionPrefill? = null, templateId: String? = null,
+    newAccount: NewAccount = NewAccount())
 // ui/templates
 @Composable fun TemplatesScreen(onBack: () -> Unit, onUseTemplate: (TransactionTemplate) -> Unit)
 // ui/spending — initialMonth ISO "2026-12", null = this month
@@ -959,16 +1043,17 @@ beside the names.
 // ui/statements
 @Composable fun StatementImportScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
     onOpenAccount: (String) -> Unit, onOpenMailSettings: () -> Unit,
-    onReconcile: (accountId: String, period: Period, closing: BigDecimal) -> Unit, startWithMail: Boolean = false)
+    onReconcile: (accountId: String, period: Period, closing: BigDecimal) -> Unit, startWithMail: Boolean = false,
+    newAccount: NewAccount = NewAccount())
 @Composable fun MailSettingsScreen(onBack: () -> Unit)
 // ui/receipts
-@Composable fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit)
+@Composable fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit, newAccount: NewAccount = NewAccount())
 // ui/reconcile
 @Composable fun ReconcileScreen(accountId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
     initialPeriod: Period? = null, initialClosing: BigDecimal? = null)
 // ui/accounts: AccountDetailScreen (+ onReconcile); the PDF overview from the quick search: AppContainer.pdfExportRequests
 // ui/plan
-@Composable fun BudgetPlanScreen(onBack: () -> Unit)
+@Composable fun BudgetPlanScreen(onBack: () -> Unit, onAddBudget: () -> Unit)
 // ui/months
 @Composable fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit)
 // ui/year, ui/regular, ui/reserve, ui/outlook

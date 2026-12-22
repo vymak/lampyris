@@ -175,10 +175,10 @@
     <string name="rules_apply_nothing_title">Nothing to change</string>
     <string name="rules_apply_nothing_text">No transactions from %1$s match, so nothing would change.</string>
     <string name="rules_apply_inactive_rule_title">Rule is off</string>
-    <string name="rules_apply_inactive_rule_text">The server doesn\'t apply an inactive rule (“%1$s”) to transactions. Turn it on and save it first.</string>
+    <string name="rules_apply_inactive_rule_text">An inactive rule (“%1$s”) isn\'t applied to transactions. Turn it on and save it first.</string>
     <string name="rules_apply_no_active_rules_title">No active rules</string>
     <string name="rules_apply_no_active_rules_text">Group “%1$s” has no active rules, so there is nothing to apply.</string>
-    <string name="rules_apply_running">Running the rules on the server… This may take a while.</string>
+    <string name="rules_apply_running">Running the rules… This may take a while.</string>
     <string name="rules_apply_done">Done. Transactions from %1$s have been processed.</string>
 
     <!-- Test -->
@@ -503,7 +503,7 @@
     <string name="rules_ai_apply_checking">Finding which transactions are affected… %1$d of %2$d</string>
     <string name="rules_ai_apply_title">Apply new rules to existing transactions?</string>
     <string name="rules_ai_apply_text">The actions of the created rules (%1$d) will now run on matching transactions from %2$s. Matching transactions: %3$d.</string>
-    <string name="rules_ai_apply_running">Applying rules on the server… %1$d of %2$d</string>
+    <string name="rules_ai_apply_running">Applying rules… %1$d of %2$d</string>
     <string name="rules_ai_apply_no_overwrite">No category or budget that is already set will be overwritten.</string>
     <plurals name="rules_ai_apply_overwrites">
         <item quantity="one">Warning: for %d transaction, a category or budget that is already set will be overwritten:</item>
@@ -512,7 +512,7 @@
     <string name="rules_ai_apply_overwrite_category">• “%1$s”: category %2$s → %3$s</string>
     <string name="rules_ai_apply_overwrite_budget">• “%1$s”: budget %2$s → %3$s</string>
     <string name="rules_ai_apply_overwrites_more">• and %1$d more</string>
-    <string name="rules_ai_apply_rules_gone">The created rules no longer exist on the server.</string>
+    <string name="rules_ai_apply_rules_gone">The created rules no longer exist.</string>
 
     <!-- AI rule suggestions: leaving -->
     <string name="rules_ai_discard_title">Discard suggestions?</string>

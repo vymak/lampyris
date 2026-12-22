@@ -17,8 +17,10 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavDestination
@@ -30,10 +32,12 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.accounts.AccountDetailScreen
 import cz.vymak.lampyris.ui.accounts.AccountEditorScreen
 import cz.vymak.lampyris.ui.accounts.AccountsScreen
+import cz.vymak.lampyris.ui.accounts.NewAccount
 import cz.vymak.lampyris.ui.budgets.BudgetDetailScreen
 import cz.vymak.lampyris.ui.budgets.BudgetEditorScreen
 import cz.vymak.lampyris.ui.budgets.BudgetsScreen
@@ -99,7 +103,8 @@ import java.time.LocalDate
  * that is already animating away.
  *
  * Editors (routes in [isEditorDestination]) rise like a sheet over the screen they were opened from. After saving,
- * the editor closes; a NEW object that has a detail screen (account, budget, recurring transaction) then opens it.
+ * the editor closes; a NEW object that has a detail screen (account, budget, recurring transaction) then opens it,
+ * except an account created for the screen below ([newAccountFor]), which gets it.
  * After deleting, the editor closes together with the deleted object's detail screen right below it, so the user
  * lands on the list instead of a detail that no longer exists.
  */
@@ -151,6 +156,10 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
                 onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
                 onOpenSearch = { navController.navigateFrom(entry, QuickSearchRoute) },
+                // Back to the Overview, which then shows the account.
+                onAddAccount = {
+                    navController.navigateFrom(entry, AccountEditorRoute(type = AccountType.ASSET.name, forScreenBelow = true))
+                },
             )
         }
 
@@ -237,10 +246,14 @@ private fun AppNavGraph(navController: NavHostController) {
                 initialType = route.type,
                 onClose = { navController.popFrom(entry) },
                 onSaved = { savedId ->
-                    navController.closeEditorAfterSave(
-                        editor = entry,
-                        detailOfNew = AccountDetailRoute(accountId = savedId).takeIf { route.accountId == null },
-                    )
+                    if (route.forScreenBelow) {
+                        navController.returnNewAccount(entry, savedId)
+                    } else {
+                        navController.closeEditorAfterSave(
+                            editor = entry,
+                            detailOfNew = AccountDetailRoute(accountId = savedId).takeIf { route.accountId == null },
+                        )
+                    }
                 },
                 onDeleted = {
                     navController.closeEditorAfterDelete(entry) { below ->
@@ -302,6 +315,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 shared = route.sharedInput(),
                 prefill = route.prefill(),
                 templateId = route.templateId,
+                newAccount = navController.newAccountFor(entry),
                 onClose = { navController.popFrom(entry) },
                 // A new (or duplicated) transaction opens its detail; an edit returns to the detail, which reloads
                 // through FireflyRepository.changes.
@@ -380,6 +394,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onClose = { navController.popFrom(entry) },
                 onSaved = { navController.closeEditorAfterSave(editor = entry, detailOfNew = null) },
                 onDeleted = { navController.closeEditorAfterDelete(entry) { false } },
+                newAccount = navController.newAccountFor(entry),
             )
         }
 
@@ -472,7 +487,12 @@ private fun AppNavGraph(navController: NavHostController) {
             )
         }
 
-        composable<BudgetPlanRoute> { entry -> BudgetPlanScreen(onBack = { navController.popFrom(entry) }) }
+        composable<BudgetPlanRoute> { entry ->
+            BudgetPlanScreen(
+                onBack = { navController.popFrom(entry) },
+                onAddBudget = { navController.navigateFrom(entry, BudgetEditorRoute()) },
+            )
+        }
 
         composable<SpendingCalendarRoute> { entry ->
             val route = entry.toRoute<SpendingCalendarRoute>()
@@ -499,6 +519,7 @@ private fun AppNavGraph(navController: NavHostController) {
             ReceiptsScreen(
                 onBack = { navController.popFrom(entry) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                newAccount = navController.newAccountFor(entry),
             )
         }
 
@@ -628,6 +649,7 @@ private fun AppNavGraph(navController: NavHostController) {
             RecurrenceEditorScreen(
                 recurrenceId = route.recurrenceId,
                 newType = TransactionType.entries.firstOrNull { it.name == route.type } ?: TransactionType.WITHDRAWAL,
+                newAccount = navController.newAccountFor(entry),
                 onClose = { navController.popFrom(entry) },
                 onSaved = { savedId ->
                     navController.closeEditorAfterSave(
@@ -675,6 +697,7 @@ private fun AppNavGraph(navController: NavHostController) {
                     )
                 },
                 startWithMail = entry.toRoute<StatementImportRoute>().mail,
+                newAccount = navController.newAccountFor(entry),
             )
         }
         composable<MailSettingsRoute> { entry ->
@@ -744,6 +767,28 @@ private fun NavController.closeEditorAfterSave(editor: NavBackStackEntry, detail
     if (!isCurrent(editor)) return
     popBackStack()
     if (detailOfNew != null) navigate(detailOfNew)
+}
+
+/** Where [returnNewAccount] leaves the id of the new account for the screen that asked for it. */
+private const val NEW_ACCOUNT_KEY = "newAccountId"
+
+/** The way from the screen of [entry] to a new account and back with its id. */
+@Composable
+private fun NavController.newAccountFor(entry: NavBackStackEntry): NewAccount {
+    val createdId by remember(entry) { entry.savedStateHandle.getStateFlow<String?>(NEW_ACCOUNT_KEY, null) }
+        .collectAsStateWithLifecycle()
+    return NewAccount(
+        createdId = createdId,
+        open = { type -> navigateFrom(entry, AccountEditorRoute(type = type.name, forScreenBelow = true)) },
+        onTaken = { entry.savedStateHandle[NEW_ACCOUNT_KEY] = null },
+    )
+}
+
+/** Closes the account [editor] and hands the id of the new account to the screen right below ([newAccountFor]). */
+private fun NavController.returnNewAccount(editor: NavBackStackEntry, accountId: String) {
+    if (!isCurrent(editor)) return
+    previousBackStackEntry?.savedStateHandle?.set(NEW_ACCOUNT_KEY, accountId)
+    popBackStack()
 }
 
 /**

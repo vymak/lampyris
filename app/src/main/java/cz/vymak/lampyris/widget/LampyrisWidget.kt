@@ -134,9 +134,9 @@ class LampyrisWidgetReceiver : GlanceAppWidgetReceiver() {
 
     override fun onEnabled(context: Context) {
         super.onEnabled(context)
-        val widgets = (context.applicationContext as LampyrisApp).container.widgets
-        widgets.schedulePeriodic()
-        widgets.refreshSoon(delaySeconds = 0)
+        val container = (context.applicationContext as LampyrisApp).container
+        container.widgets.schedulePeriodic()
+        container.backgroundScope.launch { container.widgets.refreshSoon(delaySeconds = 0) }
     }
 
     override fun onDisabled(context: Context) {

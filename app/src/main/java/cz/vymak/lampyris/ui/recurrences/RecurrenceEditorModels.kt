@@ -11,6 +11,8 @@ import cz.vymak.lampyris.domain.model.RecurrenceDraft
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.domain.recurrence.MAX_SKIP
+import cz.vymak.lampyris.domain.recurrence.RepetitionRule
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.isAmountExpression
@@ -215,6 +217,41 @@ internal fun accountTypesFor(type: TransactionType, target: PickerTarget, source
         PickerTarget.CATEGORY, PickerTarget.BUDGET -> emptyList()
     }
 
+/** The type of a new account that can be chosen for [target]; null for categories and budgets. */
+internal fun RecurrenceForm.newAccountType(target: PickerTarget): AccountType? =
+    accountTypesFor(type, target, source).firstOrNull()?.let { accountKindOfApiType(it).toAccountType() }
+
+/** What an empty picker of accounts says and whether it offers creating one. */
+internal enum class EmptyAccounts {
+    /** Nothing matches the typed text. */
+    NO_MATCH,
+
+    /** The user has no account of their own to choose. */
+    NO_ACCOUNT,
+
+    /** A transfer needs a second account and there is only its source. */
+    NO_OTHER_ACCOUNT,
+
+    /** A payee or payer that does not exist yet: here it cannot be typed as in a transaction. */
+    NO_COUNTERPARTY,
+}
+
+/** Why the open picker offers no account; null while it offers something, does not know yet or picks something else. */
+internal fun RecurrenceEditorUiState.emptyAccounts(): EmptyAccounts? {
+    val picker = picker ?: return null
+    val found = (picker.results as? LoadState.Success)?.data ?: return null
+    val type = form.newAccountType(picker.target)
+    return when {
+        type == null || found.isNotEmpty() -> null
+        type == AccountType.EXPENSE || type == AccountType.REVENUE -> EmptyAccounts.NO_COUNTERPARTY
+        // While searching, the results still answer the former text.
+        picker.query.isNotBlank() || picker.searching -> EmptyAccounts.NO_MATCH
+        picker.target == PickerTarget.DESTINATION && form.type == TransactionType.TRANSFER && form.source != null ->
+            EmptyAccounts.NO_OTHER_ACCOUNT
+        else -> EmptyAccounts.NO_ACCOUNT
+    }
+}
+
 /** Whether a transfer from [source] to [destination] is allowed (asset -> asset or liability -> liability). */
 internal fun isTransferCompatible(source: AccountChoice, destination: AccountChoice): Boolean {
     val known = setOf(AccountKind.ASSET, AccountKind.LIABILITY)
@@ -254,13 +291,14 @@ internal data class LocalError(@param:StringRes val res: Int, val eager: Boolean
 /**
  * Local validation. [isNew]: a new recurrence must start in the future (G24). [accountsChanged]: a transfer between
  * accounts in different currencies needs a foreign amount, which this editor does not support, so it is rejected
- * when the accounts are new or were changed.
+ * when the accounts are new or were changed. [offline]: there is no web interface to send the user to for it.
  */
 internal fun RecurrenceForm.validate(
     isNew: Boolean,
     today: LocalDate,
     amountDecimals: Int,
     accountsChanged: Boolean,
+    offline: Boolean = false,
 ): Map<RecurrenceField, LocalError> {
     val errors = LinkedHashMap<RecurrenceField, LocalError>()
     when {
@@ -293,7 +331,10 @@ internal fun RecurrenceForm.validate(
             errors[RecurrenceField.DESTINATION] = LocalError(R.string.recur_error_transfer_mismatch, eager = true)
         src != null && type == TransactionType.TRANSFER && accountsChanged &&
             src.currency != null && dst.currency != null && src.currency.code != dst.currency.code ->
-            errors[RecurrenceField.DESTINATION] = LocalError(R.string.recur_error_currency_mismatch, eager = true)
+            errors[RecurrenceField.DESTINATION] = LocalError(
+                if (offline) R.string.demo_recurrence_transfer_currencies else R.string.recur_error_currency_mismatch,
+                eager = true,
+            )
     }
     if (isNew && !firstDate.isAfter(today)) {
         errors[RecurrenceField.FIRST_DATE] = LocalError(R.string.recur_error_first_date_future, eager = true)
@@ -399,9 +440,15 @@ data class RecurrenceEditorUiState(
     val dirty: Boolean = false,
     val picker: PickerState? = null,
     val tagSuggestions: List<String> = emptyList(),
+    /** The offline mode: no server and no web interface behind the data. */
+    val offline: Boolean = false,
 ) {
     val isLoaded: Boolean get() = load is LoadState.Success && !notEditable
     val busy: Boolean get() = saving || deleting
+
+    /** Saving would join the lines of the changed notes: an update on the server does that, the offline ledger does not. */
+    val notesLoseLineBreaks: Boolean
+        get() = !offline && !isNew && form.notes.trim() != originalNotes.orEmpty().trim() && form.notes.hasLineBreaks()
 
     /** Currency of the amount: the own account's, else the stored one, else the primary currency. */
     val amountCurrency: Currency? get() = form.ownAccount?.currency ?: originalCurrency ?: primaryCurrency

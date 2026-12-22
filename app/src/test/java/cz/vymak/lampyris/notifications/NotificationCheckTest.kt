@@ -41,11 +41,11 @@ private inline fun <reified T : Any> unsupported(): T =
         throw UnsupportedOperationException(method.name)
     } as T
 
-private class FakeSettings(settings: AppSettings) : SettingsRepository by unsupported<SettingsRepository>() {
+internal class FakeSettings(settings: AppSettings) : SettingsRepository by unsupported<SettingsRepository>() {
     override val settings = MutableStateFlow(settings)
 }
 
-private class FakeNotifications(settings: NotificationSettings) : NotificationSettingsRepository {
+internal class FakeNotifications(settings: NotificationSettings) : NotificationSettingsRepository {
     override val settings = MutableStateFlow(settings)
 
     override suspend fun updatePrefs(transform: (NotificationPrefs) -> NotificationPrefs) =
@@ -83,7 +83,7 @@ private class FakeRepository : FireflyRepository by unsupported<FireflyRepositor
     override suspend fun accounts(type: AccountListType): List<Account> = accounts
 }
 
-private class FakeSink : NotificationSink {
+internal class FakeSink : NotificationSink {
     val posted = mutableListOf<AppNotification>()
     var blocked: Set<NotificationChannelKind> = emptySet()
 

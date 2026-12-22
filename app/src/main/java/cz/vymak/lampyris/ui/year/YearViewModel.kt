@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.dataOrNull
@@ -76,11 +77,14 @@ class YearViewModel(
     val state: StateFlow<YearUiState> = _state.asStateFlow()
 
     private val cache = HashMap<Int, YearReview>()
+
+    /** Found out with an empty recent year: no other year has a transaction either. */
+    private var nothingYet = false
     private var loadJob: Job? = null
 
     /** Reloads on changes while the screen is visible, else once when it is shown again. */
     internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes) {
-        cache.clear()
+        forget()
         load()
     }
 
@@ -102,8 +106,13 @@ class YearViewModel(
         load()
     }
 
-    fun refresh() {
+    private fun forget() {
         cache.clear()
+        nothingYet = false
+    }
+
+    fun refresh() {
+        forget()
         _state.update { it.copy(refreshing = true) }
         load(fresh = true)
     }
@@ -143,6 +152,7 @@ class YearViewModel(
         val range = yearRange(year, now)
         val before = range.yearEarlier()
         val lastDayBefore = range.start.minusDays(1)
+        val recent = !range.start.isBefore(now.minusDays(HISTORY_DAYS))
         val primary = async { repository.primaryCurrency() }
         val totals = async { repository.incomeExpenseHistory(range.start, range.end, ChartPeriod.MONTH) }
         val totalsBefore = async { repository.incomeExpenseHistory(before.start, before.end, ChartPeriod.MONTH) }
@@ -153,7 +163,7 @@ class YearViewModel(
         val worthEnd = async { repository.summary(range.end, range.end).netWorth }
         val transactions = async {
             // The kept history reaches over a year back; older years are loaded on their own.
-            if (range.start.isBefore(now.minusDays(HISTORY_DAYS))) loadHistory(repository, range.start, range.end, now) else history.get(fresh)
+            if (recent) history.get(fresh) else loadHistory(repository, range.start, range.end, now)
         }
         val source = YearSource(
             range = range,
@@ -167,7 +177,23 @@ class YearViewModel(
             netWorthEnd = worthEnd.await(),
             transactions = transactions.await(),
         )
-        withContext(computation) { yearReview(source) }
+        val review = withContext(computation) { yearReview(source) }
+        // Asked once, for the year the screen opens with; the older ones go by the answer.
+        if (recent && review.isEmpty) nothingYet = !hasTransactions()
+        review.copy(nothingYet = nothingYet && review.isEmpty)
+    }
+
+    /**
+     * Whether another year could show something. Balances of new accounts do not count. When it cannot be found out, the
+     * usual advice to choose another year stays.
+     */
+    private suspend fun hasTransactions(): Boolean = try {
+        listOf(TransactionListType.WITHDRAWAL, TransactionListType.DEPOSIT, TransactionListType.TRANSFER)
+            .any { repository.transactions(page = 1, type = it).total > 0 }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        true
     }
 
     // ---- The picture for sharing ----

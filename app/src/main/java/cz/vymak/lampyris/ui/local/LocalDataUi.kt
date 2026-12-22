@@ -33,12 +33,14 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -48,10 +50,12 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -70,6 +74,7 @@ import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.format.formatDate
+import cz.vymak.lampyris.ui.format.formatPercent
 import cz.vymak.lampyris.ui.settings.SettingsItem
 import java.time.Duration
 import java.time.Instant
@@ -128,13 +133,14 @@ internal fun LocalStartSection(enabled: Boolean) {
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth(),
         )
+        LocalProgress(state)
         LocalMessageBanner(state.message)
         TextButton(onClick = pickBackup, enabled = active) { Text(stringResource(R.string.local_restore)) }
     }
     LocalDialogs(state, status = null, viewModel)
 }
 
-/** Settings → Connection in the offline mode: where the data is, backup, restore and deletion. */
+/** Settings → Your data in the offline mode: where the data is, backup, restore and deletion. */
 @Composable
 internal fun LocalDataSection(onDeleted: () -> Unit) {
     val container = LocalAppContainer.current
@@ -181,6 +187,7 @@ internal fun LocalDataSection(onDeleted: () -> Unit) {
             null
         },
     )
+    LocalProgress(state, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     SettingsItem(
         title = stringResource(R.string.local_restore),
         icon = Icons.Rounded.SettingsBackupRestore,
@@ -217,11 +224,37 @@ private fun rememberBackupPicker(viewModel: LocalDataViewModel): () -> Unit {
     }
 }
 
+/** How far a long backup or restore is. The screen stays on: a phone that falls asleep may stop the app. */
+@Composable
+private fun LocalProgress(state: LocalDataUiState, modifier: Modifier = Modifier) {
+    if (state.busy) {
+        val view = LocalView.current
+        DisposableEffect(view) {
+            view.keepScreenOn = true
+            onDispose { view.keepScreenOn = false }
+        }
+    }
+    val progress = state.progress ?: return
+    val text = stringResource(R.string.local_progress, formatPercent(progress.toDouble()))
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        LinearProgressIndicator(
+            progress = { progress / 100f },
+            modifier = Modifier
+                .fillMaxWidth()
+                .clearAndSetSemantics {},
+        )
+        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
 @Composable
 private fun LocalMessageBanner(message: LocalMessage?, modifier: Modifier = Modifier) {
     if (message == null) return
-    val text = message.text?.let { stringResource(it) } ?: message.error?.let { errorMessage(it) } ?: return
-    val good = message.text == R.string.local_message_backed_up || message.text == R.string.local_message_restored
+    val main = message.text?.let { stringResource(it) } ?: message.error?.let { errorMessage(it) } ?: return
+    val missing = message.missingAttachments
+    val text = if (missing == 0) main else main + " " + pluralStringResource(R.plurals.local_message_backup_missing, missing, missing)
+    val good = missing == 0 &&
+        (message.text == R.string.local_message_backed_up || message.text == R.string.local_message_restored)
     InfoBanner(
         text = text,
         tone = if (good) BannerTone.Success else BannerTone.Warning,

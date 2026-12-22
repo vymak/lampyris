@@ -7,8 +7,8 @@ import cz.vymak.lampyris.LampyrisApp
 import kotlinx.coroutines.CancellationException
 
 /**
- * The periodic background check of the server (and the one soon after a write in the app). Always succeeds: a server
- * that cannot be reached is simply checked again next time, never retried in a loop.
+ * The periodic background check (and the one soon after a write in the app). Always succeeds: a server that cannot be
+ * reached is simply checked again next time, never retried in a loop.
  */
 class NotificationCheckWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
 

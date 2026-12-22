@@ -59,6 +59,9 @@ internal data class ReceiptsUiState(
     val aiReady: Boolean get() = ai?.isReady == true
     val accountList: List<Account> get() = (accounts as? LoadState.Success)?.data.orEmpty()
 
+    /** Known to have no account to pay from (not while they are being loaded). */
+    val hasNoAccount: Boolean get() = (accounts as? LoadState.Success)?.data?.isEmpty() == true
+
     /** The stored transaction the receipt will be attached to; null = a new transaction. */
     fun attachTo(row: ReceiptRow): ReceiptMatch? = if (row.asNew || row.isStored) null else matches[row.key]
 

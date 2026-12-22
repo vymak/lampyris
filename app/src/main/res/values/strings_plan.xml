@@ -22,7 +22,7 @@
     <string name="plan_average">Average: %1$s</string>
     <string name="plan_planned">Limits in total</string>
     <string name="plan_left">Left to assign</string>
-    <string name="plan_note_auto">auto = Firefly III sets this limit itself at the start of the month unless you enter one.</string>
+    <string name="plan_note_auto">auto = this limit is set automatically at the start of the month unless you enter one.</string>
     <string name="plan_note_covered">* A share of a limit for another period. Change it in the budget\'s detail.</string>
     <string name="plan_note_carries">For a budget that works its amount out from the month before, the change has an effect on the next month too.</string>
     <string name="plan_note_currencies">Limits in other currencies are not in the total.</string>
@@ -31,7 +31,7 @@
     <string name="plan_saved">Limits saved: %1$d</string>
     <string name="plan_failed">Limits not saved: %1$d</string>
     <string name="plan_not_reloaded">The limits could not be loaded again; the plan may be out of date. %1$s</string>
-    <string name="plan_confirm_title">Save the limits to Firefly III?</string>
+    <string name="plan_confirm_title">Save the limits?</string>
     <string name="plan_confirm">Save (%1$d)</string>
     <string name="plan_change">%1$s → %2$s</string>
     <string name="plan_discard_text">The changed limits will not be saved.</string>

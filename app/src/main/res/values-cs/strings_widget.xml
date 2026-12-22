@@ -7,7 +7,7 @@
     <string name="widget_spent_this_month">Utraceno tento měsíc</string>
     <!-- %1$s = čas (14:05) dnes, jinak datum. -->
     <string name="widget_updated">Aktualizováno %1$s</string>
-    <string name="widget_not_connected">Připojte Lampyris k serveru nebo vyzkoušejte demo.</string>
+    <string name="widget_not_connected">Nejdřív Lampyris nastavte. Otevřete ho klepnutím.</string>
     <string name="widget_no_data">Zatím bez čísel. Klepnutím otevřete Lampyris.</string>
     <string name="widget_demo">Demo</string>
 </resources>

@@ -5,9 +5,12 @@ import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Summary
+import cz.vymak.lampyris.statements.assetAccount
 import cz.vymak.lampyris.ui.common.LoadState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -66,6 +69,22 @@ class DashboardViewModelTest {
 
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `a user without any account is told to create the first one, not one with inactive accounts`() = runTest {
+        var accounts = emptyList<Account>()
+        val answering = object : FireflyRepository by repository {
+            override suspend fun accounts(type: AccountListType) = accounts
+        }
+        val vm = DashboardViewModel(answering, settings, unsupported<ExtrasRepository>()) { today }
+        advanceUntilIdle()
+        assertEquals(LoadState.Success(emptyList<Account>()) to false, vm.state.value.accounts to vm.state.value.hasAccounts)
+
+        accounts = listOf(assetAccount("1", "Starý účet").copy(active = false))
+        vm.refresh()
+        advanceUntilIdle()
+        assertEquals(LoadState.Success(emptyList<Account>()) to true, vm.state.value.accounts to vm.state.value.hasAccounts)
+    }
 
     /** With the rent of the 28th entered on the 22nd the tiles and the card have to say the same. */
     @Test

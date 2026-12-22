@@ -8,16 +8,16 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.updateAll
-import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
-import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequest
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import cz.vymak.lampyris.LampyrisApp
+import cz.vymak.lampyris.di.networkConstraints
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.ui.dashboard.summaryData
@@ -169,20 +169,22 @@ class WidgetUpdater(
 
     /**
      * A refresh after [delaySeconds]; later calls within the delay push it back, so a burst of edits makes one
-     * request.
+     * request. It waits for a network only when the data is on a server.
      */
-    fun refreshSoon(delaySeconds: Long = SOON_DELAY_SECONDS) {
+    suspend fun refreshSoon(delaySeconds: Long = SOON_DELAY_SECONDS) {
+        // Unreadable settings: ask for no network, the refresh then keeps the last figures at worst.
+        val needsNetwork = try {
+            settings.settings.first().connectionMode.needsNetwork
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            false
+        }
         runCatching {
-            val request = OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
-                .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
-                .setConstraints(networkConstraints())
-                .build()
-            WorkManager.getInstance(context).enqueueUniqueWork(SOON, ExistingWorkPolicy.REPLACE, request)
+            WorkManager.getInstance(context)
+                .enqueueUniqueWork(SOON, ExistingWorkPolicy.REPLACE, widgetRefreshRequest(delaySeconds, needsNetwork))
         }
     }
-
-    private fun networkConstraints(): Constraints =
-        Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
     private companion object {
         val SNAPSHOT = stringPreferencesKey("snapshot")
@@ -192,6 +194,12 @@ class WidgetUpdater(
         const val SOON_DELAY_SECONDS = 10L
     }
 }
+
+internal fun widgetRefreshRequest(delaySeconds: Long, needsNetwork: Boolean): OneTimeWorkRequest =
+    OneTimeWorkRequestBuilder<WidgetRefreshWorker>()
+        .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+        .setConstraints(networkConstraints(needsNetwork))
+        .build()
 
 /** How long figures count as fresh for [WidgetUpdater.refreshUnlessFresh]. */
 internal const val WIDGET_FRESH_MILLIS: Long = 5L * 60 * 1000

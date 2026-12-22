@@ -18,11 +18,11 @@ enum class AppLockDelay(val millis: Long) { IMMEDIATELY(0L), ONE_MINUTE(60_000L)
 enum class ConnectionMode {
     NONE, SERVER, DEMO, LOCAL;
 
-    /**
-     * Budgets, piggy banks, subscriptions, rules, recurring transactions, attachments and transaction links exist. The
-     * offline mode has only accounts, transactions, categories and tags; the screens hide the rest.
-     */
-    val hasPlanning: Boolean get() = this != LOCAL
+    /** Reading the data takes a network: work of the other modes must never wait for one. */
+    val needsNetwork: Boolean get() = this == SERVER
+
+    /** The user's real data: upcoming payments, budgets and balances are watched in the background too. */
+    val checksInBackground: Boolean get() = this == SERVER || this == LOCAL
 }
 
 data class AppSettings(

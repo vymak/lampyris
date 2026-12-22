@@ -28,7 +28,6 @@ import java.util.concurrent.atomic.AtomicBoolean
  * - transaction currency = currency of the asset (or liability) side; a different `currencyCode` in a draft is ignored;
  * - charts, [expensesByCategory] and [expensesByBudget] convert other currencies to CZK at a fixed demo rate
  *   (1 EUR = 24.35 Kč); [summary], [budgets] and [categories] report per currency;
- * - [expensesByBudget] leaves out spending without a budget;
  * - [autocompleteDescriptions] returns the transaction group id as [Suggestion.id].
  *
  * Derived data (balances per day, budget spending, sorted lists) is cached in the ledger's [DemoIndex] and rebuilt only
@@ -47,9 +46,24 @@ class DemoFireflyRepository(
     /** The current data; null until first use. Guarded by [mutex]. */
     private var currentLedger: DemoLedger? = null
 
-    /** The data, generated on first use in the UI language of that moment. */
-    override fun openLedger(): DemoLedger =
-        currentLedger ?: DemoSeed.create(LocalDate.now(clock), clock.zone).also { currentLedger = it }
+    /** The day the limits of the automatic budgets were last looked after ([createDueLimits]). */
+    private var limitsDay: LocalDate? = null
+
+    /**
+     * The data, generated on first use in the UI language of that moment. Of what the ledger does by itself the demo only
+     * makes the budget limits of a period that begins while the app runs; its recurrences create nothing.
+     */
+    override fun openLedger(): DemoLedger {
+        val ledger = currentLedger ?: seeded().also { currentLedger = it }
+        val today = today()
+        if (limitsDay != today) {
+            ledger.createDueLimits(today)
+            limitsDay = today
+        }
+        return ledger
+    }
+
+    private fun seeded(): DemoLedger = DemoSeed.create(today(), clock.zone).also { it.clock = clock }
 
     override suspend fun beforeCall() {
         prewarm()
@@ -82,8 +96,8 @@ class DemoFireflyRepository(
      *
      * Everything the demo keeps in the ledger starts over: transactions, accounts, budgets, categories, tags, piggy
      * banks, subscriptions, object groups, rules, recurrences (with the occurrences created by "create now"). Ids of
-     * new objects continue after the old ones ([DemoLedger.continueIdsAfter]), so the demo attachments and transaction
-     * links, which live outside the ledger and are not cleared, stay with the seeded transactions they belonged to
+     * new objects continue after the old ones ([DemoLedger.continueIdsAfter]), so the demo attachments, which
+     * live outside the ledger, and the links, which are taken over, stay with the seeded transactions they belonged to
      * (the same ids in every language) and never attach to a different object.
      *
      * Runs in the background (amounts and dates do not change, only the texts); [Job.join] waits for it. Reads that
@@ -99,9 +113,10 @@ class DemoFireflyRepository(
         mutex.withLock {
             // Never used yet (e.g. a server account): the first read seeds it in the language of that moment.
             val previous = currentLedger ?: return
-            val fresh = DemoSeed.create(today(), clock.zone)
+            val fresh = seeded()
             fresh.continueIdsAfter(previous)
             fresh.links += previous.links
+            fresh.dropOrphans() // links of transactions the user had made
             fresh.index // derived data now, not on the first read after the reload
             currentLedger = fresh
         }

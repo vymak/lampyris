@@ -21,8 +21,8 @@
     <!-- States -->
     <string name="wear_waiting_title">Waiting for the phone</string>
     <string name="wear_waiting_text">Open Lampyris on your phone. It sends this month\'s figures to the watch.</string>
-    <string name="wear_not_connected_title">Not connected</string>
-    <string name="wear_not_connected_text">Connect your Firefly III server in Lampyris on your phone, or try the demo there.</string>
+    <string name="wear_not_connected_title">Not set up</string>
+    <string name="wear_not_connected_text">Set up Lampyris on your phone first.</string>
     <string name="wear_no_transactions">No recent transactions.</string>
     <string name="wear_no_budgets">No budgets with a limit this month.</string>
     <string name="wear_budget_of">%1$s of %2$s</string>

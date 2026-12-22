@@ -30,6 +30,8 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.domain.recurrence.parseRepetitionRule
+import cz.vymak.lampyris.ui.recurrences.previewOccurrences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -55,7 +57,12 @@ import java.time.ZoneId
 class DemoManagementRepositoryTest {
 
     private val zone: ZoneId = ZoneId.of("Europe/Prague")
-    private val clock: Clock = Clock.fixed(Instant.parse("2026-12-10T09:00:00Z"), zone)
+    private var now: Instant = Instant.parse("2026-12-10T09:00:00Z")
+    private val clock: Clock = object : Clock() {
+        override fun getZone(): ZoneId = this@DemoManagementRepositoryTest.zone
+        override fun withZone(zone: ZoneId): Clock = Clock.fixed(now, zone)
+        override fun instant(): Instant = now
+    }
     private val today: LocalDate = LocalDate.of(2026, 12, 10)
     private val monthStart: LocalDate = today.withDayOfMonth(1)
     private val monthEnd: LocalDate = today.withDayOfMonth(today.lengthOfMonth())
@@ -445,7 +452,7 @@ class DemoManagementRepositoryTest {
         assertTrue(plain.limits.isEmpty())
         assertEquals("Bez limitu", plain.notes)
 
-        // Setting the amount of the current month replaces the generated limit; null deletes it.
+        // Setting the amount of the current month replaces the automatic limit; null deletes it.
         val food = demo.budgets(monthStart, monthEnd).single { it.name == DemoSeed.BUDGET_FOOD }
         val leftBefore = demo.summary(monthStart, monthEnd).leftToSpend.first().amount
         val set = management.setBudgetLimit(food.id, monthStart, monthEnd, BigDecimal("12000"))
@@ -454,18 +461,23 @@ class DemoManagementRepositoryTest {
         assertSameAmount(leftBefore + BigDecimal("3000"), demo.summary(monthStart, monthEnd).leftToSpend.first().amount)
         assertSameAmount(food.spent.single().amount, set!!.spent)
         assertNull(management.setBudgetLimit(food.id, monthStart, monthEnd, null))
-        assertTrue(management.budget(food.id).limits.isEmpty(), "deleted, also the generated one")
+        assertTrue(management.budget(food.id).limits.isEmpty(), "deleted, also the automatic one")
         val previousMonth = demo.budgets(monthStart.minusMonths(1), monthStart.minusDays(1)).single { it.id == food.id }
         assertSameAmount(BigDecimal("9000"), previousMonth.limits.single().amount, "other months unchanged")
         assertKeys(validation { management.setBudgetLimit(food.id, monthEnd, monthStart, BigDecimal.TEN) }, "start")
         notFound { management.setBudgetLimit("999", monthStart, monthEnd, BigDecimal.TEN) }
 
-        // A changed auto-budget keeps the limits that exist and applies from the next period on.
+        // A changed auto-budget keeps the limits that exist and applies from the next period on, once it has begun.
         val transport = demo.budgets(monthStart, monthEnd).single { it.name == DemoSeed.BUDGET_TRANSPORT }
         management.updateBudget(transport.id, management.budgetDraft(transport.id).copy(autoBudgetAmount = BigDecimal("4200")))
         assertSameAmount(BigDecimal("3500"), management.budget(transport.id).limits.single().amount)
-        val nextMonth = demo.budgets(monthStart.plusMonths(1), monthEnd.plusMonths(1).withDayOfMonth(31)).single { it.id == transport.id }
-        assertSameAmount(BigDecimal("4200"), nextMonth.limits.single().amount)
+        suspend fun nextMonth(id: String) = demo.budgets(monthStart.plusMonths(1), monthEnd.plusMonths(1)).single { it.id == id }
+        assertTrue(demo.budgets(monthStart.plusMonths(1), monthEnd.plusMonths(1)).all { it.limits.isEmpty() })
+        now = Instant.parse("2027-01-01T09:00:00Z")
+        assertSameAmount(BigDecimal("4200"), nextMonth(transport.id).limits.single().amount)
+        assertSameAmount(BigDecimal("9000"), nextMonth(food.id).limits.single().amount, "the removed one was only December's")
+        assertTrue(demo.budgets(monthStart, monthEnd).single { it.id == food.id }.limits.isEmpty())
+        now = Instant.parse("2026-12-10T09:00:00Z")
 
         // Renaming renames transactions and rules; deleting clears the budget from transactions.
         val renamed = management.updateBudget(food.id, management.budgetDraft(food.id).copy(name = "Strava"))
@@ -624,6 +636,27 @@ class DemoManagementRepositoryTest {
             .toSet()
         assertEquals(union, management.testRuleGroup(shopping.id, historyStart, today).map { it.id }.toSet())
         notFound { management.testRule("999", historyStart, today) }
+    }
+
+    @Test
+    fun `rules run on what the demo saves`() = runTest {
+        val (demo, management) = fixture().let { it.demo to it.management }
+        fun payment(description: String, journalId: String? = null) = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            splits = listOf(
+                SplitDraft(
+                    journalId = journalId, date = today.atTime(9, 0).atZone(zone).toOffsetDateTime(), amount = BigDecimal("320"),
+                    description = description, sourceId = "1", destinationName = "Neznámý obchod",
+                ),
+            ),
+        )
+        val shop = demo.createTransaction(payment("Supermarket Albert"))
+        assertEquals(DemoSeed.CAT_GROCERIES to DemoSeed.BUDGET_FOOD, shop.first.categoryName to shop.first.budgetName)
+        assertEquals(shop, demo.transaction(shop.id))
+        assertNull(demo.createTransaction(payment("Něco jiného")).first.categoryName, "the rule for small purchases is run by hand")
+        // The seeded rules are for new transactions, not for edits.
+        assertNull(demo.updateTransaction(shop.id, payment("Supermarket Billa", shop.first.journalId)).first.categoryName)
+        assertEquals(7, management.rules().size)
     }
 
     @Test
@@ -991,6 +1024,44 @@ class DemoManagementRepositoryTest {
         assertTrue(management.triggerRecurrence(limited.id, LocalDate.of(2026, 11, 9)).isEmpty(), "count reached")
         notFound { management.triggerRecurrence("999", LocalDate.of(2026, 12, 5)) }
         assertKeys(validation { management.triggerRecurrence(recurrence.id, LocalDate.of(1970, 1, 2)) }, "date")
+    }
+
+    /** Unlike the offline mode, which shares the ledger: sample data stays as it is. */
+    @Test
+    fun `the demo creates nothing by itself`() = runTest {
+        val (demo, management) = fixture().let { it.demo to it.management }
+        val before = management.recurrences().associate { it.id to it.latestDate }
+        val transactions = allTransactions(demo).map { it.id }
+        now = Instant.parse("2027-04-20T09:00:00Z")
+        repeat(2) {
+            assertEquals(before, management.recurrences().associate { it.id to it.latestDate })
+            assertEquals(transactions, allTransactions(demo).map { it.id })
+            val first = management.recurrences().first()
+            management.setRecurrenceActive(first.id, false)
+            management.setRecurrenceActive(first.id, true)
+        }
+    }
+
+    /** One schedule for all: what the ledger lists is what the editor has shown while the recurrence was entered. */
+    @Test
+    fun `the next occurrences are those of the preview`() {
+        val moments = mapOf(
+            RepetitionType.DAILY to listOf(""),
+            RepetitionType.WEEKLY to listOf("1", "5", "6", "7"),
+            RepetitionType.MONTHLY to listOf("1", "15", "28", "29", "30", "31"),
+            RepetitionType.NDOM to listOf("1,1", "2,3", "4,6", "5,1", "5,7"),
+            RepetitionType.YEARLY to listOf("2026-01-01", "2028-02-29", "2026-12-31"),
+        )
+        val firstDates = dates("2026-01-31", "2026-02-28", "2026-08-30", "2026-12-10", "2027-01-20", "2027-01-31", "2028-02-29")
+        for ((type, values) in moments) for (moment in values) for (skip in 0..3) for (weekend in WeekendHandling.entries) {
+            val repetition = DemoRepetition("1", type, moment, skip, weekend)
+            val rule = checkNotNull(parseRepetitionRule(type, moment))
+            for (first in firstDates) {
+                val listed = DemoSchedule.nextOccurrences(repetition, first, today, repeatUntil = null, remaining = Int.MAX_VALUE)
+                val shown = previewOccurrences(rule, skip, weekend, first, today, limit = if (type == RepetitionType.DAILY) 9 else 5)
+                assertEquals(shown, listed, "$type $moment every ${skip + 1} $weekend from $first")
+            }
+        }
     }
 
     // ---------------------------------------------------------------------------------------------------------------

@@ -5,11 +5,13 @@ import cz.vymak.lampyris.domain.model.AutoBudgetType
 import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.ui.format.formatMoney
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.DayOfWeek
+import java.time.Instant
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
@@ -49,13 +51,20 @@ internal fun formatDemoMoney(amount: BigDecimal, currency: Currency): String = f
 internal interface LedgerCurrencies {
     val primary: Currency
     val all: List<Currency>
+    /** False = there are no exchange rates at all and every figure stays in the currency of its amounts. */
+    val converts: Boolean
     fun byCode(code: String?): Currency?
+
+    /** [byCode] for the foreign amount of a payment, which may also be in a currency no account can have. */
+    fun foreignByCode(code: String?): Currency? = byCode(code)
     fun byId(id: String?): Currency?
     fun convert(amount: BigDecimal, from: Currency, to: Currency): BigDecimal?
 }
 
 internal object DemoCurrencies : LedgerCurrencies {
     override val primary: Currency get() = CZK
+
+    override val converts: Boolean get() = true
 
     private fun currencies(czk: String, usd: String, gbp: String): List<Currency> = listOf(
         Currency(id = "1", code = "CZK", symbol = "Kč", decimals = 2, name = czk),
@@ -107,9 +116,12 @@ internal data class DemoAccount(
     val type: AccountType,
     val role: String?,
     val currency: Currency,
-    /** Signed opening balance (a liability I owe is negative). */
+    /**
+     * Signed balance before all history, only of the seeded accounts. An opening balance the user enters has a date and
+     * is a transaction, see LedgerOpeningBalances.kt.
+     */
     val openingBalance: BigDecimal,
-    /** Day the opening balance applies from; null = before all history (the seeded accounts). */
+    /** Only in data of the first offline version, until [migrate] turns it into a transaction. */
     val openingBalanceDate: LocalDate? = null,
     val active: Boolean,
     val includeInNetWorth: Boolean,
@@ -121,7 +133,7 @@ internal data class DemoAccount(
     /** Liability interest in percent. */
     val interest: BigDecimal? = null,
     val interestPeriod: String? = null,
-    /** Asset accounts only; stored, not added to the balance. */
+    /** Asset accounts only, positive (a card's credit limit); counted into every balance but the net worth. */
     val virtualBalance: BigDecimal? = null,
     /** Credit card (ccAsset) payment day. */
     val monthlyPaymentDate: LocalDate? = null,
@@ -147,12 +159,39 @@ internal fun DemoAccount.displayType(): String = when (type) {
     AccountType.OTHER -> "Default account"
 }
 
+/**
+ * The account types a transaction may go from and to (`source_dests` of the server's configuration), for transactions
+ * and recurrences alike. Paying off a loan is a withdrawal, borrowing a deposit; a transfer stays within one kind.
+ */
+internal fun allowedPair(type: TransactionType, source: AccountType, destination: AccountType): Boolean = when (type) {
+    TransactionType.WITHDRAWAL -> when (source) {
+        AccountType.ASSET -> destination == AccountType.EXPENSE || destination == AccountType.LIABILITY || destination == AccountType.CASH
+        AccountType.LIABILITY -> destination == AccountType.EXPENSE || destination == AccountType.CASH
+        else -> false
+    }
+    TransactionType.DEPOSIT -> when (source) {
+        AccountType.REVENUE, AccountType.CASH -> destination == AccountType.ASSET || destination == AccountType.LIABILITY
+        AccountType.LIABILITY -> destination == AccountType.ASSET
+        else -> false
+    }
+    TransactionType.TRANSFER -> (source == AccountType.ASSET && destination == AccountType.ASSET) ||
+        (source == AccountType.LIABILITY && destination == AccountType.LIABILITY)
+    TransactionType.RECONCILIATION -> (source == AccountType.ASSET && destination == AccountType.RECONCILIATION) ||
+        (source == AccountType.RECONCILIATION && destination == AccountType.ASSET)
+    else -> false
+}
+
+/** When one split was entered ([created] null: not known) and last changed. */
+internal data class JournalTimes(val created: Instant?, val changed: Instant)
+
+/** The [JournalTimes] of a transaction's splits by journal id. Immutable: a change makes a new one. */
+internal data class GroupTimes(val journals: Map<String, JournalTimes>)
+
 internal data class DemoCategory(val id: String, val name: String, val notes: String?, val groupId: String? = null)
 
 /**
- * A budget. With an auto-budget ([autoType] not NONE) the ledger generates one limit per [autoPeriod] from
- * [autoFrom] on (like the server's cron), unless an explicit limit with the same dates exists or the generated one
- * was deleted.
+ * A budget. With an auto-budget ([autoType] not NONE) every [autoPeriod] gets its limit when it begins, see
+ * LedgerAutoLimits.kt.
  */
 internal data class DemoBudget(
     val id: String,
@@ -164,11 +203,11 @@ internal data class DemoBudget(
     val autoAmount: BigDecimal? = null,
     val autoPeriod: BudgetPeriod = BudgetPeriod.MONTHLY,
     val autoCurrency: Currency,
-    /** Start of the first period that gets a generated limit; null = none. */
+    /** Start of the first period whose automatic limit has not been settled yet; null without an auto-budget. */
     val autoFrom: LocalDate? = null,
 )
 
-/** An explicitly stored budget limit (set by the user, or a generated one frozen when the auto-budget changed). */
+/** A budget limit. [automatic]: made by the auto-budget and not changed by the user since. */
 internal data class DemoBudgetLimit(
     val id: String,
     val budgetId: String,
@@ -176,6 +215,7 @@ internal data class DemoBudgetLimit(
     val end: LocalDate,
     val amount: BigDecimal,
     val currency: Currency,
+    val automatic: Boolean = false,
 )
 
 internal data class DemoPiggyBank(
@@ -285,6 +325,29 @@ internal fun demoBuckets(start: LocalDate, end: LocalDate, period: ChartPeriod):
         current = next
     }
     return buckets
+}
+
+/**
+ * The days a balance chart shows, like the server's chart/account/overview: [start], then always one [period] further
+ * (a month from 31 January is 28 February, and then 28 March), and [end] at last.
+ */
+internal fun sampleDates(start: LocalDate, end: LocalDate, period: ChartPeriod): List<LocalDate> {
+    if (end.isBefore(start)) return emptyList()
+    val dates = ArrayList<LocalDate>()
+    var day = start
+    while (!day.isAfter(end)) {
+        dates += day
+        day = when (period) {
+            ChartPeriod.DAY -> day.plusDays(1)
+            ChartPeriod.WEEK -> day.plusWeeks(1)
+            ChartPeriod.MONTH -> day.plusMonths(1)
+            ChartPeriod.QUARTER -> day.plusMonths(3)
+            ChartPeriod.HALF_YEAR -> day.plusMonths(6)
+            ChartPeriod.YEAR -> day.plusYears(1)
+        }
+    }
+    if (dates.last() != end) dates += end
+    return dates
 }
 
 internal fun nextPeriodStart(date: LocalDate, period: ChartPeriod): LocalDate = when (period) {

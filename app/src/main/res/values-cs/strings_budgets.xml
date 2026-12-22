@@ -71,10 +71,10 @@
     <string name="budgets_limit_remove_title">Zrušit limit?</string>
     <string name="budgets_limit_remove_text">Limit %1$s rozpočtu „%2$s“ na období %3$s se smaže. Transakce ani limity jiných období se nezmění.</string>
     <string name="budgets_limit_one_day">Limit musí trvat alespoň dva dny. Vyberte delší období.</string>
-    <string name="budgets_limit_overlap">V tomto období platí i jiný limit (%1$s). Firefly III oba limity sčítá.</string>
+    <string name="budgets_limit_overlap">V tomto období platí i jiný limit (%1$s). Oba limity se sčítají.</string>
     <string name="budgets_limit_overlap_new">V tomto období už platí jiný limit (%1$s). Nový limit se k němu přičte.</string>
-    <string name="budgets_limit_auto_note">Rozpočet má automatickou částku (%1$s, %2$s %3$s). Změna platí jen pro toto období; další období nastaví server automaticky.</string>
-    <string name="budgets_limit_auto_note_short">Rozpočet má automatickou částku (%1$s). Změna platí jen pro toto období; další období nastaví server automaticky.</string>
+    <string name="budgets_limit_auto_note">Rozpočet má automatickou částku (%1$s, %2$s %3$s). Změna platí jen pro toto období; další období se nastaví automaticky.</string>
+    <string name="budgets_limit_auto_note_short">Rozpočet má automatickou částku (%1$s). Změna platí jen pro toto období; další období se nastaví automaticky.</string>
     <string name="budgets_limit_auto_carry">Ovlivní ale i výpočet částky pro příští období.</string>
 
     <!-- Amount checks (limit sheet and editor) -->
@@ -106,14 +106,14 @@
     <string name="budgets_editor_section_basic">Rozpočet</string>
     <string name="budgets_editor_name_required">Zadejte název rozpočtu.</string>
     <string name="budgets_editor_name_too_long">Název může mít nejvýše 100 znaků.</string>
-    <string name="budgets_editor_active_description">Neaktivní rozpočty jsou v přehledu skryté a server jim nevytváří automatické limity.</string>
+    <string name="budgets_editor_active_description">Neaktivní rozpočty jsou v přehledu skryté a automatické limity se jim nevytvářejí.</string>
     <string name="budgets_editor_notes_description">Poznámka se uloží jako jeden řádek.</string>
     <string name="budgets_editor_section_auto">Automatický rozpočet</string>
     <string name="budgets_editor_auto_amount">Částka za období</string>
     <string name="budgets_editor_auto_currency_primary">%1$s (hlavní měna)</string>
     <string name="budgets_editor_auto_cron_note">Limity dalších období vytváří server Firefly III při běhu cronu na začátku každého období.</string>
-    <string name="budgets_editor_auto_info_new">Po uložení server hned vytvoří limit pro aktuální období.</string>
-    <string name="budgets_editor_auto_info_enable">Server začne limity vytvářet od příštího období. Částku pro aktuální období nastavíte v detailu rozpočtu tlačítkem „Změnit částku“.</string>
+    <string name="budgets_editor_auto_info_new">Po uložení se hned vytvoří limit pro aktuální období.</string>
+    <string name="budgets_editor_auto_info_enable">Limity se začnou vytvářet od příštího období. Částku pro aktuální období nastavíte v detailu rozpočtu tlačítkem „Změnit částku“.</string>
     <string name="budgets_editor_auto_info_change">Změna platí od příštího období; limit aktuálního období zůstane, jak je.</string>
     <string name="budgets_editor_auto_info_disable">Automatický rozpočet se vypne. Už vytvořené limity zůstanou.</string>
     <string name="budgets_editor_delete">Smazat rozpočet</string>

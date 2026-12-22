@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Onboarding (prefix onboarding_). -->
 <resources>
-    <string name="onboarding_tagline">Vaše Firefly III v kapse</string>
+    <string name="onboarding_tagline">Vaše finance v kapse</string>
     <string name="onboarding_form_title">Připojení k serveru</string>
     <string name="onboarding_form_subtitle">Zadejte adresu svého serveru Firefly III a přístupový token.</string>
 

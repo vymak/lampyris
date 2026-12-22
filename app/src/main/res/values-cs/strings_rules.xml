@@ -177,10 +177,10 @@
     <string name="rules_apply_nothing_title">Nic ke změně</string>
     <string name="rules_apply_nothing_text">V období %1$s žádná transakce neodpovídá, takže by se nic nezměnilo.</string>
     <string name="rules_apply_inactive_rule_title">Pravidlo je vypnuté</string>
-    <string name="rules_apply_inactive_rule_text">Server vypnuté pravidlo „%1$s“ na transakce nepoužije. Nejdřív ho zapněte a uložte.</string>
+    <string name="rules_apply_inactive_rule_text">Vypnuté pravidlo „%1$s“ se na transakce nepoužije. Nejdřív ho zapněte a uložte.</string>
     <string name="rules_apply_no_active_rules_title">Žádná zapnutá pravidla</string>
     <string name="rules_apply_no_active_rules_text">Skupina „%1$s“ nemá žádné zapnuté pravidlo, takže není co použít.</string>
-    <string name="rules_apply_running">Provádím pravidla na serveru… Může to chvíli trvat.</string>
+    <string name="rules_apply_running">Provádím pravidla… Může to chvíli trvat.</string>
     <string name="rules_apply_done">Hotovo. Transakce z období %1$s byly zpracovány.</string>
 
     <!-- Test -->
@@ -519,7 +519,7 @@
     <string name="rules_ai_apply_checking">Zjišťuji, kterých transakcí se to týká… %1$d z %2$d</string>
     <string name="rules_ai_apply_title">Použít nová pravidla na existující transakce?</string>
     <string name="rules_ai_apply_text">Akce vytvořených pravidel (%1$d) se teď provedou na odpovídajících transakcích z období %2$s. Odpovídajících transakcí: %3$d.</string>
-    <string name="rules_ai_apply_running">Používám pravidla na serveru… %1$d z %2$d</string>
+    <string name="rules_ai_apply_running">Používám pravidla… %1$d z %2$d</string>
     <string name="rules_ai_apply_no_overwrite">Žádná už nastavená kategorie ani rozpočet se nepřepíše.</string>
     <plurals name="rules_ai_apply_overwrites">
         <item quantity="one">Pozor: u %d transakce se přepíše už nastavená kategorie nebo rozpočet:</item>
@@ -530,7 +530,7 @@
     <string name="rules_ai_apply_overwrite_category">• „%1$s“: kategorie %2$s → %3$s</string>
     <string name="rules_ai_apply_overwrite_budget">• „%1$s“: rozpočet %2$s → %3$s</string>
     <string name="rules_ai_apply_overwrites_more">• a další (%1$d)</string>
-    <string name="rules_ai_apply_rules_gone">Vytvořená pravidla už na serveru neexistují.</string>
+    <string name="rules_ai_apply_rules_gone">Vytvořená pravidla už neexistují.</string>
 
     <!-- AI rule suggestions: leaving -->
     <string name="rules_ai_discard_title">Zahodit návrhy?</string>

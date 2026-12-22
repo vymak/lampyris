@@ -30,7 +30,7 @@ import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.SettingsRepository
-import cz.vymak.lampyris.ui.common.LocalHasPlanning
+import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
 import cz.vymak.lampyris.ui.lock.AppLockController
 import cz.vymak.lampyris.ui.lock.AppLockGate
@@ -113,7 +113,7 @@ fun AppRoot(
     LampyrisTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor, accentColor = settings.accentColor) {
         CompositionLocalProvider(
             LocalHideAmounts provides settings.hideAmounts,
-            LocalHasPlanning provides settings.connectionMode.hasPlanning,
+            LocalOfflineData provides (settings.connectionMode == ConnectionMode.LOCAL),
         ) {
             HideFromRecents(hidden = settings.appLock && settings.connectionMode != ConnectionMode.NONE)
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {

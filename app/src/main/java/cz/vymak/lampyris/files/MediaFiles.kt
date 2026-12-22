@@ -45,7 +45,8 @@ class FileTooLargeException(val size: Long, val maxBytes: Long) :
  * Shared Android file helpers for receipt photos and transaction attachments (see the Android part of
  * docs/AI_ATTACHMENTS_NOTES.md). Every file lives in a sub-directory of the app cache that [AppFileProvider] shares:
  * `cache/camera` (camera output), `cache/receipts` (downscaled JPEGs), `cache/attachments` (picked files and
- * downloads). Android may clear the cache when storage runs low; [cleanCache] removes files older than one day.
+ * downloads). Android may clear the cache when storage runs low; [cleanCache] removes files older than one day,
+ * [clearOpenedAttachments] the readable copies of the offline mode's encrypted attachments at every start.
  */
 object MediaFiles {
 
@@ -388,6 +389,24 @@ object MediaFiles {
     fun clearCache(context: Context) = clearCache(context.cacheDir)
 
     internal fun clearCache(cacheDir: File) = cleanCacheDirs(cacheDir, Long.MAX_VALUE, emptySet())
+
+    /**
+     * The offline mode keeps attachments encrypted, so what was opened must not stay readable for a day: deletes the
+     * copies of attachments ("<id>-<name>") and what interrupted writes left, of any age but written before [startedAt]
+     * (the start of the app: nothing older is being written). Picked files wait for their upload and exports are
+     * readable on purpose, both keep the rule of [cleanCache]. Only at the start: later another app may be reading a
+     * copy. Blocking file IO; never throws.
+     */
+    fun clearOpenedAttachments(context: Context, startedAt: Long) = clearOpenedAttachments(context.cacheDir, startedAt)
+
+    internal fun clearOpenedAttachments(cacheDir: File, startedAt: Long) {
+        File(cacheDir, DIR_ATTACHMENTS).listFiles().orEmpty()
+            .filter { it.isFile && it.lastModified() < startedAt && OPENED_COPY.containsMatchIn(it.name) }
+            .forEach { it.delete() }
+    }
+
+    /** `attachmentCacheFileName` and the temporary files of `writeAtomically`. */
+    private val OPENED_COPY = Regex("^[0-9]+-|^download-.*\\.part$")
 
     private fun cleanCacheDirs(cacheDir: File, cutoff: Long, keepPaths: Set<String>) {
         for (name in listOf(DIR_CAMERA, DIR_RECEIPTS, DIR_ATTACHMENTS)) {

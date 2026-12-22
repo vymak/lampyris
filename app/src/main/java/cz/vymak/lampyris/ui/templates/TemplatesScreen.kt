@@ -41,6 +41,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.model.TransactionTemplate
+import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.EmptyState
 import cz.vymak.lampyris.ui.components.errorMessage
@@ -123,6 +124,7 @@ internal fun TemplatesContent(
 ) {
     var renaming by rememberSaveable { mutableStateOf<String?>(null) }
     var deleting by rememberSaveable { mutableStateOf<String?>(null) }
+    val note = stringResource(if (LocalOfflineData.current) R.string.local_templates_note else R.string.templates_local_note)
     Scaffold(
         modifier = modifier,
         topBar = {
@@ -151,7 +153,7 @@ internal fun TemplatesContent(
                     icon = Icons.Rounded.Bookmarks,
                     title = stringResource(R.string.templates_empty_title),
                     message = stringResource(R.string.templates_empty_text) + "\n\n" +
-                        stringResource(R.string.templates_local_note),
+                        note,
                 )
             }
             else -> LazyColumn(
@@ -176,7 +178,7 @@ internal fun TemplatesContent(
                 }
                 item(key = "note") {
                     Text(
-                        text = stringResource(R.string.templates_local_note),
+                        text = note,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),

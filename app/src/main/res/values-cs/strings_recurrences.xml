@@ -136,7 +136,7 @@
 
     <!-- "Vytvořit teď": creates the transaction of one occurrence right away (POST recurrences/{id}/trigger). -->
     <string name="recur_trigger_action">Vytvořit teď</string>
-    <string name="recur_trigger_hint">Vytvoří transakci vybraného termínu hned, například když ji server v plánovaný den nevytvořil.</string>
+    <string name="recur_trigger_hint">Vytvoří transakci vybraného termínu hned, například když v plánovaný den nevznikla.</string>
     <string name="recur_trigger_dialog_title">Vytvořit transakci teď</string>
     <string name="recur_trigger_dialog_text">Vyberte termín opakované transakce „%1$s“, za který se má transakce vytvořit. Transakce dostane dnešní datum.</string>
     <string name="recur_trigger_field_date">Termín</string>
@@ -146,21 +146,21 @@
     <string name="recur_trigger_kind_past">Uplynulý termín</string>
     <string name="recur_trigger_kind_today">Dnešní termín</string>
     <string name="recur_trigger_kind_upcoming">Budoucí termín, transakce se vytvoří předem</string>
-    <string name="recur_trigger_issue_inactive">Opakovaná transakce je pozastavená, server pro ni nic nevytvoří.</string>
-    <string name="recur_trigger_issue_before_first">Termín je před prvním datem opakované transakce, server pro něj nic nevytvoří.</string>
+    <string name="recur_trigger_issue_inactive">Opakovaná transakce je pozastavená, nic se pro ni nevytvoří.</string>
+    <string name="recur_trigger_issue_before_first">Termín je před prvním datem opakované transakce, nic se pro něj nevytvoří.</string>
     <!-- %1$s = latest date the server processed, e.g. "15. 11. 2026" -->
-    <string name="recur_trigger_issue_processed">Termíny do %1$s už server zpracoval, pro toto datum nic nevytvoří.</string>
-    <string name="recur_trigger_issue_after_end">Termín je po konci opakování, server pro něj nic nevytvoří.</string>
-    <string name="recur_trigger_issue_not_scheduled">Podle plánu na toto datum žádný termín nepřipadá, server nejspíš nic nevytvoří.</string>
+    <string name="recur_trigger_issue_processed">Termíny do %1$s už jsou zpracované, pro toto datum se nic nevytvoří.</string>
+    <string name="recur_trigger_issue_after_end">Termín je po konci opakování, nic se pro něj nevytvoří.</string>
+    <string name="recur_trigger_issue_not_scheduled">Podle plánu na toto datum žádný termín nepřipadá, nejspíš se nic nevytvoří.</string>
     <string name="recur_trigger_issue_created">Pro tento termín už transakce zřejmě existuje, podruhé se nevytvoří.</string>
     <string name="recur_trigger_continue">Pokračovat</string>
     <string name="recur_trigger_confirm_title">Vytvořit skutečnou transakci?</string>
     <!-- %1$s = description, %2$s = amount, %3$s = occurrence date -->
-    <string name="recur_trigger_confirm_text">Ve Firefly III se teď vytvoří skutečná transakce „%1$s“ na %2$s s dnešním datem, za termín %3$s. Firefly III na ni použije svá pravidla a za tento termín ji už znovu nevytvoří. Upravit nebo smazat ji pak můžete jako každou jinou transakci.</string>
+    <string name="recur_trigger_confirm_text">Teď se vytvoří skutečná transakce „%1$s“ na %2$s s dnešním datem, za termín %3$s. Použijí se na ni vaše pravidla a za tento termín už znovu nevznikne. Upravit nebo smazat ji pak můžete jako každou jinou transakci.</string>
     <string name="recur_trigger_confirm">Vytvořit</string>
     <string name="recur_trigger_done">Transakce vytvořena</string>
     <string name="recur_trigger_open">Zobrazit</string>
-    <string name="recur_trigger_nothing">Server pro toto datum nic nevytvořil (transakce už možná existuje).</string>
+    <string name="recur_trigger_nothing">Pro toto datum se nic nevytvořilo (transakce už možná existuje).</string>
 
     <!-- Editor -->
     <string name="recur_editor_new">Nová opakovaná transakce</string>
@@ -180,7 +180,7 @@
     <string name="recur_pick_account">Vyberte účet</string>
     <string name="recur_pick_category">Vyberte kategorii</string>
     <string name="recur_pick_budget">Vyberte rozpočet</string>
-    <string name="recur_picker_empty_counterparty">Nabízejí se jen existující účty. Nový výdajový nebo příjmový účet nejdřív založte v sekci Účty.</string>
+    <string name="recur_picker_empty_counterparty">Nabízejí se jen existující účty. Nový výdajový nebo příjmový účet nejdřív založte.</string>
     <string name="recur_picker_empty_category">Nabízejí se jen existující kategorie. Novou kategorii nejdřív založte v sekci Kategorie.</string>
     <string name="recur_selected">Vybráno</string>
     <string name="recur_section_classification">Zařazení</string>
@@ -205,7 +205,7 @@
     <string name="recur_preview_next">Nejbližší termíny: %1$s</string>
     <string name="recur_preview_none">S tímto nastavením nevychází žádný další termín.</string>
     <string name="recur_preview_last">Poslední termín: %1$s</string>
-    <string name="recur_preview_note">Termíny jsou orientační, přesně je spočítá Firefly III po uložení.</string>
+    <string name="recur_preview_note">Termíny jsou orientační, přesně se spočítají po uložení.</string>
     <string name="recur_section_end">Konec opakování</string>
     <string name="recur_end_forever_hint">Opakuje se, dokud ji nepozastavíte nebo nesmažete.</string>
     <string name="recur_field_until">Opakovat do</string>
@@ -213,7 +213,7 @@
     <string name="recur_field_count_hint_edit">1 až 255. Počítají se i transakce, které už byly vytvořeny.</string>
     <string name="recur_section_options">Další nastavení</string>
     <string name="recur_field_apply_rules">Použít pravidla</string>
-    <string name="recur_field_apply_rules_hint">Na vytvořené transakce se použijí pravidla Firefly III.</string>
+    <string name="recur_field_apply_rules_hint">Na vytvořené transakce se použijí vaše pravidla.</string>
     <string name="recur_field_active_hint">Pozastavená opakovaná transakce nevytváří nové transakce.</string>
     <string name="recur_notes_flatten_hint">Při uložení Firefly III spojí víceřádkové poznámky do jednoho řádku.</string>
     <string name="recur_discard_title">Zahodit změny?</string>

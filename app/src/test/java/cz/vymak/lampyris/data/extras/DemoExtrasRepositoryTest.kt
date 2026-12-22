@@ -10,6 +10,7 @@ import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -98,13 +99,14 @@ class DemoExtrasRepositoryTest {
 
     @Test
     fun `links join journals, one per pair in either direction, and can be deleted`() = runBlocking<Unit> {
-        val changes = AtomicInteger()
-        val job = launch(Dispatchers.Unconfined) { extras.changes.collect { changes.incrementAndGet() } }
         val purchase = withdrawal(at(today, 10), "1299", "Sluchátka", "Elektro shop")
         val refund = deposit(at(today, 12), "1299", "Vratka sluchátek", "Elektro shop vratky")
         val other = withdrawal(at(today, 13), "10", "Jiný nákup", "Elektro shop")
         val w = purchase.first.journalId
         val d = refund.first.journalId
+        // Both flows, as the app merges them: a link is announced once.
+        val changes = AtomicInteger()
+        val job = launch(Dispatchers.Unconfined) { merge(demo.changes, extras.changes).collect { changes.incrementAndGet() } }
 
         val link = extras.createLink("2", d, w, "  reklamace \n")
         assertEquals(1, changes.get())

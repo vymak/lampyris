@@ -801,7 +801,8 @@ private fun SettingsList(
         item(key = "ai") { aiSection() }
 
         item(key = "connection") {
-            SettingsSection(title = stringResource(R.string.settings_section_connection)) {
+            val local = settings.connectionMode == ConnectionMode.LOCAL
+            SettingsSection(title = stringResource(if (local) R.string.local_section else R.string.settings_section_connection)) {
                 when (settings.connectionMode) {
                     ConnectionMode.SERVER -> ServerConnectionItems(
                         serverUrl = settings.serverUrl,

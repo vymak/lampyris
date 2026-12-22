@@ -66,6 +66,7 @@ import androidx.compose.ui.window.DialogProperties
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.ui.accounts.NewAccountButton
 import cz.vymak.lampyris.ui.components.SingleDatePickerDialog
 import cz.vymak.lampyris.ui.editor.AutocompleteField
 import cz.vymak.lampyris.ui.editor.BudgetField
@@ -97,6 +98,8 @@ internal fun ReceiptEditDialog(
     suggestMerchants: suspend (String) -> List<SuggestionItem>,
     suggestCategories: suspend (String) -> List<SuggestionItem>,
     onOpenFile: () -> Unit,
+    /** Creates the first account to pay from; null when there is one, or while they are being loaded. */
+    onNewAccount: (() -> Unit)?,
     onApply: (ReceiptEdit) -> Unit,
     onDismiss: () -> Unit,
 ) = key(row.key) {
@@ -112,9 +115,24 @@ internal fun ReceiptEditDialog(
     var budgetId by rememberSaveable { mutableStateOf(row.budgetId) }
     var notes by rememberSaveable { mutableStateOf(row.notes) }
     var pickingDate by rememberSaveable { mutableStateOf(false) }
-    // A row added before the accounts loaded gets its account later.
-    LaunchedEffect(row.accountId) { if (accountId.isEmpty()) accountId = row.accountId }
     val account = accounts.firstOrNull { it.id == accountId }
+    val chooseAccount: (Account) -> Unit = { picked ->
+        val moved = row.copy(
+            accountId = accountId,
+            currency = account?.currency,
+            amount = amount,
+            foreignAmount = foreignAmount,
+            foreignCurrency = foreignCurrency,
+        ).withAccount(picked)
+        accountId = picked.id
+        amount = moved.amount
+        foreignAmount = moved.foreignAmount
+        foreignCurrency = moved.foreignCurrency
+    }
+    // A row added before the accounts loaded, or before there was one, gets its account later.
+    LaunchedEffect(row.accountId, accounts) {
+        if (accountId.isEmpty()) accounts.firstOrNull { it.id == row.accountId }?.let(chooseAccount)
+    }
     val day = LocalDate.parse(date)
 
     Dialog(
@@ -230,19 +248,8 @@ internal fun ReceiptEditDialog(
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Next),
                     )
-                    AccountField(accounts = accounts, selected = account, onSelect = { picked ->
-                        val moved = row.copy(
-                            accountId = accountId,
-                            currency = account?.currency,
-                            amount = amount,
-                            foreignAmount = foreignAmount,
-                            foreignCurrency = foreignCurrency,
-                        ).withAccount(picked)
-                        accountId = picked.id
-                        amount = moved.amount
-                        foreignAmount = moved.foreignAmount
-                        foreignCurrency = moved.foreignCurrency
-                    })
+                    AccountField(accounts = accounts, selected = account, onSelect = chooseAccount)
+                    if (onNewAccount != null) NewAccountButton(onClick = onNewAccount)
                     SuggestingField(
                         value = category,
                         onValueChange = { category = it },

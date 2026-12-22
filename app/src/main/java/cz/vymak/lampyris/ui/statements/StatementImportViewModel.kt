@@ -59,7 +59,8 @@ class PickedFile(val name: String, val bytes: ByteArray)
 /**
  * The statement import: one file from the phone, or the statements found in the mailbox. Every file is planned against
  * the target account's transactions, reviewed, and written only after the user's confirmation, one transaction at a
- * time. The review does not reload on data changes: its own writes would reset it.
+ * time. The review does not reload on data changes: its own writes would reset it. Only an account created from it
+ * ([onAccountCreated]) loads the accounts again and keeps the files.
  */
 class StatementImportViewModel internal constructor(
     private val repository: FireflyRepository,
@@ -94,12 +95,28 @@ class StatementImportViewModel internal constructor(
     private fun updateFile(key: String, change: (ReviewFile) -> ReviewFile) =
         updateDerived { s -> s.copy(files = s.files.map { if (it.key == key) change(it) else it }) }
 
-    fun loadAccounts() {
+    fun loadAccounts() = loadAccounts(createdFor = null, createdId = null)
+
+    /**
+     * The account the user created for [file] because there was none. Every statement is looked for by its number again;
+     * that file gets the new account even when the number differs or was left out, it can still be changed.
+     */
+    fun onAccountCreated(file: String?, accountId: String) = loadAccounts(createdFor = file, createdId = accountId)
+
+    private fun loadAccounts(createdFor: String?, createdId: String?) {
         viewModelScope.launch {
             _state.update { it.copy(accountsError = null) }
             try {
                 val accounts = repository.accounts(AccountListType.ASSET).filter { it.active }
-                updateDerived { it.copy(accounts = accounts, files = it.files.map { f -> f.matchedWith(accounts) }) }
+                updateDerived { s ->
+                    val files = s.files.map { f ->
+                        val found = f.matchedWith(accounts)
+                        val usable = found.key == createdFor && found.statement != null && found.accountId == null &&
+                            accounts.any { it.id == createdId }
+                        if (usable) found.withAccount(createdId, matched = false) else found
+                    }
+                    s.copy(accounts = accounts, files = files)
+                }
                 planAll()
             } catch (e: FireflyException) {
                 _state.update { it.copy(accountsError = e) }

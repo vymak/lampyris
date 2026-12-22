@@ -19,6 +19,7 @@
 
     <!-- Accounts -->
     <string name="dashboard_accounts_empty">No active accounts</string>
+    <string name="dashboard_accounts_empty_start">Start with your first account and its balance.</string>
 
     <!-- Income and expenses -->
     <string name="dashboard_cash_flow_title">Income and expenses</string>

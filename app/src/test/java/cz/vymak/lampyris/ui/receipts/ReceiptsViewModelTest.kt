@@ -106,9 +106,6 @@ private class FakeAttachments : AttachmentRepository by unsupported<AttachmentRe
     val uploads = mutableListOf<Pair<String, String>>()
     var error: Exception? = null
     var gate: CompletableDeferred<Unit>? = null
-    var available = true
-
-    override suspend fun isAvailable(): Boolean = available
 
     override suspend fun upload(journalId: String, file: File, fileName: String, title: String?): Attachment {
         gate?.await()
@@ -344,18 +341,6 @@ class ReceiptsViewModelTest {
         assertEquals(SaveSummary(created = 1, attached = 0, failed = 0), vm.state.value.summary)
         assertTrue(vm.state.value.selectedRows.isEmpty())
         assertFalse(vm.state.value.saving)
-    }
-
-    @Test
-    fun `without attachments the transaction is saved and no file is sent`() = runTest {
-        attachments.available = false
-        val vm = filled(edit(merchant = "albert", category = "potraviny", budgetId = "7"))
-        vm.save()
-        advanceUntilIdle()
-
-        assertEquals(1, server.created.size)
-        assertTrue(attachments.uploads.isEmpty())
-        assertEquals(SaveSummary(created = 1, attached = 0, failed = 0), vm.state.value.summary)
     }
 
     @Test

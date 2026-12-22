@@ -85,16 +85,18 @@ class SearchResultsTest {
     }
 
     @Test
-    fun `the offline mode offers neither leaving it nor what only a server has`() {
-        val context = SearchContext(aiReady = true, mode = ConnectionMode.LOCAL)
-        val actions = searchActions(context).map { it.target.key }
-        // Leaving would delete the only copy of the data.
-        assertTrue(actions.none { it == "action:connect_server" || it == "action:sign_out" })
-        val pages = searchPages(context).map { it.target.key }.toSet()
-        for (hidden in listOf("budgets", "budget_plan", "piggy_banks", "subscriptions", "payment_monitor", "receipts", "recurrences", "rules")) {
-            assertTrue("page:$hidden" !in pages, hidden)
+    fun `the offline mode offers every screen of a server but never leaving it`() {
+        for (aiReady in listOf(true, false)) {
+            val offline = SearchContext(aiReady = aiReady, mode = ConnectionMode.LOCAL)
+            val pages = searchPages(offline).map { it.target.key }
+            assertEquals(searchPages(offline.copy(mode = ConnectionMode.SERVER)).map { it.target.key }, pages)
+            for (page in listOf("budgets", "budget_plan", "piggy_banks", "subscriptions", "payment_monitor", "receipts", "recurrences", "rules")) {
+                assertTrue("page:$page" in pages, page)
+            }
+            // Leaving would delete the only copy of the data.
+            val actions = searchActions(offline).map { it.target.key }
+            assertTrue(actions.none { it == "action:connect_server" || it == "action:sign_out" })
         }
-        assertTrue("page:accounts" in pages && "page:categories" in pages)
     }
 
     @Test

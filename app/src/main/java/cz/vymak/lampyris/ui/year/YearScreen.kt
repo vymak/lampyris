@@ -266,8 +266,8 @@ private fun LazyListScope.yearItems(
         item(key = "empty") {
             EmptyState(
                 icon = Icons.Rounded.CalendarMonth,
-                title = stringResource(R.string.year_empty_title),
-                message = stringResource(R.string.year_empty_message),
+                title = stringResource(if (review.nothingYet) R.string.year_none_title else R.string.year_empty_title),
+                message = if (review.nothingYet) null else stringResource(R.string.year_empty_message),
             )
         }
         return

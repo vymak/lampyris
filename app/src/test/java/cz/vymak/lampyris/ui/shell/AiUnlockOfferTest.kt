@@ -16,8 +16,9 @@ class AiUnlockOfferTest {
     }
 
     @Test
-    fun `not in the demo, before connecting or while the settings are not read`() {
+    fun `not in the demo, offline, before connecting or while the settings are not read`() {
         assertFalse(shouldOfferAiUnlock(ConnectionMode.DEMO, locked, unlocked = false, offerShown = false))
+        assertFalse(shouldOfferAiUnlock(ConnectionMode.LOCAL, locked, unlocked = false, offerShown = false))
         assertFalse(shouldOfferAiUnlock(ConnectionMode.NONE, locked, unlocked = false, offerShown = false))
         assertFalse(shouldOfferAiUnlock(null, locked, unlocked = false, offerShown = false))
     }

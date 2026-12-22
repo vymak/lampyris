@@ -7,6 +7,7 @@ import cz.vymak.lampyris.data.demo.LedgerAttachment
 import cz.vymak.lampyris.domain.Attachment
 import cz.vymak.lampyris.domain.AttachmentRepository
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.files.MediaFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -41,10 +42,9 @@ internal class LocalAttachmentRepository(
         return withContext(Dispatchers.IO) {
             val size = AttachmentRules.checkUploadable(file)
             val mime = try {
-                file.inputStream().use { input ->
-                    val head = ByteArray(SNIFF_BYTES)
-                    sniffMime(head.copyOf(input.read(head).coerceAtLeast(0)), name)
-                }
+                val head = file.inputStream().use { it.readUpTo(SNIFF_BYTES) }
+                // The first also knows a PDF behind some junk and HEIC, the second the types by the extension.
+                MediaFiles.sniffMime(head) ?: sniffMime(head, name)
             } catch (e: IOException) {
                 throw AttachmentRules.fileError(AttachmentRules.FILE_UNREADABLE)
             }
@@ -85,9 +85,12 @@ internal class LocalAttachmentRepository(
         withContext(Dispatchers.IO) {
             try {
                 local.files.open(SealedFile(stored.file, stored.key), target)
-            } catch (e: IOException) {
+            } catch (e: SealedDataException) {
                 // Missing or damaged: say so, the rest of the data is fine.
                 throw FireflyException.LocalData(FireflyException.LocalData.Reason.FILE_UNREADABLE, e)
+            } catch (e: IOException) {
+                // The readable copy could not be written: the attachment itself is fine, there is no free space.
+                throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
             }
         }
     }
@@ -108,6 +111,7 @@ internal class LocalAttachmentRepository(
     }
 
     private companion object {
-        const val SNIFF_BYTES = 16
+        /** A PDF header may come after up to a kilobyte of junk. */
+        const val SNIFF_BYTES = 1024
     }
 }

@@ -287,8 +287,8 @@ internal fun nextPeriodStart(date: LocalDate, frequency: String, skip: Int): Loc
 
 /**
  * Expected payments in [start]..[end] that are not paid yet, soonest first. A pay date counts as paid when a paid
- * date falls into its period (from the pay date up to the next expected date), as Firefly III matches them. The
- * server already omits pay dates up to the last paid date; this also covers the demo data.
+ * date falls into its period (from the pay date up to the next expected date), as Firefly III matches them. Those up
+ * to the last paid date of the period the list was loaded for are not in it at all ([Subscription.payDates]).
  */
 internal fun upcomingPayments(
     subscriptions: List<Subscription>,

@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.recurrence.scheduleDates
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.history.HistoryEntry
 import cz.vymak.lampyris.ui.history.amountIn
@@ -15,7 +16,6 @@ import cz.vymak.lampyris.ui.recurrences.amount
 import cz.vymak.lampyris.ui.recurrences.isFinished
 import cz.vymak.lampyris.ui.recurrences.occurrencesPerMonth
 import cz.vymak.lampyris.ui.recurrences.rule
-import cz.vymak.lampyris.ui.recurrences.scheduleDates
 import cz.vymak.lampyris.ui.recurrences.upcomingOccurrences
 import cz.vymak.lampyris.ui.subscriptions.averageAmount
 import cz.vymak.lampyris.ui.subscriptions.frequencyStep

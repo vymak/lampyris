@@ -27,17 +27,23 @@ class LocalDataViewModelTest {
         override val backupStatus = MutableStateFlow<LocalBackupStatus?>(null)
         val calls = mutableListOf<String>()
         var data = false
-        var writeFails = false
+        var writeFails: IOException? = null
+        var missing = 0
+        var during: () -> Unit = {}
         override suspend fun hasData() = data
         override suspend fun check() = Unit
         override suspend fun start(currencyCode: String) { calls += "start $currencyCode" }
         override suspend fun resume() { calls += "resume" }
-        override suspend fun backUp(uri: String, password: String) {
-            if (writeFails) throw IOException()
+        override suspend fun backUp(uri: String, password: String, onProgress: (Float) -> Unit): Int {
+            writeFails?.let { throw it }
+            onProgress(0.421f)
+            during()
             calls += "backed up $uri"
+            return missing
         }
         override suspend fun isBackup(uri: String) = uri != "photo"
-        override suspend fun restore(uri: String, password: String) {
+        override suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit) {
+            if (uri == "damaged") throw BackupException(BackupException.Reason.DAMAGED)
             if (password != "right") throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED)
             calls += "restored $uri"
         }
@@ -70,11 +76,16 @@ class LocalDataViewModelTest {
     @Test
     fun `only a file that was really written counts as a backup`() {
         viewModel.backupPasswordEntered("password")
-        actions.writeFails = true
+        actions.writeFails = IOException()
         viewModel.backupTo("place")
         assertEquals(R.string.local_message_file, viewModel.state.value.message?.text)
         assertTrue(actions.calls.isEmpty())
-        actions.writeFails = false
+        actions.writeFails = BackupFailedException(fileLeft = true, IOException())
+        viewModel.backupPasswordEntered("password")
+        viewModel.backupTo("place")
+        assertEquals(R.string.local_message_backup_failed, viewModel.state.value.message?.text)
+        assertTrue(actions.calls.isEmpty())
+        actions.writeFails = null
         viewModel.backupPasswordEntered("password")
         viewModel.backupTo("place")
         assertEquals(listOf("backed up place"), actions.calls)
@@ -98,6 +109,28 @@ class LocalDataViewModelTest {
         viewModel.restore("right")
         assertNull(viewModel.state.value.dialog)
         assertEquals(listOf("restored file"), actions.calls)
+    }
+
+    @Test
+    fun `a damaged file does not ask for the password again`() {
+        viewModel.restoreFrom("damaged")
+        viewModel.restore("right")
+        assertNull(viewModel.state.value.dialog)
+        assertEquals(R.string.local_message_damaged, viewModel.state.value.message?.text)
+        viewModel.restore("right") // the file is forgotten
+        assertTrue(actions.calls.isEmpty())
+    }
+
+    @Test
+    fun `a long backup shows how far it is and says what is missing`() {
+        val shown = mutableListOf<Int?>()
+        actions.missing = 3
+        actions.during = { shown += viewModel.state.value.progress }
+        viewModel.backupPasswordEntered("password")
+        viewModel.backupTo("place")
+        assertEquals(listOf<Int?>(42), shown)
+        assertNull(viewModel.state.value.progress)
+        assertEquals(LocalMessage(R.string.local_message_backed_up, missingAttachments = 3), viewModel.state.value.message)
     }
 
     @Test

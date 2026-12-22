@@ -7,7 +7,10 @@ internal data class StoredRecord(val kind: String, val id: String, val json: Str
 internal data class RecordKey(val kind: String, val id: String)
 
 /** The stored data cannot be read: the key is gone or the content is damaged. Nothing was changed or deleted. */
-internal class UnreadableStoreException(message: String, cause: Throwable? = null) : Exception(message, cause)
+internal open class UnreadableStoreException(message: String, cause: Throwable? = null) : Exception(message, cause)
+
+/** The data was written by a newer version of the app: nothing is wrong with it, this version only cannot read it. */
+internal class NewerStoreException(message: String) : UnreadableStoreException(message)
 
 /**
  * Durable storage of the offline mode's records. Every write is one transaction: all of it is stored or nothing.

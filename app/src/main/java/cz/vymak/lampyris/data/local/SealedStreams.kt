@@ -122,6 +122,14 @@ internal class OpeningInputStream(
         ahead = input.read()
     }
 
+    /**
+     * Opens the first chunk without giving anything out. When that works, the key is the right one, so whatever fails
+     * later is damage. Throws [SealedDataException] when it does not.
+     */
+    fun openFirst() {
+        fill()
+    }
+
     override fun read(): Int {
         if (!fill()) return -1
         return opened[position++].toInt() and 0xFF

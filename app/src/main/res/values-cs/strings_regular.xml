@@ -32,6 +32,8 @@
     <string name="regular_freq_yearly">ročně</string>
     <string name="regular_all_good_title">Všechno vypadá v pořádku</string>
     <string name="regular_all_good_message">Žádné změny cen, žádné chybějící platby a nic se neopakuje mimo pravidelné platby.</string>
+    <string name="regular_none_title">Zatím žádné pravidelné platby</string>
+    <string name="regular_none_message">Pravidelné platby se tu objeví, až budete mít transakce za několik měsíců.</string>
     <string name="regular_incomplete">Načetla se jen část transakcí, některé platby tu proto mohou chybět.</string>
     <string name="regular_open">Zkontrolovat ceny a zapomenuté platby</string>
     <plurals name="regular_hidden">

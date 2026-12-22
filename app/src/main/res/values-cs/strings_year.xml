@@ -34,6 +34,7 @@
     <string name="year_incomplete">Transakcí je na načtení příliš mnoho, podrobnosti o jednotlivých platbách proto chybí.</string>
     <string name="year_empty_title">V tomto roce nic není</string>
     <string name="year_empty_message">Šipkami nahoře vyberte jiný rok.</string>
+    <string name="year_none_title">Zatím tu nejsou žádné transakce</string>
     <string name="year_share">Sdílet obrázek</string>
     <string name="year_share_title">Obrázek ke sdílení</string>
     <string name="year_share_note">V obrázku nejsou částky, účty ani obchody. Vzniká přímo v tomto zařízení.</string>

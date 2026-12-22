@@ -37,6 +37,8 @@ data class MonitorData(
     val currency: Currency,
     /** False when only a part of the history could be loaded. */
     val complete: Boolean = true,
+    /** False when no regular payment is known at all, so there is nothing to watch yet. */
+    val hasPayments: Boolean = true,
 ) {
     val perMonth: BigDecimal get() = perYear.divide(BigDecimal(12), MathContext.DECIMAL64)
     val isQuiet: Boolean get() = changes.isEmpty() && missing.isEmpty() && found.isEmpty()
@@ -105,5 +107,6 @@ internal fun paymentMonitor(
             .fold(BigDecimal.ZERO) { sum, payment -> sum + payment.yearlyCost },
         currency = primary,
         complete = complete,
+        hasPayments = regular.payments.any { it.type == TransactionType.WITHDRAWAL },
     )
 }

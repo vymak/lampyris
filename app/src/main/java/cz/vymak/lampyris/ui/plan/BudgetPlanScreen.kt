@@ -33,6 +33,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Undo
+import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -136,10 +137,11 @@ import java.time.YearMonth
 /**
  * "Plánování rozpočtů": the limits of one month at a time beside what the budgets cost before, the expected income and
  * what is left of it. The limits are typed or filled for the whole month, over as many months as the user wants; the
- * list of the changes is confirmed before anything is written.
+ * list of the changes is confirmed before anything is written. Without any budget it offers the first one
+ * ([onAddBudget]).
  */
 @Composable
-fun BudgetPlanScreen(onBack: () -> Unit) {
+fun BudgetPlanScreen(onBack: () -> Unit, onAddBudget: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel: BudgetPlanViewModel = viewModel {
         BudgetPlanViewModel(
@@ -173,6 +175,7 @@ fun BudgetPlanScreen(onBack: () -> Unit) {
             onConfirm = viewModel::confirm,
             onStop = viewModel::stop,
             onNoticeShown = viewModel::onNoticeShown,
+            onAddBudget = onAddBudget,
         ),
         onBack = onBack,
     )
@@ -194,6 +197,7 @@ internal class PlanActions(
     val onConfirm: () -> Unit = {},
     val onStop: () -> Unit = {},
     val onNoticeShown: () -> Unit = {},
+    val onAddBudget: () -> Unit = {},
 )
 
 /** Stateless content of [BudgetPlanScreen] (previewable). */
@@ -274,6 +278,16 @@ internal fun BudgetPlanContent(state: BudgetPlanUiState, actions: PlanActions, o
                                 title = stringResource(R.string.budgets_empty_title),
                                 message = stringResource(R.string.budgets_empty_message),
                                 modifier = Modifier.fillParentMaxSize(),
+                                action = {
+                                    FilledTonalButton(
+                                        onClick = actions.onAddBudget,
+                                        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+                                    ) {
+                                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+                                        Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                                        Text(stringResource(R.string.budgets_add))
+                                    }
+                                },
                             )
                         }
                     } else {

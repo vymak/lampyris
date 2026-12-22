@@ -607,7 +607,7 @@ private fun leadDaysLabel(days: Int): Int = when (days) {
     else -> R.string.notif_lead_1
 }
 
-/** "11. 12. 2026 14:05, v pořádku", "…, server nebyl dostupný" or "Zatím neproběhla". */
+/** "11. 12. 2026 14:05, v pořádku", "…, data se nepodařilo načíst" or "Zatím neproběhla". */
 @Composable
 private fun lastCheckText(lastCheck: Instant?, ok: Boolean?): String {
     if (lastCheck == null) return stringResource(R.string.notif_check_never)

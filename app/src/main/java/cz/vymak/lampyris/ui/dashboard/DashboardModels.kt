@@ -48,7 +48,10 @@ data class DashboardUiState(
     val summary: LoadState<SummaryData> = LoadState.Loading,
     /** Success(null) = no asset account history to show. */
     val balanceTrend: LoadState<BalanceTrend?> = LoadState.Loading,
+    /** The active ones. */
     val accounts: LoadState<List<Account>> = LoadState.Loading,
+    /** False when the user has no asset account at all, not even an inactive one. */
+    val hasAccounts: Boolean = true,
     /** Success(null) = the server returned no series. */
     val cashFlow: LoadState<CashFlowData?> = LoadState.Loading,
     /** Success(null) = nothing to compare (no spending in either month). */

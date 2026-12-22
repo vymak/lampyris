@@ -3,6 +3,7 @@ package cz.vymak.lampyris.data.demo
 import cz.vymak.lampyris.domain.BulkChange
 import cz.vymak.lampyris.domain.BulkOptions
 import cz.vymak.lampyris.domain.BulkResult
+import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
@@ -149,14 +150,19 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
     ): Page<TransactionGroup> = read { transactions(page, type, start, end) }
 
     override suspend fun searchTransactions(query: String, page: Int): Page<TransactionGroup> =
-        read { search(query, page) }
+        read { search(query, page, today()) }
 
     override suspend fun transaction(id: String): TransactionGroup = read { transaction(id) }
 
-    override suspend fun createTransaction(draft: TransactionDraft): TransactionGroup = write { createGroup(draft) }
+    // The transaction and everything its rules did are one write, and it stays also when a rule has deleted the transaction.
+
+    override suspend fun createTransaction(draft: TransactionDraft): TransactionGroup =
+        write { storeTransaction(draft, today()) } ?: throw deletedByRule()
 
     override suspend fun updateTransaction(id: String, draft: TransactionDraft): TransactionGroup =
-        write { updateGroup(id, draft) }
+        write { changeTransaction(id, draft, today()) } ?: throw deletedByRule()
+
+    private fun deletedByRule() = FireflyException.LocalData(FireflyException.LocalData.Reason.DELETED_BY_RULE)
 
     override suspend fun deleteTransaction(id: String) {
         write { deleteGroup(id) }

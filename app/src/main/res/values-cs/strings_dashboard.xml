@@ -18,6 +18,7 @@
 
     <!-- Accounts -->
     <string name="dashboard_accounts_empty">Žádné aktivní účty</string>
+    <string name="dashboard_accounts_empty_start">Začněte prvním účtem a jeho zůstatkem.</string>
 
     <!-- Income and expenses -->
     <string name="dashboard_cash_flow_title">Příjmy a výdaje</string>

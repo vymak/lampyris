@@ -125,7 +125,7 @@
     <string name="subs_editor_rule_preview_amount">Částka je od %1$s do %2$s</string>
     <string name="subs_editor_rule_preview_amount_missing">Částka se od platby liší nejvýše o 1 procento</string>
     <string name="subs_editor_rule_preview_link">Propojí transakci s platbou „%1$s“</string>
-    <string name="subs_editor_rule_footnote">Firefly III sám transakce s pravidelnými platbami nepáruje. Pravidlo propojí nově uložené transakce, jejichž popis obsahuje zadaný text a částka se od platby liší nejvýše o 1 procento. Starší transakce nezmění. Najdete ho pak v sekci Pravidla.</string>
+    <string name="subs_editor_rule_footnote">Transakce se s pravidelnými platbami samy nepárují. Pravidlo propojí nově uložené transakce, jejichž popis obsahuje zadaný text a částka se od platby liší nejvýše o 1 procento. Starší transakce nezmění. Najdete ho pak v sekci Pravidla.</string>
     <!-- Title of the rule stored on the server; %1$s = subscription name. -->
     <string name="subs_editor_rule_title_format">Pravidelná platba: %1$s</string>
     <!-- Description of the rule stored on the server (no quotes, ampersands or angle brackets). -->

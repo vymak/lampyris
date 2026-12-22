@@ -4,11 +4,17 @@ import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.subscriptions.SubscriptionsData
+import cz.vymak.lampyris.ui.subscriptions.buildSubscriptionsData
+import cz.vymak.lampyris.ui.subscriptions.occurrences
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -406,6 +412,17 @@ class DemoFireflyRepositoryTest {
     }
 
     @Test
+    fun `expenses by budget add up to everything spent`() = runTest {
+        val repository = repository()
+        val byBudget = repository.expensesByBudget(monthStart, today)
+        val byCategory = repository.expensesByCategory(monthStart, today)
+        fun total(rows: List<NamedAmount>) = rows.fold(BigDecimal.ZERO) { sum, row -> sum + row.amount }
+        assertSameAmount(total(byCategory), total(byBudget))
+        assertEquals("Bez rozpočtu", byBudget.single { it.id == null }.name)
+        assertEquals(byBudget.sortedByDescending { it.amount }, byBudget)
+    }
+
+    @Test
     fun `balance history ends at the current balance`() = runTest {
         val repository = repository()
         val assets = repository.accounts(AccountListType.ASSET)
@@ -422,7 +439,8 @@ class DemoFireflyRepositoryTest {
         val single = repository.accountBalanceHistory(monthStart.minusMonths(3), today, ChartPeriod.MONTH, listOf(mortgage.id))
         assertEquals(1, single.size)
         assertEquals(mortgage.id, single[0].id)
-        assertEquals(4, single[0].points.size)
+        // Samples from the first day on, one month apart, and today at last.
+        assertEquals(5, single[0].points.size)
         assertSameAmount(mortgage.balance, single[0].points.last().value)
     }
 
@@ -490,7 +508,7 @@ class DemoFireflyRepositoryTest {
         assertEquals(4, subscriptions.size)
 
         val gym = subscriptions.single { it.name == "Posilovna" }
-        assertEquals(listOf(monthStart), gym.payDates)
+        assertTrue(gym.payDates.isEmpty(), "paid already, like the server")
         assertEquals(listOf(monthStart), gym.paidDates.map { it.date })
         val paidGroup = repository.transaction(gym.paidDates.single().transactionGroupId!!)
         assertEquals(gym.id, paidGroup.first.subscriptionId)
@@ -505,8 +523,19 @@ class DemoFireflyRepositoryTest {
         assertEquals("yearly", insurance.repeatFrequency)
         assertTrue(insurance.payDates.isEmpty())
         val insuranceYear = repository.subscriptions(LocalDate.of(2026, 8, 1), today).single { it.name == "Pojištění auta" }
-        assertEquals(1, insuranceYear.payDates.size)
-        assertEquals(insuranceYear.payDates, insuranceYear.paidDates.map { it.date })
+        assertTrue(insuranceYear.payDates.isEmpty())
+        assertEquals(1, insuranceYear.paidDates.size)
+
+        // The screens say the same as when the paid dates were listed too.
+        for (period in listOf(Period(monthStart, monthEnd), Period(LocalDate.of(2026, 8, 1), monthEnd))) {
+            fun data(subscriptions: List<Subscription>) = buildSubscriptionsData(subscriptions, period, today, DemoCurrencies.CZK)
+            val listed = repository.subscriptions(period.start, period.end)
+            val data = data(listed)
+            val before = data(listed.map { it.copy(payDates = checkNotNull(it.occurrences(period.start, period.end))) })
+            fun rows(data: SubscriptionsData) = data.active.map { listOf(it.id, it.status, it.unpaidDates, it.overdueCount, it.nextDate) }
+            assertEquals(rows(before), rows(data))
+            assertEquals(before.summaries, data.summaries)
+        }
 
         val summary = repository.summary(monthStart, monthEnd)
         assertSameAmount(BigDecimal("-449"), summary.billsUnpaid.first().amount)

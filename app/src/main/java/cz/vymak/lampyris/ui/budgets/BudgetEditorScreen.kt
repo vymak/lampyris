@@ -101,6 +101,7 @@ import cz.vymak.lampyris.domain.model.AutoBudgetType
 import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.ErrorState
 import cz.vymak.lampyris.ui.components.InfoBanner
@@ -436,7 +437,10 @@ private fun BudgetEditorForm(
                             onSelect = onAutoCurrencyChange,
                         )
                         Text(
-                            text = stringResource(R.string.budgets_editor_auto_cron_note),
+                            // Without a server there is no cron: the app itself creates the limits.
+                            text = stringResource(
+                                if (LocalOfflineData.current) R.string.local_budgets_auto_note else R.string.budgets_editor_auto_cron_note,
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

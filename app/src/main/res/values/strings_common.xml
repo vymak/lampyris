@@ -189,8 +189,8 @@
     <string name="common_error_unauthorized">The access token is invalid or has expired. Create a new Personal Access Token in Firefly III and enter it in the app again.</string>
     <string name="common_error_forbidden">The server denied access (403). The token doesn\'t have permission for this action.</string>
     <string name="common_error_not_found">The requested item wasn\'t found. It may have been deleted in the meantime.</string>
-    <string name="common_error_validation">The server rejected the submitted data.</string>
-    <string name="common_error_validation_with_message">The server rejected the submitted data: %1$s</string>
+    <string name="common_error_validation">The entered data isn\'t valid.</string>
+    <string name="common_error_validation_with_message">The entered data isn\'t valid: %1$s</string>
     <string name="common_error_field">%1$s: %2$s</string>
     <string name="common_error_server">The server returned an error (HTTP %1$d). Please try again later.</string>
     <string name="common_error_server_unreadable">Couldn\'t understand the server\'s response.</string>

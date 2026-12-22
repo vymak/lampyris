@@ -140,15 +140,12 @@ sealed interface SuggestEvent {
  * active). Applying them to existing transactions always goes through a dry run and a confirmation.
  *
  * @param newGroupTitle title of the rule group created for the rules when the user picks "new group".
- * @param serverSearch true when the Firefly III search with `has_no_category:true` can be used (a server); the demo
- *   data has no such operator, so its transaction list is filtered here instead.
  */
 class RuleSuggestionsViewModel(
     private val repository: FireflyRepository,
     private val management: ManagementRepository,
     private val ai: AiRepository,
     newGroupTitle: String,
-    private val serverSearch: suspend () -> Boolean = { true },
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
 
@@ -284,29 +281,18 @@ class RuleSuggestionsViewModel(
     // ---- Loading ----
 
     /** Withdrawals and deposits without a category in [period], newest first, at most [RuleSuggestionLogic.MAX_CANDIDATES]. */
-    private suspend fun loadUncategorised(period: Period): List<TransactionGroup> {
-        val useSearch = try {
-            serverSearch()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            false
-        }
-        return coroutineScope {
-            val withdrawals = async { loadType(TransactionType.WITHDRAWAL, period, useSearch) }
-            val deposits = async { loadType(TransactionType.DEPOSIT, period, useSearch) }
-            RuleSuggestionLogic.combine(withdrawals.await(), deposits.await())
-        }
+    private suspend fun loadUncategorised(period: Period): List<TransactionGroup> = coroutineScope {
+        val withdrawals = async { loadType(TransactionType.WITHDRAWAL, period) }
+        val deposits = async { loadType(TransactionType.DEPOSIT, period) }
+        RuleSuggestionLogic.combine(withdrawals.await(), deposits.await())
     }
 
-    private suspend fun loadType(type: TransactionType, period: Period, useSearch: Boolean): List<TransactionGroup> {
-        if (useSearch) {
-            try {
-                val query = RuleSuggestionLogic.searchQuery(type, period)
-                return collectPages(MAX_SEARCH_PAGES) { page -> repository.searchTransactions(query, page) }
-            } catch (_: FireflyException.Validation) {
-                // The server could not parse the query (HTTP 500): filter its transaction list here instead.
-            }
+    private suspend fun loadType(type: TransactionType, period: Period): List<TransactionGroup> {
+        try {
+            val query = RuleSuggestionLogic.searchQuery(type, period)
+            return collectPages(MAX_SEARCH_PAGES) { page -> repository.searchTransactions(query, page) }
+        } catch (_: FireflyException.Validation) {
+            // The server could not parse the query (HTTP 500): filter its transaction list here instead.
         }
         val listType = if (type == TransactionType.WITHDRAWAL) TransactionListType.WITHDRAWAL else TransactionListType.DEPOSIT
         return collectPages(MAX_SCAN_PAGES) { page -> repository.transactions(page, listType, period.start, period.end) }

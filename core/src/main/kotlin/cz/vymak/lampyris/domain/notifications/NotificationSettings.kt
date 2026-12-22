@@ -8,13 +8,13 @@ import java.time.LocalTime
 
 /** Which notifications the user wants. Everything is off until the user turns it on (Settings → Notifications). */
 data class NotificationPrefs(
-    /** A subscription payment is due within [subscriptionLeadDays] days (checked on the server). */
+    /** A subscription payment is due within [subscriptionLeadDays] days (checked in the background). */
     val subscriptions: Boolean = false,
     /** 0 = on the due date, 1 = a day before, 3 = three days before. */
     val subscriptionLeadDays: Int = DEFAULT_LEAD_DAYS,
-    /** A budget limit reached 80 % or went over 100 % (checked on the server). */
+    /** A budget limit reached 80 % or went over 100 % (checked in the background). */
     val budgets: Boolean = false,
-    /** An asset account with a threshold fell below it (thresholds per data source, checked on the server). */
+    /** An asset account with a threshold fell below it (thresholds per data source, checked in the background). */
     val lowBalance: Boolean = false,
     /** A daily reminder to add the day's expenses (local, no network). */
     val reminder: Boolean = false,
@@ -22,7 +22,7 @@ data class NotificationPrefs(
     /** No reminder on a day something was saved in the app. */
     val reminderSkipIfEntered: Boolean = true,
 ) {
-    /** At least one kind needs the periodic check of the server. */
+    /** At least one kind needs the periodic check of the data (on the server, or in the phone in the offline mode). */
     val anyServerCheck: Boolean get() = subscriptions || budgets || lowBalance
 
     val any: Boolean get() = anyServerCheck || reminder
@@ -43,7 +43,7 @@ data class SourceNotificationState(
     val thresholds: Map<String, BigDecimal> = emptyMap(),
     /** Keys of notifications already shown (deduplication), with the day they were shown. */
     val fired: Map<String, LocalDate> = emptyMap(),
-    /** The last background check of the server and whether it reached it. */
+    /** The last background check and whether it could read the data. */
     val lastCheck: Instant? = null,
     val lastCheckOk: Boolean? = null,
 )

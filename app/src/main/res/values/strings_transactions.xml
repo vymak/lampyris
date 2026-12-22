@@ -50,10 +50,10 @@
     <string name="tx_attachment_split_part">Split %1$d</string>
     <string name="tx_attachment_open">Open attachment</string>
     <string name="tx_attachment_options">Options for attachment %1$s</string>
-    <string name="tx_attachment_downloading">Downloading…</string>
+    <string name="tx_attachment_downloading">Loading…</string>
     <string name="tx_attachment_deleting">Deleting…</string>
     <string name="tx_attachment_delete_title">Delete attachment?</string>
-    <string name="tx_attachment_delete_text">The attachment “%1$s” will be permanently deleted from the server. This can\'t be undone.</string>
+    <string name="tx_attachment_delete_text">The attachment “%1$s” will be permanently deleted. This can\'t be undone.</string>
     <string name="tx_attachment_deleted">Attachment deleted.</string>
     <string name="tx_attachment_no_viewer">No app on this phone can open this file.</string>
     <string name="tx_attachment_no_camera">There is no camera app on this phone.</string>
@@ -63,9 +63,9 @@
     <!-- %1$s = the size limit, e.g. "20 MB". -->
     <string name="tx_attachment_too_large">The file is too large. An attachment can be at most %1$s.</string>
     <string name="tx_attachment_preparing">Preparing file…</string>
-    <string name="tx_attachment_uploading">Uploading %1$s…</string>
-    <string name="tx_attachment_uploaded">Attachment uploaded.</string>
-    <string name="tx_attachment_upload_failed">Couldn\'t upload the file “%1$s”.</string>
+    <string name="tx_attachment_uploading">Adding %1$s…</string>
+    <string name="tx_attachment_uploaded">Attachment added.</string>
+    <string name="tx_attachment_upload_failed">Couldn\'t add the file “%1$s”.</string>
     <string name="tx_attachment_discard">Discard</string>
     <string name="tx_attachment_choose_split_title">Attach to which split?</string>
     <string name="tx_attachment_choose_split_text">The file “%1$s” will be attached to the selected split of the transaction.</string>
@@ -107,7 +107,7 @@
     <string name="tx_link_options">Options for link to transaction %1$s</string>
     <string name="tx_link_delete">Remove link</string>
     <string name="tx_link_delete_title">Remove link?</string>
-    <string name="tx_link_delete_text">The link to the transaction “%1$s” will be deleted from the server. Both transactions stay unchanged.</string>
+    <string name="tx_link_delete_text">The link to the transaction “%1$s” will be deleted. Both transactions stay unchanged.</string>
     <string name="tx_link_deleting">Removing…</string>
     <string name="tx_link_deleted">Link removed.</string>
     <string name="tx_link_created">Transactions linked.</string>
@@ -140,7 +140,7 @@
     <string name="tx_bulk_budget">Set budget</string>
     <string name="tx_bulk_add_tags">Add tags</string>
     <string name="tx_bulk_remove_tags">Remove tags</string>
-    <string name="tx_bulk_new_category">New category; Firefly III will create it</string>
+    <string name="tx_bulk_new_category">New category; it will be created</string>
     <string name="tx_bulk_category_text">The category “%1$s” will be set on the selected transactions (%2$d), on every split of split ones.</string>
     <string name="tx_bulk_category_remove_text">The category will be removed from the selected transactions (%1$d). Leave the field empty only if that is what you want.</string>
     <string name="tx_bulk_budget_text">The budget “%1$s” will be set on the expenses among the selected transactions (%2$d of %3$d).</string>
@@ -152,7 +152,7 @@
     <string name="tx_bulk_tags_empty">Add at least one tag.</string>
     <string name="tx_bulk_remove_tags_pick">Pick the tags to remove.</string>
     <string name="tx_bulk_remove_tags_none">The selected transactions have no tags.</string>
-    <string name="tx_bulk_one_by_one">Firefly III has no bulk API, so the transactions are changed one by one, without running rules. You can stop the run; changes already saved stay.</string>
+    <string name="tx_bulk_one_by_one">The transactions are changed one by one, without running rules. You can stop the run; changes already saved stay.</string>
     <string name="tx_bulk_delete_title">Delete the selected transactions (%1$d)?</string>
     <string name="tx_bulk_delete_text">The selected transactions will be deleted permanently, split ones with all their splits and attachments. Account balances are recalculated. This cannot be undone.</string>
     <string name="tx_bulk_delete_one_by_one">The transactions are deleted one by one. You can stop the run, but transactions already deleted do not come back.</string>

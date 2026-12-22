@@ -4,6 +4,7 @@ import cz.vymak.lampyris.data.attachments.writeAtomically
 import cz.vymak.lampyris.data.demo.LedgerFireflyRepository
 import cz.vymak.lampyris.data.demo.DemoLedger
 import cz.vymak.lampyris.data.demo.DemoSplitRef
+import cz.vymak.lampyris.data.demo.JournalTimes
 import cz.vymak.lampyris.data.extras.ExportCsv.Cell
 import cz.vymak.lampyris.data.extras.ExtrasRules.connects
 import cz.vymak.lampyris.domain.ExtrasRepository
@@ -21,9 +22,9 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.withContext
 import java.io.File
-import java.io.IOException
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.format.DateTimeFormatter
@@ -40,15 +41,15 @@ import java.util.Locale
  * - Insight charts follow the server's rules (conversion off): withdrawals or deposits only, positive amounts per
  *   (object, currency); per counterparty also a row in the foreign currency of foreign amounts; a withdrawal with N
  *   tags counts under each tag; untagged withdrawals per currency as [ExtrasRules.NO_TAG_NAME].
- * - The CSV export is generated locally in the server's format ([ExportCsv]): the same 53 header columns, signed and
- *   formula-escaped amounts, journal meta columns empty (except `recurrence_id`). Unlike the server, every row has
+ * - The CSV export is generated locally in the server's format ([ExportCsv]): the same 53 header columns, one row per
+ *   split of every type (opening balances and reconciliations too), signed and formula-escaped amounts, journal meta
+ *   columns empty (except `recurrence_id` and `external_id`). Unlike the server, every row has
  *   all 53 fields (the server leaves out the always-empty last one).
  */
 class DemoExtrasRepository(private val demo: LedgerFireflyRepository) : ExtrasRepository {
 
-    private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
-
-    override val changes: SharedFlow<Unit> = mutableChanges.asSharedFlow()
+    /** Silent: a write of the ledger is announced by [LedgerFireflyRepository.changes] already. */
+    override val changes: SharedFlow<Unit> = MutableSharedFlow<Unit>().asSharedFlow()
 
     // ---- Transaction links ----
 
@@ -83,7 +84,7 @@ class DemoExtrasRepository(private val demo: LedgerFireflyRepository) : ExtrasRe
         if (DEMO_LINK_TYPES.none { it.id == type }) throw ExtrasRules.unknownLinkType()
         val inward = request.inwardId.toString()
         val outward = request.outwardId.toString()
-        val link = demo.writeLedger {
+        return demo.writeLedger {
             val existing = journals()
             val errors = LinkedHashMap<String, List<String>>()
             if (inward !in existing) errors[ExtrasRules.FIELD_INWARD] = listOf(ExtrasRules.UNKNOWN_JOURNAL)
@@ -99,13 +100,10 @@ class DemoExtrasRepository(private val demo: LedgerFireflyRepository) : ExtrasRe
                 notes = request.notes,
             ).also { links += it }
         }
-        mutableChanges.tryEmit(Unit)
-        return link
     }
 
     override suspend fun deleteLink(linkId: String) {
         demo.writeLedger { if (!links.removeAll { it.id == linkId.trim() }) throw FireflyException.NotFound() }
-        mutableChanges.tryEmit(Unit)
     }
 
     private fun DemoLedger.journals(): Set<String> =
@@ -130,15 +128,12 @@ class DemoExtrasRepository(private val demo: LedgerFireflyRepository) : ExtrasRe
 
     // ---- Export ----
 
+    /** A file that cannot be written is an [java.io.IOException]: no server and no network has a part in it. */
     override suspend fun exportTransactionsCsv(start: LocalDate, end: LocalDate, target: File) {
         val (from, to) = ordered(start, end)
         val csv = demo.readLedger { exportCsv(from, to) }
         withContext(Dispatchers.IO) {
-            try {
-                writeAtomically(target) { output -> output.write(csv.toByteArray(Charsets.UTF_8)) }
-            } catch (e: IOException) {
-                throw FireflyException.Network(e)
-            }
+            writeAtomically(target) { output -> output.write(csv.toByteArray(Charsets.UTF_8)) }
         }
     }
 
@@ -281,6 +276,9 @@ private fun DemoLedger.exportCsv(from: LocalDate, to: LocalDate): String {
     return out.toString()
 }
 
+private fun DemoLedger.timeOf(group: TransactionGroup, choose: (Collection<JournalTimes>) -> Instant?): String =
+    (choose(groupTimes[group.id]?.journals?.values.orEmpty())?.atZone(clock.zone)?.toOffsetDateTime() ?: group.date).atom()
+
 private fun DemoLedger.exportCells(group: TransactionGroup, split: TransactionSplit): Map<String, Cell> {
     // Withdrawals are negative, and so is an opening balance taken from an asset account; everything else positive.
     val negative = split.type == TransactionType.WITHDRAWAL ||
@@ -301,9 +299,9 @@ private fun DemoLedger.exportCells(group: TransactionGroup, split: TransactionSp
         "user_id" to Cell.Raw(DEMO_USER_ID),
         "group_id" to Cell.Raw(group.id),
         "journal_id" to Cell.Raw(split.journalId),
-        // The demo keeps no timestamps: the journal date stands in for the group's created/updated time.
-        "created_at" to Cell.Text(group.date.atom()),
-        "updated_at" to Cell.Text(group.date.atom()),
+        // The server's times are the group's. Sample data and old transactions have none: their own date stands in.
+        "created_at" to Cell.Text(timeOf(group) { times -> times.mapNotNull { it.created }.minOrNull() }),
+        "updated_at" to Cell.Text(timeOf(group) { times -> times.maxOfOrNull { it.changed } }),
         "group_title" to Cell.Text(group.title),
         "type" to Cell.Text(split.type.exportName()),
         "currency_code" to Cell.Text(split.currency.code),
@@ -328,5 +326,6 @@ private fun DemoLedger.exportCells(group: TransactionGroup, split: TransactionSp
         "tags" to Cell.Text(split.tags.joinToString(",")),
         "notes" to Cell.Text(split.notes),
         "recurrence_id" to Cell.Text(recurrenceOfGroup[group.id]),
+        "external_id" to Cell.Text(split.externalId),
     )
 }

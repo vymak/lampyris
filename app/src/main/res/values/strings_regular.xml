@@ -32,6 +32,8 @@
     <string name="regular_freq_yearly">yearly</string>
     <string name="regular_all_good_title">Everything looks fine</string>
     <string name="regular_all_good_message">No price changes, no missing payments and nothing repeating outside your subscriptions.</string>
+    <string name="regular_none_title">No regular payments yet</string>
+    <string name="regular_none_message">Regular payments appear here once there are a few months of transactions.</string>
     <string name="regular_incomplete">Only part of the transactions was loaded, so some payments may be missing here.</string>
     <string name="regular_open">Check prices and forgotten payments</string>
     <plurals name="regular_hidden">

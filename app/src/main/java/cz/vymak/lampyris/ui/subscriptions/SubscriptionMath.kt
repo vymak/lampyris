@@ -17,9 +17,8 @@ import kotlin.math.abs
  * Pure logic of the subscriptions screen (no Android), unit-testable.
  *
  * Firefly III semantics (docs/API_NOTES.md, section 6): `pay_dates` are the expected dates in the period that lie
- * strictly AFTER the last paid date in the period; `paid_dates` are the matched transactions in the period. The demo
- * repository returns every expected date instead, so the code below first drops the dates on or before the last
- * payment, which makes both sources behave the same.
+ * strictly AFTER the last paid date in the period; `paid_dates` are the matched transactions in the period. The ledger
+ * of the demo and of the offline mode does the same (DemoLedger.toDomain).
  */
 
 /** Payment state of a subscription in the selected period. */

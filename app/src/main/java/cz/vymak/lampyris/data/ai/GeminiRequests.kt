@@ -266,10 +266,10 @@ internal object GeminiRequests {
         return buildString {
             append(
                 AppTexts.pick(
-                    "Jsi asistent pro převod účtenek do osobního účetnictví (Firefly III). " +
+                    "Jsi asistent pro převod účtenek do osobního účetnictví. " +
                         "Z fotografie vytěž údaje přesně podle zadaného JSON schématu.\nPravidla:",
-                    "You are an assistant that turns receipts into entries of a personal finance manager (Firefly " +
-                        "III). Extract the data from the photo exactly according to the given JSON schema.\nRules:",
+                    "You are an assistant that turns receipts into entries of a personal finance app. Extract the " +
+                        "data from the photo exactly according to the given JSON schema.\nRules:",
                 ),
             )
             rules.forEachIndexed { index, rule -> append('\n').append(index + 1).append(". ").append(rule) }

@@ -108,6 +108,7 @@ import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.ErrorState
@@ -147,6 +148,7 @@ fun SubscriptionEditorScreen(
 ) {
     val container = LocalAppContainer.current
     val resources = LocalResources.current
+    val offline = LocalOfflineData.current
     val viewModel: SubscriptionEditorViewModel = viewModel(key = "subscriptionEditor:" + (subscriptionId ?: "new")) {
         SubscriptionEditorViewModel(
             management = container.management,
@@ -159,6 +161,7 @@ fun SubscriptionEditorScreen(
                 groupDescription = resources.getString(R.string.subs_editor_rule_group_description),
             ),
             prefill = prefill,
+            datesRemovable = offline,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -226,7 +229,11 @@ fun SubscriptionEditorScreen(
     if (showDeleteDialog) {
         ConfirmDialog(
             title = stringResource(R.string.subs_editor_delete_title),
-            text = stringResource(R.string.subs_editor_delete_text, state.initialForm.name.trim()),
+            // A server may go on showing the name with its transactions, the offline ledger removes the link.
+            text = stringResource(
+                if (offline) R.string.local_subs_delete_text else R.string.subs_editor_delete_text,
+                state.initialForm.name.trim(),
+            ),
             confirmLabel = stringResource(R.string.common_delete),
             destructive = true,
             icon = Icons.Rounded.DeleteOutline,
@@ -654,9 +661,9 @@ private fun EndSection(state: SubscriptionEditorUiState, actions: SubscriptionEd
             icon = Icons.Rounded.EventBusy,
             pickerInitial = form.endDate ?: defaultPickerDate,
             onChange = actions::onEndDateChange,
-            canClear = state.storedEndDate == null,
+            canClear = !state.endDateLocked,
             enabled = enabled,
-            supportingText = if (state.storedEndDate != null) stringResource(R.string.subs_editor_date_locked) else null,
+            supportingText = if (state.endDateLocked) stringResource(R.string.subs_editor_date_locked) else null,
             error = state.error(SubscriptionField.END_DATE).text(),
         )
         OptionalDateField(
@@ -666,18 +673,16 @@ private fun EndSection(state: SubscriptionEditorUiState, actions: SubscriptionEd
             icon = Icons.Rounded.Update,
             pickerInitial = form.extensionDate ?: defaultPickerDate,
             onChange = actions::onExtensionDateChange,
-            canClear = state.storedExtensionDate == null,
+            canClear = !state.extensionDateLocked,
             enabled = enabled,
-            supportingText = if (state.storedExtensionDate != null) {
+            supportingText = if (state.extensionDateLocked) {
                 stringResource(R.string.subs_editor_date_locked)
             } else {
                 stringResource(R.string.subs_editor_extension_date_hint)
             },
             error = state.error(SubscriptionField.EXTENSION_DATE).text(),
         )
-        val settingNew = (form.endDate != null && state.storedEndDate == null) ||
-            (form.extensionDate != null && state.storedExtensionDate == null)
-        AnimatedVisibility(visible = settingNew) {
+        AnimatedVisibility(visible = state.setsPermanentDate) {
             InfoBanner(text = stringResource(R.string.subs_editor_dates_permanent), tone = BannerTone.Warning)
         }
     }

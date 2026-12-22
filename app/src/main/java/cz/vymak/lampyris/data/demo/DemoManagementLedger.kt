@@ -28,6 +28,7 @@ import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.domain.model.TagDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 import java.math.BigInteger
@@ -136,15 +137,22 @@ private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, exis
         existing?.currency ?: primary
     } else {
         val code = draft.currencyCode.clean()
-        val chosen = if (code == null) existing?.currency ?: primary else currencies.byCode(code)
+        // Only a listed one: byCode also knows currencies an account cannot be kept in (see LocalCurrencies).
+        val chosen = if (code == null || code.equals(existing?.currency?.code, ignoreCase = true)) {
+            existing?.currency ?: primary
+        } else {
+            currencies.all.firstOrNull { it.code.equals(code, ignoreCase = true) }
+        }
         if (chosen == null) {
             errors.add("currency_code", AppTexts.string(R.string.demo_currency_unknown))
             primary
         } else {
-            if (existing != null && chosen.code != existing.currency.code &&
-                piggyBanks.any { existing.id in it.savedByAccount }
-            ) {
-                errors.add("currency_code", AppTexts.string(R.string.demo_currency_linked_piggy))
+            if (existing != null && chosen.code != existing.currency.code) {
+                if (!currencies.converts && hasAmountsInItsCurrency(existing.id)) {
+                    errors.add("currency_code", AppTexts.string(R.string.local_currency_fixed))
+                } else if (piggyBanks.any { existing.id in it.savedByAccount }) {
+                    errors.add("currency_code", AppTexts.string(R.string.demo_currency_linked_piggy))
+                }
             }
             chosen
         }
@@ -221,6 +229,14 @@ private fun DemoLedger.checkAccount(draft: AccountDraft, type: AccountType, exis
     )
 }
 
+/**
+ * Whether transactions or recurring transactions hold amounts in the currency of account [id]: without exchange rates
+ * they could not follow it into another one. Its opening balance can, that is one number the user sees in the editor.
+ */
+private fun DemoLedger.hasAmountsInItsCurrency(id: String): Boolean =
+    index.groupsByAccount[id].orEmpty().any { it.type != TransactionType.OPENING_BALANCE } ||
+        recurrences.any { recurrence -> recurrence.transactions.any { it.sourceId == id || it.destinationId == id } }
+
 /** An IBAN may exist once on an expense and once on a revenue account; any other duplicate is refused. */
 private fun isAllowedDuplicate(type: AccountType, other: AccountType): Boolean =
     (type == AccountType.EXPENSE && other == AccountType.REVENUE) || (type == AccountType.REVENUE && other == AccountType.EXPENSE)
@@ -239,7 +255,7 @@ internal fun isValidIban(iban: String): Boolean {
 internal fun DemoLedger.accountDraft(id: String): AccountDraft {
     val account = requireAccount(id)
     val ownCurrency = account.type == AccountType.ASSET || account.type == AccountType.LIABILITY
-    val hasOpening = ownCurrency && account.openingBalance.signum() != 0
+    val opening = if (ownCurrency) openingBalanceOf(account) else null
     return AccountDraft(
         name = account.name,
         type = account.type,
@@ -248,12 +264,9 @@ internal fun DemoLedger.accountDraft(id: String): AccountDraft {
         iban = account.iban,
         bic = account.bic,
         accountNumber = account.accountNumber,
-        openingBalance = when {
-            !hasOpening -> null
-            account.type == AccountType.LIABILITY -> account.openingBalance.abs()
-            else -> account.openingBalance
-        },
-        openingBalanceDate = if (hasOpening) account.openingBalanceDate ?: seededOpeningDate() else null,
+        // The amount of a liability is positive, its direction gives the sign.
+        openingBalance = opening?.amount?.let { if (account.type == AccountType.LIABILITY) it.abs() else it },
+        openingBalanceDate = opening?.date,
         virtualBalance = account.virtualBalance,
         active = account.active,
         includeInNetWorth = account.includeInNetWorth,
@@ -280,8 +293,7 @@ internal fun DemoLedger.createAccount(draft: AccountDraft, today: LocalDate): Ac
         type = type,
         role = clean.role,
         currency = clean.currency,
-        openingBalance = clean.openingBalance,
-        openingBalanceDate = clean.openingBalanceDate,
+        openingBalance = ZERO_MONEY,
         active = draft.active,
         includeInNetWorth = draft.includeInNetWorth,
         accountNumber = clean.accountNumber,
@@ -299,19 +311,23 @@ internal fun DemoLedger.createAccount(draft: AccountDraft, today: LocalDate): Ac
     )
     accounts += account
     invalidate()
-    return toDomain(account, balanceOf(account, today), null)
+    setOpeningBalance(account, clean.openingBalance, clean.openingBalanceDate)
+    return this.account(account.id, today)
 }
 
 /** [draft].type is ignored: an account never changes its family (a liability may switch loan/debt/mortgage). */
 internal fun DemoLedger.updateAccount(id: String, draft: AccountDraft, today: LocalDate): Account {
     val existing = requireAccount(id)
     val clean = checkAccount(draft, existing.type, existing)
+    // The hidden account on the other side of an opening balance can be opened from the transaction and edited too.
+    val isOwn = existing.type in DemoLedger.OWN_ACCOUNTS
+    val keepsSeededAmount = clean.openingBalance.signum() != 0 && clean.openingBalanceDate == null
     val updated = existing.copy(
         name = clean.name,
         role = clean.role,
         currency = clean.currency,
-        openingBalance = clean.openingBalance,
-        openingBalanceDate = clean.openingBalanceDate,
+        openingBalance = if (keepsSeededAmount) existing.openingBalance else ZERO_MONEY,
+        openingBalanceDate = null,
         active = draft.active,
         includeInNetWorth = draft.includeInNetWorth,
         accountNumber = clean.accountNumber,
@@ -326,8 +342,8 @@ internal fun DemoLedger.updateAccount(id: String, draft: AccountDraft, today: Lo
         notes = clean.notes,
         groupId = resolveObjectGroup(draft.groupTitle, existing.groupId),
     )
-    accounts[accounts.indexOfFirst { it.id == id }] = updated
-    if (updated.name != existing.name) {
+    replaceAccount(id) { updated }
+    if (updated.name != existing.name || updated.displayType() != existing.displayType()) {
         val displayType = updated.displayType()
         rewriteSplits { split ->
             var result = split
@@ -335,6 +351,9 @@ internal fun DemoLedger.updateAccount(id: String, draft: AccountDraft, today: Lo
             if (split.destinationId == id) result = result.copy(destinationName = updated.name, destinationType = displayType)
             result
         }
+    }
+    if (updated.name != existing.name) {
+        if (isOwn) renameOpeningBalance(existing, updated)
         renameInRules(
             oldName = existing.name,
             newName = updated.name,
@@ -344,13 +363,30 @@ internal fun DemoLedger.updateAccount(id: String, draft: AccountDraft, today: Lo
             ),
         )
     }
+    followNumberInRules(existing.iban, updated.iban, alsoKeptAs = updated.accountNumber)
+    followNumberInRules(existing.accountNumber, updated.accountNumber, alsoKeptAs = updated.iban)
+    if (isOwn && !keepsSeededAmount) setOpeningBalance(updated, clean.openingBalance, clean.openingBalanceDate)
     invalidate()
-    return toDomain(updated, balanceOf(updated, today), index.lastActivity[id])
+    return account(id, today)
 }
 
 private val ACCOUNT_NAME_TRIGGERS: Set<String> = listOf("source_account", "destination_account", "account")
     .flatMap { family -> listOf("_is", "_contains", "_starts", "_ends").map { family + it } }
     .toSet()
+
+private val ACCOUNT_NUMBER_TRIGGERS: Set<String> = listOf("source_account_nr", "destination_account_nr", "account_nr")
+    .flatMap { family -> listOf("_is", "_contains", "_starts", "_ends").map { family + it } }
+    .toSet()
+
+/**
+ * Conditions on the old number of an account (or its IBAN) get the new one. (The server writes the IBAN also over an old
+ * account number.) A removed number leaves them as they are, an empty condition would be invalid; so does one that has
+ * only moved to the other field, where the conditions still find it.
+ */
+private fun DemoLedger.followNumberInRules(old: String?, new: String?, alsoKeptAs: String?) {
+    if (old == null || new == null || old == new || old == alsoKeptAs) return
+    renameInRules(old, new, triggerTypes = ACCOUNT_NUMBER_TRIGGERS, actionTypes = emptySet())
+}
 
 /**
  * Deletes the account like the server: every transaction group with a split on it (also transfers, which changes
@@ -361,8 +397,7 @@ internal fun DemoLedger.deleteAccount(id: String) {
     requireAccount(id)
     val doomedGroups = groups.filter { group -> group.splits.any { it.sourceId == id || it.destinationId == id } }
         .mapTo(HashSet()) { it.id }
-    groups.removeAll { it.id in doomedGroups }
-    recurrenceOfGroup.keys.removeAll(doomedGroups)
+    removeGroups(doomedGroups)
     val doomedRecurrences = recurrences.filter { recurrence ->
         recurrence.transactions.any { it.sourceId == id || it.destinationId == id }
     }.mapTo(HashSet()) { it.id }
@@ -377,6 +412,7 @@ internal fun DemoLedger.deleteAccount(id: String) {
         piggyBanks[position] = piggyBank.copy(savedByAccount = remaining)
     }
     piggyBanks.removeAll { it.id in emptied }
+    piggyEvents.removeAll { it.piggyBankId in emptied }
     if (emptied.isNotEmpty()) clearRecurrenceLinks { if (it.piggyBankId in emptied) it.copy(piggyBankId = null) else it }
     accounts.removeAll { it.id == id }
     invalidate()
@@ -515,7 +551,7 @@ internal fun DemoLedger.tagTransactions(tagId: String, page: Int, start: LocalDa
     val tag = requireTag(tagId)
     return paginate(
         index.newestFirst.filter { group ->
-            group.splits.any { split ->
+            isOrdinary(group) && group.splits.any { split ->
                 split.tags.any { it.equals(tag.name, ignoreCase = true) } &&
                     (start == null || end == null || split.date.toLocalDate() in start..end)
             }
@@ -655,38 +691,44 @@ internal fun DemoLedger.createBudget(draft: BudgetDraft, today: LocalDate): Budg
         autoAmount = clean.amount,
         autoPeriod = draft.autoBudgetPeriod,
         autoCurrency = clean.currency,
-        autoFrom = if (auto) draft.autoBudgetPeriod.startOf(today) else null,
+        autoFrom = if (auto) draft.autoBudgetPeriod.nextAfter(today) else null,
     )
     budgets += budget
+    if (auto) createFirstLimit(budget, today)
     invalidate()
     return toDomain(budget, today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()))
 }
 
 /**
- * Updates the budget. Changing the auto-budget (or the active flag) keeps the limits that already exist, as the server
- * does: the generated limits up to the current period are stored, and new settings generate limits from the next
- * period on. A rename also renames the budget in transactions and in rules (budget_is, set_budget).
+ * Updates the budget. Like the server it never touches the limits that exist: a changed auto-budget applies from the next
+ * period on, and one that was switched on (also by activating the budget) starts with the next period, without making up
+ * for those it missed. A rename also renames the budget in transactions and in rules (budget_is, set_budget).
  */
 internal fun DemoLedger.updateBudget(id: String, draft: BudgetDraft, today: LocalDate): Budget {
-    val existing = requireBudget(id)
-    val clean = checkBudget(draft, existing)
-    val autoChanged = draft.autoBudgetType != existing.autoType ||
-        (clean.amount != null && existing.autoAmount?.compareTo(clean.amount) != 0) ||
-        (draft.autoBudgetType != AutoBudgetType.NONE && draft.autoBudgetPeriod != existing.autoPeriod) ||
-        clean.currency.code != existing.autoCurrency.code ||
-        draft.active != existing.active
-    var updated = existing.copy(name = clean.name, notes = clean.notes, active = draft.active)
-    if (autoChanged) {
-        freezeGeneratedLimits(existing, today)
-        val auto = draft.autoBudgetType != AutoBudgetType.NONE
-        updated = updated.copy(
-            autoType = draft.autoBudgetType,
-            autoAmount = clean.amount,
-            autoPeriod = draft.autoBudgetPeriod,
-            autoCurrency = clean.currency,
-            autoFrom = if (auto) draft.autoBudgetPeriod.next(draft.autoBudgetPeriod.startOf(today)) else null,
-        )
+    val clean = checkBudget(draft, requireBudget(id))
+    // Usually there is nothing left to do. When the run of today has failed, the present period has the old settings too.
+    if (!clockIsBehind(today)) {
+        settleRecurrences(today)
+        createDueLimits(requireBudget(id), today)
     }
+    val existing = requireBudget(id)
+    val auto = draft.autoBudgetType != AutoBudgetType.NONE
+    val startsAnew = existing.autoType == AutoBudgetType.NONE || draft.autoBudgetPeriod != existing.autoPeriod ||
+        (draft.active && !existing.active)
+    val updated = existing.copy(
+        name = clean.name,
+        notes = clean.notes,
+        active = draft.active,
+        autoType = draft.autoBudgetType,
+        autoAmount = clean.amount,
+        autoPeriod = draft.autoBudgetPeriod,
+        autoCurrency = clean.currency,
+        autoFrom = when {
+            !auto -> null
+            startsAnew -> draft.autoBudgetPeriod.nextAfter(today)
+            else -> existing.autoFrom
+        },
+    )
     budgets[budgets.indexOfFirst { it.id == id }] = updated
     if (clean.name != existing.name) {
         rewriteSplits { if (it.budgetId == id) it.copy(budgetName = clean.name) else it }
@@ -696,39 +738,20 @@ internal fun DemoLedger.updateBudget(id: String, draft: BudgetDraft, today: Loca
     return toDomain(updated, today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()))
 }
 
-/** Stores the generated limits of [budget] up to the period containing [today] as explicit limits. */
-private fun DemoLedger.freezeGeneratedLimits(budget: DemoBudget, today: LocalDate) {
-    val from = budget.autoFrom ?: return
-    val periodEnd = budget.autoPeriod.next(budget.autoPeriod.startOf(today)).minusDays(1)
-    if (periodEnd.isBefore(from)) return
-    for (limit in generatedLimits(budget, from, periodEnd)) {
-        budgetLimits += limit.copy(id = nextId(DemoLedger.KIND_BUDGET_LIMIT))
-    }
-    invalidate()
-}
-
 /** Also deletes all its limits; transactions and recurrences lose the budget. */
 internal fun DemoLedger.deleteBudget(id: String) {
     requireBudget(id)
     budgets.removeAll { it.id == id }
     budgetLimits.removeAll { it.budgetId == id }
-    suppressedAutoLimits.removeAll { it.startsWith("$id|") }
     rewriteSplits { if (it.budgetId == id) it.copy(budgetId = null, budgetName = null) else it }
     clearRecurrenceLinks { if (it.budgetId == id) it.copy(budgetId = null) else it }
     invalidate()
 }
 
-/** Whether the auto-budget of [budget] has a period of exactly [start]..[end] (deleted or not). */
-private fun DemoLedger.generatesPeriod(budget: DemoBudget, start: LocalDate, end: LocalDate): Boolean {
-    val from = budget.autoFrom ?: return false
-    if (budget.autoType == AutoBudgetType.NONE || !budget.active || start.isBefore(from)) return false
-    val period = budget.autoPeriod
-    return period.startOf(start) == start && period.next(start).minusDays(1) == end
-}
-
 /**
- * Sets the amount of exactly [start]..[end]: updates the limit with these dates and currency, creates one (which
- * replaces a generated auto-budget limit), or deletes it when [amount] is null or zero.
+ * Sets the amount of exactly [start]..[end]: updates the limit with these dates and currency, creates one, or deletes it
+ * when [amount] is null or zero. In a period that has not begun yet, a limit keeps the auto-budget from making its own,
+ * and a deleted one makes way for it again.
  */
 internal fun DemoLedger.setBudgetLimit(
     budgetId: String,
@@ -747,18 +770,16 @@ internal fun DemoLedger.setBudgetLimit(
     if (value != null && value.signum() < 0) errors.add("amount", AppTexts.string(R.string.demo_amount_not_positive))
     errors.throwIfAny()
     checkNotNull(currency)
-    val key = autoLimitKey(budgetId, start, end)
     val position = budgetLimits.indexOfFirst {
         it.budgetId == budgetId && it.start == start && it.end == end && it.currency.code == currency.code
     }
     if (value == null || value.signum() == 0) {
         if (position >= 0) budgetLimits.removeAt(position)
-        if (generatesPeriod(budget, start, end) && currency.code == budget.autoCurrency.code) suppressedAutoLimits += key
         invalidate()
         return null
     }
     val limit = if (position >= 0) {
-        budgetLimits[position].copy(amount = value).also { budgetLimits[position] = it }
+        budgetLimits[position].copy(amount = value, automatic = false).also { budgetLimits[position] = it }
     } else {
         DemoBudgetLimit(
             id = nextId(DemoLedger.KIND_BUDGET_LIMIT),
@@ -769,7 +790,6 @@ internal fun DemoLedger.setBudgetLimit(
             currency = currency,
         ).also { budgetLimits += it }
     }
-    suppressedAutoLimits -= key
     invalidate()
     return toDomain(limit)
 }
@@ -967,9 +987,9 @@ private fun DemoLedger.checkPiggyBank(draft: PiggyBankDraft, existing: DemoPiggy
     val saved = LinkedHashMap<String, BigDecimal>()
     for (account in linked) saved[account.id] = existing?.savedByAccount?.get(account.id) ?: ZERO_MONEY
     if (target != null) {
-        // A lower target removes the excess, from the last account backwards.
+        // A lower target removes the excess, from the first linked account on (removeAmountFromAll of the server).
         var excess = saved.values.fold(BigDecimal.ZERO) { sum, amount -> sum + amount } - target
-        for (accountId in saved.keys.reversed()) {
+        for (accountId in saved.keys.toList()) {
             if (excess.signum() <= 0) break
             val amount = saved.getValue(accountId)
             val taken = amount.min(excess)
@@ -1009,6 +1029,7 @@ internal fun DemoLedger.updatePiggyBank(id: String, draft: PiggyBankDraft, today
 internal fun DemoLedger.deletePiggyBank(id: String) {
     requirePiggyBank(id)
     piggyBanks.removeAll { it.id == id }
+    piggyEvents.removeAll { it.piggyBankId == id }
     clearRecurrenceLinks { if (it.piggyBankId == id) it.copy(piggyBankId = null) else it }
     invalidate()
 }

@@ -4,7 +4,7 @@
     <!-- Screen and adding receipts -->
     <string name="receipts_title">Účtenky</string>
     <string name="receipts_more_description">Více účtenek najednou</string>
-    <string name="receipts_intro">Přidejte fotky nebo PDF účtenek. Když platba už ve Firefly III je, účtenka se k ní přiloží, jinak z ní vznikne nový výdaj. Nic se neuloží, dokud neklepnete na „Uložit vybrané“.</string>
+    <string name="receipts_intro">Přidejte fotky nebo PDF účtenek. Když už je platba zapsaná, účtenka se k ní přiloží, jinak z ní vznikne nový výdaj. Nic se neuloží, dokud neklepnete na „Uložit vybrané“.</string>
     <string name="receipts_formats">Obrázky a PDF do %1$s. Fotky se před odesláním do AI zmenší a takto zmenšené se i přiloží.</string>
     <string name="receipts_take_photo">Vyfotit</string>
     <string name="receipts_pick_photos">Fotky</string>

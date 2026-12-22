@@ -21,7 +21,7 @@
     <!-- Upcoming payments -->
     <string name="notif_section_subscriptions">Blížící se platby</string>
     <string name="notif_subscriptions_switch">Upozornit na platby</string>
-    <string name="notif_subscriptions_supporting">Pravidelné platby z Firefly III, které ještě nejsou zaplacené.</string>
+    <string name="notif_subscriptions_supporting">Pravidelné platby, které ještě nejsou zaplacené.</string>
     <string name="notif_lead_days">Kdy upozornit</string>
     <string name="notif_lead_0">V den splatnosti</string>
     <string name="notif_lead_1">Den předem</string>
@@ -46,14 +46,14 @@
     <string name="notif_accounts_error">Účty se nepodařilo načíst.</string>
     <string name="notif_accounts_empty">Žádné aktivní účty.</string>
 
-    <!-- The check of the server -->
-    <string name="notif_section_check">Kontrola na serveru</string>
+    <!-- The background check -->
+    <string name="notif_section_check">Kontrola na pozadí</string>
     <string name="notif_check_info">Lampyris se na server podívá zhruba každých 6 hodin a krátce po zápisu v aplikaci, jen když je server dosažitelný. Mezi 21. a 8. hodinou oznámení nechodí.</string>
-    <string name="notif_check_info_demo">V režimu demo se kontroluje jen tlačítkem níže.</string>
+    <string name="notif_check_info_demo">V režimu demo se kontroluje, jen když klepnete na „Zkontrolovat teď“.</string>
     <string name="notif_check_last">Poslední kontrola</string>
     <string name="notif_check_never">Zatím neproběhla</string>
     <string name="notif_check_last_ok">%1$s, v pořádku</string>
-    <string name="notif_check_last_failed">%1$s, server nebyl dostupný</string>
+    <string name="notif_check_last_failed">%1$s, data se nepodařilo načíst</string>
     <string name="notif_check_now">Zkontrolovat teď</string>
     <string name="notif_check_now_supporting">Ukáže vše, co právě platí.</string>
     <string name="notif_check_result_none">Není na co upozornit.</string>
@@ -63,12 +63,12 @@
         <item quantity="many">Zobrazeno %d upozornění.</item>
         <item quantity="other">Zobrazeno %d upozornění.</item>
     </plurals>
-    <string name="notif_check_result_failed">Server se nepodařilo zkontrolovat. Zkuste to později.</string>
+    <string name="notif_check_result_failed">Kontrola se nepodařila. Zkuste to později.</string>
 
     <!-- Daily reminder -->
     <string name="notif_section_reminder">Denní připomínka</string>
     <string name="notif_reminder_switch">Připomínat zápis výdajů</string>
-    <string name="notif_reminder_switch_supporting">Každý den ve zvolený čas, funguje i bez serveru.</string>
+    <string name="notif_reminder_switch_supporting">Každý den ve zvolený čas, funguje i bez internetu.</string>
     <string name="notif_reminder_time">Čas připomínky</string>
     <string name="notif_reminder_skip">Nepřipomínat po dnešním zápisu</string>
     <string name="notif_reminder_skip_supporting">Když jste dnes v aplikaci něco uložili, připomínka nepřijde.</string>

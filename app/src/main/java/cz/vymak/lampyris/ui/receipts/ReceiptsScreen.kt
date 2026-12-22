@@ -79,9 +79,12 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.files.MediaFiles
 import cz.vymak.lampyris.files.OpenAttachmentDocuments
+import cz.vymak.lampyris.ui.accounts.NewAccount
+import cz.vymak.lampyris.ui.accounts.NewAccountEffect
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.BannerTone
@@ -108,10 +111,15 @@ private val DOCUMENT_TYPES = arrayOf("image/*", "application/pdf")
 /**
  * "Účtenky": many receipt photos and PDFs at once, taken with the camera, picked, or shared from another app. Each
  * becomes a row that the AI (after the receipt consent) or the user fills in. A receipt of a stored payment is attached
- * to it, others become new expenses; "Save selected" does it one by one after a confirmation. See [ReceiptsViewModel].
+ * to it, others become new expenses; "Save selected" does it one by one after a confirmation. Without an account to pay
+ * from the edited receipt leads to a new one ([newAccount]). See [ReceiptsViewModel].
  */
 @Composable
-fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit) {
+fun ReceiptsScreen(
+    onBack: () -> Unit,
+    onOpenTransaction: (transactionId: String) -> Unit,
+    newAccount: NewAccount = NewAccount(),
+) {
     val container = LocalAppContainer.current
     val viewModel: ReceiptsViewModel = viewModel {
         ReceiptsViewModel(
@@ -124,6 +132,7 @@ fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (transactionId: String
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
+    NewAccountEffect(newAccount) { viewModel.onAccountCreated() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
@@ -227,6 +236,7 @@ fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (transactionId: String
                     showMessage(resources.getString(R.string.receipts_open_file_failed))
                 }
             },
+            onNewAccount = { newAccount.open(AccountType.ASSET) }.takeIf { state.hasNoAccount },
             onApply = {
                 viewModel.onEdit(editedRow.key, it)
                 editing = null

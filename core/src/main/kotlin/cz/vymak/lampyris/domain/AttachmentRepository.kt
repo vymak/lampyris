@@ -21,15 +21,13 @@ data class Attachment(
 
 /**
  * Attachments of transactions (phase 3). Implemented by RemoteAttachmentRepository (Firefly III API, see
- * docs/AI_ATTACHMENTS_NOTES.md) and DemoAttachmentRepository (in memory), routed by RoutingAttachmentRepository.
+ * docs/AI_ATTACHMENTS_NOTES.md), DemoAttachmentRepository (in memory) and LocalAttachmentRepository (encrypted files of
+ * the offline mode), routed by RoutingAttachmentRepository.
  * Main-safe; throws [FireflyException]. Every successful write emits on [changes] (merged into
  * FireflyRepository.changes by AppContainer).
  */
 interface AttachmentRepository {
     val changes: SharedFlow<Unit>
-
-    /** False in the offline mode, which keeps no files: then nothing is offered and nothing uploaded. */
-    suspend fun isAvailable(): Boolean = true
 
     /** Attachments of all splits of a transaction GROUP, sorted by creation. Only finished uploads (size > 0). */
     suspend fun transactionAttachments(groupId: String): List<Attachment>

@@ -351,6 +351,7 @@ private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId
         drafts.sortedBy { it.splits.first().date.toInstant() }.forEach { ledger.createTrustedGroup(it) }
         seedRules()
         seedRecurrences()
+        ledger.createDueLimits(today)
         return ledger
     }
 

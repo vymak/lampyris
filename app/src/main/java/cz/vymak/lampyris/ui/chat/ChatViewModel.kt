@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.ChatContext
@@ -48,16 +49,16 @@ data class ChatUiState(
 /**
  * The AI chat: keeps the conversation in memory only (gone when the app process ends or with "Nová konverzace"),
  * asks once for the chat consent ([AiRepository.setChatConsent]) and sends each message with the read-only [toolbox]
- * tools over the app's data (server or demo).
+ * tools over the app's data (server, offline data or demo).
  *
- * @param isDemo true while the app shows the demo data (told to the model, and the search tool adapts).
+ * @param mode where the data comes from (told to the model, and the search tool adapts); null when unknown.
  * @param toolbox the read-only tools for the current data source.
  */
 class ChatViewModel(
     private val ai: AiRepository,
     private val repository: FireflyRepository,
-    private val isDemo: suspend () -> Boolean,
-    private val toolbox: (demo: Boolean) -> ChatToolbox,
+    private val mode: suspend () -> ConnectionMode?,
+    private val toolbox: (mode: ConnectionMode?) -> ChatToolbox,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
 
@@ -172,14 +173,19 @@ class ChatViewModel(
         _state.update { it.copy(sending = true, activeTool = null, error = null) }
         sendJob = viewModelScope.launch {
             try {
-                val demo = runCatching { isDemo() }.getOrDefault(false)
+                val source = runCatching { mode() }.getOrNull()
                 val currency = currencyCode ?: runCatching { repository.primaryCurrency().code }.getOrNull()
                     ?.also { currencyCode = it }
                 val answer = ai.chat(
                     history = history,
                     message = text,
-                    context = ChatContext(today = today(), currencyCode = currency, demo = demo),
-                    toolbox = toolbox(demo),
+                    context = ChatContext(
+                        today = today(),
+                        currencyCode = currency,
+                        demo = source == ConnectionMode.DEMO,
+                        offline = source == ConnectionMode.LOCAL,
+                    ),
+                    toolbox = toolbox(source),
                     onToolCall = { name -> _state.update { it.copy(activeTool = name) } },
                 )
                 history = answer.history

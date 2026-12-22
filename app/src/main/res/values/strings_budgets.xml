@@ -68,10 +68,10 @@
     <string name="budgets_limit_remove_title">Remove limit?</string>
     <string name="budgets_limit_remove_text">The %1$s limit of the budget “%2$s” for %3$s will be deleted. Transactions and limits of other periods stay unchanged.</string>
     <string name="budgets_limit_one_day">A limit must last at least two days. Choose a longer period.</string>
-    <string name="budgets_limit_overlap">Another limit (%1$s) also applies in this period. Firefly III adds both limits together.</string>
+    <string name="budgets_limit_overlap">Another limit (%1$s) also applies in this period. Both limits are added together.</string>
     <string name="budgets_limit_overlap_new">Another limit (%1$s) already applies in this period. The new limit will be added to it.</string>
-    <string name="budgets_limit_auto_note">This budget has an automatic amount (%1$s, %2$s %3$s). The change applies to this period only; the server sets the next period automatically.</string>
-    <string name="budgets_limit_auto_note_short">This budget has an automatic amount (%1$s). The change applies to this period only; the server sets the next period automatically.</string>
+    <string name="budgets_limit_auto_note">This budget has an automatic amount (%1$s, %2$s %3$s). The change applies to this period only; the next period is set automatically.</string>
+    <string name="budgets_limit_auto_note_short">This budget has an automatic amount (%1$s). The change applies to this period only; the next period is set automatically.</string>
     <string name="budgets_limit_auto_carry">It will also affect the amount calculation for the next period.</string>
 
     <!-- Amount checks (limit sheet and editor) -->
@@ -101,14 +101,14 @@
     <string name="budgets_editor_section_basic">Budget</string>
     <string name="budgets_editor_name_required">Enter a budget name.</string>
     <string name="budgets_editor_name_too_long">The name can have at most 100 characters.</string>
-    <string name="budgets_editor_active_description">Inactive budgets are hidden in the overview and the server doesn\'t create automatic limits for them.</string>
+    <string name="budgets_editor_active_description">Inactive budgets are hidden in the overview and get no automatic limits.</string>
     <string name="budgets_editor_notes_description">The note is saved as a single line.</string>
     <string name="budgets_editor_section_auto">Auto-budget</string>
     <string name="budgets_editor_auto_amount">Amount per period</string>
     <string name="budgets_editor_auto_currency_primary">%1$s (primary currency)</string>
     <string name="budgets_editor_auto_cron_note">The Firefly III server creates limits for later periods when the cron job runs at the start of each period.</string>
-    <string name="budgets_editor_auto_info_new">After saving, the server immediately creates a limit for the current period.</string>
-    <string name="budgets_editor_auto_info_enable">The server will start creating limits from the next period. Set the amount for the current period in the budget details with the “Change amount” button.</string>
+    <string name="budgets_editor_auto_info_new">After saving, a limit for the current period is created right away.</string>
+    <string name="budgets_editor_auto_info_enable">Limits will be created from the next period. Set the amount for the current period in the budget details with the “Change amount” button.</string>
     <string name="budgets_editor_auto_info_change">The change applies from the next period; the limit of the current period stays as it is.</string>
     <string name="budgets_editor_auto_info_disable">Auto-budget will be turned off. Limits that were already created stay.</string>
     <string name="budgets_editor_delete">Delete budget</string>

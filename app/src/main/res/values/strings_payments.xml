@@ -40,5 +40,5 @@
     <!-- %1$s = app name, %2$s = date and time. -->
     <string name="payments_last_match">Last recognized: %1$s, %2$s</string>
     <string name="payments_last_none">No payment recognized yet</string>
-    <string name="payments_duplicates_note">If you also import bank statements into Firefly III, check that a payment isn\'t added twice.</string>
+    <string name="payments_duplicates_note">If you also import bank statements, check that a payment isn\'t added twice.</string>
 </resources>

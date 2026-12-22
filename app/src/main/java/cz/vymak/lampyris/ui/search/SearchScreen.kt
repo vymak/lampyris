@@ -84,6 +84,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.ConfirmDialog
@@ -290,10 +291,10 @@ internal fun SearchContent(
                             icon = Icons.Rounded.SearchOff,
                             title = stringResource(R.string.search_no_results),
                             message = stringResource(
-                                if (searchesTransactions(results.query)) {
-                                    R.string.search_no_results_text
-                                } else {
-                                    R.string.search_type_more
+                                when {
+                                    !searchesTransactions(results.query) -> R.string.search_type_more
+                                    LocalOfflineData.current -> R.string.local_search_no_results_text
+                                    else -> R.string.search_no_results_text
                                 },
                             ),
                             modifier = Modifier.fillMaxWidth(),

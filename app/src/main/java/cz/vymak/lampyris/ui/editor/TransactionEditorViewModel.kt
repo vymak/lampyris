@@ -903,15 +903,37 @@ class TransactionEditorViewModel(
                 if (current == null || current.target != picker.target || current.query != picker.query) {
                     state
                 } else {
-                    state.copy(picker = current.copy(results = results, searching = false))
+                    state.copy(picker = current.copy(results = results, searching = false, resultsQuery = picker.query))
                 }
             }
         }
     }
 
-    override fun onAccountPick(target: PickerTarget, account: AccountSuggestion) {
+    override fun onAccountPick(target: PickerTarget, account: AccountSuggestion) = chooseAccount(target, account.toAccountField())
+
+    /**
+     * The account the user created from the empty picker of [target] becomes the chosen one; the rest of the form stays
+     * as it was.
+     */
+    fun onAccountCreated(target: PickerTarget, accountId: String) {
+        viewModelScope.launch {
+            // After a process death the form is only being restored.
+            loadJob?.join()
+            val field = try {
+                repository.account(accountId).toAccountField()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The account exists and the picker offers it.
+                _events.send(EditorEvent.Failure(e))
+                return@launch
+            }
+            chooseAccount(target, field)
+        }
+    }
+
+    private fun chooseAccount(target: PickerTarget, field: AccountField) {
         pickerJob?.cancel()
-        val field = account.toAccountField()
         setState { state ->
             if (!state.isLoaded || state.saving) return@setState state.copy(picker = null)
             val form = state.form
@@ -1021,7 +1043,7 @@ class TransactionEditorViewModel(
      * the editor. Failed uploads never resend the transaction; the user is told how many files are missing first.
      */
     private suspend fun finishSave(saved: TransactionGroup) {
-        val uploads = if (attachments.isAvailable()) _state.value.attachmentsToUpload else emptyList()
+        val uploads = _state.value.attachmentsToUpload
         val failed = uploadAttachments(
             attachments = attachments,
             journalId = attachmentTargetJournal(saved, _state.value.form.splits.firstOrNull()?.journalId),

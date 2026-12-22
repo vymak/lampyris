@@ -7,6 +7,21 @@ import cz.vymak.lampyris.files.MediaFiles
 import java.io.File
 
 /**
+ * After a successful upload: the uploaded bytes become the cached download [target] of the new attachment, so opening it
+ * needs no download. Null keeps no copy (the offline mode, which stores the file encrypted). Blocking file IO.
+ */
+internal fun settleUploadedFile(uploaded: File, target: File?) {
+    if (target == uploaded) return
+    if (target == null) {
+        uploaded.delete()
+        return
+    }
+    target.parentFile?.mkdirs()
+    target.delete()
+    if (!uploaded.renameTo(target)) uploaded.delete()
+}
+
+/**
  * Android file side of the attachments card: the download cache `cache/attachments` (a root of AppFileProvider, so
  * viewers can read from it) and copying picked documents into the app. Holds only the application context.
  */

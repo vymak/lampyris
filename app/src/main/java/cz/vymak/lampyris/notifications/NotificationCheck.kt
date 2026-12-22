@@ -1,7 +1,6 @@
 package cz.vymak.lampyris.notifications
 
 import cz.vymak.lampyris.R
-import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.model.AccountListType
@@ -21,7 +20,7 @@ sealed interface CheckResult {
     /** No server kind is turned on. */
     data object Disabled : CheckResult
 
-    /** Not connected, or (periodic check) not a server: the demo is checked only on request. */
+    /** Not connected, or (periodic check) the demo: that is checked only on request. */
     data object NotConnected : CheckResult
 
     /** The system does not allow the app's notifications. */
@@ -36,9 +35,13 @@ sealed interface CheckResult {
 
 /**
  * Reads what the turned-on kinds need (subscriptions, budgets, asset accounts) from the current data source and shows
- * what is due. The periodic check (WorkManager, server only, not at night) shows each alert once; a check on request
+ * what is due. The periodic check (WorkManager, not in demo, not at night) shows each alert once; a check on request
  * ("Zkontrolovat teď", also in demo) shows everything that applies now, replacing what is already shown. A server
- * that cannot be reached (e.g. away from the home network) only marks the check as failed: no error notification.
+ * that cannot be reached (e.g. away from the home network) or offline data that cannot be read only marks the check as
+ * failed: no error notification.
+ *
+ * In the offline mode the first read also makes what is due by itself (recurring transactions, automatic budget
+ * limits), so the alerts count with it, however long the app was closed.
  */
 class NotificationCheck(
     private val repository: FireflyRepository,
@@ -51,7 +54,7 @@ class NotificationCheck(
     suspend fun run(manual: Boolean): CheckResult {
         val app = settings.settings.first()
         val source = app.dataSourceKey ?: return CheckResult.NotConnected
-        if (!manual && app.connectionMode != ConnectionMode.SERVER) return CheckResult.NotConnected
+        if (!manual && !app.connectionMode.checksInBackground) return CheckResult.NotConnected
         val stored = notifications.settings.first()
         val prefs = stored.prefs
         if (!prefs.anyServerCheck) return CheckResult.Disabled
@@ -101,7 +104,7 @@ class NotificationCheck(
         return CheckResult.Done(shown = toShow.size, failed = failed)
     }
 
-    /** Runs [block]; false when the data could not be read (network, server, parsing), true otherwise. */
+    /** Runs [block]; false when the data could not be read (network, server, parsing, storage), true otherwise. */
     private inline fun attempt(block: () -> Unit): Boolean = try {
         block()
         true

@@ -13,6 +13,7 @@ import cz.vymak.lampyris.ui.history.recurrence
 import cz.vymak.lampyris.ui.history.sorted
 import cz.vymak.lampyris.ui.history.subscription
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.time.LocalDate
@@ -66,6 +67,19 @@ class PaymentMonitorTest {
         val later = monthly("2026-09", 15, "890", "890", party = "Fitness", subscriptionId = "g") +
             entry("2026-12-15", "890", "Fitness", subscriptionId = "g")
         assertEquals(emptyList<MissingItem>(), monitor(later, gym, asOf = day("2026-12-19")).missing)
+    }
+
+    @Test
+    fun `without a regular payment nothing is said to be fine`() {
+        val nothing = monitor(emptyList())
+        assertTrue(nothing.isQuiet)
+        assertFalse(nothing.hasPayments)
+        // One payment repeats nothing yet.
+        assertFalse(monitor(monthly("2026-10", 5, "199", party = "Netflix")).hasPayments)
+        // A quiet series, also a hidden one, is worth the good news.
+        val payments = monthly("2026-08", 9, "100", "100", "100", "100", "100", party = "Cloud")
+        assertTrue(monitor(payments).hasPayments)
+        assertTrue(monitor(payments, hidden = setOf(monitor(payments).found.single().key)).hasPayments)
     }
 
     @Test

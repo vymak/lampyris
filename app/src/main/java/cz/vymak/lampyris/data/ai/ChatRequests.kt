@@ -269,10 +269,10 @@ internal object ChatRequests {
         return buildString {
             append(
                 AppTexts.pick(
-                    "Jsi asistent v aplikaci Lampyris pro osobní účetnictví Firefly III. Odpovídáš na otázky " +
-                        "uživatele o jeho vlastních financích.",
-                    "You are the assistant in Lampyris, an app for the personal finance manager Firefly III. You " +
-                        "answer the user's questions about their own finances.",
+                    "Jsi asistent v aplikaci Lampyris pro osobní účetnictví. Odpovídáš na otázky uživatele o jeho " +
+                        "vlastních financích.",
+                    "You are the assistant in Lampyris, a personal finance app. You answer the user's questions " +
+                        "about their own finances.",
                 ),
             )
             append(AppTexts.pick(" Dnes je ", " Today is ")).append(weekday).append(' ').append(context.today).append('.')
@@ -282,6 +282,14 @@ internal object ChatRequests {
                     AppTexts.pick(
                         " Aplikace běží v ukázkovém režimu s vymyšlenými daty, ne se skutečným účetnictvím.",
                         " The app runs in demo mode with made-up sample data, not real records.",
+                    ),
+                )
+            }
+            if (context.offline) {
+                append(
+                    AppTexts.pick(
+                        " Účetnictví uživatele je uložené jen v tomto telefonu.",
+                        " The user's records are kept only in this phone.",
                     ),
                 )
             }

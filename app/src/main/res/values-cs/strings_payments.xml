@@ -41,5 +41,5 @@
     <!-- %1$s = název aplikace, %2$s = datum a čas. -->
     <string name="payments_last_match">Naposledy rozpoznáno: %1$s, %2$s</string>
     <string name="payments_last_none">Zatím žádná rozpoznaná platba</string>
-    <string name="payments_duplicates_note">Pokud do Firefly III importujete i výpisy z banky, zkontrolujte, že platbu nezapíšete dvakrát.</string>
+    <string name="payments_duplicates_note">Pokud importujete i výpisy z banky, zkontrolujte, že platbu nezapíšete dvakrát.</string>
 </resources>

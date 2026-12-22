@@ -38,7 +38,7 @@
     <string name="demo_account_id_not_found">Account with ID %1$s does not exist.</string>
 
     <!-- Transactions -->
-    <string name="demo_transaction_type_unsupported">This type of transaction cannot be created in demo mode.</string>
+    <string name="demo_transaction_type_unsupported">This type of transaction cannot be created in the app.</string>
     <string name="demo_transaction_no_splits">A transaction must have at least one split.</string>
     <string name="demo_transaction_split_title_missing">A split transaction must have a description.</string>
     <string name="demo_transaction_splits_same_source">All splits must have the same source account.</string>
@@ -74,6 +74,8 @@
     <string name="demo_account_number_taken">This account number is already used by another account.</string>
     <string name="demo_opening_balance_date_missing">Enter the opening balance date.</string>
     <string name="demo_opening_balance_missing">Enter the opening balance.</string>
+    <!-- Description of the opening balance's transaction and name of the hidden account it comes from (%1$s = account name) -->
+    <string name="demo_opening_balance_name">Opening balance of %1$s</string>
 
     <!-- Categories, tags, object groups, budgets -->
     <string name="demo_category_name_missing">Enter the category name.</string>
@@ -105,7 +107,7 @@
     <string name="demo_recurrence_until_before_first">The end date must not be before the first date.</string>
     <string name="demo_recurrence_moment_invalid">Invalid repetition day.</string>
     <string name="demo_recurrence_transaction_description_missing">Enter the transaction description.</string>
-    <string name="demo_recurrence_transfer_currencies">A recurring transfer between accounts in different currencies also needs the amount in the destination currency; set it up in the Firefly III web interface.</string>
+    <string name="demo_recurrence_transfer_currencies">Both accounts of a recurring transaction must have the same currency.</string>
     <string name="demo_recurrence_complex">A recurring transaction with several repetitions or splits can only be edited in the Firefly III web interface.</string>
     <string name="demo_trigger_date_range">The date must be between Jan 3, 1970 and Jan 16, 2038.</string>
     <!-- Notes of a transaction created from a recurrence (%1$s = recurrence title, %2$s = recurrence id) -->

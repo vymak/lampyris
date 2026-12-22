@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.recurrences
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RecurrenceRepetition
@@ -68,6 +69,16 @@ class RecurrenceTriggerLogicTest {
             ),
         ),
     )
+
+    @Test
+    fun theConfirmationSaysWhetherTheRulesWillRun() {
+        val on = recurrence()
+        val off = on.copy(applyRules = false)
+        assertEquals(R.string.recur_trigger_confirm_text, on.triggerConfirmText(offline = true))
+        assertEquals(R.string.local_recur_trigger_no_rules, off.triggerConfirmText(offline = true))
+        // A server ignores the switch.
+        assertEquals(R.string.recur_trigger_confirm_text, off.triggerConfirmText(offline = false))
+    }
 
     private fun group(id: String, date: OffsetDateTime) = TransactionGroup(
         id = id,

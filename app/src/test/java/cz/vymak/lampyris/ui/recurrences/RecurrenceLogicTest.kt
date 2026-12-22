@@ -7,6 +7,8 @@ import cz.vymak.lampyris.domain.model.RecurrenceTransaction
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.domain.recurrence.RepetitionRule
+import cz.vymak.lampyris.domain.recurrence.parseRepetitionRule
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull

@@ -30,8 +30,6 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.LocalTime
-import java.time.ZoneId
 
 /**
  * Offline [ManagementRepository] on the SAME in-memory ledger as [demo], so a created account, category or rule shows
@@ -44,10 +42,12 @@ import java.time.ZoneId
  * Every successful write emits on [changes] AND on [DemoFireflyRepository.changes] (AppContainer merges both into the
  * routed repository's changes, so screens may reload twice after a demo write). Failed writes change nothing.
  *
+ * Rules run by themselves on the transactions the demo saves too (LedgerRuleRuns.kt).
+ *
  * Demo simplifications (the remote server behaves as documented in the notes):
- * - recurrences create transactions only through [triggerRecurrence] (there is no cron; no rules run on them and a
- *   piggy bank is not changed); the seeded ones are linked to matching sample transactions;
- * - rule actions convert_withdrawal, convert_deposit, convert_transfer and update_piggy are accepted but do nothing;
+ * - recurrences create transactions only through [triggerRecurrence]; by themselves, on their day, they do it only in the
+ *   offline mode ([runDaily]). The seeded ones are linked to matching sample transactions;
+ * - a rule action that would book an amount in the wrong currency does nothing (the server writes the same number);
  * - deleting a budget or subscription also clears it from recurrences (the server leaves dangling ids);
  * - [testRuleGroup] of a group without active rules returns an empty list (the server answers HTTP 500);
  * - [budget], [objectGroupMembers] report spending and pay dates of the current month.
@@ -228,7 +228,7 @@ class DemoManagementRepository(private val demo: LedgerFireflyRepository) : Mana
         write { today -> this.setRecurrenceActive(id, active, today) }
 
     override suspend fun deleteRecurrence(id: String) {
-        write { this.deleteRecurrence(id) }
+        write { today -> this.deleteRecurrence(id, today) }
     }
 
     override suspend fun recurrenceTransactions(id: String, page: Int): Page<TransactionGroup> =
@@ -236,14 +236,10 @@ class DemoManagementRepository(private val demo: LedgerFireflyRepository) : Mana
 
     /**
      * Creates the occurrence's transaction dated now, with the server's rules (see DemoRecurrenceTrigger.kt). Checked
-     * first without writing, so a trigger that creates nothing does not make every screen reload. The occurrence each
-     * created group belongs to is kept in the ledger ([DemoLedger.triggeredOccurrences]), so a reset drops it too.
+     * first without writing, so a trigger that creates nothing does not make every screen reload.
      */
     override suspend fun triggerRecurrence(id: String, date: LocalDate): List<TransactionGroup> {
-        if (!read { this.canTriggerRecurrence(id, date, this.triggeredOccurrences) }) return emptyList()
-        return write { today ->
-            val now = today.atTime(LocalTime.now().withNano(0)).atZone(ZoneId.systemDefault()).toOffsetDateTime()
-            this.triggerRecurrence(id, date, now, this.triggeredOccurrences)
-        }
+        if (!read { this.canTriggerRecurrence(id, date) }) return emptyList()
+        return write { this.triggerRecurrence(id, date) }
     }
 }

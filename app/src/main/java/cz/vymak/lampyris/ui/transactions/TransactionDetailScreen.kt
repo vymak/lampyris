@@ -108,6 +108,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.TemplateRepository
 import cz.vymak.lampyris.domain.model.AccountType
@@ -116,7 +117,6 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.files.MediaFiles
-import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.common.dataOrNull
@@ -142,6 +142,7 @@ import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.amountMedium
 import cz.vymak.lampyris.ui.theme.financeColors
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
 import java.io.File
@@ -174,6 +175,7 @@ fun TransactionDetailScreen(
             attachmentRepository = container.attachments,
             files = AttachmentFileStore(container.appContext),
             extras = container.extras,
+            keepsUploads = { container.settingsRepository.settings.first().connectionMode != ConnectionMode.LOCAL },
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
@@ -601,20 +603,18 @@ private fun TransactionDetailBody(
                     navigation = navigation,
                 )
             }
-            if (LocalHasPlanning.current) {
-                AttachmentsSection(
-                    group = group,
-                    state = attachments,
-                    actions = attachmentActions,
-                    enabled = attachmentsEnabled,
-                )
-                LinksSection(
-                    group = group,
-                    state = links,
-                    actions = linkActions,
-                    enabled = attachmentsEnabled,
-                )
-            }
+            AttachmentsSection(
+                group = group,
+                state = attachments,
+                actions = attachmentActions,
+                enabled = attachmentsEnabled,
+            )
+            LinksSection(
+                group = group,
+                state = links,
+                actions = linkActions,
+                enabled = attachmentsEnabled,
+            )
             SelectionContainer(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     text = stringResource(R.string.tx_detail_id, group.id),

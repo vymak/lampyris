@@ -12,6 +12,7 @@ import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.domain.recurrence.MAX_SKIP
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.format.amountInputFilter
 import cz.vymak.lampyris.ui.format.formatAmountPlain
@@ -91,6 +92,8 @@ class RecurrenceEditorViewModel(
     private val today: () -> LocalDate = { LocalDate.now() },
     /** What a new recurrence starts as; one of [RECURRENCE_TYPES]. */
     private val newType: TransactionType = TransactionType.WITHDRAWAL,
+    /** See [RecurrenceEditorUiState.offline]. */
+    private val offline: Boolean = false,
 ) : ViewModel(), RecurrenceEditorActions {
 
     private val isNew = recurrenceId == null
@@ -130,9 +133,9 @@ class RecurrenceEditorViewModel(
         val form = RecurrenceForm(type = newType.takeIf { it in RECURRENCE_TYPES } ?: TransactionType.WITHDRAWAL, firstDate = today().plusDays(1))
         return if (isNew) {
             baseline = form
-            RecurrenceEditorUiState(isNew = true, load = LoadState.Success(Unit), form = form)
+            RecurrenceEditorUiState(isNew = true, load = LoadState.Success(Unit), form = form, offline = offline)
         } else {
-            RecurrenceEditorUiState(isNew = false, load = LoadState.Loading, form = form)
+            RecurrenceEditorUiState(isNew = false, load = LoadState.Loading, form = form, offline = offline)
         }
     }
 
@@ -267,6 +270,7 @@ class RecurrenceEditorViewModel(
             today = today(),
             amountDecimals = amountDecimals(state),
             accountsChanged = accountsChanged(state.form),
+            offline = offline,
         )
         val visible = LinkedHashMap<RecurrenceField, FieldError>()
         for ((field, error) in local) {
@@ -417,6 +421,23 @@ class RecurrenceEditorViewModel(
             PickerTarget.BUDGET -> updateForm(RecurrenceField.BUDGET) {
                 it.copy(budget = option?.let { o -> NamedChoice(o.id, o.name) })
             }
+        }
+    }
+
+    /** The account the user created from the empty picker of [target] is chosen there; the rest of the form stays. */
+    fun onAccountCreated(target: PickerTarget, accountId: String) {
+        viewModelScope.launch {
+            loadJob?.join()
+            val account = try {
+                repository.account(accountId).toChoice()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The account exists and the picker offers it.
+                _events.send(RecurrenceEditorEvent.Failure(e))
+                return@launch
+            }
+            onPick(target, PickerOption(id = account.id, name = account.name, account = account))
         }
     }
 

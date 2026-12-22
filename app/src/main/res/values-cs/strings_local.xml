@@ -3,13 +3,13 @@
 <resources>
     <string name="local_title">Data jen v telefonu</string>
     <string name="local_start">Používat bez serveru</string>
-    <string name="local_start_supporting">Účty, transakce a kategorie zůstanou zašifrované v tomto telefonu. Rozpočty, pokladničky, předplatné a pravidla potřebují server Firefly III.</string>
+    <string name="local_start_supporting">Všechno zůstane zašifrované v tomto telefonu: účty, transakce, rozpočty, pokladničky, pravidelné platby i pravidla. Nepotřebujete server ani registraci.</string>
     <string name="local_restore">Obnovit ze zálohy</string>
     <string name="local_currency_title">Hlavní měna</string>
     <string name="local_currency_text">V této měně budou součty a grafy. Později ji nejde změnit.</string>
     <string name="local_currency_confirm">Začít</string>
-    <string name="local_currency_fixed">Účtu s transakcemi nejde změnit měnu.</string>
-    <string name="local_info">Vaše data jsou zašifrovaná a uložená jen v tomto telefonu. K internetu se připojuje jen AI (posílá data do Google Gemini) a výpisy z e-mailu, a to jen když si je nastavíte.</string>
+    <string name="local_currency_fixed">Účtu s transakcemi nebo opakovanými transakcemi nejde změnit měnu.</string>
+    <string name="local_info">Vaše data jsou zašifrovaná a uložená jen v tomto telefonu. K internetu se připojuje jen AI (posílá data do Google Gemini) a výpisy z e-mailu, a to jen když si je nastavíte. Hodinky s aplikací Lampyris dostávají čísla tohoto měsíce.</string>
     <string name="local_backup">Zálohovat</string>
     <string name="local_backup_never">Zatím bez zálohy. Když telefon ztratíte nebo aplikaci odinstalujete, o data přijdete.</string>
     <string name="local_backup_done">Poslední záloha: %1$s</string>
@@ -19,7 +19,7 @@
     <string name="local_delete_supporting">Ukončí režim bez serveru.</string>
     <string name="local_unreadable">Data nejde přečíst</string>
     <string name="local_backup_password_title">Heslo zálohy</string>
-    <string name="local_backup_password_text">Tímto heslem se soubor zašifruje. Bez něj zálohu nikdo neobnoví, ani autor Lampyrisu. Uložte si ho jinam než do tohoto telefonu.</string>
+    <string name="local_backup_password_text">Tímto heslem se soubor zašifruje. Bez něj zálohu nikdo neobnoví, ani autor Lampyrisu. Uložte si ho jinam než do tohoto telefonu.\n\nV záloze jsou všechna data i s přílohami a také šablony, hranice nízkého zůstatku, výchozí účet, plánovaný příjem a vaše volby ve statistikách. Není v ní vzhled aplikace, klíč k AI ani poštovní schránka s hesly.</string>
     <string name="local_password">Heslo</string>
     <string name="local_password_again">Heslo znovu</string>
     <string name="local_password_short">Alespoň %1$d znaků.</string>
@@ -29,16 +29,19 @@
     <string name="local_choose_place">Vybrat, kam uložit</string>
     <string name="local_restore_title">Obnovení zálohy</string>
     <string name="local_restore_text">Zadejte heslo, se kterým záloha vznikla.</string>
-    <string name="local_restore_replaces">Všechna data, která jsou teď v telefonu, nahradí obsah zálohy. Nejde to vrátit.</string>
+    <string name="local_restore_replaces">Všechna data, která jsou teď v telefonu, i šablony a hranice nízkého zůstatku nahradí obsah zálohy. Nejde to vrátit.</string>
     <string name="local_restore_confirm">Obnovit</string>
     <string name="local_delete_title">Smazat všechna data?</string>
-    <string name="local_delete_text">Všechny účty, transakce a kategorie v telefonu se nenávratně smažou. Vrátit je půjde jen ze záložního souboru.</string>
+    <string name="local_delete_text">Všechna vaše data v Lampyrisu se nenávratně smažou: účty, transakce, rozpočty, pokladničky, pravidelné platby, pravidla, přílohy i šablony. Vrátit je půjde jen ze záložního souboru. Odebere se i schránka pro výpisy z e-mailu.</string>
     <string name="local_delete_not_backed_up">Máte změny, které nejsou v žádné záloze.</string>
     <string name="local_delete_confirm">Nenávratně smazat</string>
     <string name="local_backup_first">Nejdřív zálohovat</string>
     <string name="local_message_backed_up">Záloha je uložená.</string>
+    <string name="local_message_backup_failed">Záloha se nepodařila a soubor na zvoleném místě není použitelný. Zálohujte znovu, případně jinam.</string>
+    <string name="local_progress">Hotovo %1$s. Nechte aplikaci otevřenou až do konce.</string>
     <string name="local_message_restored">Záloha je obnovená.</string>
     <string name="local_message_wrong_password">Heslo nesouhlasí, nebo je soubor poškozený. Nic se nezměnilo.</string>
+    <string name="local_message_damaged">Soubor je poškozený nebo neúplný, obnovit ho nejde. Nic se nezměnilo.</string>
     <string name="local_message_not_a_backup">Tohle není záloha z Lampyrisu.</string>
     <string name="local_message_too_new">Záloha je z novější verze Lampyrisu. Aktualizujte aplikaci a zkuste to znovu.</string>
     <string name="local_message_file">Soubor se nepodařilo přečíst nebo uložit. Zkuste jiné místo.</string>
@@ -47,8 +50,25 @@
     <string name="local_error_not_saved">Změnu se nepodařilo uložit do telefonu, proto se neprovedla. Zkontrolujte volné místo.</string>
     <string name="local_error_file_unreadable">Tato příloha v telefonu chybí nebo je poškozená. Ostatní data jsou v pořádku.</string>
     <string name="local_error_not_available">Bez serveru tato funkce není k dispozici.</string>
-    <string name="local_no_attachments">Bez serveru se soubory neukládají. Soubor poslouží jen k vyplnění transakce.</string>
-    <string name="local_notif_check_info">Bez serveru se kontroluje jen tlačítkem výše.</string>
+    <string name="local_error_deleted_by_rule">Tuto transakci hned po uložení smazalo jedno z vašich pravidel.</string>
+    <string name="local_notif_check_info">Lampyris zkontroluje data zhruba každých 6 hodin a krátce po zápisu v aplikaci, i bez internetu. Mezi 21. a 8. hodinou oznámení nechodí.</string>
+
+    <!-- In place of a text that is about the server or its web interface (chosen by LocalOfflineData) -->
+    <string name="local_section">Vaše data</string>
+    <string name="local_settings_description">Vzhled, soukromí a zálohování</string>
+    <string name="local_templates_note">Šablony jsou uložené jen v tomto zařízení. Záloha vašich dat je obsahuje.</string>
+    <string name="local_budgets_auto_note">Limity dalších období vytvoří Lampyris na začátku každého období, nejpozději když aplikaci otevřete.</string>
+    <string name="local_recur_trigger_no_rules">Teď se vytvoří skutečná transakce „%1$s“ na %2$s s dnešním datem, za termín %3$s. Vaše pravidla se na ni nepoužijí, protože je máte u této opakované transakce vypnutá. Za tento termín už znovu nevznikne. Upravit nebo smazat ji pak můžete jako každou jinou transakci.</string>
+    <string name="local_subs_delete_text">Pravidelná platba „%1$s“ se smaže. Transakce zůstanou zachované, jen už s ní nebudou propojené. Pravidla, která k ní transakce přiřazují, zůstanou, ale přestanou fungovat; smažte je případně v sekci Pravidla. Tuto akci nelze vrátit.</string>
+    <string name="local_export_hint">Soubor vznikne v telefonu. Rozdělená transakce má v souboru řádek pro každou svou část.</string>
+    <string name="local_search_no_results_text">Zkuste jiné slovo. Transakce jde hledat i pomocí operátorů, např. category:Potraviny nebo amount_more:1000.</string>
+
+    <plurals name="local_message_backup_missing">
+        <item quantity="one">%1$d příloha v telefonu chybí nebo je poškozená, proto není ani v záloze.</item>
+        <item quantity="few">%1$d přílohy v telefonu chybí nebo jsou poškozené, proto nejsou ani v záloze.</item>
+        <item quantity="many">%1$d přílohy v telefonu chybí nebo jsou poškozené, proto nejsou ani v záloze.</item>
+        <item quantity="other">%1$d příloh v telefonu chybí nebo je poškozených, proto nejsou ani v záloze.</item>
+    </plurals>
     <plurals name="local_backup_changes">
         <item quantity="one">od té doby %1$d změna</item>
         <item quantity="few">od té doby %1$d změny</item>

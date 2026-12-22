@@ -188,7 +188,9 @@ class DashboardViewModel(
                 }
             DashboardSection.ACCOUNTS ->
                 runSection<List<Account>>(keep, { it.accounts }, { copy(accounts = it) }) {
-                    dashboardAccounts(repository.accounts(AccountListType.ASSET))
+                    val all = repository.accounts(AccountListType.ASSET)
+                    mutableState.update { it.copy(hasAccounts = all.isNotEmpty()) }
+                    dashboardAccounts(all)
                 }
             DashboardSection.CASH_FLOW ->
                 runSection<CashFlowData?>(keep, { it.cashFlow }, { copy(cashFlow = it) }) {

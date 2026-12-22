@@ -124,10 +124,12 @@ data class SubscriptionEditorUiState(
     /** The form as loaded (or the defaults of a new one), for the "discard changes?" check. */
     val initialForm: SubscriptionForm = form,
     val currencies: List<Currency> = emptyList(),
-    /** Edit: the end date stored on the server. The API cannot remove it, only change it. */
+    /** Edit: the stored end date. The server's API cannot remove it, only change it ([datesRemovable]). */
     val storedEndDate: LocalDate? = null,
-    /** Edit: the extension date stored on the server (cannot be removed either). */
+    /** Edit: the stored extension date (the server cannot remove it either). */
     val storedExtensionDate: LocalDate? = null,
+    /** Stored end and extension dates can be removed: only in the offline mode, whose ledger has no such limit. */
+    val datesRemovable: Boolean = false,
     /** Edit: the stored frequency when the API cannot accept it back (e.g. "daily"), else null. */
     val unsupportedFrequency: String? = null,
     /** Errors shown next to the fields (local checks merged with server errors). */
@@ -143,6 +145,14 @@ data class SubscriptionEditorUiState(
     /** A request is running or the editor waits for the rule failure decision. */
     val busy: Boolean get() = saving || deleting || ruleFailure != null
     val canSave: Boolean get() = isLoaded && !busy
+    val endDateLocked: Boolean get() = !datesRemovable && storedEndDate != null
+    val extensionDateLocked: Boolean get() = !datesRemovable && storedExtensionDate != null
+
+    /** A date is set that nobody will be able to remove here once it is saved: worth a warning. */
+    val setsPermanentDate: Boolean
+        get() = !datesRemovable && (
+            (form.endDate != null && storedEndDate == null) || (form.extensionDate != null && storedExtensionDate == null)
+            )
 
     fun error(field: SubscriptionField): SubscriptionFieldError? = errors[field]
 }

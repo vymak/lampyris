@@ -8,6 +8,10 @@ import cz.vymak.lampyris.domain.model.RecurrenceRepetition
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.domain.recurrence.MAX_SKIP
+import cz.vymak.lampyris.domain.recurrence.RepetitionRule
+import cz.vymak.lampyris.domain.recurrence.parseRepetitionRule
+import cz.vymak.lampyris.domain.recurrence.scheduleDates
 import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -15,8 +19,6 @@ import java.text.Collator
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.MonthDay
-import java.time.YearMonth
-import java.time.temporal.TemporalAdjusters
 
 /*
  * Pure logic of the recurring transaction screens (no Android, unit-testable).
@@ -32,72 +34,13 @@ import java.time.temporal.TemporalAdjusters
 /** Transaction types the app creates and edits as recurrences, in the order of the type selector. */
 internal val RECURRENCE_TYPES = listOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)
 
-/** The server accepts skip 0..31. */
-internal const val MAX_SKIP = 31
-
 /** The server accepts 1..255 repetitions. */
 internal const val MAX_REPETITIONS = 255
 
 /** Title and transaction description: 1..255 characters. */
 internal const val MAX_TEXT_LENGTH = 255
 
-/** Upper bound of generated raw dates when computing a preview (daily since 1970 is about 20 000). */
-private const val MAX_PREVIEW_STEPS = 25_000
-
 private const val RATE_SCALE = 10
-
-/** Repetition type with its parsed moment (see [RepetitionType] for the API formats). */
-@Immutable
-sealed interface RepetitionRule {
-    val type: RepetitionType
-
-    data object Daily : RepetitionRule {
-        override val type: RepetitionType get() = RepetitionType.DAILY
-    }
-
-    data class Weekly(val dayOfWeek: DayOfWeek) : RepetitionRule {
-        override val type: RepetitionType get() = RepetitionType.WEEKLY
-    }
-
-    /** [dayOfMonth] 1..31; shorter months use their last day. */
-    data class Monthly(val dayOfMonth: Int) : RepetitionRule {
-        override val type: RepetitionType get() = RepetitionType.MONTHLY
-    }
-
-    /** The [week]-th (1..5) [dayOfWeek] of the month ("ndom"). */
-    data class NthWeekday(val week: Int, val dayOfWeek: DayOfWeek) : RepetitionRule {
-        override val type: RepetitionType get() = RepetitionType.NDOM
-    }
-
-    data class Yearly(val monthDay: MonthDay) : RepetitionRule {
-        override val type: RepetitionType get() = RepetitionType.YEARLY
-    }
-}
-
-/** Parses a server moment; null when it does not match the type (the UI then shows the server's description). */
-internal fun parseRepetitionRule(type: RepetitionType, moment: String): RepetitionRule? {
-    val value = moment.trim()
-    return when (type) {
-        RepetitionType.DAILY -> RepetitionRule.Daily
-        RepetitionType.WEEKLY -> value.toIntOrNull()?.takeIf { it in 1..7 }?.let { RepetitionRule.Weekly(DayOfWeek.of(it)) }
-        RepetitionType.MONTHLY -> value.toIntOrNull()?.takeIf { it in 1..31 }?.let { RepetitionRule.Monthly(it) }
-        RepetitionType.NDOM -> {
-            val parts = value.split(',')
-            val week = parts.getOrNull(0)?.trim()?.toIntOrNull()
-            val day = parts.getOrNull(1)?.trim()?.toIntOrNull()
-            if (parts.size == 2 && week != null && day != null && week in 1..5 && day in 1..7) {
-                RepetitionRule.NthWeekday(week, DayOfWeek.of(day))
-            } else {
-                null
-            }
-        }
-        RepetitionType.YEARLY -> try {
-            RepetitionRule.Yearly(MonthDay.from(LocalDate.parse(value.take(10))))
-        } catch (_: RuntimeException) {
-            null
-        }
-    }
-}
 
 internal fun RecurrenceRepetition.rule(): RepetitionRule? = parseRepetitionRule(type, moment)
 
@@ -349,87 +292,7 @@ private fun buildMonthlyTotals(active: List<RecurrenceItem>, primaryCurrency: Cu
     )
 }
 
-// ---- Schedule preview (mirrors Firefly III's CalculateRangeOccurrences + FiltersWeekends, v6.7.15) ----
-
-/** Carbon's addMonth() with overflow: 31 January + 1 month = 3 March (2027). */
-private fun LocalDate.carbonPlusMonth(): LocalDate = withDayOfMonth(1).plusMonths(1).plusDays(dayOfMonth - 1L)
-
-/** Carbon's year setter / addYear() with overflow: 29 February in a common year becomes 1 March. */
-private fun carbonDate(year: Int, month: Int, day: Int): LocalDate = LocalDate.of(year, month, 1).plusDays(day - 1L)
-
-private fun nthWeekdayOf(month: YearMonth, week: Int, dayOfWeek: DayOfWeek): LocalDate =
-    month.atDay(1).with(TemporalAdjusters.nextOrSame(dayOfWeek)).plusWeeks(week - 1L)
-
-/** Raw dates of the rule from [start], every [skipMod]-th period counted from the first, before weekend handling. */
-private fun rawOccurrences(rule: RepetitionRule, skipMod: Int, start: LocalDate): Sequence<LocalDate> = when (rule) {
-    RepetitionRule.Daily -> generateSequence(start) { it.plusDays(skipMod.toLong()) }
-    is RepetitionRule.Weekly -> {
-        var first = start
-        if (first.dayOfWeek.value > rule.dayOfWeek.value) first = first.plusWeeks(1)
-        first = first.plusDays((rule.dayOfWeek.value - first.dayOfWeek.value).toLong())
-        generateSequence(first) { it.plusWeeks(skipMod.toLong()) }
-    }
-    is RepetitionRule.Monthly -> sequence {
-        var cursor = if (start.dayOfMonth > rule.dayOfMonth) start.carbonPlusMonth() else start
-        var attempts = 0
-        while (true) {
-            cursor = cursor.withDayOfMonth(minOf(rule.dayOfMonth, cursor.lengthOfMonth()))
-            if (attempts % skipMod == 0) yield(cursor)
-            attempts++
-            cursor = cursor.withDayOfMonth(cursor.lengthOfMonth()).plusDays(1)
-        }
-    }
-    is RepetitionRule.NthWeekday -> sequence {
-        var month = YearMonth.from(start)
-        var attempts = 0
-        while (true) {
-            if (attempts % skipMod == 0) yield(nthWeekdayOf(month, rule.week, rule.dayOfWeek))
-            attempts++
-            month = month.plusMonths(1)
-        }
-    }
-    is RepetitionRule.Yearly -> sequence {
-        val month = rule.monthDay.monthValue
-        val day = rule.monthDay.dayOfMonth
-        var date = carbonDate(start.year, month, day)
-        if (start.isAfter(date)) date = carbonDate(date.year + 1, date.monthValue, date.dayOfMonth)
-        var attempts = 0
-        while (true) {
-            if (attempts % skipMod == 0) yield(date)
-            attempts++
-            date = carbonDate(date.year + 1, date.monthValue, date.dayOfMonth)
-        }
-    }
-}
-
-/** Weekend handling of one date; null when the occurrence is skipped. */
-internal fun applyWeekend(date: LocalDate, weekend: WeekendHandling): LocalDate? {
-    val dow = date.dayOfWeek.value
-    if (dow < 6) return date
-    return when (weekend) {
-        WeekendHandling.KEEP -> date
-        WeekendHandling.SKIP -> null
-        WeekendHandling.PREVIOUS_FRIDAY -> date.plusDays((5 - dow).toLong())
-        WeekendHandling.NEXT_MONDAY -> date.plusDays((8 - dow).toLong())
-    }
-}
-
-/** Every occurrence of the schedule from [firstDate] on, after weekend handling, ascending and distinct. */
-internal fun scheduleDates(
-    rule: RepetitionRule,
-    skip: Int,
-    weekend: WeekendHandling,
-    firstDate: LocalDate,
-): Sequence<LocalDate> = sequence {
-    val skipMod = skip.coerceIn(0, MAX_SKIP) + 1
-    var last: LocalDate? = null
-    for (raw in rawOccurrences(rule, skipMod, firstDate).take(MAX_PREVIEW_STEPS)) {
-        val date = applyWeekend(raw, weekend) ?: continue
-        if (date.isBefore(firstDate) || (last != null && !date.isAfter(last))) continue
-        last = date
-        yield(date)
-    }
-}
+// ---- Schedule preview (the dates themselves: domain/recurrence) ----
 
 /**
  * The next [limit] occurrences after [today] of a schedule being edited, respecting the end date and (for a new

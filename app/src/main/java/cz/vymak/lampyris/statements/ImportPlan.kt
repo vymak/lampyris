@@ -182,7 +182,7 @@ data class ImportRow(
  *    left unselected for the user to decide;
  * 2. transfers: a counterparty account that is another own asset account makes a transfer, so one already stored from
  *    the other account's statement is found as a duplicate;
- * 3. suggestions: rules first (the server runs them on store anyway), then earlier transactions;
+ * 3. suggestions: rules first (they run on the stored transaction anyway), then earlier transactions;
  * 4. drafts with external_id, notes and the foreign amount, so a re-import finds every row again.
  */
 internal object ImportPlan {

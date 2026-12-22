@@ -2,8 +2,10 @@ package cz.vymak.lampyris.data.local
 
 import cz.vymak.lampyris.data.demo.DemoLedger
 import cz.vymak.lampyris.data.demo.LedgerFireflyRepository
+import cz.vymak.lampyris.data.demo.clockIsBehind
 import cz.vymak.lampyris.data.demo.migrate
 import cz.vymak.lampyris.data.demo.runDaily
+import cz.vymak.lampyris.data.demo.trustClock
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.ServerInfo
 import kotlinx.coroutines.Dispatchers
@@ -13,7 +15,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
@@ -40,16 +41,22 @@ class LocalFireflyRepository internal constructor(
     clock: Clock = DeviceClock,
 ) : LedgerFireflyRepository(clock) {
 
-    private class Opened(val ledger: DemoLedger, val stored: StoredState, var backup: BackupMeta) {
+    private class Opened(
+        val ledger: DemoLedger,
+        val stored: StoredState,
+        var backup: BackupMeta,
+        /** See [restoredAppData]. */
+        var restoredApp: Map<String, String>?,
+    ) {
         /** Names of the attachments' files that belong to the stored records. */
         var fileNames: Set<String> = ledger.fileNames()
 
-        /** The day [runAutomatic] was last done for; null before the first time. */
+        /** The day [runAutomatic] was last done for; null before the first time and when it has to be done again. */
         var automaticDay: LocalDate? = null
     }
 
-    /** After a failed [runAutomatic]: when to try again. */
-    private var automaticAfter: Instant = Instant.MIN
+    /** When [runAutomatic] has failed, for the pause before it is tried again; null after a success. */
+    private var automaticFailed: Instant? = null
 
     /** Null until first use and after a failed write. Guarded by [mutex]. */
     private var opened: Opened? = null
@@ -59,10 +66,32 @@ class LocalFireflyRepository internal constructor(
     /** Null until the data has been read. */
     val backupStatus: StateFlow<LocalBackupStatus?> = mutableBackupStatus.asStateFlow()
 
+    private val mutableRestoredAppData = MutableStateFlow<Map<String, String>?>(null)
+
+    /**
+     * What the last restored backup says about the app's own data ([LocalAppData]), until [restoredAppDataTaken]; null
+     * when nothing waits. It is stored in one transaction with the restored ledger, so templates and limits of the
+     * replaced data are never left with the new ids, even when the app is killed in between.
+     */
+    internal val restoredAppData: StateFlow<Map<String, String>?> = mutableRestoredAppData.asStateFlow()
+
     override fun openLedger(): DemoLedger {
         val current = open()
-        if (current.automaticDay != today() && !clock.instant().isBefore(automaticAfter)) runAutomatic(current)
+        if (current.automaticDay != today() && mayRunAutomatic()) runAutomatic(current)
         return open().ledger
+    }
+
+    private fun mayRunAutomatic(): Boolean {
+        val waited = Duration.between(automaticFailed ?: return true, clock.instant())
+        return waited.isNegative || waited >= AUTOMATIC_RETRY // negative: the clock was set back since
+    }
+
+    /**
+     * Makes what is due by now. Any read does it first; this one is for a screen that was left open and does not read
+     * anything by itself.
+     */
+    suspend fun catchUp() {
+        readLedger { }
     }
 
     /**
@@ -73,15 +102,17 @@ class LocalFireflyRepository internal constructor(
     private fun runAutomatic(current: Opened) {
         try {
             val ledger = current.ledger
+            val today = today() // once: midnight may come meanwhile
             if (current.automaticDay == null) ledger.migrate()
-            val run = ledger.runDaily(today(), clock.zone)
+            val run = ledger.runDaily(today, clock.zone)
             ledger.invalidate()
             store(current, countsForBackup = run.createdAnything)
-            current.automaticDay = today()
+            current.automaticDay = today
+            automaticFailed = null
             if (run.createdAnything) notifyChanged(byUser = false)
         } catch (e: Exception) {
             opened = null
-            automaticAfter = clock.instant().plus(AUTOMATIC_RETRY)
+            automaticFailed = clock.instant()
         }
     }
 
@@ -101,7 +132,8 @@ class LocalFireflyRepository internal constructor(
 
     private fun opened(records: List<StoredRecord>): Opened = try {
         val ledger = LedgerRecords.ledgerOf(records)
-        Opened(ledger, StoredState.of(ledger, records), LedgerRecords.backupMetaOf(records))
+        ledger.clock = clock
+        Opened(ledger, StoredState.of(ledger, records), LedgerRecords.backupMetaOf(records), LedgerRecords.restoredAppDataOf(records))
     } catch (e: UnreadableStoreException) {
         throw FireflyException.LocalData(FireflyException.LocalData.Reason.UNREADABLE, e)
     }
@@ -109,6 +141,7 @@ class LocalFireflyRepository internal constructor(
     private fun show(value: Opened) {
         opened = value
         publishStatus(value.backup)
+        mutableRestoredAppData.value = value.restoredApp
     }
 
     private fun publishStatus(meta: BackupMeta) {
@@ -118,7 +151,11 @@ class LocalFireflyRepository internal constructor(
 
     override fun commit(ledger: DemoLedger) {
         try {
-            store(checkNotNull(opened), countsForBackup = true)
+            val current = checkNotNull(opened)
+            val waiting = ledger.clockIsBehind(today())
+            ledger.trustClock(today())
+            store(current, countsForBackup = true)
+            if (waiting) current.automaticDay = null
         } catch (e: Exception) {
             opened = null // the next read takes the last stored state
             throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
@@ -157,30 +194,56 @@ class LocalFireflyRepository internal constructor(
 
     /** Starts with no data and [primaryCurrencyCode] as the main currency. Whatever was stored before is replaced. */
     suspend fun create(primaryCurrencyCode: String) {
+        requireNotNull(LocalCurrencies.find(primaryCurrencyCode)) { "not a main currency" }
         replaceWith(LedgerRecords.all(LedgerRecords.newLedger(primaryCurrencyCode)) + LedgerRecords.backupMeta(BackupMeta()))
     }
 
+    /** Throws [FireflyException.LocalData] when the data cannot be read. */
+    suspend fun requireReadable() {
+        locked { open() }
+    }
+
     /**
-     * Writes the whole content as an encrypted backup into [out] (which stays open). Returns what [markBackedUp] needs.
-     * The app can be used meanwhile: the backup holds the state of its beginning.
+     * Writes the whole content and [app] ([LocalAppData]) as an encrypted backup into [out] (which stays open). Returns
+     * what [markBackedUp] needs. The app can be used meanwhile: the backup holds the state of its beginning.
+     * [onProgress] gets the done part, 0 to 1.
      */
-    suspend fun exportBackup(out: OutputStream, password: String): LocalBackup {
+    suspend fun exportBackup(
+        out: OutputStream,
+        password: String,
+        app: Map<String, String> = emptyMap(),
+        onProgress: (Float) -> Unit = {},
+    ): LocalBackup {
         val at = Instant.now(clock)
+        // Before the snapshot: a deletion meanwhile must not take a file the snapshot speaks of.
         files.hold()
         try {
-            var backup = LocalBackup(at, 0)
+            var writes = 0
             var names = emptyList<String>()
             val records = locked {
                 val current = open()
-                backup = LocalBackup(at, current.backup.changes)
+                writes = current.backup.changes
                 names = current.fileNames.toList()
                 LedgerRecords.all(current.ledger) + LedgerRecords.backupMeta(BackupMeta(at.toString()))
             }
-            withContext(Dispatchers.IO) { BackupFile.write(out, password, records, names, files::sealedContent) }
-            return backup
+            val missing = withContext(Dispatchers.IO) {
+                val total = files.sizeOf(names)
+                BackupFile.write(out, password, records, names, files::sealedContent, app) { done ->
+                    if (total > 0) onProgress((done.toFloat() / total).coerceAtMost(1f))
+                }
+            }
+            return LocalBackup(at, writes, missing)
         } finally {
             files.release()
         }
+    }
+
+    /**
+     * Reads a backup from [input] to its very end without taking anything over: it could be restored. Throws like
+     * [restore].
+     */
+    suspend fun checkBackup(input: InputStream, password: String) {
+        withContext(Dispatchers.IO) { BackupContent().read(input, password) }
     }
 
     /** [backup] has been written to its place: remembers it. Writes made meanwhile still count as not backed up. */
@@ -199,48 +262,87 @@ class LocalFireflyRepository internal constructor(
     /**
      * Replaces everything with the content of a backup. It is read in full first, so a wrong password or a damaged file
      * changes nothing. Throws [BackupException] or [FireflyException.LocalData], and IOException when [input] fails.
+     * [size]: of the whole file, when it is known. What the backup says about the app's own data then waits in
+     * [restoredAppData].
      */
-    suspend fun restore(input: InputStream, password: String) = withContext(Dispatchers.IO) {
+    suspend fun restore(input: InputStream, password: String, size: Long? = null) = withContext(Dispatchers.IO) {
+        if (size != null && !files.mayHaveRoomFor(size)) {
+            throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED)
+        }
         val content = RestoredContent()
         try {
-            val missing = BackupFile.read(input, password, content)
-            if (!content.files.containsAll(content.expected - missing)) {
-                throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED)
-            }
-            replaceWith(content.records)
+            val app = content.read(input, password)
+            // Older backups have no app part. Then too nothing of the replaced data may stay with the new ids.
+            replaceWith(content.records.filter { it.kind != RecordKind.RESTORED_APP_DATA } + LedgerRecords.restoredAppData(app))
         } finally {
             withContext(NonCancellable) {
                 files.settle(content.files)
                 // After a success the replaced data's files go, after a failure the ones just written.
-                locked { opened?.let { files.retain(it.fileNames) } }
+                locked {
+                    val current = opened
+                    if (current != null) files.retain(current.fileNames) else if (!store.hasData()) files.delete(content.files)
+                }
             }
         }
     }
 
-    /** Takes a backup in: the records are only checked and kept, the files are written next to the present ones. */
-    private inner class RestoredContent : BackupFile.Reader {
+    /** [restoredAppData] is in the app's own stores now. */
+    internal suspend fun restoredAppDataTaken() = locked {
+        val current = open()
+        val waiting = current.restoredApp ?: return@locked
+        val keys = LedgerRecords.restoredAppData(waiting).map { RecordKey(it.kind, it.id) }
+        try {
+            store.apply(emptyList(), keys)
+        } catch (e: Exception) {
+            throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
+        }
+        current.restoredApp = null
+        mutableRestoredAppData.value = null
+    }
+
+    /** Reads a backup and checks that it is whole: readable records and every attachment they speak of. */
+    private open class BackupContent : BackupFile.Reader {
         var records: List<StoredRecord> = emptyList()
             private set
 
         /** The files the records speak of. */
-        var expected: Set<String> = emptySet()
-            private set
+        private var expected: Set<String> = emptySet()
+
+        /** Those of them the backup really has, as far as it has been read. */
         val files = HashSet<String>()
+
+        /** Returns the app part. */
+        suspend fun read(input: InputStream, password: String): Map<String, String> {
+            val summary = BackupFile.read(input, password, this)
+            if (!files.containsAll(expected - summary.missing)) throw BackupException(BackupException.Reason.DAMAGED)
+            return summary.app
+        }
 
         override suspend fun records(records: List<StoredRecord>) {
             val ledger = try {
                 LedgerRecords.ledgerOf(records)
-            } catch (e: UnreadableStoreException) {
+            } catch (e: NewerStoreException) {
                 throw BackupException(BackupException.Reason.TOO_NEW, e)
+            } catch (e: UnreadableStoreException) {
+                throw BackupException(BackupException.Reason.DAMAGED, e)
             }
             expected = ledger.fileNames()
             this.records = records
         }
 
-        override suspend fun file(name: String, content: InputStream) {
+        final override suspend fun file(name: String, content: InputStream) {
             if (name !in expected) return
             files += name
-            val source = SourceStream(content)
+            take(name, content)
+        }
+
+        protected open suspend fun take(name: String, content: InputStream) {}
+    }
+
+    /** Takes a backup in: the records are only kept, the files are written next to the present ones. */
+    private inner class RestoredContent : BackupContent() {
+        override suspend fun take(name: String, content: InputStream) {
+            val source = WatchedInputStream(content)
             try {
                 this@LocalFireflyRepository.files.putSealed(name, source)
             } catch (e: IOException) {
@@ -248,19 +350,6 @@ class LocalFireflyRepository internal constructor(
                 if (source.failed) throw e
                 throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
             }
-        }
-    }
-
-    /** Remembers whether reading [source] failed, to tell it from a failed write of what was read. */
-    private class SourceStream(source: InputStream) : FilterInputStream(source) {
-        var failed = false
-            private set
-
-        override fun read(b: ByteArray, off: Int, len: Int): Int = try {
-            super.read(b, off, len)
-        } catch (e: IOException) {
-            failed = true
-            throw e
         }
     }
 
@@ -274,8 +363,10 @@ class LocalFireflyRepository internal constructor(
                     throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
                 }
                 show(fresh)
+                automaticFailed = null // the replaced data's failure says nothing about these
             }
-            notifyChanged()
+            // Screens reload; a new start or a restored backup is no entry of the user.
+            notifyChanged(byUser = false)
         }
     }
 
@@ -284,6 +375,7 @@ class LocalFireflyRepository internal constructor(
         locked {
             opened = null
             mutableBackupStatus.value = null
+            mutableRestoredAppData.value = null
             store.destroy()
             files.deleteAll()
         }
@@ -299,8 +391,8 @@ class LocalFireflyRepository internal constructor(
     private suspend fun <T> locked(block: () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }
 }
 
-/** A finished backup: when it was made and how many writes it covers. */
-class LocalBackup internal constructor(internal val at: Instant, internal val writes: Int)
+/** A finished backup: when it was made, how many writes it covers and how many attachments were missing or damaged. */
+class LocalBackup internal constructor(internal val at: Instant, internal val writes: Int, val missingAttachments: Int)
 
 private fun DemoLedger.fileNames(): Set<String> = attachments.mapTo(HashSet()) { it.file }
 

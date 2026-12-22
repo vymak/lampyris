@@ -52,10 +52,10 @@
     <string name="tx_attachment_split_part">Část %1$d</string>
     <string name="tx_attachment_open">Otevřít přílohu</string>
     <string name="tx_attachment_options">Možnosti přílohy %1$s</string>
-    <string name="tx_attachment_downloading">Stahuje se…</string>
+    <string name="tx_attachment_downloading">Načítá se…</string>
     <string name="tx_attachment_deleting">Maže se…</string>
     <string name="tx_attachment_delete_title">Smazat přílohu?</string>
-    <string name="tx_attachment_delete_text">Příloha „%1$s“ se trvale smaže ze serveru. Tuto akci nelze vrátit zpět.</string>
+    <string name="tx_attachment_delete_text">Příloha „%1$s“ se trvale smaže. Tuto akci nelze vrátit zpět.</string>
     <string name="tx_attachment_deleted">Příloha byla smazána.</string>
     <string name="tx_attachment_no_viewer">Žádná aplikace v telefonu neumí tento soubor otevřít.</string>
     <string name="tx_attachment_no_camera">V telefonu není aplikace fotoaparátu.</string>
@@ -65,9 +65,9 @@
     <!-- %1$s = the size limit, e.g. "20 MB". -->
     <string name="tx_attachment_too_large">Soubor je příliš velký. Příloha může mít nejvýš %1$s.</string>
     <string name="tx_attachment_preparing">Připravuje se soubor…</string>
-    <string name="tx_attachment_uploading">Nahrává se %1$s…</string>
-    <string name="tx_attachment_uploaded">Příloha byla nahrána.</string>
-    <string name="tx_attachment_upload_failed">Soubor „%1$s“ se nepodařilo nahrát.</string>
+    <string name="tx_attachment_uploading">Přidává se %1$s…</string>
+    <string name="tx_attachment_uploaded">Příloha je přidaná.</string>
+    <string name="tx_attachment_upload_failed">Soubor „%1$s“ se nepodařilo přidat.</string>
     <string name="tx_attachment_discard">Zahodit</string>
     <string name="tx_attachment_choose_split_title">Ke které části přiložit?</string>
     <string name="tx_attachment_choose_split_text">Soubor „%1$s“ se přiloží k vybrané části transakce.</string>
@@ -111,7 +111,7 @@
     <string name="tx_link_options">Možnosti propojení s transakcí %1$s</string>
     <string name="tx_link_delete">Odebrat propojení</string>
     <string name="tx_link_delete_title">Odebrat propojení?</string>
-    <string name="tx_link_delete_text">Propojení s transakcí „%1$s“ se smaže ze serveru. Obě transakce zůstanou beze změny.</string>
+    <string name="tx_link_delete_text">Propojení s transakcí „%1$s“ se smaže. Obě transakce zůstanou beze změny.</string>
     <string name="tx_link_deleting">Odebírá se…</string>
     <string name="tx_link_deleted">Propojení bylo odebráno.</string>
     <string name="tx_link_created">Transakce byly propojeny.</string>
@@ -144,7 +144,7 @@
     <string name="tx_bulk_budget">Nastavit rozpočet</string>
     <string name="tx_bulk_add_tags">Přidat štítky</string>
     <string name="tx_bulk_remove_tags">Odebrat štítky</string>
-    <string name="tx_bulk_new_category">Nová kategorie; Firefly III ji vytvoří</string>
+    <string name="tx_bulk_new_category">Nová kategorie; vytvoří se</string>
     <string name="tx_bulk_category_text">Kategorie „%1$s“ se nastaví u vybraných transakcí (%2$d), u rozdělených pak pro všechny jejich části.</string>
     <string name="tx_bulk_category_remove_text">Kategorie se odebere u vybraných transakcí (%1$d). Pole nechte prázdné jen tehdy, když to chcete.</string>
     <string name="tx_bulk_budget_text">Rozpočet „%1$s“ se nastaví u výdajů mezi vybranými transakcemi (%2$d z %3$d).</string>
@@ -156,7 +156,7 @@
     <string name="tx_bulk_tags_empty">Přidejte alespoň jeden štítek.</string>
     <string name="tx_bulk_remove_tags_pick">Vyberte štítky, které se mají odebrat.</string>
     <string name="tx_bulk_remove_tags_none">Vybrané transakce nemají žádné štítky.</string>
-    <string name="tx_bulk_one_by_one">Firefly III nemá hromadné API, transakce se proto upraví jedna po druhé a pravidla se při tom nespouštějí. Průběh můžete zastavit; už uložené změny zůstanou.</string>
+    <string name="tx_bulk_one_by_one">Transakce se upraví jedna po druhé a pravidla se při tom nespouštějí. Průběh můžete zastavit; už uložené změny zůstanou.</string>
     <string name="tx_bulk_delete_title">Smazat vybrané transakce (%1$d)?</string>
     <string name="tx_bulk_delete_text">Vybrané transakce se trvale smažou, rozdělené i se všemi částmi a přílohami. Zůstatky účtů se přepočítají. Tuto akci nelze vrátit zpět.</string>
     <string name="tx_bulk_delete_one_by_one">Transakce se mažou jedna po druhé. Průběh můžete zastavit, už smazané transakce se ale nevrátí.</string>

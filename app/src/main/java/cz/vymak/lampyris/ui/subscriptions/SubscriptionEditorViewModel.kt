@@ -62,12 +62,19 @@ class SubscriptionEditorViewModel(
     private val today: () -> LocalDate = { LocalDate.now() },
     /** New subscriptions only: the form starts filled in; leaving it as it is loses nothing. */
     private val prefill: SubscriptionPrefill? = null,
+    /** True in the offline mode: a stored end or extension date can be removed, which the server's API cannot do. */
+    datesRemovable: Boolean = false,
 ) : ViewModel(), SubscriptionEditorActions {
 
     private val isNew = subscriptionId == null
 
     private val _state = MutableStateFlow(
-        SubscriptionEditorUiState(isNew = isNew, form = SubscriptionForm(date = today()), today = today()),
+        SubscriptionEditorUiState(
+            isNew = isNew,
+            form = SubscriptionForm(date = today()),
+            datesRemovable = datesRemovable,
+            today = today(),
+        ),
     )
     val state: StateFlow<SubscriptionEditorUiState> = _state.asStateFlow()
 
@@ -228,14 +235,12 @@ class SubscriptionEditorViewModel(
         updateForm(SubscriptionField.SKIP) { it.copy(every = every.coerceIn(1, MAX_EVERY)) }
 
     override fun onEndDateChange(date: LocalDate?) {
-        val stored = _state.value.storedEndDate
-        if (date == null && stored != null) return // the API cannot remove a stored end date
+        if (date == null && _state.value.endDateLocked) return // the API cannot remove a stored end date
         updateForm(SubscriptionField.END_DATE) { it.copy(endDate = date) }
     }
 
     override fun onExtensionDateChange(date: LocalDate?) {
-        val stored = _state.value.storedExtensionDate
-        if (date == null && stored != null) return
+        if (date == null && _state.value.extensionDateLocked) return
         updateForm(SubscriptionField.EXTENSION_DATE) { it.copy(extensionDate = date) }
     }
 

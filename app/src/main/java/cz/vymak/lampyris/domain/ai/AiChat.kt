@@ -52,6 +52,8 @@ data class ChatContext(
     val currencyCode: String? = null,
     /** True in the demo mode (sample data, not the user's own). */
     val demo: Boolean = false,
+    /** True in the offline mode: the user's own data, which no server has. */
+    val offline: Boolean = false,
 )
 
 /** The model's answer to one user message. */

@@ -115,7 +115,7 @@
     <string name="subs_editor_rule_preview_amount">Amount is between %1$s and %2$s</string>
     <string name="subs_editor_rule_preview_amount_missing">Amount differs from the payment by at most 1 percent</string>
     <string name="subs_editor_rule_preview_link">Links the transaction to the subscription “%1$s”</string>
-    <string name="subs_editor_rule_footnote">Firefly III doesn\'t match transactions to subscriptions on its own. The rule links newly saved transactions whose description contains the given text and whose amount differs from the payment by at most 1 percent. It doesn\'t change older transactions. You\'ll find it afterward in the Rules section.</string>
+    <string name="subs_editor_rule_footnote">Transactions aren\'t matched to subscriptions on their own. The rule links newly saved transactions whose description contains the given text and whose amount differs from the payment by at most 1 percent. It doesn\'t change older transactions. You\'ll find it afterward in the Rules section.</string>
     <!-- Title of the rule stored on the server; %1$s = subscription name. -->
     <string name="subs_editor_rule_title_format">Subscription: %1$s</string>
     <!-- Description of the rule stored on the server (no quotes, ampersands or angle brackets). -->

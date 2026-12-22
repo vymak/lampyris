@@ -22,7 +22,7 @@
     <string name="plan_average">Průměr: %1$s</string>
     <string name="plan_planned">Limity celkem</string>
     <string name="plan_left">Zbývá rozdělit</string>
-    <string name="plan_note_auto">auto = tento limit nastaví Firefly III sám na začátku měsíce, pokud žádný nezadáte.</string>
+    <string name="plan_note_auto">auto = tento limit se na začátku měsíce nastaví sám, pokud žádný nezadáte.</string>
     <string name="plan_note_covered">* Podíl z limitu na jiné období. Změníte ho v detailu rozpočtu.</string>
     <string name="plan_note_carries">U rozpočtu, který si částku počítá z předchozího měsíce, ovlivní změna i další měsíc.</string>
     <string name="plan_note_currencies">Limity v jiných měnách se do součtu nepočítají.</string>
@@ -31,7 +31,7 @@
     <string name="plan_saved">Uložené limity: %1$d</string>
     <string name="plan_failed">Neuložené limity: %1$d</string>
     <string name="plan_not_reloaded">Limity se nepodařilo znovu načíst, plán může být zastaralý. %1$s</string>
-    <string name="plan_confirm_title">Uložit limity do Firefly III?</string>
+    <string name="plan_confirm_title">Uložit limity?</string>
     <string name="plan_confirm">Uložit (%1$d)</string>
     <string name="plan_change">%1$s → %2$s</string>
     <string name="plan_discard_text">Upravené limity nebudou uloženy.</string>

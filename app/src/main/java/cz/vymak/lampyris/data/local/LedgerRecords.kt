@@ -13,7 +13,10 @@ import cz.vymak.lampyris.data.demo.DemoRepetition
 import cz.vymak.lampyris.data.demo.DemoRule
 import cz.vymak.lampyris.data.demo.DemoRuleGroup
 import cz.vymak.lampyris.data.demo.DemoSubscription
+import cz.vymak.lampyris.data.demo.GroupTimes
+import cz.vymak.lampyris.data.demo.JournalTimes
 import cz.vymak.lampyris.data.demo.LedgerAttachment
+import cz.vymak.lampyris.data.demo.PiggyEvent
 import cz.vymak.lampyris.data.demo.displayType
 import cz.vymak.lampyris.data.demo.money
 import cz.vymak.lampyris.domain.Attachment
@@ -32,6 +35,7 @@ import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import java.math.BigDecimal
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import kotlinx.serialization.Serializable
@@ -64,6 +68,9 @@ internal object RecordKind {
     const val BUDGET = "budget"
     const val BUDGET_LIMIT = "budget_limit"
     const val PIGGY_BANK = "piggy_bank"
+
+    /** A rule has already changed this piggy bank for this split. */
+    const val PIGGY_EVENT = "piggy_event"
     const val SUBSCRIPTION = "subscription"
     const val RULE_GROUP = "rule_group"
     const val RULE = "rule"
@@ -71,18 +78,29 @@ internal object RecordKind {
 
     /** Which recurrence created a transaction; the id is the transaction group's. */
     const val RECURRENCE_ORIGIN = "recurrence_origin"
+
+    /** When a transaction was entered and last changed; the id is the transaction group's. */
+    const val TRANSACTION_TIMES = "transaction_times"
     const val LINK = "link"
     const val ATTACHMENT = "attachment"
+
+    /** What a restored backup says about the app's own data, until the app has taken it over; no part of the ledger. */
+    const val RESTORED_APP_DATA = "restored_app_data"
 }
 
 private const val META_LEDGER = "ledger"
 private const val META_IDS = "ids"
 private const val META_BACKUP = "backup"
 private const val META_SCHEDULE = "schedule"
-private const val META_SUPPRESSED_LIMITS = "suppressed_limits"
 
+/** Only written by versions that did not store automatic limits yet; goes when the first run has stored them. */
+private const val META_SUPPRESSED_LIMITS = "suppressed_limits"
+private const val APP_MARKER = "waiting"
+private const val APP_DOCUMENT = "document/"
+
+/** @param lastWrite the day of the last write the user asked for. */
 @Serializable
-private data class LedgerMeta(val schema: Int, val primaryCurrency: String)
+private data class LedgerMeta(val schema: Int, val primaryCurrency: String, val lastWrite: String? = null)
 
 /** @param through the last day whose automatic transactions and limits are made. */
 @Serializable
@@ -170,6 +188,7 @@ private data class BudgetLimitRecord(
     val end: String,
     val amount: String,
     val currency: String,
+    val automatic: Boolean = false,
 )
 
 @Serializable
@@ -188,6 +207,9 @@ private data class PiggyBankRecord(
 
 @Serializable
 private data class SavedRecord(val accountId: String, val amount: String)
+
+@Serializable
+private data class PiggyEventRecord(val piggyBankId: String, val journalId: String)
 
 @Serializable
 private data class SubscriptionRecord(
@@ -282,6 +304,14 @@ private data class OriginRecord(val recurrenceId: String, val occurrence: String
 /** The recurrence that created a transaction and the occurrence it stands for (null = the day it is dated). */
 internal data class RecurrenceOrigin(val recurrenceId: String, val occurrence: LocalDate?)
 
+/** By journal id. */
+@Serializable
+private data class TimesRecord(val journals: Map<String, JournalTimesRecord>)
+
+/** ISO instants. @param created null = not known. @param changed null = not since [created]. */
+@Serializable
+private data class JournalTimesRecord(val created: String? = null, val changed: String? = null)
+
 @Serializable
 private data class LinkRecord(val typeId: String, val inward: String, val outward: String, val notes: String? = null)
 
@@ -309,14 +339,38 @@ internal object LedgerRecords {
             ?: BackupMeta()
 
     /** What the ledger holds besides its objects, one record each. */
-    fun singles(ledger: DemoLedger): List<StoredRecord> = listOf(
-        StoredRecord(RecordKind.META, META_LEDGER, json.encodeToString(LedgerMeta(LOCAL_SCHEMA, ledger.primary.code))),
+    fun singles(ledger: DemoLedger): List<StoredRecord> = listOfNotNull(
+        StoredRecord(
+            RecordKind.META,
+            META_LEDGER,
+            json.encodeToString(LedgerMeta(LOCAL_SCHEMA, ledger.primary.code, ledger.lastWriteDay?.toString())),
+        ),
         StoredRecord(RecordKind.META, META_IDS, json.encodeToString(ledger.lastIds.toSortedMap().toMap())),
         StoredRecord(RecordKind.META, META_SCHEDULE, json.encodeToString(ScheduleMeta(ledger.scheduledThrough?.toString()))),
-        StoredRecord(RecordKind.META, META_SUPPRESSED_LIMITS, json.encodeToString(ledger.suppressedAutoLimits.sorted())),
+        ledger.suppressedAutoLimits.takeIf { it.isNotEmpty() }
+            ?.let { StoredRecord(RecordKind.META, META_SUPPRESSED_LIMITS, json.encodeToString(it.sorted())) },
     )
 
+    /** The records of [singles] among [records]; the others of their kind are no part of the ledger. */
+    fun storedSingles(records: List<StoredRecord>): List<StoredRecord> =
+        records.filter { it.kind == RecordKind.META && it.id != META_BACKUP }
+
+    /** The version of the shapes, and the day of the last write. */
     fun isVersion(record: StoredRecord): Boolean = record.kind == RecordKind.META && record.id == META_LEDGER
+
+    /**
+     * The documents of a restored backup's app part ([LocalAppData]) as records, stored together with its ledger. One
+     * record each, because a record has a size limit. The marker is there even when the backup had no such part.
+     */
+    fun restoredAppData(documents: Map<String, String>): List<StoredRecord> =
+        documents.map { (name, text) -> StoredRecord(RecordKind.RESTORED_APP_DATA, APP_DOCUMENT + name, text) } +
+            StoredRecord(RecordKind.RESTORED_APP_DATA, APP_MARKER, "{}")
+
+    /** What [restoredAppData] stored and the app has not taken over yet, or null. */
+    fun restoredAppDataOf(records: List<StoredRecord>): Map<String, String>? {
+        val waiting = records.filter { it.kind == RecordKind.RESTORED_APP_DATA }.ifEmpty { return null }
+        return waiting.filter { it.id.startsWith(APP_DOCUMENT) }.associate { it.id.removePrefix(APP_DOCUMENT) to it.json }
+    }
 
     /** Every record of [ledger], without the backup note. */
     fun all(ledger: DemoLedger): List<StoredRecord> = buildList {
@@ -333,6 +387,7 @@ internal object LedgerRecords {
         for (item in ledger.budgets) action(RecordKey(RecordKind.BUDGET, item.id), item)
         for (item in ledger.budgetLimits) action(RecordKey(RecordKind.BUDGET_LIMIT, item.id), item)
         for (item in ledger.piggyBanks) action(RecordKey(RecordKind.PIGGY_BANK, item.id), item)
+        for (item in ledger.piggyEvents) action(RecordKey(RecordKind.PIGGY_EVENT, "${item.piggyBankId}/${item.journalId}"), item)
         for (item in ledger.subscriptions) action(RecordKey(RecordKind.SUBSCRIPTION, item.id), item)
         for (item in ledger.ruleGroups) action(RecordKey(RecordKind.RULE_GROUP, item.id), item)
         for (item in ledger.rules) action(RecordKey(RecordKind.RULE, item.id), item)
@@ -341,6 +396,7 @@ internal object LedgerRecords {
             val origin = RecurrenceOrigin(recurrenceId, ledger.triggeredOccurrences[groupId])
             action(RecordKey(RecordKind.RECURRENCE_ORIGIN, groupId), origin)
         }
+        for ((groupId, times) in ledger.groupTimes) action(RecordKey(RecordKind.TRANSACTION_TIMES, groupId), times)
         for (item in ledger.links) action(RecordKey(RecordKind.LINK, item.id), item)
         for (item in ledger.attachments) action(RecordKey(RecordKind.ATTACHMENT, item.attachment.id), item)
     }
@@ -362,14 +418,17 @@ internal object LedgerRecords {
                     end = entity.end.toString(),
                     amount = entity.amount.toPlainString(),
                     currency = entity.currency.code,
+                    automatic = entity.automatic,
                 ),
             )
             is DemoPiggyBank -> json.encodeToString(entity.toRecord())
+            is PiggyEvent -> json.encodeToString(PiggyEventRecord(entity.piggyBankId, entity.journalId))
             is DemoSubscription -> json.encodeToString(entity.toRecord())
             is DemoRuleGroup -> json.encodeToString(RuleGroupRecord(entity.title, entity.description, entity.order, entity.active))
             is DemoRule -> json.encodeToString(entity.toRecord())
             is DemoRecurrence -> json.encodeToString(entity.toRecord())
             is RecurrenceOrigin -> json.encodeToString(OriginRecord(entity.recurrenceId, entity.occurrence?.toString()))
+            is GroupTimes -> json.encodeToString(entity.toRecord())
             is TransactionLink -> json.encodeToString(
                 LinkRecord(entity.linkTypeId, entity.inwardJournalId, entity.outwardJournalId, entity.notes),
             )
@@ -384,10 +443,11 @@ internal object LedgerRecords {
         fun metaOf(id: String) = byKind[RecordKind.META].orEmpty().firstOrNull { it.id == id }
             ?: throw UnreadableStoreException("missing record $id")
         val meta = json.decodeFromString<LedgerMeta>(metaOf(META_LEDGER).json)
-        if (meta.schema > LOCAL_SCHEMA) throw UnreadableStoreException("data of a newer version of the app")
-        val ledger = newLedger(meta.primaryCurrency)
-        fun currency(code: String): Currency =
-            ledger.currencies.byCode(code) ?: throw UnreadableStoreException("unknown currency")
+        if (meta.schema > LOCAL_SCHEMA) throw NewerStoreException("data of a newer version of the app")
+        val currencies = LocalCurrencies(meta.primaryCurrency)
+        val ledger = DemoLedger(currencies)
+        ledger.lastWriteDay = meta.lastWrite?.let(LocalDate::parse)
+        fun currency(code: String): Currency = currencies.stored(code) ?: throw UnreadableStoreException("unknown currency")
 
         byKind[RecordKind.OBJECT_GROUP].orEmpty().mapTo(ledger.objectGroups) {
             val record = json.decodeFromString<ObjectGroupRecord>(it.json)
@@ -416,10 +476,15 @@ internal object LedgerRecords {
                 end = LocalDate.parse(record.end),
                 amount = BigDecimal(record.amount).money(),
                 currency = currency(record.currency),
+                automatic = record.automatic,
             )
         }
         byKind[RecordKind.PIGGY_BANK].orEmpty().mapTo(ledger.piggyBanks) {
             json.decodeFromString<PiggyBankRecord>(it.json).toPiggyBank(it.id, ::currency)
+        }
+        byKind[RecordKind.PIGGY_EVENT].orEmpty().mapTo(ledger.piggyEvents) {
+            val record = json.decodeFromString<PiggyEventRecord>(it.json)
+            PiggyEvent(record.piggyBankId, record.journalId)
         }
         byKind[RecordKind.SUBSCRIPTION].orEmpty().mapTo(ledger.subscriptions) {
             json.decodeFromString<SubscriptionRecord>(it.json).toSubscription(it.id, ::currency)
@@ -461,6 +526,9 @@ internal object LedgerRecords {
             val record = json.decodeFromString<TransactionRecord>(it.json)
             if (record.splits.isEmpty()) throw UnreadableStoreException("transaction without splits")
             TransactionGroup(it.id, record.title, record.splits.map { split -> split.toSplit(names, ::currency) })
+        }
+        byKind[RecordKind.TRANSACTION_TIMES].orEmpty().forEach {
+            ledger.groupTimes[it.id] = json.decodeFromString<TimesRecord>(it.json).toTimes()
         }
         ledger.lastIds = lastIds(ledger, json.decodeFromString(metaOf(META_IDS).json))
         ledger.invalidate()
@@ -618,6 +686,20 @@ internal object LedgerRecords {
             externalId = externalId,
         )
     }
+
+    private fun GroupTimes.toRecord() = TimesRecord(
+        journals.mapValues { (_, times) ->
+            JournalTimesRecord(times.created?.toString(), times.changed.takeIf { it != times.created }?.toString())
+        },
+    )
+
+    private fun TimesRecord.toTimes() = GroupTimes(
+        journals.mapValues { (_, record) ->
+            val created = record.created?.let(Instant::parse)
+            val changed = record.changed?.let(Instant::parse) ?: created
+            JournalTimes(created, changed ?: throw UnreadableStoreException("transaction times without a time"))
+        },
+    )
 
     private fun DemoBudget.toRecord() = BudgetRecord(
         name = name,
@@ -843,10 +925,11 @@ internal class StoredState private constructor() {
             val stored = entities[key]
             if (stored !== entity && stored != entity) changed += key to entity
         }
-        val deletes = entities.keys.filter { it !in present }
         val current = LedgerRecords.singles(ledger)
+        val deletes = entities.keys.filter { it !in present } +
+            singles.keys.filter { key -> current.none { it.kind == key.kind && it.id == key.id } }
         val upserts = changed.mapTo(ArrayList()) { (key, entity) -> LedgerRecords.encode(key, entity) }
-        // The version alone is no change: older data gets it together with the first real one.
+        // The version and the day alone are no change: they are stored together with the first real one.
         val changedSingles = current.filter { singles[RecordKey(it.kind, it.id)] != it.json }
         if (upserts.isNotEmpty() || deletes.isNotEmpty() || changedSingles.any { !LedgerRecords.isVersion(it) }) {
             upserts += changedSingles
@@ -862,7 +945,7 @@ internal class StoredState private constructor() {
         /** The state of a store that holds [records], from which [ledger] was built. */
         fun of(ledger: DemoLedger, records: List<StoredRecord>) = StoredState().apply {
             LedgerRecords.forEachEntity(ledger) { key, entity -> entities[key] = entity }
-            singles = records.filter { it.kind == RecordKind.META }.associate { RecordKey(it.kind, it.id) to it.json }
+            singles = LedgerRecords.storedSingles(records).associate { RecordKey(it.kind, it.id) to it.json }
         }
     }
 }

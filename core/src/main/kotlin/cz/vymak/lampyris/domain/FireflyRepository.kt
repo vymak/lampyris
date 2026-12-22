@@ -90,8 +90,14 @@ interface FireflyRepository {
 
     suspend fun transaction(id: String): TransactionGroup
 
+    /**
+     * Stores the transaction and returns it as the user's rules have left it ([TransactionDraft.applyRules]). When a rule
+     * deletes it at once, a server answers with an error (500), the offline mode and the demo with
+     * [FireflyException.LocalData.Reason.DELETED_BY_RULE].
+     */
     suspend fun createTransaction(draft: TransactionDraft): TransactionGroup
 
+    /** Like [createTransaction], with the rules for edited transactions (a server answers 404 for a deleted one). */
     suspend fun updateTransaction(id: String, draft: TransactionDraft): TransactionGroup
 
     suspend fun deleteTransaction(id: String)
@@ -122,8 +128,8 @@ interface FireflyRepository {
      * [start] and the LAST point is always the balance at the end of [end] (equal to the account's current balance
      * when [end] is today). Points in between are one per [period]: the server (chart/account/overview) samples at
      * [start] + n * [period] (calendar arithmetic; month steps can drift at month ends), each value being the
-     * balance at the end of that day; the demo data uses calendar buckets dated at their start with the balance at
-     * the bucket's end. So a point's date is not guaranteed to be a calendar bucket boundary.
+     * balance at the end of that day, and so do the demo and the offline mode. So the first value is the balance at the
+     * end of [start], and a point's date is not guaranteed to be a calendar bucket boundary.
      */
     suspend fun accountBalanceHistory(
         start: LocalDate,
@@ -140,9 +146,9 @@ interface FireflyRepository {
      *
      * The first two series ("earned", then "spent") are in the main currency: the primary currency when there is
      * anything in it, else the currency with the largest totals. Amounts in other currencies are never silently
-     * dropped: the server implementation does not convert them and returns them as further "earned"/"spent" pairs,
-     * one pair per currency, ordered by currency code; the demo data converts everything to the primary currency
-     * and returns only the first pair. Callers that show one currency take the first "earned" and "spent" series.
+     * dropped: the server implementation and the offline mode do not convert them and return them as further
+     * "earned"/"spent" pairs, one pair per currency, ordered by currency code; the demo data converts everything to the
+     * primary currency and returns only the first pair. Callers that show one currency take the first "earned" and "spent" series.
      */
     suspend fun incomeExpenseHistory(start: LocalDate, end: LocalDate, period: ChartPeriod): List<ChartSeries>
 
@@ -157,7 +163,7 @@ interface FireflyRepository {
 
     // ---- Budgets, categories, piggy banks, subscriptions, tags ----
 
-    /** Budgets (active and inactive) with spent amounts and the budget limits overlapping the period. */
+    /** Budgets with spent amounts and the budget limits overlapping the period; an inactive one comes without its limits. */
     suspend fun budgets(start: LocalDate, end: LocalDate): List<Budget>
 
     suspend fun budgetTransactions(budgetId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup>

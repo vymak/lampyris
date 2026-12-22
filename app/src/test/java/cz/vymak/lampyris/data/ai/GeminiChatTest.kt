@@ -5,6 +5,8 @@ import cz.vymak.lampyris.domain.ai.ChatContext
 import cz.vymak.lampyris.domain.ai.ChatHistory
 import cz.vymak.lampyris.domain.ai.ChatTool
 import cz.vymak.lampyris.domain.ai.ChatToolbox
+import cz.vymak.lampyris.i18n.UiLanguage
+import cz.vymak.lampyris.i18n.XmlTexts
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.runTest
@@ -83,6 +85,27 @@ class GeminiChatTest {
         override suspend fun call(name: String, args: JsonObject): JsonObject {
             calls += name to args
             return buildJsonObject { put("result", "data of $name") }
+        }
+    }
+
+    @Test
+    fun `the system prompt says where the data is and names no product or server the user may not have`() {
+        val prompts = listOf(UiLanguage.CS, UiLanguage.EN).associateWith { language ->
+            XmlTexts.withLanguage(language) {
+                Triple(
+                    ChatRequests.systemPrompt(context),
+                    ChatRequests.systemPrompt(context.copy(demo = true)),
+                    ChatRequests.systemPrompt(context.copy(offline = true)),
+                )
+            }
+        }
+        for ((language, texts) in prompts) {
+            val (server, demo, offline) = texts
+            for (text in texts.toList()) assertFalse(text.contains("Firefly"), text)
+            val phone = if (language == UiLanguage.CS) "jen v tomto telefonu" else "only in this phone"
+            assertTrue(offline.contains(phone), offline)
+            assertFalse(server.contains(phone) || demo.contains(phone))
+            assertFalse(offline.contains("demo") || offline.contains("ukázkov") || offline.contains("server"), offline)
         }
     }
 

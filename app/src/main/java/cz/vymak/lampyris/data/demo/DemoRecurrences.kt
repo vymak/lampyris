@@ -11,115 +11,41 @@ import cz.vymak.lampyris.domain.model.RecurrenceTransaction
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
-import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.domain.recurrence.RepetitionRule
+import cz.vymak.lampyris.domain.recurrence.parseRepetitionRule
+import cz.vymak.lampyris.domain.recurrence.scheduleDates
 import cz.vymak.lampyris.i18n.AppTexts
 import java.time.DayOfWeek
 import java.time.LocalDate
-import java.time.MonthDay
-import java.time.YearMonth
 import java.time.format.TextStyle
-import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
 /*
- * Recurring transactions of the demo: schedule maths (like Firefly III's occurrences list), descriptions of
- * repetitions in the UI language and CRUD with the server's validation. The demo creates transactions from recurrences only when the
- * user asks for it ("Vytvořit teď", triggerRecurrence), never on a schedule; the seeded ones are linked to matching
- * sample transactions so their history is not empty.
+ * Recurring transactions of the ledger: their next occurrences like Firefly III lists them, descriptions of repetitions
+ * in the UI language and CRUD with the server's validation. What they create is in DemoRecurrenceTrigger.kt: in the
+ * offline mode by itself on its day, in the demo only when the user asks for it ("Vytvořit teď"). The seeded ones are
+ * linked to matching sample transactions so their history is not empty.
  */
 
-/** Schedules of repetitions (docs/API_MANAGEMENT_NOTES.md, "Repetition moment formats" and "occurrences"). */
+/** Schedules of the ledger's repetitions; the dates themselves come from [scheduleDates], like in every screen. */
 internal object DemoSchedule {
 
-    private const val MAX_STEPS = 100_000
-
     /** Whether [moment] is valid for [type]: daily "", weekly 1..7, monthly 1..31, ndom "W,D", yearly a date. */
-    fun isValidMoment(type: RepetitionType, moment: String): Boolean {
-        val clean = moment.trim()
-        return when (type) {
-            RepetitionType.DAILY -> clean.isEmpty()
-            RepetitionType.WEEKLY -> clean.toIntOrNull() in 1..7
-            RepetitionType.MONTHLY -> clean.toIntOrNull() in 1..31
-            RepetitionType.NDOM -> parseNdom(clean) != null
-            RepetitionType.YEARLY -> parseYearly(clean) != null
-        }
+    fun isValidMoment(type: RepetitionType, moment: String): Boolean =
+        if (type == RepetitionType.DAILY) moment.isBlank() else parseRepetitionRule(type, moment) != null
+
+    /** Every occurrence of [repetition] from [firstDate] on (after weekend handling), ascending and distinct. */
+    fun dates(repetition: DemoRepetition, firstDate: LocalDate): Sequence<LocalDate> {
+        val rule = parseRepetitionRule(repetition.type, repetition.moment) ?: return emptySequence()
+        return scheduleDates(rule, repetition.skip, repetition.weekend, firstDate)
     }
 
-    private fun parseNdom(moment: String): Pair<Int, DayOfWeek>? {
-        val parts = moment.split(',').map { it.trim().toIntOrNull() }
-        if (parts.size != 2) return null
-        val week = parts[0] ?: return null
-        val day = parts[1] ?: return null
-        if (week !in 1..5 || day !in 1..7) return null
-        return week to DayOfWeek.of(day)
-    }
-
-    private fun parseYearly(moment: String): MonthDay? =
-        runCatching { MonthDay.from(LocalDate.parse(moment.trim())) }.getOrNull()
-
-    /** The [week]-th [day] of [month], or null when the month has no such day (e.g. a fifth Monday). */
-    private fun nthWeekday(month: YearMonth, week: Int, day: DayOfWeek): LocalDate? {
-        val date = month.atDay(1).with(TemporalAdjusters.dayOfWeekInMonth(week, day))
-        return date.takeIf { YearMonth.from(it) == month }
-    }
+    fun isOccurrence(repetition: DemoRepetition, firstDate: LocalDate, date: LocalDate): Boolean =
+        dates(repetition, firstDate).firstOrNull { !it.isBefore(date) } == date
 
     /**
-     * Raw occurrences (before weekend handling), ascending, from the first one on or after [firstDate]; every
-     * (skip + 1)-th period counted from that first one.
-     */
-    fun rawOccurrences(type: RepetitionType, moment: String, skip: Int, firstDate: LocalDate): Sequence<LocalDate> = sequence {
-        val step = (skip + 1).coerceAtLeast(1).toLong()
-        when (type) {
-            RepetitionType.DAILY -> {
-                var date = firstDate
-                repeat(MAX_STEPS) { yield(date); date = date.plusDays(step) }
-            }
-            RepetitionType.WEEKLY -> {
-                val day = DayOfWeek.of(moment.trim().toIntOrNull()?.coerceIn(1, 7) ?: 1)
-                var date = firstDate.with(TemporalAdjusters.nextOrSame(day))
-                repeat(MAX_STEPS) { yield(date); date = date.plusWeeks(step) }
-            }
-            RepetitionType.MONTHLY -> {
-                val dayOfMonth = moment.trim().toIntOrNull()?.coerceIn(1, 31) ?: 1
-                fun inMonth(month: YearMonth) = month.atDay(minOf(dayOfMonth, month.lengthOfMonth()))
-                var month = YearMonth.from(firstDate)
-                if (inMonth(month).isBefore(firstDate)) month = month.plusMonths(1)
-                repeat(MAX_STEPS) { yield(inMonth(month)); month = month.plusMonths(step) }
-            }
-            RepetitionType.NDOM -> {
-                val (week, day) = parseNdom(moment.trim()) ?: return@sequence
-                var month = YearMonth.from(firstDate)
-                val firstInMonth = nthWeekday(month, week, day)
-                if (firstInMonth == null || firstInMonth.isBefore(firstDate)) month = month.plusMonths(1)
-                repeat(MAX_STEPS) {
-                    nthWeekday(month, week, day)?.let { yield(it) }
-                    month = month.plusMonths(step)
-                }
-            }
-            RepetitionType.YEARLY -> {
-                val monthDay = parseYearly(moment) ?: return@sequence
-                var year = firstDate.year
-                if (monthDay.atYear(year).isBefore(firstDate)) year++
-                repeat(MAX_STEPS / 100) { yield(monthDay.atYear(year)); year += step.toInt() }
-            }
-        }
-    }
-
-    /** [date] after weekend handling, or null when the occurrence is skipped. */
-    fun adjustForWeekend(date: LocalDate, weekend: WeekendHandling): LocalDate? {
-        val isWeekend = date.dayOfWeek == DayOfWeek.SATURDAY || date.dayOfWeek == DayOfWeek.SUNDAY
-        if (!isWeekend) return date
-        return when (weekend) {
-            WeekendHandling.KEEP -> date
-            WeekendHandling.SKIP -> null
-            WeekendHandling.PREVIOUS_FRIDAY -> date.with(TemporalAdjusters.previous(DayOfWeek.FRIDAY))
-            WeekendHandling.NEXT_MONDAY -> date.with(TemporalAdjusters.next(DayOfWeek.MONDAY))
-        }
-    }
-
-    /**
-     * Up to [count] future occurrences (strictly after [today]) after weekend handling, without duplicates, not after
-     * [repeatUntil] and at most [remaining] of them.
+     * Up to [remaining] future occurrences (strictly after [today]), not after [repeatUntil]; like the server at most
+     * five, of a daily repetition nine.
      */
     fun nextOccurrences(
         repetition: DemoRepetition,
@@ -127,30 +53,11 @@ internal object DemoSchedule {
         today: LocalDate,
         repeatUntil: LocalDate?,
         remaining: Int,
-    ): List<LocalDate> {
-        val count = minOf(if (repetition.type == RepetitionType.DAILY) 9 else 5, remaining)
-        if (count <= 0) return emptyList()
-        val result = ArrayList<LocalDate>(count)
-        for (raw in rawOccurrences(repetition.type, repetition.moment, repetition.skip, firstDate)) {
-            val date = adjustForWeekend(raw, repetition.weekend) ?: continue
-            if (repeatUntil != null && date.isAfter(repeatUntil)) break
-            if (!date.isAfter(today) || result.lastOrNull() == date) continue
-            result += date
-            if (result.size >= count) break
-        }
-        return result
-    }
-
-    /** Occurrences (after weekend handling) in [firstDate]..[until], used to link the seeded transactions. */
-    fun occurrencesUntil(repetition: DemoRepetition, firstDate: LocalDate, until: LocalDate): List<LocalDate> {
-        val result = ArrayList<LocalDate>()
-        for (raw in rawOccurrences(repetition.type, repetition.moment, repetition.skip, firstDate)) {
-            if (raw.isAfter(until.plusDays(3))) break
-            val date = adjustForWeekend(raw, repetition.weekend) ?: continue
-            if (!date.isAfter(until) && result.lastOrNull() != date) result += date
-        }
-        return result
-    }
+    ): List<LocalDate> = dates(repetition, firstDate)
+        .takeWhile { repeatUntil == null || !it.isAfter(repeatUntil) }
+        .filter { it.isAfter(today) }
+        .take(minOf(if (repetition.type == RepetitionType.DAILY) 9 else 5, remaining).coerceAtLeast(0))
+        .toList()
 
     private val weekdayAt = mapOf(
         DayOfWeek.MONDAY to "v pondělí", DayOfWeek.TUESDAY to "v úterý", DayOfWeek.WEDNESDAY to "ve středu",
@@ -186,6 +93,7 @@ internal object DemoSchedule {
     private fun describeEnglish(repetition: DemoRepetition): String {
         val every = repetition.skip + 1
         val moment = repetition.moment.trim()
+        val rule = parseRepetitionRule(repetition.type, moment)
         fun prefix(unit: String) = if (every == 1) "Every $unit" else "Every $every ${unit}s"
         return when (repetition.type) {
             RepetitionType.DAILY -> prefix("day")
@@ -195,11 +103,11 @@ internal object DemoSchedule {
             }
             RepetitionType.MONTHLY -> "${prefix("month")} on day ${moment.toIntOrNull() ?: 1}"
             RepetitionType.NDOM -> {
-                val (week, day) = parseNdom(moment) ?: return prefix("month")
+                val (week, day) = rule as? RepetitionRule.NthWeekday ?: return prefix("month")
                 "${prefix("month")} on the ${englishOrdinal(week)} ${englishDay(day)}"
             }
             RepetitionType.YEARLY -> {
-                val monthDay = parseYearly(moment) ?: return prefix("year")
+                val monthDay = (rule as? RepetitionRule.Yearly)?.monthDay ?: return prefix("year")
                 "${prefix("year")} on ${monthDay.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH)} ${monthDay.dayOfMonth}"
             }
         }
@@ -208,6 +116,7 @@ internal object DemoSchedule {
     private fun describeCzech(repetition: DemoRepetition): String {
         val every = repetition.skip + 1
         val moment = repetition.moment.trim()
+        val rule = parseRepetitionRule(repetition.type, moment)
         return when (repetition.type) {
             RepetitionType.DAILY -> if (every == 1) "Každý den" else "Každý $every. den"
             RepetitionType.WEEKLY -> {
@@ -220,12 +129,12 @@ internal object DemoSchedule {
             }
             RepetitionType.NDOM -> {
                 val prefix = if (every == 1) "Každý měsíc" else "Každý $every. měsíc"
-                val (week, day) = parseNdom(moment) ?: return prefix
+                val (week, day) = rule as? RepetitionRule.NthWeekday ?: return prefix
                 "$prefix, $week. ${weekdayName[day]}"
             }
             RepetitionType.YEARLY -> {
                 val prefix = if (every == 1) "Každý rok" else "Každý $every. rok"
-                val monthDay = parseYearly(moment) ?: return prefix
+                val monthDay = (rule as? RepetitionRule.Yearly)?.monthDay ?: return prefix
                 "$prefix ${monthDay.dayOfMonth}. ${monthGenitive[monthDay.monthValue - 1]}"
             }
         }
@@ -311,23 +220,6 @@ internal fun DemoLedger.recurrenceTransactions(id: String, page: Int): Page<Tran
 
 // =================================================================================================================
 // Writes
-
-/** Account types allowed as source -> destination, per transaction type (config source_dests). */
-private fun allowedPair(type: TransactionType, source: AccountType, destination: AccountType): Boolean = when (type) {
-    TransactionType.WITHDRAWAL -> when (source) {
-        AccountType.ASSET -> destination == AccountType.EXPENSE || destination == AccountType.LIABILITY || destination == AccountType.CASH
-        AccountType.LIABILITY -> destination == AccountType.EXPENSE || destination == AccountType.CASH
-        else -> false
-    }
-    TransactionType.DEPOSIT -> when (source) {
-        AccountType.REVENUE, AccountType.CASH -> destination == AccountType.ASSET || destination == AccountType.LIABILITY
-        AccountType.LIABILITY -> destination == AccountType.ASSET
-        else -> false
-    }
-    TransactionType.TRANSFER -> (source == AccountType.ASSET && destination == AccountType.ASSET) ||
-        (source == AccountType.LIABILITY && destination == AccountType.LIABILITY)
-    else -> false
-}
 
 private fun allowedSource(type: TransactionType, source: AccountType): Boolean =
     AccountType.entries.any { allowedPair(type, source, it) }
@@ -450,6 +342,7 @@ private fun DemoLedger.checkRecurrence(
 }
 
 internal fun DemoLedger.createRecurrence(draft: RecurrenceDraft, today: LocalDate): Recurrence {
+    settleRecurrences(today)
     val recurrence = checkRecurrence(draft, draft.type, existing = null).copy(id = nextId(DemoLedger.KIND_RECURRENCE))
     recurrences += recurrence
     invalidate()
@@ -458,6 +351,7 @@ internal fun DemoLedger.createRecurrence(draft: RecurrenceDraft, today: LocalDat
 
 /** Only for recurrences with exactly one repetition and one transaction; the type never changes (like PUT). */
 internal fun DemoLedger.updateRecurrence(id: String, draft: RecurrenceDraft, today: LocalDate): Recurrence {
+    settleRecurrences(today)
     val existing = requireRecurrence(id)
     if (existing.repetitions.size != 1 || existing.transactions.size != 1) {
         throw validation(
@@ -472,6 +366,7 @@ internal fun DemoLedger.updateRecurrence(id: String, draft: RecurrenceDraft, tod
 }
 
 internal fun DemoLedger.setRecurrenceActive(id: String, active: Boolean, today: LocalDate): Recurrence {
+    settleRecurrences(today)
     val updated = requireRecurrence(id).copy(active = active)
     recurrences[recurrences.indexOfFirst { it.id == id }] = updated
     invalidate()
@@ -479,8 +374,9 @@ internal fun DemoLedger.setRecurrenceActive(id: String, active: Boolean, today: 
 }
 
 /** Transactions it already created stay. */
-internal fun DemoLedger.deleteRecurrence(id: String) {
+internal fun DemoLedger.deleteRecurrence(id: String, today: LocalDate) {
     requireRecurrence(id)
+    settleRecurrences(today)
     recurrences.removeAll { it.id == id }
     recurrenceOfGroup.values.removeAll { it == id }
     invalidate()

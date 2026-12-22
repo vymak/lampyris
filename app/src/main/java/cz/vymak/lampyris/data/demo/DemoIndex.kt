@@ -214,9 +214,9 @@ internal class DemoIndex(ledger: DemoLedger) {
         if (current == null || date.isAfter(current)) activity[accountId] = date
     }
 
-    private companion object {
+    companion object {
         /** Newest first by date, then by descending numeric id (same as the server's list order). */
-        val NEWEST_FIRST_KEYS = Comparator<GroupKey> { a, b ->
+        private val NEWEST_FIRST_KEYS = Comparator<GroupKey> { a, b ->
             when {
                 a.second != b.second -> b.second.compareTo(a.second)
                 a.nano != b.nano -> b.nano.compareTo(a.nano)

@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.ui.chat
 
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiRepository
@@ -92,10 +93,10 @@ class ChatViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(ai: FakeAi, demo: Boolean = false) = ChatViewModel(
+    private fun viewModel(ai: FakeAi, mode: ConnectionMode? = ConnectionMode.SERVER) = ChatViewModel(
         ai = ai,
         repository = FakeFirefly(),
-        isDemo = { demo },
+        mode = { mode },
         toolbox = { NoTools },
         today = { today },
     )
@@ -103,7 +104,7 @@ class ChatViewModelTest {
     @Test
     fun `asks for consent once, then sends the typed message with the context`() = runTest {
         val ai = FakeAi(consent = false)
-        val vm = viewModel(ai, demo = true)
+        val vm = viewModel(ai, mode = ConnectionMode.DEMO)
         vm.input.setTextAndPlaceCursorAtEnd("Kolik jsem utratil?")
 
         vm.sendInput()
@@ -128,6 +129,17 @@ class ChatViewModelTest {
         vm.send("A loni?")
         assertFalse(vm.state.value.showConsent)
         assertSame(ai.returnedHistory, ai.messages.last().second)
+    }
+
+    @Test
+    fun `the model is told where the data comes from`() = runTest {
+        for (mode in listOf(ConnectionMode.SERVER, ConnectionMode.DEMO, ConnectionMode.LOCAL, null)) {
+            val ai = FakeAi(consent = true)
+            viewModel(ai, mode).send("Kolik?")
+            val context = ai.contexts.single()
+            assertEquals(mode == ConnectionMode.DEMO, context.demo, "$mode")
+            assertEquals(mode == ConnectionMode.LOCAL, context.offline, "$mode")
+        }
     }
 
     @Test

@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.data.ai
 
 import cz.vymak.lampyris.data.demo.DemoFireflyRepository
+import cz.vymak.lampyris.data.demo.DemoSearch
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.NamedAmount
@@ -36,7 +37,7 @@ import java.time.ZoneId
 class FireflyChatToolsTest {
 
     private val clock: Clock = Clock.fixed(Instant.parse("2026-12-10T09:00:00Z"), ZoneId.of("Europe/Prague"))
-    private val tools = FireflyChatTools(DemoFireflyRepository(clock = clock, latencyMs = 0), demo = true)
+    private val tools = FireflyChatTools(DemoFireflyRepository(clock = clock, latencyMs = 0), localSearch = true)
 
     private fun args(vararg pairs: Pair<String, Any>): JsonObject = buildJsonObject {
         pairs.forEach { (key, value) ->
@@ -168,7 +169,7 @@ class FireflyChatToolsTest {
                 )
             }
         }
-        val page = FireflyChatTools(imported, demo = true).call(
+        val page = FireflyChatTools(imported, localSearch = true).call(
             FireflyChatTools.LIST_TRANSACTIONS,
             args("start" to "2026-11-01", "end" to "2026-12-10"),
         )
@@ -204,8 +205,62 @@ class FireflyChatToolsTest {
             assertNull(result["transactions"], query)
         }
         assertNull(tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to "Type:deposit amount_more:100"))["error"])
-        // The server-only operators are not described, so not allowed, in the demo mode.
-        assertNotNull(tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to "currency_is:EUR"))["error"])
+        assertNull(tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to "currency_is:EUR"))["error"])
+    }
+
+    @Test
+    fun `every operator of the app's own search that is not described is refused`() = runTest {
+        assertTrue(DemoSearch.OPERATORS.keys.containsAll(FireflyChatTools.SEARCH_OPERATORS))
+        for (operator in DemoSearch.OPERATORS.keys - FireflyChatTools.SEARCH_OPERATORS) {
+            for (query in listOf("$operator:a", "-$operator:\"a\"", "x $operator: a")) {
+                assertNotNull(tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to query))["error"], query)
+            }
+        }
+    }
+
+    @Test
+    fun `the search tool describes the same operators for every source and where plain words are looked for`() {
+        fun description(localSearch: Boolean) = FireflyChatTools(unsupported<FireflyRepository>(), localSearch).tools
+            .single { it.name == FireflyChatTools.SEARCH_TRANSACTIONS }.description
+        val server = description(localSearch = false)
+        val local = description(localSearch = true)
+        assertEquals(server.substringAfter("; use"), local.substringAfter("; use"))
+        assertTrue(server.contains("Plain words search the description;"), server)
+        assertTrue(local.contains("Plain words search the description, category, budget, names of both accounts, tags and notes"), local)
+        assertFalse(local.contains("Firefly"), local)
+        for (operator in FireflyChatTools.SEARCH_OPERATORS - "transaction_type") assertTrue(local.contains("$operator:"), operator)
+    }
+
+    @Test
+    fun `the operators a server knows work on the demo data too`() = runTest {
+        suspend fun search(query: String) = tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to query))
+            .also { assertNull(it["error"], query) }["transactions"]!!.jsonArray.map { it.jsonObject }
+            // A found split transaction comes with all its splits.
+            .filter { it["split_of"] == null }
+        fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.content
+        val euros = search("currency_is:EUR")
+        assertTrue(euros.isNotEmpty() && euros.all { it.text("currency") == "EUR" || it.text("foreign_currency") == "EUR" }, "$euros")
+        val expenses = search("type:withdrawal has_any_tag:true")
+        assertTrue(expenses.isNotEmpty() && expenses.all { it["tags"] != null }, "$expenses")
+        val negated = search("type:withdrawal -category_is:Potraviny")
+        assertTrue(negated.isNotEmpty() && negated.none { it.text("category") == "Potraviny" }, "$negated")
+    }
+
+    @Test
+    fun `failures that can happen without a server do not speak of one`() = runTest {
+        for (failure in listOf(
+            FireflyException.NotFound(),
+            FireflyException.Validation("x", emptyMap()),
+            FireflyException.LocalData(FireflyException.LocalData.Reason.UNREADABLE),
+        )) {
+            val failing = object : FireflyRepository by unsupported<FireflyRepository>() {
+                override val changes: SharedFlow<Unit> = MutableSharedFlow()
+                override suspend fun summary(start: LocalDate, end: LocalDate): Summary = throw failure
+            }
+            val error = FireflyChatTools(failing, localSearch = true)
+                .call(FireflyChatTools.GET_SUMMARY, args("start" to "2026-12-01", "end" to "2026-12-10"))["error"]!!.jsonPrimitive.content
+            assertFalse(error.contains("Firefly") || error.contains("server"), error)
+        }
     }
 
     @Test

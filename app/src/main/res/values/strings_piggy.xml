@@ -51,7 +51,7 @@
     <string name="piggy_editor_accounts_hint">The money stays in the selected accounts; the piggy bank just sets it aside. All accounts must use the same currency.</string>
     <!-- %1$s = currency code, e.g. "CZK". -->
     <string name="piggy_editor_accounts_currency">Only accounts in %1$s can be combined.</string>
-    <string name="piggy_editor_no_accounts">You have no active asset account. A piggy bank can only be linked to an account, so create one in the Accounts section first.</string>
+    <string name="piggy_editor_no_accounts">You have no active asset account. A piggy bank can only be linked to an account, so create one first.</string>
     <!-- %1$s = account names, %2$s = amount saved on them. -->
     <string name="piggy_editor_accounts_removed_warning">The removed accounts (%1$s) have %2$s saved in this piggy bank. After saving, this amount disappears from the piggy bank, but the money stays in the accounts.</string>
     <string name="piggy_editor_section_goal">Goal</string>
@@ -66,7 +66,7 @@
     <!-- Accessibility label of the clear button next to a date, e.g. "Remove: Target date". -->
     <string name="piggy_editor_clear_date">Remove: %1$s</string>
     <!-- %1$s = saved total, %2$s = excess over the new target. -->
-    <string name="piggy_editor_target_below_saved">The piggy bank has %1$s saved. After saving, Firefly III removes the excess of %2$s from the piggy bank; the money in the accounts stays.</string>
+    <string name="piggy_editor_target_below_saved">The piggy bank has %1$s saved. After saving, the excess of %2$s is removed from the piggy bank; the money in the accounts stays.</string>
     <string name="piggy_editor_section_saved">Saved</string>
     <string name="piggy_editor_saved_removed">Will be removed after saving</string>
     <string name="piggy_editor_saved_hint">You add or remove money in the piggy bank list.</string>
@@ -77,7 +77,7 @@
     <!-- %1$s = account names, %2$s = amount. -->
     <string name="piggy_editor_confirm_removed">The accounts %1$s will be removed from the piggy bank and the %2$s saved on them will no longer be set aside.</string>
     <!-- %1$s = amount above the new target. -->
-    <string name="piggy_editor_confirm_excess">The target amount is lower than the amount saved. Firefly III will remove the excess of %1$s from the piggy bank.</string>
+    <string name="piggy_editor_confirm_excess">The target amount is lower than the amount saved. The excess of %1$s will be removed from the piggy bank.</string>
     <string name="piggy_editor_confirm_money_stays">The money in the accounts stays; only what the piggy bank sets aside changes.</string>
     <string name="piggy_editor_delete">Delete piggy bank</string>
     <string name="piggy_editor_delete_title">Delete piggy bank?</string>

@@ -2,6 +2,7 @@ package cz.vymak.lampyris.data.local
 
 import cz.vymak.lampyris.data.demo.DemoLedger
 import cz.vymak.lampyris.data.demo.DemoSeed
+import cz.vymak.lampyris.data.demo.PiggyEvent
 import cz.vymak.lampyris.data.extras.DemoExtrasRepository
 import cz.vymak.lampyris.domain.BulkChange
 import cz.vymak.lampyris.domain.FireflyException
@@ -279,7 +280,7 @@ class LocalFireflyRepositoryTest {
         assertEquals(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED, reasonOf(backup, "špatné heslo"))
         val damaged = backup.copyOf().also { it[it.size / 2] = (it[it.size / 2] + 1).toByte() }
         assertEquals(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED, reasonOf(damaged, "správné heslo"))
-        assertEquals(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED, reasonOf(backup.copyOf(30), "správné heslo"))
+        assertEquals(BackupException.Reason.DAMAGED, reasonOf(backup.copyOf(30), "správné heslo"))
         assertEquals(BackupException.Reason.NOT_A_BACKUP, reasonOf("něco jiného, dost dlouhého".toByteArray(), "správné heslo"))
         assertEquals(BackupException.Reason.TOO_NEW, reasonOf(backup.copyOf().also { it[16] = 9 }, "správné heslo"))
         store.failWrites = true
@@ -309,18 +310,23 @@ class LocalFireflyRepositoryTest {
         val journals = sample.groups.take(2).map { it.first.journalId }
         sample.links += TransactionLink(sample.nextId(DemoLedger.KIND_LINK), "2", journals[0], journals[1], "poznámka")
         sample.suppressedAutoLimits += "1|2026-11-01|2026-11-30"
+        sample.piggyEvents += PiggyEvent(sample.piggyBanks.first().id, journals[0])
         sample.triggeredOccurrences[sample.recurrenceOfGroup.keys.first()] = LocalDate.of(2026, 12, 1)
         val records = LedgerRecords.all(sample)
         val again = LedgerRecords.ledgerOf(records)
 
         assertEquals(records.toSet(), LedgerRecords.all(again).toSet())
-        for (kind in listOf(sample.budgets, sample.piggyBanks, sample.subscriptions, sample.ruleGroups, sample.rules, sample.recurrences)) {
+        for (kind in listOf(sample.budgets, sample.budgetLimits, sample.piggyBanks, sample.subscriptions, sample.ruleGroups, sample.rules, sample.recurrences)) {
             assertTrue(kind.isNotEmpty())
         }
         assertEquals(sample.recurrenceOfGroup, again.recurrenceOfGroup)
         assertEquals(sample.triggeredOccurrences, again.triggeredOccurrences)
         assertEquals(sample.suppressedAutoLimits, again.suppressedAutoLimits)
+        assertEquals(sample.piggyEvents, again.piggyEvents)
         assertEquals(sample.rules, again.rules)
+        fun limits(ledger: DemoLedger) = ledger.budgetLimits.map { listOf(it.id, it.budgetId, it.start, it.end, it.amount, it.automatic) }
+        assertEquals(limits(sample), limits(again))
+        assertTrue(sample.budgetLimits.all { it.automatic })
         // Budgets and subscriptions of transactions are stored by id and get their names back.
         fun names(ledger: DemoLedger) = ledger.groups.flatMap { it.splits }.map { Triple(it.journalId, it.budgetName, it.subscriptionName) }.toSet()
         assertEquals(names(sample), names(again))
@@ -331,7 +337,7 @@ class LocalFireflyRepositoryTest {
         repository.create("CZK")
         account("Banka")
         fun version() = store.load().first { it.kind == RecordKind.META && it.id == "ledger" }
-        store.apply(listOf(version().copy(json = """{"schema":1,"primaryCurrency":"CZK"}""")), listOf(RecordKey(RecordKind.META, "suppressed_limits")))
+        store.apply(listOf(version().copy(json = """{"schema":1,"primaryCurrency":"CZK"}""")), listOf(RecordKey(RecordKind.META, "schedule")))
         restart()
         assertEquals(listOf("Banka"), repository.accounts(AccountListType.ASSET).map { it.name })
         assertTrue("\"schema\":2" in version().json)

@@ -2,18 +2,19 @@
 
 **Čeština** | [English](README.md)
 
-Nativní aplikace pro Android, která se připojuje k vlastnímu serveru [Firefly III](https://firefly-iii.org) přes
-REST API v1. Je ověřená proti Firefly III v6.7.15 a změny API až po v6.7.23 jsou prověřené z hlediska
-kompatibility. Napsaná je v Kotlinu (Jetpack Compose, Material 3) a rozhraní je v češtině a angličtině.
+Nativní aplikace pro Android na vaše finance. Připojí se k vlastnímu serveru [Firefly III](https://firefly-iii.org)
+přes REST API v1, nebo funguje bez serveru s daty zašifrovanými v telefonu. Je ověřená proti Firefly III v6.7.15
+a změny API až po v6.7.23 jsou prověřené z hlediska kompatibility. Napsaná je v Kotlinu (Jetpack Compose, Material 3)
+a rozhraní je v češtině a angličtině.
 
 Webové stránky projektu: [www.lampyris.app](https://www.lampyris.app) · Webová verze (běží v Dockeru vedle vašeho
 serveru): [github.com/vymak/lampyris-web-app](https://github.com/vymak/lampyris-web-app/blob/main/README-cs.md)
 
 Bez serveru lze aplikaci vyzkoušet v režimu **Demo**: ukázková data jsou jen v paměti a nic se nikam neodesílá.
 
-Lampyris funguje i **bez serveru** pro vaše vlastní účty, transakce a kategorie: zůstávají zašifrované v telefonu
-a zálohujete je do souboru chráněného heslem. Rozpočty, pokladničky, předplatné, pravidla, opakované transakce a přílohy
-potřebují server Firefly III.
+Lampyris funguje i **bez serveru**: vaše účty, transakce, rozpočty, pokladničky, předplatné, pravidla, opakované
+transakce a přílohy zůstávají zašifrované v telefonu a zálohujete je do souboru chráněného heslem. Víc v části
+[Bez serveru](#bez-serveru).
 
 Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s jeho autorem.
 
@@ -60,29 +61,29 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   a mezi pravidelnými platbami chybí. Ty jedním klepnutím přidáte, nebo skryjete.
 - Finanční rezerva: kolik měsíců vydržíte bez příjmu, se všemi výdaji nebo jen s pravidelnými platbami, jak daleko máte
   k cíli a jakou část příjmů ušetříte. Účty, které se počítají, si vyberete.
-- Všechno se počítá v telefonu z vašich vlastních dat, do Firefly III se nic nezapisuje a nikam jinam se nic neodesílá.
+- Všechno se počítá v telefonu z vašich vlastních dat, nic se nezapisuje ani nikam neodesílá.
 
 **Transakce**
 - Výdaje, příjmy a převody, včetně rozdělených transakcí (splitů) a cizí měny. Lze je zakládat, upravovat, duplikovat
   i mazat.
 - Pole částky umí počítat: napište „120+85,50“ nebo použijte tlačítka + − × ÷ pod polem.
 - Šablony: transakci, kterou zadáváte často, uložíte jako šablonu, novou z ní vyplníte jedním klepnutím nebo ji
-  přidáte na plochu. Šablony jsou uložené jen v telefonu a nezálohují se.
+  přidáte na plochu. Šablony jsou uložené jen v telefonu; obsahuje je jen záloha režimu bez serveru.
 - Vyhledávání, filtry podle typu a období a denní bilance.
 - Hromadné úpravy: podržte transakci, vyberte další a nastavte jim kategorii, rozpočet nebo štítky, nebo je smažte.
-- Účtenky: přidejte najednou víc fotek a PDF. Účtenka, jejíž platba už ve Firefly III je, se k ní přiloží, z ostatních
+- Účtenky: přidejte najednou víc fotek a PDF. Účtenka, jejíž platba už je zapsaná, se k ní přiloží, z ostatních
   vzniknou nové výdaje. S nastavenou AI se účtenky samy přečtou.
 - Přílohy: vyfocení nebo výběr souboru, otevření v jiné aplikaci a smazání.
 - Propojení transakcí, například vrácení peněz nebo náhrada.
-- Export do CSV za zvolené období: soubor připraví server, aplikace ho pak sdílí nebo uloží.
+- Export do CSV za zvolené období: soubor připraví server (bez serveru sama aplikace), aplikace ho pak sdílí nebo uloží.
 - Přehled financí v PDF: příjmy, výdaje, kategorie, obchodníci, rozpočty a zůstatky účtů za zvolené období, volitelně se
   všemi transakcemi. Vzniká přímo v telefonu.
 - Odsouhlasení účtu: odškrtáte transakce účtu aktiv podle bankovního výpisu, dohledáte, co vysvětluje rozdíl, označíte je
-  ve Firefly III jako odsouhlasené a uložíte si protokol v PDF.
+  jako odsouhlasené a uložíte si protokol v PDF.
 
 **Import výpisů**
-- Bankovní výpisy ze souboru: CSV z KB+ a ČSOB, XML ISO 20022 camt.053 a GPC (ABO). Lampyris pozná, co už ve Firefly III
-  je, rozpozná převody mezi vašimi účty, navrhne kategorie a rozpočty podle pravidel a dřívějších transakcí a nic
+- Bankovní výpisy ze souboru: CSV z KB+ a ČSOB, XML ISO 20022 camt.053 a GPC (ABO). Lampyris pozná, co už
+  je zapsané, rozpozná převody mezi vašimi účty, navrhne kategorie a rozpočty podle pravidel a dřívějších transakcí a nic
   nezapíše, dokud import nepotvrdíte.
 - Výpisy z e-mailu (volitelně): aplikace se přes IMAP přihlásí přímo k vaší schránce (Gmail, Seznam, iCloud nebo jiný
   server; většinou je potřeba heslo aplikace), vybere výpisy podle vašich pravidel, i z archivů ZIP s heslem,
@@ -118,8 +119,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   - účet pod nastavenou částkou,
   - denní připomínka zapsat výdaje, která nepřijde, když jste ten den už něco uložili.
 - Kontroly běží na pozadí zhruba každých 6 hodin a krátce po zápisu, jen když je server dosažitelný (u serveru
-  v domácí síti tedy doma); mezi 21. a 8. hodinou nic nechodí. Klepnutí otevře seznam pravidelných plateb, rozpočet
-  nebo účet.
+  v domácí síti tedy doma); bez serveru internet nepotřebují. Mezi 21. a 8. hodinou nic nechodí. Klepnutí otevře
+  seznam pravidelných plateb, rozpočet nebo účet.
 
 **Umělá inteligence (volitelná, jednorázový nákup na Google Play a vlastní klíč Google AI Studio)**
 - AI funkce se odemykají jednorázovým nákupem v aplikaci nainstalované z Google Play (Nastavení → Umělá inteligence;
@@ -164,6 +165,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Zásady ochrany soukromí jsou na [www.lampyris.app/privacy](https://www.lampyris.app/privacy), odkazuje na ně
   O aplikaci → Soukromí.
 - Personal Access Token je zašifrovaný klíčem z Android Keystore. Nikdy se nevypisuje ani nezálohuje.
+- Bez serveru jsou klíčem z Android Keystore zašifrovaná i data a přílohy. Android je nezálohuje, zálohy si proto dělejte
+  sami; „Smazat všechna data“ v Nastavení odstraní všechno nenávratně.
 - Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrývání částek. Ptá se znovu hned po
   odchodu z aplikace, po 1 minutě (výchozí) nebo po 5 minutách. Vypnutí zámku, delší prodleva i otevření uložených
   vlastních hlaviček vyžadují stejné ověření a se zapnutým zámkem se aplikace neukazuje v přehledu nedávných aplikací (na Androidu 8–12 to
@@ -171,9 +174,9 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Odhlášení odstraní adresu serveru a token, přílohy, fotky účtenek a exporty v mezipaměti, údaje widgetu a prahy
   upozornění daného serveru, nedávná hledání a schránku pro e-mailové výpisy i s hesly. Nastavení AI zůstává, dokud
   neodstraníte klíč.
-- Oznámení se ptají jen vašeho serveru. Na zamčené obrazovce ukazují jen druh upozornění, pokud systém skrývá citlivý
-  obsah, a se skrytými částkami nebo zámkem aplikace neobsahují částky.
-- Widget se také ptá jen vašeho serveru; se skrytými částkami nebo zámkem aplikace částky neukazuje.
+- Oznámení se ptají jen vašeho serveru nebo dat v telefonu. Na zamčené obrazovce ukazují jen druh upozornění, pokud
+  systém skrývá citlivý obsah, a se skrytými částkami nebo zámkem aplikace neobsahují částky.
+- Pro widget platí totéž; se skrytými částkami nebo zámkem aplikace částky neukazuje.
 - Nákup, který odemyká AI, celý vyřizuje Google Play: aplikace se jen ptá Obchodu Play v telefonu, zda nákup vlastníte,
   a nic o něm nikam neposílá.
 - Sdílené soubory se zkopírují do aplikace. S nastavenou AI se sdílená fotka účtenky nebo PDF hned odešle ke čtení do
@@ -192,7 +195,7 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 
 ## Instalace
 
-Požadavky: Android 8.0 (API 26) nebo novější a server Firefly III 6.x.
+Požadavky: Android 8.0 (API 26) nebo novější a, pokud nechcete aplikaci používat bez serveru, server Firefly III 6.x.
 
 Sestavení (Git Bash, JDK z Android Studia):
 
@@ -223,6 +226,21 @@ ve stejné verzi. Bez Google Play se instaluje přes bezdrátové ladění:
 
 4. Jednou otevřete Lampyris v telefonu; hodinky pak ukážou čísla tohoto měsíce. Dlaždice přidáte v seznamu dlaždic
    hodinek a komplikace v nastavení ciferníku.
+
+## Bez serveru
+
+Na první obrazovce zvolte **Používat bez serveru** a hlavní měnu (později ji nejde změnit). Všechno, co je popsané výš,
+funguje i bez internetu, kromě AI funkcí a výpisů z e-mailu.
+
+- Co server Firefly III dělá sám, udělá aplikace, když v novém dni poprvé čte vaše data, i na pozadí: vytvoří splatné
+  opakované transakce, s jejich vlastním datem i za dny, kdy jste aplikaci neotevřeli, a limity automatických rozpočtů.
+  Vaše pravidla se spustí při uložení nebo úpravě transakce a u opakovaných, pokud to u nich nevypnete.
+- Kurzy měn tu nejsou: částky v různých měnách se zobrazují zvlášť a nikdy se nesčítají.
+- Data jsou jen v jednom telefonu a nesynchronizují se. **Nastavení → Zálohovat** zapíše všechno do jednoho souboru
+  zašifrovaného vaším heslem: účetnictví i s přílohami a také šablony, hranice nízkého zůstatku, výchozí účet,
+  plánovaný příjem a vaše volby ve statistikách. Vzhled aplikace, klíč k AI a poštovní schránka s hesly v něm nejsou.
+  **Obnovit ze zálohy** (v Nastavení nebo na první obrazovce) nahradí data v telefonu obsahem souboru. Bez hesla soubor
+  nikdo neotevře.
 
 ## Připojení k serveru
 

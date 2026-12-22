@@ -11,7 +11,7 @@
     <string name="groups_reorder">Reorder</string>
     <string name="groups_reorder_done">Done</string>
     <string name="groups_info_title">How to create a group</string>
-    <string name="groups_info_text">Firefly III can\'t create an empty group. To create a new group, type a new name into the Group field in the editor of an account, category, piggy bank or subscription and save.</string>
+    <string name="groups_info_text">An empty group can\'t be created. To create a new group, type a new name into the Group field in the editor of an account, category, piggy bank or subscription and save.</string>
     <string name="groups_empty_title">No groups yet</string>
     <string name="groups_empty_message">Groups help you organize accounts, categories, piggy banks and subscriptions.</string>
     <plurals name="groups_count">

@@ -34,6 +34,7 @@
     <string name="year_incomplete">There are too many transactions to load, so the details of single payments are left out.</string>
     <string name="year_empty_title">Nothing in this year</string>
     <string name="year_empty_message">Choose another year with the arrows above.</string>
+    <string name="year_none_title">There are no transactions yet</string>
     <string name="year_share">Share picture</string>
     <string name="year_share_title">Picture to share</string>
     <string name="year_share_note">The picture contains no amounts, accounts or merchants. It is made on this device.</string>

@@ -122,7 +122,7 @@
 
     <!-- "Create now": creates the transaction of one occurrence right away (POST recurrences/{id}/trigger). -->
     <string name="recur_trigger_action">Create now</string>
-    <string name="recur_trigger_hint">Creates the transaction for the selected date right away, for example when the server didn\'t create it on the scheduled day.</string>
+    <string name="recur_trigger_hint">Creates the transaction for the selected date right away, for example when it wasn\'t created on the scheduled day.</string>
     <string name="recur_trigger_dialog_title">Create transaction now</string>
     <string name="recur_trigger_dialog_text">Select the date of the recurring transaction “%1$s” to create the transaction for. The transaction will get today\'s date.</string>
     <string name="recur_trigger_field_date">Occurrence date</string>
@@ -132,21 +132,21 @@
     <string name="recur_trigger_kind_past">Past date</string>
     <string name="recur_trigger_kind_today">Today\'s date</string>
     <string name="recur_trigger_kind_upcoming">Future date: the transaction will be created in advance</string>
-    <string name="recur_trigger_issue_inactive">The recurring transaction is paused, so the server won\'t create anything for it.</string>
-    <string name="recur_trigger_issue_before_first">The date is before the first date of the recurring transaction, so the server won\'t create anything for it.</string>
+    <string name="recur_trigger_issue_inactive">The recurring transaction is paused, so nothing will be created for it.</string>
+    <string name="recur_trigger_issue_before_first">The date is before the first date of the recurring transaction, so nothing will be created for it.</string>
     <!-- %1$s = latest date the server processed, e.g. "11/15/2026" -->
-    <string name="recur_trigger_issue_processed">The server has already processed dates up to %1$s, so it won\'t create anything for this date.</string>
-    <string name="recur_trigger_issue_after_end">The date is after the end of the recurrence, so the server won\'t create anything for it.</string>
-    <string name="recur_trigger_issue_not_scheduled">No occurrence falls on this date according to the schedule, so the server probably won\'t create anything.</string>
+    <string name="recur_trigger_issue_processed">Dates up to %1$s have already been processed, so nothing will be created for this date.</string>
+    <string name="recur_trigger_issue_after_end">The date is after the end of the recurrence, so nothing will be created for it.</string>
+    <string name="recur_trigger_issue_not_scheduled">No occurrence falls on this date according to the schedule, so probably nothing will be created.</string>
     <string name="recur_trigger_issue_created">A transaction for this date probably already exists, so it won\'t be created again.</string>
     <string name="recur_trigger_continue">Continue</string>
     <string name="recur_trigger_confirm_title">Create a real transaction?</string>
     <!-- %1$s = description, %2$s = amount, %3$s = occurrence date -->
-    <string name="recur_trigger_confirm_text">A real transaction “%1$s” for %2$s will now be created in Firefly III with today\'s date, for the occurrence on %3$s. Firefly III will apply its rules to it and won\'t create it again for this occurrence. You can edit or delete it afterward like any other transaction.</string>
+    <string name="recur_trigger_confirm_text">A real transaction “%1$s” for %2$s will now be created with today\'s date, for the occurrence on %3$s. Your rules will apply to it and it won\'t be created again for this occurrence. You can edit or delete it afterward like any other transaction.</string>
     <string name="recur_trigger_confirm">Create</string>
     <string name="recur_trigger_done">Transaction created</string>
     <string name="recur_trigger_open">View</string>
-    <string name="recur_trigger_nothing">The server didn\'t create anything for this date (the transaction may already exist).</string>
+    <string name="recur_trigger_nothing">Nothing was created for this date (the transaction may already exist).</string>
 
     <!-- Editor -->
     <string name="recur_editor_new">New recurring transaction</string>
@@ -166,7 +166,7 @@
     <string name="recur_pick_account">Select account</string>
     <string name="recur_pick_category">Select category</string>
     <string name="recur_pick_budget">Select budget</string>
-    <string name="recur_picker_empty_counterparty">Only existing accounts are offered. Create a new expense or revenue account in the Accounts section first.</string>
+    <string name="recur_picker_empty_counterparty">Only existing accounts are offered. Create a new expense or revenue account first.</string>
     <string name="recur_picker_empty_category">Only existing categories are offered. Create a new category in the Categories section first.</string>
     <string name="recur_selected">Selected</string>
     <string name="recur_section_classification">Classification</string>
@@ -191,7 +191,7 @@
     <string name="recur_preview_next">Upcoming dates: %1$s</string>
     <string name="recur_preview_none">These settings produce no further dates.</string>
     <string name="recur_preview_last">Last date: %1$s</string>
-    <string name="recur_preview_note">Dates are approximate; Firefly III calculates them exactly after saving.</string>
+    <string name="recur_preview_note">Dates are approximate; they are calculated exactly after saving.</string>
     <string name="recur_section_end">End of repetition</string>
     <string name="recur_end_forever_hint">Repeats until you pause or delete it.</string>
     <string name="recur_field_until">Repeat until</string>
@@ -199,7 +199,7 @@
     <string name="recur_field_count_hint_edit">1 to 255. Transactions that were already created count too.</string>
     <string name="recur_section_options">More settings</string>
     <string name="recur_field_apply_rules">Apply rules</string>
-    <string name="recur_field_apply_rules_hint">Firefly III rules are applied to created transactions.</string>
+    <string name="recur_field_apply_rules_hint">Your rules are applied to created transactions.</string>
     <string name="recur_field_active_hint">A paused recurring transaction doesn\'t create new transactions.</string>
     <string name="recur_notes_flatten_hint">When saving, Firefly III merges multi-line notes into a single line.</string>
     <string name="recur_discard_title">Discard changes?</string>

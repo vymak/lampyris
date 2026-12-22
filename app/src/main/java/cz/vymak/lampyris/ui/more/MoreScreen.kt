@@ -75,7 +75,6 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.ui.components.CircleIcon
-import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.components.HeroCard
 import cz.vymak.lampyris.ui.local.isDue
 import cz.vymak.lampyris.ui.local.localBackupText
@@ -141,10 +140,6 @@ fun MoreScreen(
     )
 }
 
-/** Keys of the entries the offline mode does not have. */
-private val PlanningEntries =
-    setOf("budget_plan", "piggy", "subscriptions", "payment_monitor", "receipts", "recurrences", "rules")
-
 /** One entry of the "Více" list. */
 private class MoreEntry(
     val key: String,
@@ -185,7 +180,6 @@ internal fun MoreContent(
     onOpenReserve: () -> Unit = {},
     onOpenPaymentMonitor: () -> Unit = {},
 ) {
-    val hasPlanning = LocalHasPlanning.current
     val classification = listOf(
         MoreEntry("insights", Icons.Rounded.QueryStats, R.string.more_insights, R.string.more_insights_description, onOpenInsights),
         MoreEntry("monthly", Icons.Rounded.BarChart, R.string.months_title, R.string.months_more_description, onOpenMonthly),
@@ -208,9 +202,11 @@ internal fun MoreContent(
         MoreEntry("templates", Icons.Rounded.Bookmarks, R.string.templates_title, R.string.templates_more_description, onOpenTemplates),
         MoreEntry("recurrences", Icons.Rounded.Autorenew, R.string.more_recurrences, R.string.more_recurrences_description, onOpenRecurrences),
         MoreEntry("rules", Icons.Rounded.AutoFixHigh, R.string.more_rules, R.string.more_rules_description, onOpenRules),
-    ).filter { hasPlanning || it.key !in PlanningEntries }
+    )
+    val settingsDescription =
+        if (state.connectionMode == ConnectionMode.LOCAL) R.string.local_settings_description else R.string.more_settings_description
     val app = listOf(
-        MoreEntry("settings", Icons.Rounded.Settings, R.string.common_settings, R.string.more_settings_description, onOpenSettings),
+        MoreEntry("settings", Icons.Rounded.Settings, R.string.common_settings, settingsDescription, onOpenSettings),
         MoreEntry("about", Icons.Rounded.Info, R.string.more_about, R.string.more_about_description, onOpenAbout),
     )
 

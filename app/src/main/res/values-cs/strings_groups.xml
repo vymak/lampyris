@@ -11,7 +11,7 @@
     <string name="groups_reorder">Změnit pořadí</string>
     <string name="groups_reorder_done">Hotovo</string>
     <string name="groups_info_title">Jak vytvořit skupinu</string>
-    <string name="groups_info_text">Firefly III neumí vytvořit prázdnou skupinu. Novou skupinu založíte tak, že v editoru účtu, kategorie, pokladničky nebo pravidelné platby napíšete do pole Skupina nový název a uložíte.</string>
+    <string name="groups_info_text">Prázdnou skupinu nejde vytvořit. Novou skupinu založíte tak, že v editoru účtu, kategorie, pokladničky nebo pravidelné platby napíšete do pole Skupina nový název a uložíte.</string>
     <string name="groups_empty_title">Zatím žádné skupiny</string>
     <string name="groups_empty_message">Skupiny pomáhají uspořádat účty, kategorie, pokladničky a pravidelné platby.</string>
     <plurals name="groups_count">

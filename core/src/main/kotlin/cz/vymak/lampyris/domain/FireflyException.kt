@@ -55,6 +55,12 @@ sealed class FireflyException(message: String, cause: Throwable? = null) : Excep
 
             /** The offline mode does not have this function. */
             NOT_AVAILABLE,
+
+            /**
+             * The saved transaction does not exist: a rule has deleted it right after it was stored, as the user wants
+             * it. (Also in the demo.) Other effects of the save stay.
+             */
+            DELETED_BY_RULE,
         }
     }
 }

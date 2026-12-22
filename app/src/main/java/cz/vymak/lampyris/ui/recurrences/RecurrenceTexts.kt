@@ -8,6 +8,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.RecurrenceRepetition
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.domain.recurrence.RepetitionRule
 import cz.vymak.lampyris.ui.format.NBSP
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatDateShort

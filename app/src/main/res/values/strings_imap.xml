@@ -97,9 +97,9 @@
     <string name="imap_status_processed">Marked as processed</string>
     <string name="imap_status_batch">Already in another statement of this sync</string>
     <string name="imap_status_batch_maybe">Probably also in another statement of this sync</string>
-    <string name="imap_confirm_text">New transactions to be written: %1$d (income %2$s, expenses %3$s). Accounts: %4$s. Emails whose rows are then all in Firefly III are marked as processed in the mailbox.</string>
+    <string name="imap_confirm_text">New transactions to be written: %1$d (income %2$s, expenses %3$s). Accounts: %4$s. Emails whose rows are then all recorded are marked as processed in the mailbox.</string>
     <string name="imap_import_file">Import only these (%1$d)</string>
-    <string name="imap_nothing_left">Every row is already in Firefly III.</string>
+    <string name="imap_nothing_left">Every row is already recorded.</string>
     <string name="imap_mark_processed">Mark as processed (%1$d)</string>
     <string name="imap_ack_done">Marked as processed in the mailbox: %1$d.</string>
     <string name="imap_ack_local">The mail server has no keywords; this phone remembers the processed emails.</string>
@@ -112,7 +112,7 @@
     <string name="imap_error_connect_failed">Could not connect to the mail server. Check the address and the port.</string>
     <string name="imap_error_imap_error">The mail server reported an error.</string>
     <string name="imap_error_no_password">The mail password is missing. Enter it again in Settings → Email statements.</string>
-    <string name="imap_demo">Email statements need a connection to your Firefly III server; they do not work in the demo.</string>
+    <string name="imap_demo">Email statements do not work in the demo. They need your own data, with a server or without one.</string>
     <string name="imap_rule_delete">Delete rule</string>
     <string name="imap_move_default">Lampyris/Imported</string>
     <string name="imap_rule_edit">Edit rule</string>

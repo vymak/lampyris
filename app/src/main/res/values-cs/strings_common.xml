@@ -189,8 +189,8 @@
     <string name="common_error_unauthorized">Přístupový token je neplatný nebo vypršel. Vytvořte ve Firefly III nový Personal Access Token a zadejte ho v aplikaci znovu.</string>
     <string name="common_error_forbidden">Server přístup odmítl (403). Token nemá oprávnění k této akci.</string>
     <string name="common_error_not_found">Požadovaná položka nebyla nalezena. Mohla být mezitím smazána.</string>
-    <string name="common_error_validation">Server odmítl zadané údaje.</string>
-    <string name="common_error_validation_with_message">Server odmítl zadané údaje: %1$s</string>
+    <string name="common_error_validation">Zadané údaje nejsou platné.</string>
+    <string name="common_error_validation_with_message">Zadané údaje nejsou platné: %1$s</string>
     <string name="common_error_field">%1$s: %2$s</string>
     <string name="common_error_server">Server vrátil chybu (HTTP %1$d). Zkuste to prosím později.</string>
     <string name="common_error_server_unreadable">Odpovědi serveru se nepodařilo porozumět.</string>

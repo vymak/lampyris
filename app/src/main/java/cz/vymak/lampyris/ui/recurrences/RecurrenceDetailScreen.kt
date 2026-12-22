@@ -106,6 +106,7 @@ import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.ErrorState
@@ -264,7 +265,7 @@ fun RecurrenceDetailScreen(
         ConfirmDialog(
             title = stringResource(R.string.recur_trigger_confirm_title),
             text = stringResource(
-                R.string.recur_trigger_confirm_text,
+                recurrence.triggerConfirmText(offline = LocalOfflineData.current),
                 description,
                 amount.currency?.let { moneyString(amount.amount, it) } ?: amount.amount.toPlainString(),
                 formatDate(date),

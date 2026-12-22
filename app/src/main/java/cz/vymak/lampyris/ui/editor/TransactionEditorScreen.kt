@@ -113,7 +113,8 @@ import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.files.MediaFiles
 import cz.vymak.lampyris.files.OpenAttachmentDocument
-import cz.vymak.lampyris.ui.common.LocalHasPlanning
+import cz.vymak.lampyris.ui.accounts.NewAccount
+import cz.vymak.lampyris.ui.accounts.NewAccountEffect
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
@@ -149,7 +150,8 @@ import java.time.LocalTime
  * app shared with Lampyris: with the AI set up an image is read as a receipt and a text goes into "Zadat větou" (sent
  * only after "Vyplnit"); without it the file becomes an attachment and the text a note. [prefill] is a payment read
  * from a bank or wallet notification: amount (or the foreign amount in another currency), payee, description, date
- * and time are filled in, nothing is saved.
+ * and time are filled in, nothing is saved. A picker without any account leads to a new one ([newAccount]), which is
+ * then chosen in the unchanged form.
  */
 @Composable
 fun TransactionEditorScreen(
@@ -163,6 +165,7 @@ fun TransactionEditorScreen(
     shared: SharedInput? = null, // content shared from another app
     prefill: TransactionPrefill? = null, // a payment read from a bank or wallet notification
     templateId: String? = null,  // fill from this transaction template (a shortcut pinned to the home screen)
+    newAccount: NewAccount = NewAccount(),
 ) {
     val container = LocalAppContainer.current
     val viewModel: TransactionEditorViewModel = viewModel(
@@ -460,6 +463,10 @@ fun TransactionEditorScreen(
         }
     }
 
+    /** The field an account is being created for, in the account editor above this one. */
+    var newAccountFor by rememberSaveable { mutableStateOf(PickerTarget.ASSET) }
+    NewAccountEffect(newAccount) { id -> viewModel.onAccountCreated(newAccountFor, id) }
+
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     val requestClose: () -> Unit = {
         when {
@@ -477,6 +484,11 @@ fun TransactionEditorScreen(
         snackbarHostState = snackbarHostState,
         onCloseClick = requestClose,
         media = media,
+        onCreateAccount = { target ->
+            newAccountFor = target
+            viewModel.onAccountPickerDismiss()
+            newAccount.open(state.form.newAccountType(target))
+        },
     )
 
     val consentSource = consentFor
@@ -562,6 +574,7 @@ internal fun TransactionEditorContent(
     onCloseClick: () -> Unit,
     modifier: Modifier = Modifier,
     media: EditorMediaActions = EditorMediaActions(),
+    onCreateAccount: (PickerTarget) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -621,8 +634,10 @@ internal fun TransactionEditorContent(
             picker = picker,
             title = title,
             selectedId = if (picker.target == PickerTarget.DESTINATION) form.destination.id else form.asset.id,
+            empty = state.emptyPicker(),
             onQueryChange = actions::onAccountPickerQueryChange,
             onPick = actions::onAccountPick,
+            onCreateAccount = onCreateAccount,
             onRetry = actions::onAccountPickerRetry,
             onDismiss = actions::onAccountPickerDismiss,
         )
@@ -857,10 +872,7 @@ private fun EditorFormContent(
                 }
             }
 
-            if (!LocalHasPlanning.current) {
-                // Offline no files are kept: say so when one was shared or scanned, instead of losing it silently.
-                if (state.pendingAttachments.isNotEmpty()) InfoBanner(text = stringResource(R.string.local_no_attachments))
-            } else AttachmentsSection(
+            AttachmentsSection(
                 pending = state.pendingAttachments,
                 attachReceipt = state.attachReceipt,
                 existingCount = state.existingAttachments,
@@ -1213,7 +1225,7 @@ private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: Transa
         placeholder = stringResource(R.string.editor_category_placeholder),
         error = state.error(EditorField.CATEGORY, split.key).text(),
     )
-    if (form.type == TransactionType.WITHDRAWAL && LocalHasPlanning.current) {
+    if (form.type == TransactionType.WITHDRAWAL) {
         BudgetField(
             budgetId = split.budgetId,
             budgetName = split.budgetName,

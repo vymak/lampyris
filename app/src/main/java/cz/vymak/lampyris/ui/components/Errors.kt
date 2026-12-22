@@ -67,6 +67,7 @@ fun errorMessage(resources: Resources, error: Throwable): String = when (error) 
             FireflyException.LocalData.Reason.NOT_SAVED -> R.string.local_error_not_saved
             FireflyException.LocalData.Reason.FILE_UNREADABLE -> R.string.local_error_file_unreadable
             FireflyException.LocalData.Reason.NOT_AVAILABLE -> R.string.local_error_not_available
+            FireflyException.LocalData.Reason.DELETED_BY_RULE -> R.string.local_error_deleted_by_rule
         },
     )
     else -> resources.getString(R.string.common_error_generic)
@@ -140,7 +141,7 @@ private fun networkMessageRes(error: FireflyException.Network): Int {
 }
 
 /**
- * "Server odmítl zadané údaje." plus the first field error ("Částka: …"). The top-level message of a 422 only
+ * "Zadané údaje nejsou platné." plus the first field error ("Částka: …"). The top-level message of a 422 only
  * summarises the field errors (Laravel; e.g. "Duplicate of transaction #12."), so it is shown only when there is no
  * field error.
  */

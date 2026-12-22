@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.files
 
+import cz.vymak.lampyris.ui.transactions.settleUploadedFile
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -63,5 +64,42 @@ class MediaFilesSafetyTest {
         assertFalse(receipt.parentFile!!.exists(), "an emptied sub-directory goes too")
         assertTrue(other.exists())
         assertEquals(0, File(cacheDir, "attachments").list().orEmpty().size)
+    }
+
+    @Test
+    fun theOfflineModeKeepsNoReadableCopiesOfOpenedAttachments(@TempDir cacheDir: File) {
+        val startedAt = System.currentTimeMillis()
+        val hour = 60 * 60 * 1000L
+        fun file(name: String, age: Long) =
+            File(cacheDir, "attachments/$name").apply { parentFile!!.mkdirs(); writeText("x"); setLastModified(startedAt - age) }
+        val opened = file("12-faktura.pdf", age = 1000)
+        val older = file("3-uctenka.jpg", age = 30 * hour)
+        val interrupted = file("download-123.part", age = hour)
+        val kept = listOf(
+            file("picked-0b1c.pdf", age = hour),
+            file("lampyris-transakce-2026-01-01-2026-12-31.csv", age = hour),
+            file("13-prave-otevrena.pdf", age = -1000), // opened since the start
+        )
+
+        MediaFiles.clearOpenedAttachments(cacheDir, startedAt)
+
+        listOf(opened, older, interrupted).forEach { assertFalse(it.exists(), it.name) }
+        kept.forEach { assertTrue(it.exists(), it.name) }
+        MediaFiles.clearOpenedAttachments(File(cacheDir, "nothing"), startedAt)
+    }
+
+    @Test
+    fun anUploadedFileStaysOnlyAsTheCachedDownload(@TempDir cacheDir: File) {
+        fun picked() = File(cacheDir, "picked-1.pdf").apply { writeText("obsah") }
+        val target = File(cacheDir, "attachments/7-faktura.pdf")
+        settleUploadedFile(picked(), target)
+        assertEquals("obsah", target.readText())
+        settleUploadedFile(target, target)
+        assertTrue(target.exists())
+        target.delete()
+
+        // The offline mode has stored it encrypted: no readable copy may stay.
+        settleUploadedFile(picked(), target = null)
+        assertEquals(emptyList<File>(), cacheDir.walk().filter { it.isFile }.toList())
     }
 }

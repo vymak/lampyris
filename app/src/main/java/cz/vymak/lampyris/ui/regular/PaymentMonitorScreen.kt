@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -41,6 +42,7 @@ import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.BannerTone
+import cz.vymak.lampyris.ui.components.EmptyState
 import cz.vymak.lampyris.ui.components.HeroCard
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.MoneyText
@@ -127,7 +129,7 @@ internal fun PaymentMonitorContent(
             item(key = "incomplete") { InfoBanner(text = stringResource(R.string.regular_incomplete), tone = BannerTone.Warning) }
         }
         if (data.perYear.signum() > 0) item(key = "total") { Total(data) }
-        if (data.isQuiet) item(key = "quiet") { Quiet() }
+        if (data.isQuiet) item(key = "quiet") { if (data.hasPayments) Quiet() else NoPayments() }
         if (data.changes.isNotEmpty()) item(key = "changes") { Changes(data.changes) }
         if (data.missing.isNotEmpty()) item(key = "missing") { Missing(data.missing) }
         if (data.found.isNotEmpty()) item(key = "found") { Found(data.found, onAdd, onHide) }
@@ -158,6 +160,16 @@ private fun Quiet() {
         text = stringResource(R.string.regular_all_good_message),
         icon = Icons.Rounded.CheckCircle,
         tone = BannerTone.Success,
+    )
+}
+
+/** Nothing repeats yet: "everything looks fine" would promise a check that did not happen. */
+@Composable
+private fun NoPayments() {
+    EmptyState(
+        icon = Icons.Rounded.Radar,
+        title = stringResource(R.string.regular_none_title),
+        message = stringResource(R.string.regular_none_message),
     )
 }
 

@@ -175,6 +175,9 @@ internal class ReceiptsViewModel(
         }
     }
 
+    /** The user created an account to pay from: the rows without one get it, everything typed stays. */
+    fun onAccountCreated() = loadAccounts()
+
     private fun loadBudgets() {
         viewModelScope.launch {
             try {
@@ -687,7 +690,7 @@ internal class ReceiptsViewModel(
     }
 
     private suspend fun attachToStored(row: ReceiptRow, match: ReceiptMatch): SavedReceipt {
-        if (attachments.isAvailable()) attachments.upload(match.journalId, row.file, row.attachmentName())
+        attachments.upload(match.journalId, row.file, row.attachmentName())
         // The receipt is there: from now on the row is saved, whatever happens to the empty fields.
         return SavedReceipt(match.group.id, attached = true, fillFailed = !fillMissing(row, match.group.id))
     }
@@ -720,7 +723,7 @@ internal class ReceiptsViewModel(
         val journalId = created.journalId
             ?: attachmentTargetJournal(repository.transaction(created.groupId), firstFormJournalId = null)
             ?: throw FireflyException.NotFound()
-        if (attachments.isAvailable()) attachments.upload(journalId, row.file, row.attachmentName())
+        attachments.upload(journalId, row.file, row.attachmentName())
         return SavedReceipt(created.groupId, attached = false)
     }
 

@@ -4,12 +4,26 @@
 
 ### New
 
-- **Lampyris without a server:** "Use without a server" on the first screen keeps accounts, transactions, categories and
-  tags only in the phone, encrypted with a key from the Android Keystore. The overview, statistics, statement import and
-  the export work as usual. Budgets, piggy banks, subscriptions, rules, recurring transactions, attachments and links
-  between transactions still need a Firefly III server and are hidden.
+- **Lampyris without a server:** "Use without a server" on the first screen keeps all your data only in the phone,
+  encrypted with a key from the Android Keystore: accounts and transactions, budgets, piggy banks, subscriptions, rules,
+  recurring transactions, attachments and links between transactions. Everything works as with a server; only the AI
+  and the statements from e-mail need the internet. What a server does by itself (due recurring transactions, limits of
+  automatic budgets) the app does when it first reads your data on a new day, also for the days it was not opened.
+- **A start without any data:** where an account is missing (a new transaction, a receipt, a statement, a recurring
+  transaction, a piggy bank), "New account" creates it and brings you back to what you were filling in.
 - **Backup of the data in the phone** (Settings): a file encrypted with your password, which can be restored on another
-  phone. Lampyris shows when the last backup was made and warns when it is missing or old.
+  phone. It has all the data with the attachments, and also templates, low balance limits, the default account, the
+  planned income and your choices in the statistics. Lampyris shows when the last backup was made and warns when it is
+  missing or old.
+
+### Changes
+
+- **Texts for both ways of use:** the import, receipts, reconciliation, attachments, budgets and rules no longer speak of
+  the server where it makes no difference, and About → Privacy says where your data is with a server and without one.
+- **Empty screens** of the overview, the payment monitor and the year in review say what is missing when there is no data
+  yet.
+- **Demo:** it behaves more like a server. Rules run on new and edited transactions, and the search knows the same
+  operators as Firefly III.
 
 ## 0.14.0 – 2026-12-22
 

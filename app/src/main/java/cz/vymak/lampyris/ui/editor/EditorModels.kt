@@ -158,7 +158,21 @@ data class AccountPickerState(
     val results: LoadState<List<AccountSuggestion>> = LoadState.Loading,
     /** True while a new search runs and older [results] are still shown. */
     val searching: Boolean = false,
+    /** The query [results] answer; behind [query] while the user types. */
+    val resultsQuery: String = "",
 )
+
+/** Why the account picker offers nothing. */
+enum class EmptyPicker {
+    /** Nothing matches the typed text. */
+    NO_MATCH,
+
+    /** There is no account to choose at all: the user has to create one first. */
+    NO_ACCOUNT,
+
+    /** A transfer needs a second account and there is only its source. */
+    NO_OTHER_ACCOUNT,
+}
 
 /**
  * A file the user added in the editor; it is uploaded to the first split after the transaction was saved. The file

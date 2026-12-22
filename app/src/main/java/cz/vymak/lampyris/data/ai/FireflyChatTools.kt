@@ -32,7 +32,7 @@ import java.time.YearMonth
 import java.time.format.DateTimeParseException
 
 /**
- * The chat's READ-ONLY tools over [repository] (server or demo, whatever the app is connected to). No tool writes.
+ * The chat's READ-ONLY tools over [repository] (server, offline data or demo, whatever the app uses). No tool writes.
  *
  * Data minimisation: results carry names, dates, amounts, currencies, types, categories, budgets and tags; never ids,
  * account numbers, IBANs or notes. Banks write account numbers into descriptions and into the names of the
@@ -40,11 +40,12 @@ import java.time.format.DateTimeParseException
  * other numbers (variable symbols, order numbers) stay, the user may ask about them. Lists are capped ([MAX_LIST]);
  * transaction lists are pages of the repository.
  *
- * @param demo true in the demo and in the offline mode: the search tool then describes only the syntax the demo search understands.
+ * @param localSearch true in the demo and in the offline mode, whose search is the app's own: the same operators as on a
+ *   server, but plain words are looked for in more than the description, and the search tool says so.
  */
 class FireflyChatTools(
     private val repository: FireflyRepository,
-    private val demo: Boolean = false,
+    private val localSearch: Boolean = false,
 ) : ChatToolbox {
 
     override val tools: List<ChatTool> = buildList {
@@ -136,8 +137,13 @@ class FireflyChatTools(
         add(
             ChatTool(
                 name = SEARCH_TRANSACTIONS,
-                description = "Searches transactions with the Firefly III search syntax, newest first, one page at a " +
-                    "time. ${searchSyntax()}",
+                description = (
+                    if (localSearch) {
+                        "Searches transactions, newest first, one page at a time. "
+                    } else {
+                        "Searches transactions with the Firefly III search syntax, newest first, one page at a time. "
+                    }
+                    ) + searchSyntax(),
                 parameters = objectSchema(required = listOf("query")) {
                     putJsonObject("query") {
                         put("type", "string")
@@ -209,8 +215,8 @@ class FireflyChatTools(
         is FireflyException.Network -> "The Firefly III server could not be reached (network error). Try again later."
         is FireflyException.Unauthorized -> "The Firefly III server refused the app's access token."
         is FireflyException.Forbidden -> "The Firefly III server does not allow this request."
-        is FireflyException.NotFound -> "The Firefly III server did not find the requested data."
-        is FireflyException.Validation -> "The Firefly III server rejected the request; for a search, the query could not be parsed."
+        is FireflyException.NotFound -> "The requested data was not found."
+        is FireflyException.Validation -> "The request was rejected; for a search, the query could not be parsed."
         is FireflyException.Server -> "The Firefly III server answered with an error (HTTP ${e.code})."
         is FireflyException.NotFireflyApi -> "The server did not answer as the Firefly III API (HTTP ${e.code})."
         is FireflyException.NotConfigured -> "The app is not connected to a Firefly III server."
@@ -368,17 +374,15 @@ class FireflyChatTools(
         if (query.length > MAX_QUERY_LENGTH) throw ToolArgumentException("query is longer than $MAX_QUERY_LENGTH characters.")
         // Only the documented operators: others (notes_contains:, account_nr_is:, external_id: ...) would let the model
         // probe the notes and account numbers that the results leave out.
-        val allowed = searchOperators()
-        val refused = OPERATOR.findAll(query).map { it.groupValues[1].lowercase() }.filter { it !in allowed }.distinct().toList()
+        val refused = OPERATOR.findAll(query).map { it.groupValues[1].lowercase() }.filter { it !in SEARCH_OPERATORS }
+            .distinct().toList()
         if (refused.isNotEmpty()) {
             throw ToolArgumentException(
-                "Operator not allowed: ${refused.joinToString()}. Allowed: ${allowed.sorted().joinToString()}.",
+                "Operator not allowed: ${refused.joinToString()}. Allowed: ${SEARCH_OPERATORS.sorted().joinToString()}.",
             )
         }
         return transactionPage(repository.searchTransactions(query, args.page()))
     }
-
-    private fun searchOperators(): Set<String> = if (demo) COMMON_OPERATORS else COMMON_OPERATORS + SERVER_OPERATORS
 
     private suspend fun subscriptions(start: LocalDate, end: LocalDate): JsonObject {
         val subscriptions = repository.subscriptions(start, end)
@@ -536,18 +540,18 @@ class FireflyChatTools(
     private fun BigDecimal.plain(): String = stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }.toPlainString()
 
     private fun searchSyntax(): String {
-        val common = "Plain words search the description; use \"quoted phrases\" for spaces. All terms must match " +
+        val words = if (localSearch) {
+            "Plain words search the description, category, budget, names of both accounts, tags and notes together"
+        } else {
+            "Plain words search the description"
+        }
+        return "$words; use \"quoted phrases\" for spaces. All terms must match " +
             "(AND, there is no OR). Operators: type:withdrawal|deposit|transfer, amount_more:100, amount_less:100, " +
             "amount_is:100, category_is:\"Name\", category_contains:text, budget_is:\"Name\", tag_is:\"Name\", " +
             "description_contains:text, date_after:YYYY-MM-DD, date_before:YYYY-MM-DD, date_on:YYYY-MM-DD (dates " +
-            "inclusive)."
-        return if (demo) {
-            "$common Only these operators work."
-        } else {
-            "$common Also: source_account_is:\"Name\", destination_account_is:\"Name\", account_contains:text, " +
-                "has_no_category:true, has_no_budget:true, has_any_tag:true, currency_is:EUR; a leading - negates " +
-                "a term (-category_is:Rent)."
-        }
+            "inclusive). Also: source_account_is:\"Name\", destination_account_is:\"Name\", account_contains:text, " +
+            "has_no_category:true, has_no_budget:true, has_any_tag:true, currency_is:EUR; a leading - negates " +
+            "a term (-category_is:Rent)."
     }
 
     companion object {
@@ -577,14 +581,13 @@ class FireflyChatTools(
          */
         private val OPERATOR = Regex("(?<![A-Za-z0-9_])([A-Za-z_][A-Za-z0-9_]*):")
 
-        /** The operators [searchSyntax] describes for both data sources (`type` is the server's alias of `transaction_type`). */
-        private val COMMON_OPERATORS = setOf(
+        /**
+         * The operators [searchSyntax] describes (`type` is the server's alias of `transaction_type`): names only, never
+         * numbers or notes. The search of the offline mode must know all of them.
+         */
+        internal val SEARCH_OPERATORS = setOf(
             "type", "transaction_type", "amount_more", "amount_less", "amount_is", "category_is", "category_contains",
             "budget_is", "tag_is", "description_contains", "date_after", "date_before", "date_on",
-        )
-
-        /** The further operators [searchSyntax] describes for a server (names only, never numbers or notes). */
-        private val SERVER_OPERATORS = setOf(
             "source_account_is", "destination_account_is", "account_contains", "has_no_category", "has_no_budget",
             "has_any_tag", "currency_is",
         )

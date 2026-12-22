@@ -183,6 +183,25 @@ class PiggyBankEditorViewModel(
         }
     }
 
+    /** The account the user created because there was none to link: it is offered and linked, the form stays. */
+    fun onAccountCreated(accountId: String) {
+        viewModelScope.launch {
+            loadJob?.join()
+            val option = try {
+                repository.account(accountId).toOption(saved = null)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _events.send(PiggyBankEditorEvent.Failure(e))
+                return@launch
+            }
+            _state.update { state ->
+                if (state.accounts.any { it.id == accountId }) state else state.copy(accounts = state.accounts + option)
+            }
+            if (accountId !in _state.value.form.accountIds) onToggleAccount(accountId)
+        }
+    }
+
     override fun onHasTargetChange(enabled: Boolean) =
         updateForm(PiggyField.TARGET_AMOUNT) { it.copy(hasTarget = enabled) }
 

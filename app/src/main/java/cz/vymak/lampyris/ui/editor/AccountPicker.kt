@@ -50,6 +50,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.accounts.NewAccountButton
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
@@ -101,7 +102,8 @@ internal fun AccountPickerField(
 
 /**
  * Bottom sheet with a search field and the matching own accounts (asset accounts and liabilities, as the server's
- * autocomplete returns them). The sheet animates away before [onPick] is called.
+ * autocomplete returns them). [empty] says why there are none; without any account [onCreateAccount] leads to a new
+ * one. The sheet animates away before [onPick] and [onCreateAccount] are called.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -109,8 +111,10 @@ internal fun AccountPickerSheet(
     picker: AccountPickerState,
     title: String,
     selectedId: String?,
+    empty: EmptyPicker?,
     onQueryChange: (String) -> Unit,
     onPick: (PickerTarget, AccountSuggestion) -> Unit,
+    onCreateAccount: (PickerTarget) -> Unit,
     onRetry: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -184,17 +188,32 @@ internal fun AccountPickerSheet(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
+                    val none = empty == EmptyPicker.NO_ACCOUNT || empty == EmptyPicker.NO_OTHER_ACCOUNT
                     Icon(
-                        imageVector = Icons.Rounded.SearchOff,
+                        imageVector = if (none) Icons.Rounded.AccountBalanceWallet else Icons.Rounded.SearchOff,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Text(
-                        text = stringResource(R.string.editor_no_accounts),
+                        text = stringResource(
+                            when (empty) {
+                                EmptyPicker.NO_ACCOUNT -> R.string.editor_no_accounts_yet
+                                EmptyPicker.NO_OTHER_ACCOUNT -> R.string.editor_no_other_account
+                                EmptyPicker.NO_MATCH, null -> R.string.editor_no_accounts
+                            },
+                        ),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center,
                     )
+                    if (none) {
+                        NewAccountButton(
+                            onClick = {
+                                val target = picker.target
+                                scope.launch { sheetState.hide() }.invokeOnCompletion { onCreateAccount(target) }
+                            },
+                        )
+                    }
                 }
             } else {
                 LazyColumn(contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp)) {

@@ -1,7 +1,6 @@
 package cz.vymak.lampyris.ui.local
 
 import android.content.Context
-import android.net.Uri
 import androidx.annotation.StringRes
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -20,11 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.FileNotFoundException
 import java.io.IOException
-import java.io.InputStream
-import java.security.DigestOutputStream
-import java.security.MessageDigest
 
 /** What the offline mode's screens need from the app ([AppContainer]); a fake in tests. */
 internal interface LocalDataActions {
@@ -38,14 +33,18 @@ internal interface LocalDataActions {
     /** Switches to the data that is in the phone already. */
     suspend fun resume()
 
-    /** Writes a backup and reads it back: it counts only when the file really holds it. Throws [IOException]. */
-    suspend fun backUp(uri: String, password: String)
+    /**
+     * Writes a backup and reads it back: it counts only when it could really be restored. Throws [IOException]
+     * ([BackupFailedException]) or FireflyException.LocalData. [onProgress] gets the done part, 0 to 1. Returns how many
+     * attachments are not in it, because their files are missing or cannot be read in the phone.
+     */
+    suspend fun backUp(uri: String, password: String, onProgress: (Float) -> Unit): Int
 
     /** Whether the file is a Lampyris backup. Throws [IOException]. */
     suspend fun isBackup(uri: String): Boolean
 
     /** Throws [BackupException], [IOException] or FireflyException.LocalData; then nothing has changed. */
-    suspend fun restore(uri: String, password: String)
+    suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit)
     suspend fun deleteAll()
 }
 
@@ -62,48 +61,27 @@ internal class ContainerLocalDataActions(private val container: AppContainer) : 
     override suspend fun resume() = container.settingsRepository.enableLocal()
     override suspend fun deleteAll() = container.deleteLocalData()
 
-    override suspend fun backUp(uri: String, password: String) = withContext(Dispatchers.IO) {
-        val written = MessageDigest.getInstance("SHA-256")
-        // "wt": a shorter file must not keep the end of the one it replaces.
-        val target = provider { context.contentResolver.openOutputStream(Uri.parse(uri), "wt") }
-        val backup = target.use { stream ->
-            val out = DigestOutputStream(stream.buffered(), written)
-            io { local.exportBackup(out, password) }.also { io { out.flush() } }
-        }
-        val stored = MessageDigest.getInstance("SHA-256")
-        openInput(uri).use { input ->
-            val buffer = ByteArray(64 * 1024)
-            while (true) {
-                val count = io { input.read(buffer) }
-                if (count < 0) break
-                stored.update(buffer, 0, count)
-            }
-        }
-        if (!written.digest().contentEquals(stored.digest())) throw IOException("the written file differs")
+    override suspend fun backUp(uri: String, password: String, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        // Data that cannot be read is found out before the document, maybe the last good backup, is emptied.
+        local.requireReadable()
+        val backup = ProviderDocument(context, uri).writeBackup(
+            onProgress = onProgress,
+            write = { out, onWritten -> container.backUpLocal(out, password, onWritten) },
+            check = { input -> local.checkBackup(input, password) },
+        )
         local.markBackedUp(backup)
+        backup.missingAttachments
     }
 
     override suspend fun isBackup(uri: String): Boolean =
-        withContext(Dispatchers.IO) { openInput(uri).use { io { BackupFile.isBackup(it) } } }
+        withContext(Dispatchers.IO) { ProviderDocument(context, uri).openForReading().use { BackupFile.isBackup(it) } }
 
-    override suspend fun restore(uri: String, password: String) = withContext(Dispatchers.IO) {
-        openInput(uri).buffered().use { container.restoreLocal(it, password) }
-    }
-
-    private fun openInput(uri: String): InputStream = provider { context.contentResolver.openInputStream(Uri.parse(uri)) }
-
-    private inline fun <T : Any> provider(open: () -> T?): T = io { open() ?: throw FileNotFoundException() }
-
-    /** A document provider is another app: opening and using its files can fail with more than an [IOException]. */
-    private inline fun <T> io(block: () -> T): T = try {
-        block()
-    } catch (e: SecurityException) {
-        throw IOException(e)
-    } catch (e: IllegalArgumentException) {
-        throw IOException(e)
-    } catch (e: IllegalStateException) {
-        if (e is CancellationException) throw e
-        throw IOException(e)
+    override suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
+        val document = ProviderDocument(context, uri)
+        val size = document.size()
+        ProgressInputStream(document.openForReading().buffered(), size, onProgress).use { input ->
+            container.restoreLocal(input, password, size)
+        }
     }
 }
 
@@ -116,11 +94,17 @@ internal sealed interface LocalDialog {
     data object Delete : LocalDialog
 }
 
-/** Exactly one of [text] and [error]. */
-internal data class LocalMessage(@param:StringRes val text: Int? = null, val error: Throwable? = null)
+/** Exactly one of [text] and [error]. [missingAttachments]: so many files are not in the backup just made. */
+internal data class LocalMessage(
+    @param:StringRes val text: Int? = null,
+    val error: Throwable? = null,
+    val missingAttachments: Int = 0,
+)
 
 internal data class LocalDataUiState(
     val busy: Boolean = false,
+    /** Percent done of a backup or restore that takes a while, else null. */
+    val progress: Int? = null,
     val dialog: LocalDialog? = null,
     val message: LocalMessage? = null,
     /** The data exists but cannot be read. */
@@ -191,8 +175,8 @@ internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewM
         }
         run {
             // Leaving the screen must not leave half a file behind.
-            withContext(NonCancellable) { actions.backUp(uri, password) }
-            show(R.string.local_message_backed_up)
+            val missing = withContext(NonCancellable) { actions.backUp(uri, password, ::showProgress) }
+            _state.update { it.copy(message = LocalMessage(R.string.local_message_backed_up, missingAttachments = missing)) }
         }
     }
 
@@ -212,9 +196,9 @@ internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewM
         _state.update { it.copy(dialog = null) }
         run {
             try {
-                actions.restore(file, password)
+                actions.restore(file, password, ::showProgress)
             } catch (e: BackupException) {
-                // Most likely a typo: ask again without choosing the file again.
+                // Most likely a typo: ask again without choosing the file again. Another password cannot help the rest.
                 if (e.reason == BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED) {
                     val replaces = actions.hasData()
                     _state.update { it.copy(dialog = LocalDialog.RestorePassword(replaces)) }
@@ -248,6 +232,9 @@ internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewM
 
     fun messageShown() = _state.update { it.copy(message = null) }
 
+    /** Called often and from another thread: only whole percents make a new state. */
+    private fun showProgress(done: Float) = _state.update { it.copy(progress = (done * 100).toInt().coerceIn(0, 100)) }
+
     private fun show(@StringRes text: Int) = _state.update { it.copy(message = LocalMessage(text = text)) }
 
     /** One action at a time; a failure becomes the message. */
@@ -259,6 +246,8 @@ internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewM
                 block()
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: BackupFailedException) {
+                show(if (e.fileLeft) R.string.local_message_backup_failed else R.string.local_message_file)
             } catch (e: IOException) {
                 show(R.string.local_message_file)
             } catch (e: BackupException) {
@@ -267,13 +256,14 @@ internal class LocalDataViewModel(private val actions: LocalDataActions) : ViewM
                         BackupException.Reason.NOT_A_BACKUP -> R.string.local_message_not_a_backup
                         BackupException.Reason.TOO_NEW -> R.string.local_message_too_new
                         BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED -> R.string.local_message_wrong_password
+                        BackupException.Reason.DAMAGED -> R.string.local_message_damaged
                         BackupException.Reason.FILE -> R.string.local_message_file
                     },
                 )
             } catch (e: Exception) {
                 _state.update { it.copy(message = LocalMessage(error = e)) }
             } finally {
-                _state.update { it.copy(busy = false) }
+                _state.update { it.copy(busy = false, progress = null) }
             }
         }
     }

@@ -5,6 +5,7 @@ import cz.vymak.lampyris.data.attachments.writeAtomically
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.util.Base64
@@ -44,20 +45,47 @@ internal class LocalFiles(private val directory: File) {
         return SealedFile(name, Base64.getEncoder().encodeToString(key))
     }
 
-    /** Writes the readable content of [file] to [target]. Throws [IOException] when it is missing or damaged. */
+    /**
+     * Writes the readable content of [file] to [target]. Throws [SealedDataException] when it is missing or damaged, any
+     * other [IOException] when [target] could not be written.
+     */
     suspend fun open(file: SealedFile, target: File) {
         val key = try {
             Base64.getDecoder().decode(file.key)
         } catch (e: IllegalArgumentException) {
             throw SealedDataException("damaged key", e)
         }
-        FileInputStream(fileOf(file.name)).buffered().use { input ->
-            writeAtomically(target) { out -> copyCancellable(OpeningInputStream(input, key), out) }
+        if (!isName(file.name)) throw SealedDataException("damaged file name")
+        val source = try {
+            WatchedInputStream(FileInputStream(fileOf(file.name)))
+        } catch (e: IOException) {
+            throw SealedDataException("the file is missing", e)
+        }
+        source.use {
+            try {
+                val input = source.buffered()
+                writeAtomically(target) { out -> copyCancellable(OpeningInputStream(input, key), out) }
+            } catch (e: IOException) {
+                throw if (source.failed) SealedDataException("the file cannot be read", e) else e
+            }
         }
     }
 
     /** The sealed content as it lies on the disk (for a backup), or null when the file is missing. */
     fun sealedContent(name: String): InputStream? = fileOf(name).takeIf { it.isFile }?.let(::FileInputStream)
+
+    /** Size of the sealed content of [names] on the disk; missing files count as nothing. */
+    fun sizeOf(names: Collection<String>): Long = names.sumOf { fileOf(it).length() }
+
+    /**
+     * Whether files of [bytes] in total have a chance to fit. The present ones count as free space: a backup of the same
+     * data replaces them one by one. Only a rough check beforehand, a write that fails is reported anyway.
+     */
+    fun mayHaveRoomFor(bytes: Long): Boolean {
+        // A path that does not exist yet has no usable space.
+        val existing = generateSequence(directory.absoluteFile) { it.parentFile }.firstOrNull { it.exists() } ?: return true
+        return bytes <= existing.usableSpace + directory.listFiles().orEmpty().sumOf { it.length() }
+    }
 
     /** The records of [names] are stored (or never will be): from now on [retain] decides about the files. */
     @Synchronized
@@ -119,5 +147,22 @@ internal class LocalFiles(private val directory: File) {
         private val NAME = Regex("[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 
         fun isName(name: String): Boolean = NAME.matches(name)
+    }
+}
+
+/** Remembers whether reading the source failed, to tell it from a failed write of what was read. */
+internal class WatchedInputStream(source: InputStream) : FilterInputStream(source) {
+    var failed = false
+        private set
+
+    override fun read(): Int = watched { super.read() }
+
+    override fun read(b: ByteArray, off: Int, len: Int): Int = watched { super.read(b, off, len) }
+
+    private inline fun watched(read: () -> Int): Int = try {
+        read()
+    } catch (e: IOException) {
+        failed = true
+        throw e
     }
 }

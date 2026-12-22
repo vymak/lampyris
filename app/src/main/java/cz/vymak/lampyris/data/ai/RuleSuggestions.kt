@@ -386,12 +386,12 @@ internal object RuleSuggestionRequests {
         return buildString {
             append(
                 AppTexts.pick(
-                    "Jsi asistent pro osobní účetnictví Firefly III. Dostaneš transakce bez kategorie a seznamy " +
+                    "Jsi asistent pro osobní účetnictví. Dostaneš transakce bez kategorie a seznamy " +
                         "povolených $listed. Navrhni pravidla, která budou nové podobné transakce třídit " +
                         "automaticky.\nPravidla:",
-                    "You are an assistant for the personal finance manager Firefly III. You get transactions without " +
-                        "a category and the lists of allowed $listed. Propose rules that will sort new similar " +
-                        "transactions automatically.\nRules:",
+                    "You are an assistant for personal finance. You get transactions without a category and the " +
+                        "lists of allowed $listed. Propose rules that will sort new similar transactions " +
+                        "automatically.\nRules:",
                 ),
             )
             rules.forEachIndexed { index, rule -> append('\n').append(index + 1).append(". ").append(rule) }

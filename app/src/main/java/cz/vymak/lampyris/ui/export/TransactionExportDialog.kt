@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.CircleIcon
@@ -347,7 +348,13 @@ private fun ChoiceContent(
         }
         if (state.kind == ExportKind.PDF) WithTransactionsRow(state.withTransactions, onWithTransactions)
         Text(
-            text = stringResource(if (state.kind == ExportKind.PDF) R.string.report_hint else R.string.export_hint),
+            text = stringResource(
+                when {
+                    state.kind == ExportKind.PDF -> R.string.report_hint
+                    LocalOfflineData.current -> R.string.local_export_hint
+                    else -> R.string.export_hint
+                },
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )

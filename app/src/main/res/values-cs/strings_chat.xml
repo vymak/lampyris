@@ -4,7 +4,7 @@
     <string name="chat_title">Chat s AI</string>
     <string name="chat_new">Nová konverzace</string>
     <string name="chat_empty_title">Zeptejte se na své finance</string>
-    <string name="chat_empty_text">AI si potřebná data přečte z Firefly III a odpoví. Umí je jen číst, nic nezmění. Odpovědi mohou být nepřesné; důležité údaje si ověřte.</string>
+    <string name="chat_empty_text">AI si přečte potřebná data a odpoví. Umí je jen číst, nic nezmění. Odpovědi mohou být nepřesné; důležité údaje si ověřte.</string>
     <string name="chat_empty_model">Model: %1$s</string>
     <string name="chat_suggestions">Zkuste se zeptat</string>
     <string name="chat_suggestion_month">Jaké jsou moje výdaje za tento měsíc?</string>

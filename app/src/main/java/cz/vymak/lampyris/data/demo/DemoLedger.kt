@@ -34,15 +34,19 @@ import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.Collator
+import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.temporal.ChronoUnit
 
 /**
  * In-memory "server" of the demo and of the offline mode (data/local): the data plus everything Firefly III would
  * compute from it. Not thread-safe; [LedgerFireflyRepository] guards it with a mutex.
  *
- * Balances are never stored: an account's balance is its opening balance plus all its transactions. Derived data
+ * Balances are never stored: an account's balance is the sum of its transactions, the one of its opening balance
+ * included (LedgerOpeningBalances.kt), plus its virtual balance. Derived data
  * (balances per day, budget spending, sorted lists) lives in [index], which is built on first use and dropped by
  * [invalidate] after every change, so reads stay cheap and always consistent.
  */
@@ -50,12 +54,18 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
 
     val primary: Currency = currencies.primary
 
+    /** The time and the zone of what is written; the repository that owns the ledger sets its own. */
+    var clock: Clock = Clock.systemDefaultZone()
+
     val accounts = mutableListOf<DemoAccount>()
     val categories = mutableListOf<DemoCategory>()
     val budgets = mutableListOf<DemoBudget>()
-    /** Explicit budget limits; auto-budgets add generated ones on the fly (see [limitsFor]). */
+    /** Every limit there is; those of automatic budgets come when their period begins (LedgerAutoLimits.kt). */
     val budgetLimits = mutableListOf<DemoBudgetLimit>()
-    /** Generated auto-budget limits that were deleted, as [autoLimitKey]. */
+    /**
+     * Only in data of versions that did not store automatic limits yet: those the user had removed, as
+     * [suppressedLimitKey], until the first [createDueLimits].
+     */
     val suppressedAutoLimits = HashSet<String>()
     val piggyBanks = mutableListOf<DemoPiggyBank>()
     val subscriptions = mutableListOf<DemoSubscription>()
@@ -68,19 +78,38 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
     /** Transaction group id -> id of the recurrence that created it. */
     val recurrenceOfGroup = HashMap<String, String>()
     /**
-     * Occurrence date of every group created by triggering a recurrence (the server keeps it in journal meta), see
-     * DemoRecurrenceTrigger.kt.
+     * Occurrence date of every group created by a recurrence, also after the group was moved to another day (the server
+     * keeps it in journal meta), see DemoRecurrenceTrigger.kt. Only the seeded sample transactions have none.
      */
     val triggeredOccurrences = HashMap<String, LocalDate>()
+
+    /**
+     * When the splits of a transaction were entered and last changed, by group id; see [stamp]. Nothing for sample data
+     * and for what was entered before the app kept these times: they cannot be made up later.
+     */
+    val groupTimes = HashMap<String, GroupTimes>()
 
     /** Links between transactions, by journal ids. Those of deleted journals go with [dropOrphans]. */
     val links = mutableListOf<TransactionLink>()
 
+    /**
+     * What the action `update_piggy` has done: a rule that runs again on the same split does not move its money twice.
+     * Goes with the piggy bank and, by [dropOrphans], with the split.
+     */
+    val piggyEvents = LinkedHashSet<PiggyEvent>()
+
     /** Attachments of the offline mode (the demo keeps its own in memory). */
     val attachments = mutableListOf<LedgerAttachment>()
 
-    /** The last day whose [runDaily] is done; null in a new ledger. */
+    /**
+     * The last day whose [runDaily] is done, for the whole ledger; null in a new one, in data of the first offline
+     * version and always in the demo. It is stored and backed up with the data, so a restored backup goes on from its own
+     * time.
+     */
     var scheduledThrough: LocalDate? = null
+
+    /** The day of the last write the user asked for, see [clockIsBehind]; null when not known. */
+    var lastWriteDay: LocalDate? = null
 
     /** First day of the generated history. */
     var historyStart: LocalDate = LocalDate.of(2000, 1, 1)
@@ -98,7 +127,14 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
 
     /** Derived data of the current state; rebuilt lazily after [invalidate]. */
     val index: DemoIndex
-        get() = cachedIndex ?: DemoIndex(this).also { cachedIndex = it }
+        get() = cachedIndex ?: DemoIndex(this).also {
+            cachedIndex = it
+            indexBuilds++
+        }
+
+    /** How often [index] was built. Tests watch that a save does not need it: an import saves hundreds of transactions. */
+    var indexBuilds = 0
+        private set
 
     /** Drops all derived data. Every change of the ledger calls it. */
     fun invalidate() {
@@ -131,12 +167,13 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         }
     }
 
-    /** Removes links and attachments whose transaction or split is gone, like the server does with the journal. */
+    /** Removes links, attachments and [piggyEvents] whose transaction or split is gone, like the server does with the journal. */
     fun dropOrphans() {
-        if (links.isEmpty() && attachments.isEmpty()) return
+        if (links.isEmpty() && attachments.isEmpty() && piggyEvents.isEmpty()) return
         val journals = groups.flatMapTo(HashSet()) { group -> group.splits.map { it.journalId } }
         links.removeAll { it.inwardJournalId !in journals || it.outwardJournalId !in journals }
         attachments.removeAll { it.attachment.journalId !in journals }
+        piggyEvents.removeAll { it.journalId !in journals }
     }
 
     // ---------------------------------------------------------------------------------------------------------------
@@ -200,7 +237,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         return category
     }
 
-    /** A budget with a monthly auto-budget ("reset") whose limits start in the month of [autoFrom]. */
+    /** A budget with a monthly auto-budget ("reset"); [createDueLimits] makes its limits from the month of [autoFrom] on. */
     fun addBudget(name: String, monthlyLimit: BigDecimal, notes: String? = null, autoFrom: LocalDate? = null): DemoBudget {
         val budget = DemoBudget(
             id = nextId(KIND_BUDGET),
@@ -334,7 +371,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         AccountListType.REVENUE -> account.type == AccountType.REVENUE
         AccountListType.LIABILITIES -> account.type == AccountType.LIABILITY
         // Like the remote repository, which leaves the system accounts out.
-        AccountListType.ALL -> account.type != AccountType.RECONCILIATION
+        AccountListType.ALL -> account.type !in SYSTEM_ACCOUNTS
     }
 
     private fun typeRank(type: AccountType): Int = when (type) {
@@ -367,6 +404,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             order = account.order,
             groupTitle = group?.title,
             groupId = group?.id,
+            virtualBalance = account.virtualBalance ?: ZERO_MONEY,
         )
     }
 
@@ -379,8 +417,15 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         return currencies.convert(split.amount, split.currency, currency) ?: BigDecimal.ZERO
     }
 
-    /** Balance of [account] at the end of [date] (null = after all transactions). */
-    fun balanceOf(account: DemoAccount, date: LocalDate?): BigDecimal {
+    /**
+     * Balance of [account] at the end of [date] (null = after all transactions) with its virtual balance, which
+     * Firefly III counts into every balance on every day; only the net worth is without it ([ownBalanceOf]).
+     */
+    fun balanceOf(account: DemoAccount, date: LocalDate?): BigDecimal =
+        (ownBalanceOf(account, date) + (account.virtualBalance ?: BigDecimal.ZERO)).money()
+
+    /** [balanceOf] without the virtual balance: the money that is really there. */
+    fun ownBalanceOf(account: DemoAccount, date: LocalDate?): BigDecimal {
         val openingDate = account.openingBalanceDate
         val opening = if (date == null || openingDate == null || !openingDate.isAfter(date)) {
             account.openingBalance
@@ -422,7 +467,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         if (findBudget(budgetId) == null) throw FireflyException.NotFound(AppTexts.string(R.string.demo_budget_not_found, budgetId))
         return paginate(
             index.newestFirst.filter { group ->
-                inRange(group.date.toLocalDate(), start, end) && group.splits.any { it.budgetId == budgetId }
+                inRange(group.date.toLocalDate(), start, end) && isOrdinary(group) && group.splits.any { it.budgetId == budgetId }
             },
             page,
         )
@@ -432,28 +477,26 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         if (findCategory(categoryId) == null) throw FireflyException.NotFound(AppTexts.string(R.string.demo_category_not_found, categoryId))
         return paginate(
             index.newestFirst.filter { group ->
-                inRange(group.date.toLocalDate(), start, end) && group.splits.any { it.categoryId == categoryId }
+                inRange(group.date.toLocalDate(), start, end) && isOrdinary(group) &&
+                    group.splits.any { it.categoryId == categoryId }
             },
             page,
         )
     }
 
-    fun search(query: String, page: Int): Page<TransactionGroup> {
-        val predicates = DemoSearch.parse(query)
-            ?: return Page(items = emptyList(), currentPage = page.coerceAtLeast(1), totalPages = 1, total = 0)
-        return paginate(
-            index.newestFirst.filter { group -> group.splits.any { split -> predicates.all { it(group, split) } } },
-            page,
-        )
-    }
-
     private fun matchesType(group: TransactionGroup, type: TransactionListType): Boolean = when (type) {
-        // Like the server, which lists withdrawals, deposits and transfers.
-        TransactionListType.ALL -> group.type != TransactionType.RECONCILIATION
+        TransactionListType.ALL -> isOrdinary(group)
         TransactionListType.WITHDRAWAL -> group.type == TransactionType.WITHDRAWAL
         TransactionListType.DEPOSIT -> group.type == TransactionType.DEPOSIT
         TransactionListType.TRANSFER -> group.type == TransactionType.TRANSFER
     }
+
+    /**
+     * Withdrawals, deposits and transfers: what the server lists by default (also for a category, a tag or a budget).
+     * Opening balances and reconciliations are only in the list of their account and in the search.
+     */
+    fun isOrdinary(group: TransactionGroup): Boolean =
+        group.type != TransactionType.RECONCILIATION && group.type != TransactionType.OPENING_BALANCE
 
     fun inRange(date: LocalDate, start: LocalDate?, end: LocalDate?): Boolean =
         (start == null || !date.isBefore(start)) && (end == null || !date.isAfter(end))
@@ -482,13 +525,15 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val plans = plan(draft)
         val group = materialize(nextId(KIND_GROUP), draft, plans, existing = null)
         groups += group
+        stamp(null, group)
         invalidate()
         return group
     }
 
     /**
      * Seeding fast path: stores a generated sample transaction without validating it (its accounts are given by id and
-     * exist, it is valid by construction). The result is exactly what [createGroup] would store.
+     * exist, it is valid by construction). The result is exactly what [createGroup] would store, but without the time
+     * it was entered at.
      */
     fun createTrustedGroup(draft: TransactionDraft): TransactionGroup {
         val plans = draft.splits.map { split ->
@@ -514,16 +559,43 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
     fun updateGroup(id: String, draft: TransactionDraft): TransactionGroup {
         val index = groups.indexOfFirst { it.id == id }
         if (index < 0) throw FireflyException.NotFound(AppTexts.string(R.string.demo_transaction_not_found, id))
-        val plans = plan(draft)
-        val group = materialize(id, draft, plans, existing = groups[index])
+        val existing = groups[index]
+        val group = if (existing.type == TransactionType.OPENING_BALANCE) {
+            // Its accounts, its journal and its type always stay.
+            val plans = planOpeningBalance(existing, draft)
+            val own = draft.copy(groupTitle = null, splits = draft.splits.map { it.copy(journalId = existing.first.journalId) })
+            materialize(id, own, plans, existing)
+        } else {
+            materialize(id, draft, plan(draft), existing)
+        }
         groups[index] = group
+        stamp(existing, group)
         invalidate()
         return group
     }
 
     fun deleteGroup(id: String) {
-        if (!groups.removeAll { it.id == id }) throw FireflyException.NotFound(AppTexts.string(R.string.demo_transaction_not_found, id))
-        recurrenceOfGroup.remove(id)
+        if (groups.none { it.id == id }) throw FireflyException.NotFound(AppTexts.string(R.string.demo_transaction_not_found, id))
+        removeGroups(setOf(id))
+    }
+
+    /**
+     * Removes the groups [ids] with everything the ledger keeps about them; every deletion of a transaction ends here.
+     * An opening balance takes its hidden counterpart account along. Links and attachments go with [dropOrphans].
+     */
+    fun removeGroups(ids: Set<String>) {
+        val counterparts = HashSet<String>()
+        groups.removeAll { group ->
+            val doomed = group.id in ids
+            if (doomed && group.type == TransactionType.OPENING_BALANCE) {
+                group.splits.forEach { split -> counterparts += listOfNotNull(split.sourceId, split.destinationId) }
+            }
+            doomed
+        }
+        if (counterparts.isNotEmpty()) accounts.removeAll { it.type == AccountType.INITIAL_BALANCE && it.id in counterparts }
+        recurrenceOfGroup.keys.removeAll(ids)
+        triggeredOccurrences.keys.removeAll(ids)
+        groupTimes.keys.removeAll(ids)
         invalidate()
     }
 
@@ -532,15 +604,42 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val position = groups.indexOfFirst { it.id == replacement.id }
         if (position < 0) return
         if (replacement.splits.isEmpty()) {
-            groups.removeAt(position)
-            recurrenceOfGroup.remove(replacement.id)
-        } else {
-            groups[position] = replacement
+            removeGroups(setOf(replacement.id))
+            return
         }
+        stamp(groups[position], replacement)
+        groups[position] = replacement
         invalidate()
     }
 
-    /** Applies [transform] to every split and stores the groups whose splits changed. */
+    /**
+     * Notes the present time for the splits of [group] that are new or differ from [previous] (the group as it was,
+     * null for a new one). Everything that writes a transaction calls it, so that rules can ask for these times;
+     * renaming an account, a category, ... is no change of the transaction ([rewriteSplits]).
+     */
+    fun stamp(previous: TransactionGroup?, group: TransactionGroup) {
+        val now = clock.instant().truncatedTo(ChronoUnit.SECONDS)
+        val known = groupTimes[group.id]?.journals.orEmpty()
+        val before = previous?.splits.orEmpty().associateBy { it.journalId }
+        val journals = LinkedHashMap<String, JournalTimes>()
+        for (split in group.splits) {
+            val old = before[split.journalId]
+            val times = known[split.journalId]
+            when {
+                old == null -> journals[split.journalId] = JournalTimes(created = now, changed = now)
+                // An attachment is no part of the split itself.
+                old.copy(hasAttachments = split.hasAttachments) != split ->
+                    journals[split.journalId] = JournalTimes(created = times?.created, changed = now)
+                times != null -> journals[split.journalId] = times
+            }
+        }
+        if (journals.isEmpty()) groupTimes.remove(group.id) else if (journals != known) groupTimes[group.id] = GroupTimes(journals)
+    }
+
+    /**
+     * Applies [transform] to every split and stores the groups whose splits changed. For names and references that
+     * follow another object; it does not count as a change of the transactions.
+     */
     fun rewriteSplits(transform: (TransactionSplit) -> TransactionSplit) {
         var changed = false
         for (position in groups.indices) {
@@ -588,6 +687,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val foreignCurrency: Currency?,
     )
 
+    /** The account types [allowedPair] accepts on one side, in the order in which a name is looked up. */
     private fun sideRule(type: TransactionType, isSource: Boolean): SideRule = when (type) {
         TransactionType.WITHDRAWAL -> if (isSource) {
             SideRule(listOf(AccountType.ASSET, AccountType.LIABILITY), autoCreate = null, required = true)
@@ -599,7 +699,8 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         } else {
             SideRule(listOf(AccountType.ASSET, AccountType.LIABILITY), autoCreate = null, required = true)
         }
-        TransactionType.TRANSFER -> SideRule(listOf(AccountType.ASSET), autoCreate = null, required = true)
+        TransactionType.TRANSFER ->
+            SideRule(listOf(AccountType.ASSET, AccountType.LIABILITY), autoCreate = null, required = true)
         TransactionType.RECONCILIATION ->
             SideRule(listOf(AccountType.ASSET, AccountType.RECONCILIATION), autoCreate = null, required = true)
         else -> throw IllegalStateException("Unsupported transaction type $type")
@@ -645,15 +746,45 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         return plans
     }
 
+    /**
+     * [plan] for an edit of the opening balance [existing]. The app's editor offers it like for every transaction, but
+     * as on the server only the date, the amount and the description (and notes, tags, category) can change.
+     */
+    private fun planOpeningBalance(existing: TransactionGroup, draft: TransactionDraft): List<SplitPlan> {
+        val errors = Errors()
+        if (draft.type != TransactionType.OPENING_BALANCE || draft.splits.size != 1) {
+            errors.add("transactions.0.type", AppTexts.string(R.string.demo_transaction_type_unsupported))
+        }
+        errors.throwIfAny()
+        val amount = checkTextAndAmount("transactions.0", draft.splits.single(), errors)
+        errors.throwIfAny()
+        val stored = existing.first
+        return listOf(
+            SplitPlan(
+                source = Resolved.Found(requireAccount(stored.sourceId.orEmpty())),
+                destination = Resolved.Found(requireAccount(stored.destinationId.orEmpty())),
+                amount = amount,
+                currency = stored.currency,
+                foreignAmount = null,
+                foreignCurrency = null,
+            ),
+        )
+    }
+
     private fun Resolved.key(): String? = when (val resolved = this) {
         is Resolved.Found -> "id:${resolved.account.id}"
         is Resolved.Create -> "new:${resolved.type}:${resolved.name.lowercase()}"
         is Resolved.Invalid -> null
     }
 
-    private fun planSplit(index: Int, type: TransactionType, split: SplitDraft, errors: Errors): SplitPlan {
-        val prefix = "transactions.$index"
+    private fun Resolved.type(): AccountType? = when (val resolved = this) {
+        is Resolved.Found -> resolved.account.type
+        is Resolved.Create -> resolved.type
+        is Resolved.Invalid -> null
+    }
 
+    /** Checks what every kind of transaction needs and returns the amount. */
+    private fun checkTextAndAmount(prefix: String, split: SplitDraft, errors: Errors): BigDecimal {
         val description = split.description.trim()
         if (description.isEmpty()) {
             errors.add("$prefix.description", AppTexts.string(R.string.demo_description_missing))
@@ -663,16 +794,21 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
 
         val amount = split.amount.money()
         if (amount.signum() <= 0) errors.add("$prefix.amount", AppTexts.string(R.string.demo_amount_not_positive))
+        return amount
+    }
 
-        val source = resolve(index, isSource = true, type = type, id = split.sourceId, name = split.sourceName)
-        val destination =
-            resolve(index, isSource = false, type = type, id = split.destinationId, name = split.destinationName)
+    private fun planSplit(index: Int, type: TransactionType, split: SplitDraft, errors: Errors): SplitPlan {
+        val prefix = "transactions.$index"
+        val amount = checkTextAndAmount(prefix, split, errors)
+        val (source, destination) = resolveSides(index, type, split)
         if (source is Resolved.Invalid) errors.add(source.field, source.message)
         if (destination is Resolved.Invalid) errors.add(destination.field, destination.message)
         val sourceAccount = (source as? Resolved.Found)?.account
         val destinationAccount = (destination as? Resolved.Found)?.account
         if (sourceAccount != null && sourceAccount.id == destinationAccount?.id) {
             errors.add("$prefix.destination_id", AppTexts.string(R.string.demo_accounts_must_differ))
+        } else if (destinationAccount != null && source.type()?.let { allowedPair(type, it, destinationAccount.type) } == false) {
+            errors.add("$prefix.destination_id", AppTexts.string(R.string.demo_account_not_destination, destinationAccount.name))
         }
 
         // The transaction currency is the currency of "our" account; the other side may use a foreign amount.
@@ -683,11 +819,18 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         var foreignCurrency: Currency? = null
         val requestedForeign = split.foreignAmount
         if (requestedForeign != null) {
-            val requestedAmount = requestedForeign.money()
-            val requestedCurrency = currencies.byCode(split.foreignCurrencyCode)
-                ?: destinationAccount?.currency?.takeIf { type == TransactionType.TRANSFER }
+            val code = split.foreignCurrencyCode.clean()
+            val requestedCurrency = if (code != null) {
+                currencies.foreignByCode(code)
+            } else {
+                destinationAccount?.currency?.takeIf { type == TransactionType.TRANSFER }
+            }
+            // A dinar has three decimals: the ledger's two would lose the last one.
+            val requestedAmount = requestedForeign.setScale(maxOf(2, requestedCurrency?.decimals ?: 2), RoundingMode.HALF_UP)
             if (requestedAmount.signum() <= 0) {
                 errors.add("$prefix.foreign_amount", AppTexts.string(R.string.demo_foreign_amount_not_positive))
+            } else if (requestedCurrency == null && code != null) {
+                errors.add("$prefix.foreign_currency_code", AppTexts.string(R.string.demo_currency_unknown))
             } else if (requestedCurrency == null) {
                 errors.add("$prefix.foreign_currency_code", AppTexts.string(R.string.demo_foreign_currency_missing))
             } else if (requestedCurrency.code == currency.code) {
@@ -744,7 +887,38 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         )
     }
 
-    private fun resolve(index: Int, isSource: Boolean, type: TransactionType, id: String?, name: String?): Resolved {
+    /**
+     * Source and destination of [split]. The one given by its id comes first, else my own account: a name is then looked
+     * up only among the accounts that go with it.
+     */
+    private fun resolveSides(index: Int, type: TransactionType, split: SplitDraft): Pair<Resolved, Resolved> {
+        fun source(other: AccountType?) = resolve(index, isSource = true, type, split.sourceId, split.sourceName, other)
+        fun destination(other: AccountType?) =
+            resolve(index, isSource = false, type, split.destinationId, split.destinationName, other)
+
+        val sourceFirst = when {
+            split.sourceId.clean() != null -> true
+            split.destinationId.clean() != null -> false
+            else -> type != TransactionType.DEPOSIT
+        }
+        return if (sourceFirst) {
+            val source = source(other = null)
+            source to destination(source.type())
+        } else {
+            val destination = destination(other = null)
+            source(destination.type()) to destination
+        }
+    }
+
+    /** One side of a split; [other] is the type of the other account, null while it is not known. */
+    private fun resolve(
+        index: Int,
+        isSource: Boolean,
+        type: TransactionType,
+        id: String?,
+        name: String?,
+        other: AccountType?,
+    ): Resolved {
         val field = "transactions.$index.${if (isSource) "source" else "destination"}"
         val rule = sideRule(type, isSource)
         val cleanId = id?.trim()?.takeIf { it.isNotEmpty() }
@@ -761,10 +935,16 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             return Resolved.Invalid("${field}_id", message)
         }
         if (cleanName != null) {
-            for (allowedType in rule.allowed) {
-                val match = accounts.firstOrNull { it.type == allowedType && it.name.equals(cleanName, ignoreCase = true) }
-                if (match != null) return Resolved.Found(match)
+            fun goesWithOther(candidate: AccountType) = other == null ||
+                (if (isSource) allowedPair(type, candidate, other) else allowedPair(type, other, candidate))
+
+            val matches = rule.allowed.mapNotNull { allowedType ->
+                accounts.firstOrNull { it.type == allowedType && it.name.equals(cleanName, ignoreCase = true) }
             }
+            val match = matches.firstOrNull { goesWithOther(it.type) }
+                // Nothing can be created instead: planSplit then says that this account does not go with the other one.
+                ?: matches.firstOrNull().takeIf { rule.autoCreate == null }
+            if (match != null) return Resolved.Found(match)
             val createType = rule.autoCreate
                 ?: return Resolved.Invalid("${field}_name", AppTexts.string(R.string.demo_account_name_not_found, cleanName))
             return Resolved.Create(cleanName, createType)
@@ -788,8 +968,8 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val isWithdrawal = draft.type == TransactionType.WITHDRAWAL
         val splits = draft.splits.mapIndexed { index, split ->
             val plan = plans[index]
-            val source = accountFor(plan.source, plan.currency)
-            val destination = accountFor(plan.destination, plan.currency)
+            val source = accountFor(plan.source)
+            val destination = accountFor(plan.destination)
             val previous = split.journalId?.let { previousSplits[it] }?.takeIf { reusedJournalIds.add(it.journalId) }
             val category = split.categoryName?.trim()?.takeIf { it.isNotEmpty() }?.let { categoryNamed(it) }
             val budget = if (isWithdrawal) {
@@ -838,13 +1018,9 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         return TransactionGroup(id = groupId, title = draft.groupTitle?.trim()?.takeIf { it.isNotEmpty() }, splits = splits)
     }
 
-    private fun accountFor(resolved: Resolved, currency: Currency): DemoAccount = when (resolved) {
+    private fun accountFor(resolved: Resolved): DemoAccount = when (resolved) {
         is Resolved.Found -> resolved.account
-        is Resolved.Create ->
-            accounts.firstOrNull {
-                // One cash account, whatever the UI language (its name) was when it was created.
-                it.type == resolved.type && (it.type == AccountType.CASH || it.name.equals(resolved.name, ignoreCase = true))
-            } ?: addAccount(name = resolved.name, type = resolved.type, currency = currency)
+        is Resolved.Create -> counterparty(resolved.name, resolved.type)
         is Resolved.Invalid -> throw IllegalStateException(resolved.message)
     }
 
@@ -853,10 +1029,22 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
 
     fun tagNamed(name: String): Tag = tags.firstOrNull { it.name.equals(name, ignoreCase = true) } ?: addTag(name)
 
-    /** The account of [type] with this name (ignoring case), created in [currency] when missing. */
-    fun accountNamed(name: String, type: AccountType, currency: Currency = primary): DemoAccount =
-        accounts.firstOrNull { it.type == type && it.name.equals(name, ignoreCase = true) }
-            ?: addAccount(name = name, type = type, currency = if (type == AccountType.ASSET) currency else primary)
+    /**
+     * The payee (EXPENSE), payer (REVENUE) or cash account with this name (ignoring case), created when missing. The only
+     * way a transaction, a rule or a recurrence creates one: always in the primary currency, like on the server, where
+     * these accounts have none of their own. In the currency of the first payment it would count every payment in
+     * another one as 0, as there are no exchange rates offline.
+     */
+    fun counterparty(name: String, type: AccountType): DemoAccount {
+        require(type in COUNTERPARTIES) { "$type is no counterparty" }
+        if (type == AccountType.CASH) return cashAccount()
+        val clean = name.trim()
+        return accounts.firstOrNull { it.type == type && it.name.equals(clean, ignoreCase = true) } ?: addAccount(clean, type)
+    }
+
+    /** The only cash account, whatever the UI language (its name) was when it was created; created when missing. */
+    fun cashAccount(): DemoAccount =
+        accounts.firstOrNull { it.type == AccountType.CASH } ?: addAccount(DEMO_CASH_ACCOUNT_NAME, AccountType.CASH)
 
     // ---------------------------------------------------------------------------------------------------------------
     // Dashboard
@@ -869,8 +1057,6 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val earned = LinkedHashMap<Currency, BigDecimal>()
         val billsPaid = LinkedHashMap<Currency, BigDecimal>()
         val billsUnpaid = LinkedHashMap<Currency, BigDecimal>()
-        val budgetedSpent = LinkedHashMap<Currency, BigDecimal>()
-        val budgeted = LinkedHashMap<Currency, BigDecimal>()
         val netWorth = LinkedHashMap<Currency, BigDecimal>()
 
         val paidCount = HashMap<String, Int>()
@@ -884,7 +1070,6 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
                         billsPaid.add(split.currency, split.amount)
                         paidCount[subscriptionId] = (paidCount[subscriptionId] ?: 0) + 1
                     }
-                    if (split.budgetId != null) budgetedSpent.add(split.currency, split.amount)
                 }
                 TransactionType.DEPOSIT -> earned.add(split.currency, split.amount)
                 else -> Unit
@@ -904,17 +1089,10 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             }
         }
 
-        for (budget in budgets) {
-            for (limit in limitsFor(budget, start, end)) budgeted.add(limit.currency, limit.amount)
-        }
-        val leftToSpend = LinkedHashMap<Currency, BigDecimal>()
-        budgeted.forEach { (currency, amount) -> leftToSpend.add(currency, amount) }
-        budgetedSpent.forEach { (currency, amount) -> leftToSpend.add(currency, amount.negate()) }
-
         for (account in accounts) {
             val counts = account.type == AccountType.ASSET || account.type == AccountType.LIABILITY
             if (counts && account.active && account.includeInNetWorth) {
-                netWorth.add(account.currency, balanceOf(account, end))
+                netWorth.add(account.currency, ownBalanceOf(account, end))
             }
         }
 
@@ -924,10 +1102,27 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             earned = moneyList(earned),
             billsPaid = moneyList(billsPaid),
             billsUnpaid = moneyList(billsUnpaid),
-            // Without budgets there is nothing "left to spend", also not a zero (see Summary).
-            leftToSpend = if (budgets.isEmpty()) emptyList() else moneyList(leftToSpend),
+            leftToSpend = leftToSpend(start),
             netWorth = moneyList(netWorth),
         )
+    }
+
+    /**
+     * What is left of the limits of the active budgets in the calendar month of [day], as the server counts it: every
+     * limit that reaches into the month minus the spending of its budget in the limit's own period and currency (of a
+     * yearly limit the whole year counts). One entry per currency of a limit, the primary one first; empty without any
+     * limit, also not a zero (see Summary).
+     */
+    private fun leftToSpend(day: LocalDate): List<Money> {
+        val monthStart = day.withDayOfMonth(1)
+        val monthEnd = day.withDayOfMonth(day.lengthOfMonth())
+        val active = budgets.filter { it.active }.mapTo(HashSet()) { it.id }
+        val left = LinkedHashMap<Currency, BigDecimal>()
+        for (limit in budgetLimits) {
+            if (limit.budgetId !in active || limit.end.isBefore(monthStart) || limit.start.isAfter(monthEnd)) continue
+            left.add(limit.currency, limit.amount - index.budgetSpent(limit.budgetId, limit.currency, limit.start, limit.end))
+        }
+        return left.map { (currency, amount) -> Money(amount.money(), currency) }.sortedBy { it.currency.code != primary.code }
     }
 
     private fun MutableMap<Currency, BigDecimal>.add(currency: Currency, amount: BigDecimal) {
@@ -948,8 +1143,8 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         values.filter { it.value.signum() != 0 }.map { Money(it.value.money(), it.key) }
 
     /**
-     * One series per account (id = account id), the balance at the end of each bucket, dated by the bucket start.
-     * [accountIds] null = all active asset accounts; otherwise exactly those accounts, in that order.
+     * One series per account (id = account id): samples like the server's, each the balance at the end of its day
+     * ([sampleDates]). [accountIds] null = all active asset accounts; otherwise exactly those accounts, in that order.
      */
     fun balanceHistory(
         start: LocalDate,
@@ -957,7 +1152,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         period: ChartPeriod,
         accountIds: List<String>?,
     ): List<ChartSeries> = index.memo(listOf("balanceHistory", start, end, period, accountIds)) {
-        val buckets = demoBuckets(start, end, period)
+        val days = sampleDates(start, end, period)
         val selected = if (accountIds == null) {
             accounts.filter { it.type == AccountType.ASSET && it.active }.sortedWith(accountOrder)
         } else {
@@ -967,7 +1162,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             ChartSeries(
                 label = account.name,
                 currency = account.currency,
-                points = buckets.map { bucket -> ChartPoint(date = bucket.start, value = balanceOf(account, bucket.end)) },
+                points = days.map { day -> ChartPoint(date = day, value = balanceOf(account, day)) },
                 id = account.id,
             )
         }
@@ -1021,10 +1216,12 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
     }
 
     /**
-     * Amount of [split] in the primary currency (its foreign amount if that is in the primary currency), or in its
-     * own currency when there is no exchange rate.
+     * Amount of [split] in the primary currency (its foreign amount if that is in the primary currency). A ledger that
+     * does not convert takes every amount in its own currency and leaves foreign ones out, like the server, so that the
+     * charts give the same sums as [summary].
      */
     private fun inPrimary(split: TransactionSplit): Money {
+        if (!currencies.converts) return Money(split.amount, split.currency)
         if (split.currency.code == primary.code) return Money(split.amount, primary)
         val foreign = split.foreignAmount
         if (foreign != null && split.foreignCurrency?.code == primary.code) return Money(foreign, primary)
@@ -1037,21 +1234,22 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         namedAmounts(start, end) { it.categoryId to (it.categoryName ?: DEMO_NO_CATEGORY) }
     }
 
-    /** Withdrawals per budget, like [expensesByCategory]; spending without a budget is left out. */
+    /** Withdrawals per budget, like [expensesByCategory]; those without a budget as "Bez rozpočtu". */
     fun expensesByBudget(start: LocalDate, end: LocalDate): List<NamedAmount> = index.memo(listOf("byBudget", start, end)) {
-        namedAmounts(start, end) { split -> split.budgetId?.let { it to (split.budgetName ?: it) } }
+        val none = AppTexts.string(R.string.data_no_budget)
+        namedAmounts(start, end) { it.budgetId to (it.budgetName ?: none) }
     }
 
-    /** Withdrawals summed by the (id, name) of [keyOf], null = left out. */
+    /** Withdrawals summed by the (id, name) of [keyOf]. */
     private fun namedAmounts(
         start: LocalDate,
         end: LocalDate,
-        keyOf: (TransactionSplit) -> Pair<String?, String>?,
+        keyOf: (TransactionSplit) -> Pair<String?, String>,
     ): List<NamedAmount> {
         val totals = LinkedHashMap<Pair<String?, String>, NamedAmount>()
         for (split in splitsIn(start, end)) {
             if (split.type != TransactionType.WITHDRAWAL) continue
-            val (id, name) = keyOf(split) ?: continue
+            val (id, name) = keyOf(split)
             val money = inPrimary(split)
             val key = id to money.currency.code
             val sum = (totals[key]?.amount ?: BigDecimal.ZERO) + money.amount
@@ -1079,7 +1277,8 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             name = budget.name,
             active = budget.active,
             spent = spent,
-            limits = limitsFor(budget, start, end),
+            // The server lists the limits of active budgets only; they stay stored.
+            limits = if (budget.active) limitsFor(budget, start, end) else emptyList(),
             autoBudgetType = if (auto) budget.autoType.apiValue else null,
             autoBudgetAmount = if (auto) budget.autoAmount else null,
             autoBudgetPeriod = if (auto) budget.autoPeriod.apiValue else null,
@@ -1089,19 +1288,11 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         )
     }
 
-    /**
-     * Limits of [budget] overlapping [start]..[end], each with its own spent amount: the explicit ones plus, for an
-     * active auto-budget, one generated limit per period from [DemoBudget.autoFrom] on (except where an explicit limit
-     * has the same dates or the generated one was deleted). Sorted by start date.
-     */
-    fun limitsFor(budget: DemoBudget, start: LocalDate, end: LocalDate): List<BudgetLimit> {
-        if (end.isBefore(start)) return emptyList()
-        val explicit = budgetLimits.filter { it.budgetId == budget.id }
-        val result = explicit.filter { !it.end.isBefore(start) && !it.start.isAfter(end) }.toMutableList()
-        result += generatedLimits(budget, start, end, explicit)
-        return result.sortedWith(compareBy<DemoBudgetLimit> { it.start }.thenBy { it.currency.code })
+    /** Limits of [budget] overlapping [start]..[end], each with its own spent amount, sorted by start date. */
+    private fun limitsFor(budget: DemoBudget, start: LocalDate, end: LocalDate): List<BudgetLimit> =
+        budgetLimits.filter { it.budgetId == budget.id && !it.end.isBefore(start) && !it.start.isAfter(end) }
+            .sortedWith(compareBy<DemoBudgetLimit> { it.start }.thenBy { it.currency.code })
             .map { toDomain(it) }
-    }
 
     fun toDomain(limit: DemoBudgetLimit): BudgetLimit = BudgetLimit(
         id = limit.id,
@@ -1115,80 +1306,6 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             .firstOrNull { it.startOf(limit.start) == limit.start && it.next(limit.start).minusDays(1) == limit.end }
             ?.apiValue,
     )
-
-    /** Key of a generated auto-budget limit in [suppressedAutoLimits]. */
-    fun autoLimitKey(budgetId: String, start: LocalDate, end: LocalDate): String = "$budgetId|$start|$end"
-
-    /** Id of a generated limit: budget id followed by the start date (yyyyMMdd); explicit limits use short ids. */
-    fun generatedLimitId(budgetId: String, start: LocalDate): String =
-        budgetId + (start.year * 10_000 + start.monthValue * 100 + start.dayOfMonth).toString().padStart(8, '0')
-
-    /** Generated (not stored) auto-budget limits of the periods overlapping [start]..[end]. */
-    fun generatedLimits(
-        budget: DemoBudget,
-        start: LocalDate,
-        end: LocalDate,
-        explicit: List<DemoBudgetLimit> = budgetLimits.filter { it.budgetId == budget.id },
-    ): List<DemoBudgetLimit> {
-        val from = budget.autoFrom ?: return emptyList()
-        if (budget.autoType == AutoBudgetType.NONE || !budget.active || budget.autoAmount == null) return emptyList()
-        if (end.isBefore(from)) return emptyList()
-        val period = budget.autoPeriod
-        val taken = explicit.mapTo(HashSet()) { it.start to it.end }
-        val result = ArrayList<DemoBudgetLimit>()
-        var periodStart = period.startOf(if (start.isBefore(from)) from else start)
-        if (periodStart.isBefore(from)) periodStart = period.next(periodStart)
-        var guard = 0
-        while (!periodStart.isAfter(end) && guard++ < MAX_GENERATED_LIMITS) {
-            val periodEnd = period.next(periodStart).minusDays(1)
-            if ((periodStart to periodEnd) !in taken && autoLimitKey(budget.id, periodStart, periodEnd) !in suppressedAutoLimits) {
-                result += DemoBudgetLimit(
-                    id = generatedLimitId(budget.id, periodStart),
-                    budgetId = budget.id,
-                    start = periodStart,
-                    end = periodEnd,
-                    amount = autoLimitAmount(budget, periodStart, explicit),
-                    currency = budget.autoCurrency,
-                )
-            }
-            periodStart = period.next(periodStart)
-        }
-        return result
-    }
-
-    /**
-     * Amount the auto-budget gives the period starting at [periodStart]: "reset" = the amount; "rollover" adds what
-     * was left of the previous period; "adjusted" = previous limit + amount - previous spending (at least 1).
-     */
-    private fun autoLimitAmount(budget: DemoBudget, periodStart: LocalDate, explicit: List<DemoBudgetLimit>): BigDecimal {
-        val amount = budget.autoAmount ?: return ZERO_MONEY
-        val from = budget.autoFrom ?: return amount
-        if (budget.autoType == AutoBudgetType.RESET || budget.autoType == AutoBudgetType.NONE) return amount
-        val period = budget.autoPeriod
-        var current = from
-        var limit: BigDecimal = amount
-        var guard = 0
-        while (current.isBefore(periodStart) && guard++ < MAX_GENERATED_LIMITS) {
-            val currentEnd = period.next(current).minusDays(1)
-            val actual = explicit.firstOrNull {
-                it.start == current && it.end == currentEnd && it.currency.code == budget.autoCurrency.code
-            }?.amount ?: limit.takeIf { autoLimitKey(budget.id, current, currentEnd) !in suppressedAutoLimits }
-            val spent = index.budgetSpent(budget.id, budget.autoCurrency, current, currentEnd)
-            limit = when {
-                actual == null -> amount
-                budget.autoType == AutoBudgetType.ROLLOVER -> {
-                    val left = actual - spent
-                    if (left.signum() > 0) amount + left else amount
-                }
-                else -> {
-                    val adjusted = actual + amount - spent
-                    if (adjusted.signum() > 0) adjusted else BigDecimal.ONE
-                }
-            }
-            current = period.next(current)
-        }
-        return limit.money()
-    }
 
     fun categoryList(start: LocalDate, end: LocalDate): List<Category> = index.memo(listOf("categories", start, end)) {
         val spentById = HashMap<String, LinkedHashMap<Currency, BigDecimal>>()
@@ -1255,11 +1372,13 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
     }
 
     /** Money of [account] not saved in any piggy bank, at the end of [today]. */
-    fun freeAmount(account: DemoAccount, today: LocalDate, exceptPiggyBankId: String? = null): BigDecimal {
-        val reserved = piggyBanks.filter { it.id != exceptPiggyBankId }
+    fun freeAmount(account: DemoAccount, today: LocalDate, exceptPiggyBankId: String? = null): BigDecimal =
+        balanceOf(account, today) - reservedOn(account, exceptPiggyBankId)
+
+    /** Money of [account] saved in piggy banks. */
+    fun reservedOn(account: DemoAccount, exceptPiggyBankId: String? = null): BigDecimal =
+        piggyBanks.filter { it.id != exceptPiggyBankId }
             .fold(BigDecimal.ZERO) { sum, piggy -> sum + (piggy.savedByAccount[account.id] ?: BigDecimal.ZERO) }
-        return balanceOf(account, today) - reserved
-    }
 
     fun changePiggyBankAmount(piggyBankId: String, accountId: String, delta: BigDecimal, today: LocalDate): PiggyBank {
         val position = piggyBanks.indexOfFirst { it.id == piggyBankId }
@@ -1325,6 +1444,8 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             .map {
                 PaidDate(transactionGroupId = it.group.id, transactionJournalId = it.split.journalId, date = it.split.date.toLocalDate())
             }
+        // Like the server: with a payment in the range only what is expected after the last one.
+        val lastPaid = paidDates.maxOfOrNull { it.date }
         val group = findObjectGroup(subscription.groupId)
         return Subscription(
             id = subscription.id,
@@ -1337,7 +1458,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             repeatFrequency = subscription.repeatFrequency,
             skip = subscription.skip,
             active = subscription.active,
-            payDates = subscription.payDates(start, end),
+            payDates = subscription.payDates(start, end).filter { lastPaid == null || it.isAfter(lastPaid) },
             paidDates = paidDates,
             nextExpectedMatch = subscription.nextExpectedMatch(today, matched.map { it.split.date.toLocalDate() }),
             notes = subscription.notes,
@@ -1355,7 +1476,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val needle = query.trim()
         val wanted = types.map { it.trim().lowercase() }.filter { it.isNotEmpty() }.toSet()
         return accounts.asSequence()
-            .filter { it.active }
+            .filter { it.active && it.type !in SYSTEM_ACCOUNTS }
             .filter { wanted.isEmpty() || it.displayType().lowercase() in wanted }
             .filter { needle.isEmpty() || it.name.contains(needle, ignoreCase = true) }
             .sortedWith(accountOrder)
@@ -1383,8 +1504,9 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             .take(if (query.isBlank()) Int.MAX_VALUE else DEMO_AUTOCOMPLETE_LIMIT)
             .map { Suggestion(id = it.id, name = it.name) }
 
+    /** Only active budgets, like the server. */
     fun autocompleteBudgets(query: String): List<Suggestion> =
-        budgets.sortedBy { it.order }
+        budgets.filter { it.active }.sortedBy { it.order }
             .filter { it.name.contains(query.trim(), ignoreCase = true) }
             .take(if (query.isBlank()) Int.MAX_VALUE else DEMO_AUTOCOMPLETE_LIMIT)
             .map { Suggestion(id = it.id, name = it.name) }
@@ -1399,6 +1521,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
     fun autocompleteDescriptions(query: String): List<Suggestion> {
         val needle = query.trim()
         return index.newestFirst.asSequence()
+            .filter { it.type != TransactionType.OPENING_BALANCE }
             .flatMap { group -> group.splits.asSequence().map { group.id to it.description } }
             .filter { (_, description) -> needle.isEmpty() || description.contains(needle, ignoreCase = true) }
             .distinctBy { (_, description) -> description.lowercase() }
@@ -1408,7 +1531,14 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
     }
 
     companion object {
-        private val OWN_ACCOUNTS = setOf(AccountType.ASSET, AccountType.LIABILITY)
+        /** Accounts of the user: they have a currency and may have an opening balance. */
+        val OWN_ACCOUNTS = setOf(AccountType.ASSET, AccountType.LIABILITY)
+
+        /** Accounts of others: no currency of their own, always the primary one. */
+        val COUNTERPARTIES = setOf(AccountType.EXPENSE, AccountType.REVENUE, AccountType.CASH)
+
+        /** The other side of opening balances and corrections; never listed or offered. */
+        private val SYSTEM_ACCOUNTS = setOf(AccountType.INITIAL_BALANCE, AccountType.RECONCILIATION)
 
         const val KIND_ACCOUNT = "account"
         const val KIND_CATEGORY = "category"
@@ -1427,8 +1557,5 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         const val KIND_RECURRENCE = "recurrence"
         const val KIND_REPETITION = "recurrence_repetition"
         const val KIND_RECURRENCE_TRANSACTION = "recurrence_transaction"
-
-        /** Upper bound of generated budget periods per query (e.g. daily limits over several years). */
-        private const val MAX_GENERATED_LIMITS = 5_000
     }
 }

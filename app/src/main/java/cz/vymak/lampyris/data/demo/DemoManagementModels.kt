@@ -19,6 +19,9 @@ import java.time.LocalDate
 /** An attachment of the offline mode: its description and where its sealed content is ([file], [key]; data/local). */
 internal data class LedgerAttachment(val attachment: Attachment, val file: String, val key: String)
 
+/** A rule has already moved the money of this split into or out of this piggy bank, see [DemoLedger.piggyEvents]. */
+internal data class PiggyEvent(val piggyBankId: String, val journalId: String)
+
 /** Object group ("Skupina") of accounts, categories, piggy banks and subscriptions. */
 internal data class DemoObjectGroup(val id: String, val title: String, val order: Int)
 

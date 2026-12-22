@@ -116,14 +116,12 @@ enum class SearchPage(
     @param:StringRes val sectionRes: Int?,
     val icon: ImageVector,
     val requiresAi: Boolean = false,
-    /** Left out in the offline mode (ConnectionMode.hasPlanning). */
-    val planning: Boolean = false,
 ) {
     OVERVIEW("overview", R.string.dashboard_title, null, Icons.Rounded.Dashboard),
     TRANSACTIONS("transactions", R.string.common_transactions, null, Icons.AutoMirrored.Rounded.ReceiptLong),
     FINANCIAL_REPORT("financial_report", R.string.report_search_title, R.string.common_transactions, Icons.Rounded.PictureAsPdf),
     ACCOUNTS("accounts", R.string.common_accounts, null, Icons.Rounded.AccountBalanceWallet),
-    BUDGETS("budgets", R.string.common_budgets, null, Icons.Rounded.PieChart, planning = true),
+    BUDGETS("budgets", R.string.common_budgets, null, Icons.Rounded.PieChart),
     CHAT("chat", R.string.chat_title, null, Icons.Rounded.AutoAwesome, requiresAi = true),
     INSIGHTS("insights", R.string.more_insights, R.string.more_section_classification, Icons.Rounded.QueryStats),
     MONTHLY("monthly", R.string.months_title, R.string.more_section_classification, Icons.Rounded.BarChart),
@@ -139,17 +137,17 @@ enum class SearchPage(
     TAGS("tags", R.string.common_tags, R.string.more_section_classification, Icons.Rounded.Sell),
     OBJECT_GROUPS("groups", R.string.more_object_groups, R.string.more_section_classification, Icons.Rounded.Workspaces),
     OUTLOOK("outlook", R.string.outlook_title, R.string.more_section_planning, Icons.Rounded.Timeline),
-    BUDGET_PLAN("budget_plan", R.string.plan_title, R.string.more_section_planning, Icons.Rounded.EditCalendar, planning = true),
-    PIGGY_BANKS("piggy_banks", R.string.common_piggy_banks, R.string.more_section_planning, Icons.Rounded.Savings, planning = true),
-    SUBSCRIPTIONS("subscriptions", R.string.more_subscriptions, R.string.more_section_planning, Icons.Rounded.EventRepeat, planning = true),
-    PAYMENT_MONITOR("payment_monitor", R.string.regular_title, R.string.more_section_planning, Icons.Rounded.Radar, planning = true),
+    BUDGET_PLAN("budget_plan", R.string.plan_title, R.string.more_section_planning, Icons.Rounded.EditCalendar),
+    PIGGY_BANKS("piggy_banks", R.string.common_piggy_banks, R.string.more_section_planning, Icons.Rounded.Savings),
+    SUBSCRIPTIONS("subscriptions", R.string.more_subscriptions, R.string.more_section_planning, Icons.Rounded.EventRepeat),
+    PAYMENT_MONITOR("payment_monitor", R.string.regular_title, R.string.more_section_planning, Icons.Rounded.Radar),
     RESERVE("reserve", R.string.reserve_title, R.string.more_section_planning, Icons.Rounded.HealthAndSafety),
     STATEMENT_IMPORT("statement_import", R.string.import_title, R.string.more_section_planning, Icons.Rounded.UploadFile),
     MAIL_STATEMENTS("mail_statements", R.string.imap_sync, R.string.import_title, Icons.Rounded.Email),
-    RECEIPTS("receipts", R.string.receipts_title, R.string.more_section_planning, Icons.AutoMirrored.Rounded.ReceiptLong, planning = true),
+    RECEIPTS("receipts", R.string.receipts_title, R.string.more_section_planning, Icons.AutoMirrored.Rounded.ReceiptLong),
     TEMPLATES("templates", R.string.templates_title, R.string.more_section_planning, Icons.Rounded.Bookmarks),
-    RECURRENCES("recurrences", R.string.more_recurrences, R.string.more_section_planning, Icons.Rounded.Autorenew, planning = true),
-    RULES("rules", R.string.more_rules, R.string.more_section_planning, Icons.Rounded.AutoFixHigh, planning = true),
+    RECURRENCES("recurrences", R.string.more_recurrences, R.string.more_section_planning, Icons.Rounded.Autorenew),
+    RULES("rules", R.string.more_rules, R.string.more_section_planning, Icons.Rounded.AutoFixHigh),
     SETTINGS("settings", R.string.common_settings, R.string.more_section_app, Icons.Rounded.Settings),
     NOTIFICATIONS("notifications", R.string.notif_settings_title, R.string.common_settings, Icons.Rounded.Notifications),
     PAYMENTS("payments", R.string.payments_title, R.string.common_settings, Icons.Rounded.Payments),
@@ -251,7 +249,7 @@ internal fun searchActions(context: SearchContext): List<SearchCommand> = buildL
 }
 
 internal fun searchPages(context: SearchContext): List<SearchCommand> =
-    SearchPage.entries.filter { (context.aiReady || !it.requiresAi) && (context.mode.hasPlanning || !it.planning) }.map { page ->
+    SearchPage.entries.filter { context.aiReady || !it.requiresAi }.map { page ->
         val section = page.sectionRes?.let { AppTexts.string(it) }
         SearchCommand(
             target = SearchTarget.Page(page),

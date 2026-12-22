@@ -73,7 +73,6 @@ import cz.vymak.lampyris.data.ai.FireflyChatTools
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.ThemeMode
-import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.EmptyState
 import cz.vymak.lampyris.ui.settings.AiChatConsentDialog
@@ -93,14 +92,17 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
 ) {
     val container = LocalAppContainer.current
-    val offline = !LocalHasPlanning.current
     val viewModel: ChatViewModel = viewModel(viewModelStoreOwner = viewModelStoreOwner) {
         ChatViewModel(
             ai = container.ai,
             repository = container.repository,
-            isDemo = { container.settingsRepository.settings.first().connectionMode == ConnectionMode.DEMO },
-            // The offline mode searches with the demo's engine, which knows only some operators.
-            toolbox = { demo -> FireflyChatTools(container.repository, demo || offline) },
+            mode = { container.settingsRepository.settings.first().connectionMode },
+            toolbox = { mode ->
+                FireflyChatTools(
+                    container.repository,
+                    localSearch = mode == ConnectionMode.DEMO || mode == ConnectionMode.LOCAL,
+                )
+            },
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

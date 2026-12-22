@@ -70,6 +70,8 @@ class TransactionDetailViewModel(
     private val attachmentRepository: AttachmentRepository,
     private val files: AttachmentFileStore,
     private val extras: ExtrasRepository,
+    /** Whether an uploaded file stays as the cached download; not in the offline mode, see [settleUploadedFile]. */
+    private val keepsUploads: suspend () -> Boolean = { true },
     private val now: () -> LocalDateTime = { LocalDateTime.now() },
 ) : ViewModel() {
 
@@ -384,14 +386,10 @@ class TransactionDetailViewModel(
         viewModelScope.launch {
             try {
                 val attachment = attachmentRepository.upload(journalId, pending.file, pending.name)
-                // The uploaded bytes become the cached download of the new attachment (opening it needs no download).
                 withContext(NonCancellable + Dispatchers.IO) {
                     val target = files.cacheFileFor(attachment.id, attachment.filename)
-                    target.parentFile?.mkdirs()
-                    if (target != pending.file) {
-                        target.delete()
-                        if (!pending.file.renameTo(target)) pending.file.delete()
-                    }
+                        .takeIf { runCatching { keepsUploads() }.getOrDefault(false) }
+                    settleUploadedFile(pending.file, target)
                 }
                 updateAttachments { it.copy(uploading = null) }
                 _events.send(TransactionDetailEvent.Message(R.string.tx_attachment_uploaded))

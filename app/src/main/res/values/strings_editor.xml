@@ -20,6 +20,8 @@
     <string name="editor_pick_account">Select an account</string>
     <string name="editor_search_account">Search accounts</string>
     <string name="editor_no_accounts">No account matches your search.</string>
+    <string name="editor_no_accounts_yet">You have no active account yet. Create one first.</string>
+    <string name="editor_no_other_account">A transfer needs another account.</string>
     <string name="editor_selected">Selected</string>
     <string name="editor_account_balance">Balance %1$s</string>
     <string name="editor_swap_accounts">Swap accounts</string>
@@ -140,8 +142,8 @@
     <!-- Attachments -->
     <string name="editor_attachments_add_file">Add file</string>
     <string name="editor_attachments_take_photo">Take photo of attachment</string>
-    <string name="editor_attachments_hint_empty">A receipt, invoice or other document. It is uploaded after you save the transaction.</string>
-    <string name="editor_attachments_hint_pending">Files are uploaded after you save the transaction.</string>
+    <string name="editor_attachments_hint_empty">A receipt, invoice or other document. It is added after you save the transaction.</string>
+    <string name="editor_attachments_hint_pending">Files are added after you save the transaction.</string>
     <string name="editor_attachments_preparing">Preparing file…</string>
     <string name="editor_attachment_remove">Remove attachment %1$s</string>
     <!-- Reads an image or PDF attachment with the AI into the form. -->
@@ -151,16 +153,16 @@
     <string name="editor_attachment_receipt_switch">Attach a photo of the receipt</string>
     <string name="editor_attachment_error">Couldn\'t add the file.</string>
     <string name="editor_attachment_too_large">The file is too large. You can attach files up to %1$s.</string>
-    <string name="editor_attachment_type_not_allowed">Firefly III doesn\'t accept this file type. Choose an image, PDF, text or Office document.</string>
+    <string name="editor_attachment_type_not_allowed">This file type can\'t be attached. Choose an image, PDF, text or Office document.</string>
     <plurals name="editor_existing_attachments">
         <item quantity="one">This transaction has %d attachment. Manage attachments in the transaction details.</item>
         <item quantity="other">This transaction has %d attachments. Manage attachments in the transaction details.</item>
     </plurals>
-    <string name="editor_uploading">Uploading attachments (%1$d/%2$d)…</string>
+    <string name="editor_uploading">Adding attachments (%1$d/%2$d)…</string>
     <string name="editor_upload_failed_title">Some attachments are missing</string>
     <plurals name="editor_upload_failed_text">
-        <item quantity="one">The transaction is saved, but %d attachment couldn\'t be uploaded. Try adding it in the transaction details.</item>
-        <item quantity="other">The transaction is saved, but %d attachments couldn\'t be uploaded. Try adding them in the transaction details.</item>
+        <item quantity="one">The transaction is saved, but %d attachment couldn\'t be added. Try adding it in the transaction details.</item>
+        <item quantity="other">The transaction is saved, but %d attachments couldn\'t be added. Try adding them in the transaction details.</item>
     </plurals>
     <string name="editor_reconciled">This transaction is reconciled with a bank statement. Changing the amount, date or account breaks the reconciliation.</string>
 </resources>

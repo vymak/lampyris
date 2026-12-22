@@ -1,7 +1,11 @@
 package cz.vymak.lampyris.di
 
+import android.content.BroadcastReceiver
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
@@ -25,7 +29,9 @@ import cz.vymak.lampyris.data.imap.DataStoreMailImportStore
 import cz.vymak.lampyris.data.imap.ImapClient
 import cz.vymak.lampyris.data.imap.MailImportStore
 import cz.vymak.lampyris.data.imap.MailboxClient
+import cz.vymak.lampyris.data.local.LocalAppData
 import cz.vymak.lampyris.data.local.LocalAttachmentRepository
+import cz.vymak.lampyris.data.local.LocalBackup
 import cz.vymak.lampyris.data.local.LocalFiles
 import cz.vymak.lampyris.data.local.LocalFireflyRepository
 import cz.vymak.lampyris.data.local.LocalManagementRepository
@@ -48,7 +54,6 @@ import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
-import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.InsightPreferences
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ConnectionMode
@@ -63,6 +68,7 @@ import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
 import cz.vymak.lampyris.files.MediaFiles
 import cz.vymak.lampyris.notifications.AndroidNotificationSink
+import cz.vymak.lampyris.notifications.ChangeFollower
 import cz.vymak.lampyris.notifications.NotificationCheck
 import cz.vymak.lampyris.notifications.NotificationScheduler
 import cz.vymak.lampyris.payments.PaymentCapture
@@ -83,10 +89,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
-import java.time.LocalDate
+import java.io.OutputStream
 
 /** Manual dependency container, created once in [cz.vymak.lampyris.LampyrisApp]. */
 class AppContainer(context: Context) {
@@ -309,15 +317,56 @@ class AppContainer(context: Context) {
         settingsRepository.enableLocal()
     }
 
-    /** Replaces the offline data with a backup and switches to the offline mode. */
-    suspend fun restoreLocal(file: InputStream, password: String) {
-        localRepository.restore(file, password)
-        // The default account of the replaced data may be another account now, or none.
-        val defaultId = settingsRepository.settings.first().defaultAccountId
-        if (defaultId != null && localRepository.accounts(AccountListType.ASSET).none { it.id == defaultId }) {
-            settingsRepository.setDefaultAccountId(null)
+    /** Templates, low balance limits and the like of the offline data: they go into its backup and come back with it. */
+    private val localAppData = LocalAppData(
+        settings = settingsRepository,
+        templates = templates,
+        choices = insightPreferences,
+        notifications = notifications,
+        recentSearches = recentSearches,
+    )
+
+    /** Writes an encrypted backup of the offline data and of what the app keeps about it ([LocalAppData]). */
+    suspend fun backUpLocal(out: OutputStream, password: String, onProgress: (Float) -> Unit): LocalBackup {
+        // An unfinished restore: until then the stores hold what belonged to the replaced data.
+        finishLocalRestore()
+        return localRepository.exportBackup(out, password, localAppData.export(), onProgress)
+    }
+
+    /**
+     * Replaces the offline data with a backup and switches to the offline mode. A failure changes nothing. [size]: of
+     * the file, when it is known.
+     */
+    suspend fun restoreLocal(file: InputStream, password: String, size: Long?) {
+        localRepository.restore(file, password, size)
+        withContext(NonCancellable) {
+            settingsRepository.enableLocal()
+            // The data is restored whatever happens here; what fails is tried again, see startBackgroundWork.
+            runCatching { finishLocalRestore() }
         }
-        settingsRepository.enableLocal()
+    }
+
+    private val localRestoreMutex = Mutex()
+
+    /**
+     * After a restore, once the restored ledger is stored: replaces what the app keeps about the offline data with what
+     * the backup says, and drops everything else that belonged to the replaced data (its ids mean other objects now):
+     * opened attachments, notifications in the shade, the search and history caches, the widget's figures. Does nothing
+     * when no restore waits for it.
+     */
+    private suspend fun finishLocalRestore() = withContext(NonCancellable) {
+        localRestoreMutex.withLock {
+            val documents = localRepository.restoredAppData.value ?: return@withLock
+            notificationSink.cancelAll()
+            withContext(Dispatchers.IO) { MediaFiles.clearCache(appContext) }
+            if (searchCacheLazy.isInitialized()) searchCache.drop()
+            if (historyLazy.isInitialized()) history.drop()
+            val gone = localAppData.replace(documents)
+            TemplateShortcuts.disable(appContext, gone)
+            localRepository.restoredAppDataTaken()
+            runCatching { widgets.clearSnapshot() }
+            runCatching { widgets.refresh() }
+        }
     }
 
     private suspend fun leaveDataSource() {
@@ -339,15 +388,15 @@ class AppContainer(context: Context) {
             // The mailbox belongs to this server's data: its passwords must not stay behind.
             runCatching { mailImport.clear() }
             notificationSink.cancelAll()
-            // The watch shows "connect a server in the phone" instead of the old figures.
+            // The watch says that the phone is not set up, instead of the old figures.
             runCatching { wearSync.publish() }
         }
     }
 
     /**
      * Called once per process (LampyrisApp): creates the notification channels, keeps the schedule in step with the
-     * settings (also after signing out or switching to demo) and after a write in the app remembers its day (for the
-     * daily reminder's "nepřipomínat po dnešním zápisu") and checks budgets and balances soon.
+     * settings (also after signing out or switching to demo) and follows the writes ([ChangeFollower]): the daily
+     * reminder, a check of budgets and balances, the widget and the watch.
      */
     fun startBackgroundWork() {
         notificationSink.ensureChannels()
@@ -365,20 +414,59 @@ class AppContainer(context: Context) {
         }
         backgroundScope.launch {
             // Writes only: not the reloads after a language switch or a new connection.
-            merge(remoteRepository.changes, demoRepository.changes, localRepository.changes, management.changes, attachments.changes, extras.changes)
-                .collect {
-                    runCatching {
-                        notifications.setLastEntryDate(LocalDate.now())
-                        val prefs = notifications.settings.first().prefs
-                        val server = settingsRepository.settings.first().connectionMode == ConnectionMode.SERVER
-                        if (server && (prefs.budgets || prefs.lowBalance)) notificationScheduler.checkSoon()
-                    }
+            val written = arrayOf(management.changes, attachments.changes, extras.changes)
+            ChangeFollower(
+                settings = settingsRepository,
+                notifications = notifications,
+                checkSoon = notificationScheduler::checkSoon,
+                refreshOutside = {
                     runCatching { if (widgets.hasWidgets()) widgets.refreshSoon() }
                     wearSync.publishSoon()
-                }
+                },
+            ).follow(
+                entries = merge(remoteRepository.changes, demoRepository.userWrites, localRepository.userWrites, *written),
+                changes = merge(remoteRepository.changes, demoRepository.changes, localRepository.changes, *written),
+            )
         }
+        backgroundScope.launch {
+            // A restore whose end was interrupted (the app was killed): known as soon as the data is read again.
+            combine(localRepository.restoredAppData, settingsRepository.settings) { waiting, app ->
+                waiting != null && app.connectionMode == ConnectionMode.LOCAL
+            }
+                .distinctUntilChanged()
+                .catch { /* Unreadable settings: the next start tries again. */ }
+                .collect { waiting -> if (waiting) runCatching { finishLocalRestore() } }
+        }
+        startDailyRuns()
         startWidgetUpdates()
         startWearUpdates()
+    }
+
+    /**
+     * The offline data makes what is due (recurring transactions, automatic limits) before the first read of a day. A
+     * screen left open reads nothing by itself and would show yesterday, so this reads when the app comes back to the
+     * foreground and when the day, the time or the time zone changes under it. What was made reloads the screens.
+     */
+    private fun startDailyRuns() {
+        fun catchUp() {
+            backgroundScope.launch {
+                runCatching {
+                    if (settingsRepository.settings.first().connectionMode == ConnectionMode.LOCAL) localRepository.catchUp()
+                }
+            }
+        }
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) = catchUp()
+        })
+        val clockChanges = IntentFilter().apply {
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+        }
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = catchUp()
+        }
+        ContextCompat.registerReceiver(appContext, receiver, clockChanges, ContextCompat.RECEIVER_NOT_EXPORTED)
     }
 
     /**

@@ -69,6 +69,7 @@ import cz.vymak.lampyris.statements.DuplicateReason
 import cz.vymak.lampyris.statements.ImportRow
 import cz.vymak.lampyris.statements.StatementFormat
 import cz.vymak.lampyris.statements.SuggestedBy
+import cz.vymak.lampyris.ui.accounts.NewAccountButton
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ErrorState
 import cz.vymak.lampyris.ui.components.InfoBanner
@@ -89,6 +90,7 @@ import kotlinx.coroutines.delay
 /** What the review of a file can do; every callback names the file. */
 internal class ReviewActions(
     val onAccount: (file: String, accountId: String) -> Unit,
+    val onNewAccount: (file: String) -> Unit,
     val onRetry: (file: String) -> Unit,
     val onFilter: (file: String, filter: RowFilter) -> Unit,
     val onToggle: (file: String, row: String, selected: Boolean) -> Unit,
@@ -202,7 +204,12 @@ private fun FileCard(state: StatementImportUiState, file: ReviewFile, actions: R
             InfoBanner(text = stringResource(R.string.imap_ai_check), tone = BannerTone.Warning)
         }
         val accounts = state.accounts
-        if (accounts != null) {
+        if (accounts != null && accounts.isEmpty()) {
+            InfoBanner(
+                text = stringResource(R.string.import_no_accounts),
+                actionBelow = { NewAccountButton(onClick = { actions.onNewAccount(file.key) }, enabled = !state.isBusy) },
+            )
+        } else if (accounts != null) {
             AccountField(
                 accounts = accounts,
                 selectedId = file.accountId,

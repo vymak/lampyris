@@ -20,6 +20,8 @@
     <string name="editor_pick_account">Vyberte účet</string>
     <string name="editor_search_account">Hledat účet</string>
     <string name="editor_no_accounts">Žádný účet neodpovídá hledání.</string>
+    <string name="editor_no_accounts_yet">Zatím nemáte žádný aktivní účet. Nejdřív si ho založte.</string>
+    <string name="editor_no_other_account">K převodu potřebujete další účet.</string>
     <string name="editor_selected">Vybráno</string>
     <string name="editor_account_balance">Zůstatek %1$s</string>
     <string name="editor_swap_accounts">Prohodit účty</string>
@@ -142,8 +144,8 @@
     <!-- Attachments -->
     <string name="editor_attachments_add_file">Přidat soubor</string>
     <string name="editor_attachments_take_photo">Vyfotit přílohu</string>
-    <string name="editor_attachments_hint_empty">Účtenka, faktura nebo jiný doklad. Nahraje se po uložení transakce.</string>
-    <string name="editor_attachments_hint_pending">Soubory se nahrají po uložení transakce.</string>
+    <string name="editor_attachments_hint_empty">Účtenka, faktura nebo jiný doklad. Přidá se po uložení transakce.</string>
+    <string name="editor_attachments_hint_pending">Soubory se přidají po uložení transakce.</string>
     <string name="editor_attachments_preparing">Připravuji soubor…</string>
     <string name="editor_attachment_remove">Odebrat přílohu %1$s</string>
     <!-- Přečte obrázek nebo PDF v příloze pomocí AI a vyplní formulář. -->
@@ -153,20 +155,20 @@
     <string name="editor_attachment_receipt_switch">Přiložit fotku účtenky</string>
     <string name="editor_attachment_error">Soubor se nepodařilo přidat.</string>
     <string name="editor_attachment_too_large">Soubor je příliš velký. Připojit lze soubory do %1$s.</string>
-    <string name="editor_attachment_type_not_allowed">Tento typ souboru Firefly III nepřijme. Vyberte obrázek, PDF, text nebo dokument Office.</string>
+    <string name="editor_attachment_type_not_allowed">Tento typ souboru nejde připojit. Vyberte obrázek, PDF, text nebo dokument Office.</string>
     <plurals name="editor_existing_attachments">
         <item quantity="one">Transakce má %d přílohu. Přílohy spravujete v detailu transakce.</item>
         <item quantity="few">Transakce má %d přílohy. Přílohy spravujete v detailu transakce.</item>
         <item quantity="many">Transakce má %d přílohy. Přílohy spravujete v detailu transakce.</item>
         <item quantity="other">Transakce má %d příloh. Přílohy spravujete v detailu transakce.</item>
     </plurals>
-    <string name="editor_uploading">Nahrávám přílohy (%1$d/%2$d)…</string>
+    <string name="editor_uploading">Přidávám přílohy (%1$d/%2$d)…</string>
     <string name="editor_upload_failed_title">Některé přílohy chybí</string>
     <plurals name="editor_upload_failed_text">
-        <item quantity="one">Transakce je uložená, ale %d přílohu se nepodařilo nahrát. Zkuste ji přidat v detailu transakce.</item>
-        <item quantity="few">Transakce je uložená, ale %d přílohy se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
-        <item quantity="many">Transakce je uložená, ale %d přílohy se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
-        <item quantity="other">Transakce je uložená, ale %d příloh se nepodařilo nahrát. Zkuste je přidat v detailu transakce.</item>
+        <item quantity="one">Transakce je uložená, ale %d přílohu se nepodařilo přidat. Zkuste ji přidat v detailu transakce.</item>
+        <item quantity="few">Transakce je uložená, ale %d přílohy se nepodařilo přidat. Zkuste je přidat v detailu transakce.</item>
+        <item quantity="many">Transakce je uložená, ale %d přílohy se nepodařilo přidat. Zkuste je přidat v detailu transakce.</item>
+        <item quantity="other">Transakce je uložená, ale %d příloh se nepodařilo přidat. Zkuste je přidat v detailu transakce.</item>
     </plurals>
     <string name="editor_reconciled">Transakce je odsouhlasená s bankovním výpisem. Změna částky, data nebo účtu odsouhlasení zruší.</string>
 </resources>

@@ -240,10 +240,10 @@ internal object TransactionTextRequests {
         return buildString {
             append(
                 AppTexts.pick(
-                    "Jsi asistent pro zadávání transakcí do osobního účetnictví Firefly III. Z jedné věty v češtině " +
+                    "Jsi asistent pro zadávání transakcí do osobního účetnictví. Z jedné věty v češtině " +
                         "nebo angličtině (často přepsané z hlasu) vytěž údaje přesně podle zadaného JSON schématu.\n" +
                         "Pravidla:",
-                    "You are an assistant that enters transactions into the personal finance manager Firefly III. " +
+                    "You are an assistant that enters transactions into a personal finance app. " +
                         "Extract the data from one sentence in English or Czech (often transcribed from speech) exactly " +
                         "according to the given JSON schema.\nRules:",
                 ),

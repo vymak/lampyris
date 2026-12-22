@@ -92,6 +92,7 @@ import androidx.compose.ui.unit.dp
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.accounts.NewAccountButton
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.components.AmountOperatorKeys
 import cz.vymak.lampyris.ui.components.CircleIcon
@@ -623,8 +624,9 @@ internal fun TagsInput(
 
 /**
  * Bottom sheet with a search field and matching existing accounts, categories or budgets. [noneLabel] adds a first
- * row that clears the value ("Bez kategorie"); [emptyHint] explains an empty result. The sheet animates away before
- * [onPick] is called.
+ * row that clears the value ("Bez kategorie"); [emptyTitle] and [emptyHint] explain an empty result, whose button leads
+ * to a new account when [onCreateAccount] is given. The sheet animates away before [onPick] and [onCreateAccount] are
+ * called.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -633,7 +635,9 @@ internal fun RecurrencePickerSheet(
     title: String,
     selectedId: String?,
     noneLabel: String?,
+    emptyTitle: String,
     emptyHint: String?,
+    onCreateAccount: ((PickerTarget) -> Unit)?,
     onQueryChange: (String) -> Unit,
     onPick: (PickerTarget, PickerOption?) -> Unit,
     onRetry: () -> Unit,
@@ -721,7 +725,7 @@ internal fun RecurrencePickerSheet(
                             tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Text(
-                            text = stringResource(R.string.common_empty_search),
+                            text = emptyTitle,
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -732,6 +736,14 @@ internal fun RecurrencePickerSheet(
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 textAlign = TextAlign.Center,
+                            )
+                        }
+                        if (onCreateAccount != null) {
+                            NewAccountButton(
+                                onClick = {
+                                    val target = picker.target
+                                    scope.launch { sheetState.hide() }.invokeOnCompletion { onCreateAccount(target) }
+                                },
                             )
                         }
                     }

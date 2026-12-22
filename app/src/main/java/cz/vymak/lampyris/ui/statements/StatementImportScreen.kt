@@ -73,11 +73,14 @@ import cz.vymak.lampyris.data.imap.MailImportSetup
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.files.OpenAttachmentDocument
 import cz.vymak.lampyris.statements.ImportData
 import cz.vymak.lampyris.statements.StatementFormat
 import cz.vymak.lampyris.statements.mail.MailMessage
+import cz.vymak.lampyris.ui.accounts.NewAccount
+import cz.vymak.lampyris.ui.accounts.NewAccountEffect
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
@@ -96,7 +99,8 @@ import java.math.BigDecimal
 
 /**
  * "Import výpisu": a bank statement from a file or from the mailbox, the review of its rows and the import of the
- * chosen ones. [startWithMail] starts the e-mail sync right away.
+ * chosen ones. [startWithMail] starts the e-mail sync right away. A statement of a user without any account leads to a
+ * new one ([newAccount]) and back to the review.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -107,6 +111,7 @@ fun StatementImportScreen(
     onOpenMailSettings: () -> Unit,
     onReconcile: (accountId: String, period: Period, closing: BigDecimal) -> Unit,
     startWithMail: Boolean = false,
+    newAccount: NewAccount = NewAccount(),
 ) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
@@ -145,6 +150,10 @@ fun StatementImportScreen(
         }
         started = true
     }
+
+    /** The file an account is being created for, in the account editor above this screen. */
+    var newAccountFor by rememberSaveable { mutableStateOf<String?>(null) }
+    NewAccountEffect(newAccount) { id -> viewModel.onAccountCreated(newAccountFor, id) }
 
     /** What to confirm: the import of one file or of everything. */
     var confirming by remember { mutableStateOf<ImportRequest?>(null) }
@@ -231,6 +240,10 @@ fun StatementImportScreen(
                 }
                 val actions = ReviewActions(
                     onAccount = viewModel::setAccount,
+                    onNewAccount = { file ->
+                        newAccountFor = file
+                        newAccount.open(AccountType.ASSET)
+                    },
                     onRetry = viewModel::retryPlan,
                     onFilter = viewModel::setFilter,
                     onToggle = viewModel::toggle,

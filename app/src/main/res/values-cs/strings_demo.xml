@@ -38,7 +38,7 @@
     <string name="demo_account_id_not_found">Účet s ID %1$s neexistuje.</string>
 
     <!-- Transactions -->
-    <string name="demo_transaction_type_unsupported">Tento typ transakce nelze v režimu demo vytvořit.</string>
+    <string name="demo_transaction_type_unsupported">Tento typ transakce nelze v aplikaci vytvořit.</string>
     <string name="demo_transaction_no_splits">Transakce musí mít alespoň jednu část.</string>
     <string name="demo_transaction_split_title_missing">Rozdělená transakce musí mít název.</string>
     <string name="demo_transaction_splits_same_source">Všechny části musí mít stejný zdrojový účet.</string>
@@ -74,6 +74,8 @@
     <string name="demo_account_number_taken">Toto číslo účtu už používá jiný účet.</string>
     <string name="demo_opening_balance_date_missing">Zadejte datum počátečního zůstatku.</string>
     <string name="demo_opening_balance_missing">Zadejte počáteční zůstatek.</string>
+    <!-- Description of the opening balance's transaction and name of the hidden account it comes from (%1$s = account name) -->
+    <string name="demo_opening_balance_name">Počáteční zůstatek účtu %1$s</string>
 
     <!-- Categories, tags, object groups, budgets -->
     <string name="demo_category_name_missing">Vyplňte název kategorie.</string>
@@ -105,7 +107,7 @@
     <string name="demo_recurrence_until_before_first">Datum konce nesmí být před prvním datem.</string>
     <string name="demo_recurrence_moment_invalid">Neplatný den opakování.</string>
     <string name="demo_recurrence_transaction_description_missing">Vyplňte popis transakce.</string>
-    <string name="demo_recurrence_transfer_currencies">Opakovaný převod mezi účty v různých měnách potřebuje i částku v cílové měně; nastavte ho ve webovém rozhraní Firefly III.</string>
+    <string name="demo_recurrence_transfer_currencies">Oba účty opakované transakce musí mít stejnou měnu.</string>
     <string name="demo_recurrence_complex">Opakovanou transakci s více opakováními nebo částmi lze upravit jen ve webovém rozhraní Firefly III.</string>
     <string name="demo_trigger_date_range">Datum musí být mezi 3.&#160;1.&#160;1970 a 16.&#160;1.&#160;2038.</string>
     <!-- Notes of a transaction created from a recurrence (%1$s = recurrence title, %2$s = recurrence id) -->

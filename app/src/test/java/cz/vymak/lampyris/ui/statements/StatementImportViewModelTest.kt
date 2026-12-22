@@ -73,7 +73,9 @@ private class FakeFirefly : FireflyRepository by unsupported<FireflyRepository>(
     var onWrite: (TransactionDraft) -> Unit = {}
     var storedAnyway = false
 
-    override suspend fun accounts(type: AccountListType): List<Account> = listOf(OWN, OTHER)
+    var assets = listOf(OWN, OTHER)
+
+    override suspend fun accounts(type: AccountListType): List<Account> = assets
     override suspend fun account(id: String): Account = OWN
     override suspend fun accountTransactions(
         accountId: String,
@@ -224,6 +226,38 @@ class StatementImportViewModelTest {
         // The same file again finds them by the bank's id.
         vm.openFile { picked("csob_cp1250.csv") }
         assertEquals(listOf(null, DuplicateReason.EXTERNAL_ID, DuplicateReason.EXTERNAL_ID), vm.file.rows?.map { it.duplicate?.reason })
+    }
+
+    @Test
+    fun `a statement of a user without an account gets the one created for it`() = runTest {
+        firefly.assets = emptyList()
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        assertEquals(emptyList<Account>(), vm.state.value.accounts)
+        assertNull(vm.file.accountId)
+        assertFalse(vm.file.isPlanned)
+
+        // Closing the account editor without saving changes nothing; the created account is found by its number.
+        firefly.assets = listOf(OTHER, OWN)
+        vm.onAccountCreated("file", "2")
+        assertEquals("1" to true, vm.file.accountId to vm.file.matched)
+        assertTrue(vm.file.isPlanned)
+        assertEquals(3, vm.state.value.selected().size)
+        assertEquals(0, firefly.drafts.size)
+    }
+
+    @Test
+    fun `an account created without its number is chosen for its statement only`() = runTest {
+        firefly.assets = emptyList()
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        firefly.assets = listOf(assetAccount("9", "Bez čísla"))
+        // The process died meanwhile or the file is gone: nothing is guessed.
+        vm.onAccountCreated(null, "9")
+        assertNull(vm.file.accountId)
+        vm.onAccountCreated("file", "9")
+        assertEquals("9" to false, vm.file.accountId to vm.file.matched)
+        assertTrue(vm.file.isPlanned)
     }
 
     @Test

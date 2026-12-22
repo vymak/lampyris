@@ -66,6 +66,7 @@ class CashFlowDemoTest {
         // The demo forces one budget over its limit.
         assertTrue(data.byBudget!!.any { it.overspent != null }, "an overspent budget")
         assertTrue(data.overspentTotal.signum() > 0)
+        assertEquals(1, data.byBudget!!.count { it.kind == StreamKind.UNBUDGETED }, "spending without a budget, once")
         data.assertBalanced()
     }
 

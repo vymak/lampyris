@@ -1,5 +1,7 @@
 package cz.vymak.lampyris.data.local
 
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.encodeToString
@@ -34,8 +36,11 @@ class BackupException(val reason: Reason, cause: Throwable? = null) : Exception(
         /** Made by a newer version of the app. */
         TOO_NEW,
 
-        /** Wrong password, or the file was damaged: the encryption cannot tell which. */
+        /** Wrong password, or the start of the file was damaged: the encryption cannot tell which. */
         WRONG_PASSWORD_OR_DAMAGED,
+
+        /** Damaged or incomplete, whatever the password: asking for it again would not help. */
+        DAMAGED,
 
         /** The file could not be read or written. */
         FILE,
@@ -48,8 +53,9 @@ class BackupException(val reason: Reason, cause: Throwable? = null) : Exception(
  * password nobody can read it, not even the author of the app.
  *
  * Version 2: magic (16) | version (1) | iterations (4) | salt (16) | sealed stream ([SealingOutputStream], the header is its
- * context). Inside is a ZIP: `records.json` first, then the attachments as `files/<name>`, still sealed with their own
- * keys (which are in the records). It is written and read as a stream, whatever its size.
+ * context). Inside is a ZIP: `records.json` first (the records and the app part, see [LocalAppData]), then the
+ * attachments as `files/<name>`, still sealed with their own keys (which are in the records). It is written and read as
+ * a stream, whatever its size.
  *
  * Version 1 (only read): the same header, then IV (12) and one AES-256/GCM message with the records as compressed JSON.
  */
@@ -74,12 +80,22 @@ internal object BackupFile {
 
     private val json = Json { ignoreUnknownKeys = true }
 
-    /** @param missing attachments whose file was already gone or damaged when the backup was made. */
+    /**
+     * @param missing attachments whose file was already gone when the backup was made.
+     * @param app what the app keeps about the data outside the ledger ([LocalAppData]).
+     */
     @Serializable
-    private data class Content(val records: List<Entry>, val missing: List<String> = emptyList())
+    private data class Content(
+        val records: List<Entry>,
+        val missing: List<String> = emptyList(),
+        val app: Map<String, String> = emptyMap(),
+    )
 
     @Serializable
     private data class Entry(val kind: String, val id: String, val data: String)
+
+    /** What a backup says besides the records and files. [missing]: attachments it does not have. */
+    class Summary(val missing: Set<String> = emptySet(), val app: Map<String, String> = emptyMap())
 
     /** Receives the content of a backup while it is read; nothing is certain before [read] has returned. */
     interface Reader {
@@ -93,44 +109,72 @@ internal object BackupFile {
     /** The first bytes of a file say whether it is a backup (of any version). */
     fun isBackup(input: InputStream): Boolean = input.readUpTo(MAGIC.size).contentEquals(MAGIC)
 
-    /** Writes a backup of [records] and the attachments [files], whose sealed content [open] gives (null = missing). */
+    /**
+     * Writes a backup of [records], the [app] part and the attachments [files], whose sealed content [open] gives (null
+     * = missing). [onProgress] gets the bytes of the attachments written so far. Returns how many of them are missing or
+     * cannot be read: they do not stop the backup, or one bad file would prevent every other backup too.
+     */
     suspend fun write(
         out: OutputStream,
         password: String,
         records: List<StoredRecord>,
         files: List<String> = emptyList(),
         open: (name: String) -> InputStream? = { null },
+        app: Map<String, String> = emptyMap(),
         iterations: Int = ITERATIONS,
-    ) {
+        onProgress: (Long) -> Unit = {},
+    ): Int {
         require(password.length >= MIN_PASSWORD_LENGTH) { "password too short" }
         val salt = ByteArray(SALT_BYTES).also(SecureRandom()::nextBytes)
         val header = ByteBuffer.allocate(HEADER_BYTES).put(MAGIC).put(VERSION).putInt(iterations).put(salt).array()
         out.write(header)
         val sealing = SealingOutputStream(out, keyOf(password, salt, iterations), context = header)
-        val missing = files.filter { name -> open(name).also { it?.close() } == null }
+        val sourceOf = { name: String -> try { open(name) } catch (_: IOException) { null } }
+        val missing = files.filterTo(HashSet()) { name -> sourceOf(name).also { it?.close() } == null }
         // Not closed on an error: only finish() makes the file complete.
         val zip = ZipOutputStream(sealing)
         zip.putNextEntry(ZipEntry(RECORDS_ENTRY))
-        val content = Content(records.map { Entry(it.kind, it.id, it.json) }, missing)
+        val content = Content(records.map { Entry(it.kind, it.id, it.json) }, missing.sorted(), app)
         zip.write(json.encodeToString(content).toByteArray(Charsets.UTF_8))
         zip.closeEntry()
         // Encrypted content cannot be compressed.
         zip.setLevel(Deflater.NO_COMPRESSION)
+        val buffer = ByteArray(64 * 1024)
+        var written = 0L
+        var unreadable = 0
         for (name in files) {
             if (name in missing) continue
             zip.putNextEntry(ZipEntry(FILES_PREFIX + name))
-            (open(name) ?: throw IOException("an attachment disappeared")).use { it.copyTo(zip) }
+            // What is written of a file that cannot be read to its end counts as damaged after a restore, like here.
+            val source = sourceOf(name)
+            if (source == null) unreadable++
+            source?.use { input ->
+                while (true) {
+                    currentCoroutineContext().ensureActive()
+                    val count = try {
+                        input.read(buffer)
+                    } catch (_: IOException) {
+                        unreadable++
+                        break
+                    }
+                    if (count < 0) break
+                    zip.write(buffer, 0, count)
+                    written += count
+                    onProgress(written)
+                }
+            }
             zip.closeEntry()
         }
         zip.finish()
         sealing.finish()
+        return missing.size + unreadable
     }
 
     /**
-     * Reads a whole backup into [reader]. Returns the names of the attachments the backup says it does not have. Throws
-     * [BackupException]; then nothing that [reader] got may be used.
+     * Reads a whole backup into [reader], to the very end of [input]. Throws [BackupException], or IOException when
+     * [input] fails; then nothing that [reader] got may be used.
      */
-    suspend fun read(input: InputStream, password: String, reader: Reader): Set<String> {
+    suspend fun read(input: InputStream, password: String, reader: Reader): Summary {
         val header = input.readUpTo(HEADER_BYTES)
         if (header.size < MAGIC.size + 1 || !header.copyOf(MAGIC.size).contentEquals(MAGIC)) {
             throw BackupException(BackupException.Reason.NOT_A_BACKUP)
@@ -147,9 +191,9 @@ internal object BackupFile {
             val key = keyOf(password, salt, iterations)
             if (version < 2) {
                 reader.records(readVersion1(input, header, key))
-                emptySet()
+                Summary()
             } else {
-                readArchive(OpeningInputStream(input, key, context = header), reader)
+                readArchive(opened(input, key, header), reader)
             }
         } catch (e: SealedDataException) {
             throw damaged(e)
@@ -162,7 +206,18 @@ internal object BackupFile {
         }
     }
 
-    private suspend fun readArchive(opened: InputStream, reader: Reader): Set<String> {
+    /** The sealed stream of version 2. Its first chunk tells a wrong password from damage found later. */
+    private fun opened(input: InputStream, key: ByteArray, header: ByteArray): InputStream {
+        val stream = OpeningInputStream(input, key, context = header)
+        try {
+            stream.openFirst()
+        } catch (e: SealedDataException) {
+            throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED, e)
+        }
+        return stream
+    }
+
+    private suspend fun readArchive(opened: InputStream, reader: Reader): Summary {
         val zip = ZipInputStream(opened)
         if (zip.nextEntry?.name != RECORDS_ENTRY) throw damaged()
         val content = json.decodeFromString<Content>(String(zip.readAtMost(MAX_RECORDS_BYTES), Charsets.UTF_8))
@@ -175,7 +230,7 @@ internal object BackupFile {
         // The ZIP ends before the stream does: only its very end proves that nothing was cut off.
         val rest = ByteArray(8 * 1024)
         while (opened.read(rest) >= 0) Unit
-        return content.missing.toSet()
+        return Summary(content.missing.toSet(), content.app)
     }
 
     private fun readVersion1(input: InputStream, header: ByteArray, key: ByteArray): List<StoredRecord> {
@@ -184,7 +239,12 @@ internal object BackupFile {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.DECRYPT_MODE, SecretKeySpec(key, "AES"), GCMParameterSpec(128, iv))
         cipher.updateAAD(header + iv)
-        val packed = cipher.doFinal(input.readAtMost(MAX_VERSION_1_BYTES))
+        val sealed = input.readAtMost(MAX_VERSION_1_BYTES)
+        val packed = try {
+            cipher.doFinal(sealed)
+        } catch (e: GeneralSecurityException) {
+            throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED, e)
+        }
         val content = try {
             GZIPInputStream(ByteArrayInputStream(packed)).use { it.readAtMost(MAX_RECORDS_BYTES) }
         } catch (e: IOException) {
@@ -194,8 +254,7 @@ internal object BackupFile {
             .map { StoredRecord(it.kind, it.id, it.data) }
     }
 
-    private fun damaged(cause: Throwable? = null) =
-        BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED, cause)
+    private fun damaged(cause: Throwable? = null) = BackupException(BackupException.Reason.DAMAGED, cause)
 
     private fun keyOf(password: String, salt: ByteArray, iterations: Int): ByteArray {
         // The same password typed on another keyboard: "ř" may come as one character or as "r" with a caron.
@@ -225,7 +284,7 @@ internal fun InputStream.readAtMost(limit: Long): ByteArray {
 }
 
 /** The next [count] bytes, fewer at the end of the stream. */
-private fun InputStream.readUpTo(count: Int): ByteArray {
+internal fun InputStream.readUpTo(count: Int): ByteArray {
     val buffer = ByteArray(count)
     var total = 0
     while (total < count) {

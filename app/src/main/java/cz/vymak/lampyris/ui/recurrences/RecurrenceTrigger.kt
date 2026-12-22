@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.recurrences
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -35,6 +36,7 @@ import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.recurrence.scheduleDates
 import cz.vymak.lampyris.ui.components.SingleDatePickerDialog
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.weekdayName
@@ -158,6 +160,11 @@ internal fun Recurrence.triggerDateIssue(
         else -> null
     }
 }
+
+/** Confirmation of "Vytvořit teď". A server runs the rules always (it ignores the switch), the offline data by the switch. */
+@StringRes
+internal fun Recurrence.triggerConfirmText(offline: Boolean): Int =
+    if (offline && !applyRules) R.string.local_recur_trigger_no_rules else R.string.recur_trigger_confirm_text
 
 // ---- UI ----
 

@@ -118,7 +118,6 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
-import cz.vymak.lampyris.ui.common.LocalHasPlanning
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.DayHeader
@@ -586,14 +585,13 @@ private fun SelectionTopBar(
 /** The bulk edits without an icon of their own in [SelectionTopBar]. */
 @Composable
 private fun BulkOverflowMenu(onBulkEdit: (BulkKind) -> Unit) {
-    val hasPlanning = LocalHasPlanning.current
     var expanded by remember { mutableStateOf(false) }
     Box {
         IconButton(onClick = { expanded = true }) {
             Icon(imageVector = Icons.Rounded.MoreVert, contentDescription = stringResource(R.string.common_more_options))
         }
         DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            listOf(BulkKind.BUDGET, BulkKind.ADD_TAGS, BulkKind.REMOVE_TAGS).filter { hasPlanning || it != BulkKind.BUDGET }.forEach { kind ->
+            listOf(BulkKind.BUDGET, BulkKind.ADD_TAGS, BulkKind.REMOVE_TAGS).forEach { kind ->
                 DropdownMenuItem(
                     text = { Text(bulkLabel(kind)) },
                     leadingIcon = { Icon(imageVector = bulkIcon(kind), contentDescription = null) },

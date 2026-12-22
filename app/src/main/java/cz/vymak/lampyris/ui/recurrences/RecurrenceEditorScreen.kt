@@ -92,7 +92,10 @@ import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.ui.accounts.NewAccount
+import cz.vymak.lampyris.ui.accounts.NewAccountEffect
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.EmptyState
 import cz.vymak.lampyris.ui.components.ErrorState
@@ -115,7 +118,8 @@ import java.time.MonthDay
 /**
  * Full-screen editor of a recurring transaction: a new one ([recurrenceId] null) or an existing one with exactly one
  * schedule and one part (others are explained as web-only). Unsaved changes are confirmed before [onClose];
- * [onSaved] gets the id of the stored recurrence; [onDeleted] is called after a confirmed, successful delete.
+ * [onSaved] gets the id of the stored recurrence; [onDeleted] is called after a confirmed, successful delete. Only
+ * existing accounts can be chosen, so an empty picker leads to a new one ([newAccount]).
  */
 @Composable
 fun RecurrenceEditorScreen(
@@ -124,14 +128,17 @@ fun RecurrenceEditorScreen(
     onSaved: (recurrenceId: String) -> Unit,
     onDeleted: () -> Unit,
     newType: TransactionType = TransactionType.WITHDRAWAL,
+    newAccount: NewAccount = NewAccount(),
 ) {
     val container = LocalAppContainer.current
+    val offline = LocalOfflineData.current
     val viewModel: RecurrenceEditorViewModel = viewModel(key = "recurrence-editor-${recurrenceId ?: "new"}") {
         RecurrenceEditorViewModel(
             repository = container.repository,
             management = container.management,
             recurrenceId = recurrenceId,
             newType = newType,
+            offline = offline,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -162,6 +169,10 @@ fun RecurrenceEditorScreen(
         }
     }
 
+    /** The field an account is being created for, in the account editor above this one. */
+    var newAccountFor by rememberSaveable { mutableStateOf(PickerTarget.SOURCE) }
+    NewAccountEffect(newAccount) { id -> viewModel.onAccountCreated(newAccountFor, id) }
+
     var showDiscardDialog by rememberSaveable { mutableStateOf(false) }
     var showDeleteDialog by rememberSaveable { mutableStateOf(false) }
     val requestClose: () -> Unit = {
@@ -180,6 +191,14 @@ fun RecurrenceEditorScreen(
         snackbarHostState = snackbarHostState,
         onCloseClick = requestClose,
         onDeleteClick = { showDeleteDialog = true },
+        onCreateAccount = { target ->
+            val type = state.form.newAccountType(target)
+            if (type != null) {
+                newAccountFor = target
+                viewModel.onPickerDismiss()
+                newAccount.open(type)
+            }
+        },
     )
 
     if (showDiscardDialog) {
@@ -223,6 +242,7 @@ internal fun RecurrenceEditorContent(
     onDeleteClick: () -> Unit,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
+    onCreateAccount: (PickerTarget) -> Unit = {},
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     Scaffold(
@@ -292,8 +312,7 @@ internal fun RecurrenceEditorContent(
             PickerTarget.CATEGORY -> stringResource(R.string.recur_pick_category) to form.category?.id
             PickerTarget.BUDGET -> stringResource(R.string.recur_pick_budget) to form.budget?.id
         }
-        val counterparty = (picker.target == PickerTarget.DESTINATION && form.type == TransactionType.WITHDRAWAL) ||
-            (picker.target == PickerTarget.SOURCE && form.type == TransactionType.DEPOSIT)
+        val emptyAccounts = state.emptyAccounts()
         RecurrencePickerSheet(
             picker = picker,
             title = title,
@@ -303,11 +322,19 @@ internal fun RecurrenceEditorContent(
                 PickerTarget.BUDGET -> stringResource(R.string.common_no_budget)
                 else -> null
             },
+            emptyTitle = stringResource(
+                when (emptyAccounts) {
+                    EmptyAccounts.NO_ACCOUNT -> R.string.editor_no_accounts_yet
+                    EmptyAccounts.NO_OTHER_ACCOUNT -> R.string.editor_no_other_account
+                    else -> R.string.common_empty_search
+                },
+            ),
             emptyHint = when {
-                counterparty -> stringResource(R.string.recur_picker_empty_counterparty)
+                emptyAccounts == EmptyAccounts.NO_COUNTERPARTY -> stringResource(R.string.recur_picker_empty_counterparty)
                 picker.target == PickerTarget.CATEGORY -> stringResource(R.string.recur_picker_empty_category)
                 else -> null
             },
+            onCreateAccount = onCreateAccount.takeIf { emptyAccounts != null && emptyAccounts != EmptyAccounts.NO_MATCH },
             onQueryChange = actions::onPickerQueryChange,
             onPick = actions::onPick,
             onRetry = actions::onPickerRetry,
@@ -823,8 +850,7 @@ private fun OptionsCard(state: RecurrenceEditorUiState, actions: RecurrenceEdito
             enabled = enabled,
         )
         val notesError = state.error(RecurrenceField.NOTES).text()
-        val notesChanged = form.notes.trim() != state.originalNotes.orEmpty().trim()
-        val flattenHint = if (!state.isNew && notesChanged && form.notes.hasLineBreaks()) {
+        val flattenHint = if (state.notesLoseLineBreaks) {
             stringResource(R.string.recur_notes_flatten_hint)
         } else {
             null

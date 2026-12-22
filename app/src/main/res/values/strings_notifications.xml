@@ -21,7 +21,7 @@
     <!-- Upcoming payments -->
     <string name="notif_section_subscriptions">Upcoming payments</string>
     <string name="notif_subscriptions_switch">Notify about payments</string>
-    <string name="notif_subscriptions_supporting">Firefly III subscriptions that aren\'t paid yet.</string>
+    <string name="notif_subscriptions_supporting">Subscriptions that aren\'t paid yet.</string>
     <string name="notif_lead_days">When to notify</string>
     <string name="notif_lead_0">On the due date</string>
     <string name="notif_lead_1">A day before</string>
@@ -46,14 +46,14 @@
     <string name="notif_accounts_error">The accounts couldn\'t be loaded.</string>
     <string name="notif_accounts_empty">No active accounts.</string>
 
-    <!-- The check of the server -->
-    <string name="notif_section_check">Server check</string>
+    <!-- The background check -->
+    <string name="notif_section_check">Background check</string>
     <string name="notif_check_info">Lampyris checks the server about every 6 hours and shortly after you save something, only when the server can be reached. No notifications come between 9 pm and 8 am.</string>
-    <string name="notif_check_info_demo">In demo mode the check runs only with the button below.</string>
+    <string name="notif_check_info_demo">In demo mode the check runs only when you tap “Check now”.</string>
     <string name="notif_check_last">Last check</string>
     <string name="notif_check_never">Not yet</string>
     <string name="notif_check_last_ok">%1$s, OK</string>
-    <string name="notif_check_last_failed">%1$s, the server couldn\'t be reached</string>
+    <string name="notif_check_last_failed">%1$s, the data couldn\'t be loaded</string>
     <string name="notif_check_now">Check now</string>
     <string name="notif_check_now_supporting">Shows everything that applies right now.</string>
     <string name="notif_check_result_none">Nothing to notify about.</string>
@@ -61,12 +61,12 @@
         <item quantity="one">Showed %d notification.</item>
         <item quantity="other">Showed %d notifications.</item>
     </plurals>
-    <string name="notif_check_result_failed">The server couldn\'t be checked. Try again later.</string>
+    <string name="notif_check_result_failed">The check failed. Try again later.</string>
 
     <!-- Daily reminder -->
     <string name="notif_section_reminder">Daily reminder</string>
     <string name="notif_reminder_switch">Remind me to add expenses</string>
-    <string name="notif_reminder_switch_supporting">Every day at the chosen time; works without the server.</string>
+    <string name="notif_reminder_switch_supporting">Every day at the chosen time; needs no internet.</string>
     <string name="notif_reminder_time">Reminder time</string>
     <string name="notif_reminder_skip">Skip after today\'s entry</string>
     <string name="notif_reminder_skip_supporting">No reminder on a day you saved something in the app.</string>
