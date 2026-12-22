@@ -327,15 +327,13 @@ class LocalFireflyRepositoryTest {
     }
 
     @Test
-    fun `data of the first version is read and gets the new version with its next write`() = runBlocking<Unit> {
+    fun `data of the first version is read and gets the new version at once`() = runBlocking<Unit> {
         repository.create("CZK")
         account("Banka")
         fun version() = store.load().first { it.kind == RecordKind.META && it.id == "ledger" }
         store.apply(listOf(version().copy(json = """{"schema":1,"primaryCurrency":"CZK"}""")), listOf(RecordKey(RecordKind.META, "suppressed_limits")))
         restart()
         assertEquals(listOf("Banka"), repository.accounts(AccountListType.ASSET).map { it.name })
-        assertTrue("\"schema\":1" in version().json)
-        account("Druhá")
         assertTrue("\"schema\":2" in version().json)
         store.apply(listOf(version().copy(json = """{"schema":3,"primaryCurrency":"CZK"}""")), emptyList())
         restart()
@@ -467,6 +465,19 @@ class LocalFireflyRepositoryTest {
         restart()
         assertTrue(extras.linksOfJournal(first.first.journalId).isEmpty())
         assertTrue(store.rows.keys.none { it.kind == RecordKind.LINK })
+    }
+
+    @Test
+    fun `a failing automatic run never closes the door to the data`() = runBlocking<Unit> {
+        repository.create("CZK")
+        account("Banka")
+        // The cursor of the automatic run cannot be stored on the next day.
+        repository = LocalFireflyRepository(store, files, Clock.offset(clock, java.time.Duration.ofDays(1)))
+        store.failWrites = true
+        assertEquals(listOf("Banka"), repository.accounts(AccountListType.ASSET).map { it.name })
+        store.failWrites = false
+        assertEquals(listOf("Banka"), repository.accounts(AccountListType.ASSET).map { it.name })
+        assertEquals(1, repository.backupStatus.value?.changes)
     }
 
     @Test

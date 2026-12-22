@@ -52,6 +52,14 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
 
     override val changes: SharedFlow<Unit> = mutableChanges.asSharedFlow()
 
+    private val mutableUserWrites = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
+
+    /**
+     * Emits after writes somebody asked for, not after what the ledger does by itself ([runDaily]). For the daily
+     * reminder: a transaction made by a recurrence is no entry of the user. Screens follow [changes].
+     */
+    val userWrites: SharedFlow<Unit> = mutableUserWrites.asSharedFlow()
+
     protected fun today(): LocalDate = LocalDate.now(clock)
 
     /** The data, loaded or generated on first use. Only under [mutex], off the main thread. */
@@ -97,8 +105,10 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
         result
     }
 
-    protected fun notifyChanged() {
+    /** Announces a change; [byUser] false for what the ledger did by itself. */
+    protected fun notifyChanged(byUser: Boolean = true) {
         mutableChanges.tryEmit(Unit)
+        if (byUser) mutableUserWrites.tryEmit(Unit)
     }
 
     /** Journal (split) ids of every transaction, for attachments and links of deleted transactions or splits. */
@@ -160,10 +170,10 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
         ids: List<String>,
         change: BulkChange,
         options: BulkOptions,
-    ): BulkResult = runBulk(ids, options, onMayHaveChanged = ::notifyChanged) { id -> mutate { bulkUpdate(id, change) } }
+    ): BulkResult = runBulk(ids, options, onMayHaveChanged = { notifyChanged() }) { id -> mutate { bulkUpdate(id, change) } }
 
     override suspend fun deleteTransactions(ids: List<String>, options: BulkOptions): BulkResult =
-        runBulk(ids, options, onMayHaveChanged = ::notifyChanged) { id -> mutate { bulkDelete(id) } }
+        runBulk(ids, options, onMayHaveChanged = { notifyChanged() }) { id -> mutate { bulkDelete(id) } }
 
     // ---- Dashboard data ----
 

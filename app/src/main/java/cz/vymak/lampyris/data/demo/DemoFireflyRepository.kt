@@ -92,7 +92,7 @@ class DemoFireflyRepository(
     fun resetDemoData(): Job = warmUpScope.launch {
         // A failure keeps the old data (an uncaught exception here would end the app).
         runCatching { reseed() }
-        notifyChanged()
+        notifyChanged(byUser = false)
     }
 
     private suspend fun reseed() {

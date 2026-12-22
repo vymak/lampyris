@@ -78,10 +78,15 @@ internal object RecordKind {
 private const val META_LEDGER = "ledger"
 private const val META_IDS = "ids"
 private const val META_BACKUP = "backup"
+private const val META_SCHEDULE = "schedule"
 private const val META_SUPPRESSED_LIMITS = "suppressed_limits"
 
 @Serializable
 private data class LedgerMeta(val schema: Int, val primaryCurrency: String)
+
+/** @param through the last day whose automatic transactions and limits are made. */
+@Serializable
+private data class ScheduleMeta(val through: String? = null)
 
 /** @param at when the last backup was made (ISO instant), null = never. @param changes writes since then. */
 @Serializable
@@ -307,6 +312,7 @@ internal object LedgerRecords {
     fun singles(ledger: DemoLedger): List<StoredRecord> = listOf(
         StoredRecord(RecordKind.META, META_LEDGER, json.encodeToString(LedgerMeta(LOCAL_SCHEMA, ledger.primary.code))),
         StoredRecord(RecordKind.META, META_IDS, json.encodeToString(ledger.lastIds.toSortedMap().toMap())),
+        StoredRecord(RecordKind.META, META_SCHEDULE, json.encodeToString(ScheduleMeta(ledger.scheduledThrough?.toString()))),
         StoredRecord(RecordKind.META, META_SUPPRESSED_LIMITS, json.encodeToString(ledger.suppressedAutoLimits.sorted())),
     )
 
@@ -440,6 +446,9 @@ internal object LedgerRecords {
         }
         byKind[RecordKind.META].orEmpty().firstOrNull { it.id == META_SUPPRESSED_LIMITS }?.let {
             ledger.suppressedAutoLimits += json.decodeFromString<List<String>>(it.json)
+        }
+        byKind[RecordKind.META].orEmpty().firstOrNull { it.id == META_SCHEDULE }?.let {
+            ledger.scheduledThrough = json.decodeFromString<ScheduleMeta>(it.json).through?.let(LocalDate::parse)
         }
         val names = Names(
             accounts = ledger.accounts.associateBy { it.id },

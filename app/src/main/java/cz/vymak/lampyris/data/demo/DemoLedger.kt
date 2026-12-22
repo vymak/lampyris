@@ -79,6 +79,9 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
     /** Attachments of the offline mode (the demo keeps its own in memory). */
     val attachments = mutableListOf<LedgerAttachment>()
 
+    /** The last day whose [runDaily] is done; null in a new ledger. */
+    var scheduledThrough: LocalDate? = null
+
     /** First day of the generated history. */
     var historyStart: LocalDate = LocalDate.of(2000, 1, 1)
 

@@ -2,6 +2,8 @@ package cz.vymak.lampyris.data.local
 
 import cz.vymak.lampyris.data.demo.DemoLedger
 import cz.vymak.lampyris.data.demo.LedgerFireflyRepository
+import cz.vymak.lampyris.data.demo.migrate
+import cz.vymak.lampyris.data.demo.runDaily
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.ServerInfo
 import kotlinx.coroutines.Dispatchers
@@ -16,7 +18,10 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneId
 
 /** How well the offline data is backed up. [lastBackup] null = never; [changes] = writes since then. */
 data class LocalBackupStatus(val lastBackup: Instant?, val changes: Int)
@@ -32,13 +37,19 @@ data class LocalBackupStatus(val lastBackup: Instant?, val changes: Int)
 class LocalFireflyRepository internal constructor(
     private val store: LocalStore,
     internal val files: LocalFiles,
-    clock: Clock = Clock.systemDefaultZone(),
+    clock: Clock = DeviceClock,
 ) : LedgerFireflyRepository(clock) {
 
     private class Opened(val ledger: DemoLedger, val stored: StoredState, var backup: BackupMeta) {
         /** Names of the attachments' files that belong to the stored records. */
         var fileNames: Set<String> = ledger.fileNames()
+
+        /** The day [runAutomatic] was last done for; null before the first time. */
+        var automaticDay: LocalDate? = null
     }
+
+    /** After a failed [runAutomatic]: when to try again. */
+    private var automaticAfter: Instant = Instant.MIN
 
     /** Null until first use and after a failed write. Guarded by [mutex]. */
     private var opened: Opened? = null
@@ -48,7 +59,31 @@ class LocalFireflyRepository internal constructor(
     /** Null until the data has been read. */
     val backupStatus: StateFlow<LocalBackupStatus?> = mutableBackupStatus.asStateFlow()
 
-    override fun openLedger(): DemoLedger = open().ledger
+    override fun openLedger(): DemoLedger {
+        val current = open()
+        if (current.automaticDay != today() && !clock.instant().isBefore(automaticAfter)) runAutomatic(current)
+        return open().ledger
+    }
+
+    /**
+     * What the ledger does by itself before the first read after opening and of every new day: [migrate] and
+     * [runDaily]. This is the only door to the data, so no failure in here may close it: then the stored state is read
+     * again as it was and the next attempt comes later. Backup, restore and deletion do not go through it at all.
+     */
+    private fun runAutomatic(current: Opened) {
+        try {
+            val ledger = current.ledger
+            if (current.automaticDay == null) ledger.migrate()
+            val run = ledger.runDaily(today(), clock.zone)
+            ledger.invalidate()
+            store(current, countsForBackup = run.createdAnything)
+            current.automaticDay = today()
+            if (run.createdAnything) notifyChanged(byUser = false)
+        } catch (e: Exception) {
+            opened = null
+            automaticAfter = clock.instant().plus(AUTOMATIC_RETRY)
+        }
+    }
 
     private fun open(): Opened {
         opened?.let { return it }
@@ -82,23 +117,28 @@ class LocalFireflyRepository internal constructor(
     }
 
     override fun commit(ledger: DemoLedger) {
-        val current = checkNotNull(opened)
         try {
-            ledger.dropOrphans()
-            val changes = current.stored.changes(ledger)
-            if (changes.isEmpty) return
-            val backup = current.backup.copy(changes = current.backup.changes + 1)
-            store.apply(changes.upserts + LedgerRecords.backupMeta(backup), changes.deletes)
-            changes.accept()
-            current.backup = backup
-            val fileNames = ledger.fileNames()
-            files.delete(current.fileNames - fileNames)
-            current.fileNames = fileNames
-            publishStatus(backup)
+            store(checkNotNull(opened), countsForBackup = true)
         } catch (e: Exception) {
             opened = null // the next read takes the last stored state
             throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
         }
+    }
+
+    /** Stores what changed in the ledger of [current]; [countsForBackup] false for changes nobody would miss. */
+    private fun store(current: Opened, countsForBackup: Boolean) {
+        val ledger = current.ledger
+        ledger.dropOrphans()
+        val changes = current.stored.changes(ledger)
+        if (changes.isEmpty) return
+        val backup = if (countsForBackup) current.backup.copy(changes = current.backup.changes + 1) else current.backup
+        store.apply(changes.upserts + LedgerRecords.backupMeta(backup), changes.deletes)
+        changes.accept()
+        current.backup = backup
+        val fileNames = ledger.fileNames()
+        files.delete(current.fileNames - fileNames)
+        current.fileNames = fileNames
+        publishStatus(backup)
     }
 
     override fun rollback(ledger: DemoLedger) {
@@ -252,6 +292,10 @@ class LocalFireflyRepository internal constructor(
     /** The UI language changed: names of currencies and the sorting follow it on the next read. */
     suspend fun onLanguageChanged() = locked { opened = null }
 
+    private companion object {
+        val AUTOMATIC_RETRY: Duration = Duration.ofMinutes(10)
+    }
+
     private suspend fun <T> locked(block: () -> T): T = withContext(Dispatchers.IO) { mutex.withLock { block() } }
 }
 
@@ -259,3 +303,12 @@ class LocalFireflyRepository internal constructor(
 class LocalBackup internal constructor(internal val at: Instant, internal val writes: Int)
 
 private fun DemoLedger.fileNames(): Set<String> = attachments.mapTo(HashSet()) { it.file }
+
+/** The phone's time in the phone's present time zone (Clock.systemDefaultZone() keeps the zone of its creation). */
+internal object DeviceClock : Clock() {
+    override fun getZone(): ZoneId = ZoneId.systemDefault()
+
+    override fun withZone(zone: ZoneId): Clock = system(zone)
+
+    override fun instant(): Instant = Instant.now()
+}
