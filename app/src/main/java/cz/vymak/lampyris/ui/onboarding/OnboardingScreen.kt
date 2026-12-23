@@ -265,7 +265,8 @@ internal fun OnboardingContent(
         else -> CleartextWarning.Public
     }
     // http:// outside a home network sends the token and every figure readable over the internet: the banner under
-    // the field is easy to miss, so connecting asks once more.
+    // the field is easy to miss, so connecting asks once more. Every way to connect to a typed address goes through
+    // this; only "Connect anyway" does not, it follows an attempt that has asked already.
     var confirmCleartext by rememberSaveable { mutableStateOf(false) }
     val connect = { if (warning == CleartextWarning.Public) confirmCleartext = true else onConnect() }
     if (confirmCleartext) {
@@ -349,7 +350,7 @@ internal fun OnboardingContent(
                             localNetworkHint = localNetwork.permissionMissingForUrl &&
                                 lastError is FireflyException.Network,
                             permanentlyDenied = localNetwork.permanentlyDenied,
-                            onAllowLocalNetwork = onConnect,
+                            onAllowLocalNetwork = connect,
                             onOpenAppSettings = onOpenAppSettings,
                         )
                     }
@@ -364,7 +365,7 @@ internal fun OnboardingContent(
                     LocalNetworkPermissionCard(
                         host = LocalNetworkAddresses.hostOf(normalizedUrl),
                         permanentlyDenied = localNetwork.permanentlyDenied,
-                        onAllow = onConnect,
+                        onAllow = connect,
                         onOpenSettings = onOpenAppSettings,
                         onConnectAnyway = onConnectAnyway,
                         onDismiss = onDismissLocalNetwork,
@@ -374,7 +375,7 @@ internal fun OnboardingContent(
                 ConnectButton(
                     connecting = state.connecting,
                     enabled = !state.busy && !blocked,
-                    onClick = onConnect,
+                    onClick = connect,
                 )
 
                 OrDivider()
