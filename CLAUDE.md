@@ -28,11 +28,16 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"   # JBR, nutné p
 FIREFLY_SAMPLES_DIR=/cesta/k/json ./gradlew :app:testDebugUnitTest --tests '*SampleResponses*'
 # Baseline Profile znovu vygenerovat JEN na emulátoru (na telefonu by přepsal nainstalovanou aplikaci):
 ANDROID_SERIAL=emulator-5554 ./gradlew :app:generateBaselineProfile
+# Testy na zařízení (SQLite, Keystore) JEN na emulátoru: Gradle po nich aplikaci odinstaluje i s jejími daty:
+ANDROID_SERIAL=emulator-5554 ./gradlew :app:connectedDebugAndroidTest
 # Integrační testy ZÁPISU proti TESTOVACÍMU uživateli (test-server.env v kořeni, mimo git):
 FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '*LiveServerWriteTest*'
+# Srovnání offline režimu se serverem (stejné kroky na obou, stejná čísla; časové pásmo serveru):
+TZ=Europe/Prague FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '*LiveServerParityTest*'
 ```
-- `LiveServerWriteTest` odmítne běžet pod vlastníkem instance (`role = owner`) nebo na účtu s více než 200
+- `LiveServerWriteTest` a `LiveServerParityTest` odmítnou běžet pod vlastníkem instance (`role = owner`) nebo na účtu s více než 200
   transakcemi (výjimka jen `FIREFLY_TEST_ALLOW_OWNER=yes` pro samostatnou testovací instanci) a po sobě uklidí.
+  `LiveServerParityTest` navíc chce uživatele, který kromě účtů nic nemá.
 - Emulátor: AVD `Medium_Phone_API_37.0`, spouštěj na pozadí. Debug build má `applicationId` `cz.vymak.lampyris.debug`.
 
 ## Pravidla

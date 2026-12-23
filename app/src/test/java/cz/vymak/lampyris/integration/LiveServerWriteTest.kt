@@ -87,7 +87,7 @@ import java.util.zip.ZipOutputStream
  *
  * Runs only when FIREFLY_LIVE_TESTS=1 and test-server.env (project root, git-ignored) holds FIREFLY_TEST_URL and
  * FIREFLY_TEST_TOKEN. Safety guards: refuses to run for a user with role "owner" (the production owner) or for a
- * user with more than [MAX_EXISTING_TRANSACTIONS] transactions, unless FIREFLY_TEST_ALLOW_OWNER=yes is set in the
+ * user with more than 200 transactions, unless FIREFLY_TEST_ALLOW_OWNER=yes is set in the
  * file (only for a separate, disposable test instance). Every object it creates carries the run prefix and is
  * deleted again, also when a step fails. The token is never printed.
  *
@@ -105,62 +105,21 @@ class LiveServerWriteTest {
 
     /** Attachments of the test user (created on first use, after the guards in [setUp] passed). */
     private val attachments: AttachmentRepository by lazy {
-        RemoteAttachmentRepository(FixedSettings(credentials), enableHttpLogging = false)
+        RemoteAttachmentRepository(LiveServer.FixedSettings(credentials), enableHttpLogging = false)
     }
 
     /** Links, insight charts and the CSV export of the test user (created on first use, after the guards). */
     private val extras: ExtrasRepository by lazy {
-        RemoteExtrasRepository(FixedSettings(credentials), enableHttpLogging = false)
+        RemoteExtrasRepository(LiveServer.FixedSettings(credentials), enableHttpLogging = false)
     }
 
     @BeforeAll
     fun setUp() {
-        assumeTrue(System.getenv("FIREFLY_LIVE_TESTS") == "1", "FIREFLY_LIVE_TESTS != 1, live tests skipped")
-        val file = System.getenv("FIREFLY_TEST_ENV_FILE")?.let(::File)?.takeIf { it.isFile }
-            ?: listOf(File("test-server.env"), File("../test-server.env")).firstOrNull { it.isFile }
-        assumeTrue(file != null, "test-server.env not found, live tests skipped")
-        val env = file!!.readLines()
-            .map { it.trim() }
-            .filter { it.isNotEmpty() && !it.startsWith("#") && it.contains('=') }
-            .associate { it.substringBefore('=').trim() to it.substringAfter('=').trim().trim('"') }
-        val url = ServerUrl.normalize(env["FIREFLY_TEST_URL"].orEmpty()) ?: fail("FIREFLY_TEST_URL is missing or invalid")
-        val token = env["FIREFLY_TEST_TOKEN"].orEmpty()
-        assumeTrue(token.length > 40 && !token.startsWith("sem-vloz"), "FIREFLY_TEST_TOKEN is not filled in")
-        val allowOwner = env["FIREFLY_TEST_ALLOW_OWNER"].equals("yes", ignoreCase = true)
-
-        guardAgainstProduction(url, token, allowOwner)
-
-        credentials = Credentials(url, token)
-        val settings = FixedSettings(credentials)
+        credentials = LiveServer.testCredentials()
+        val settings = LiveServer.FixedSettings(credentials)
         repo = RemoteFireflyRepository(settings, enableHttpLogging = false)
         mgmt = RemoteManagementRepository(settings, enableHttpLogging = false)
-        println("Live tests against the test user on ${url.substringBefore("://")}://<test server>, prefix $prefix")
-    }
-
-    /** Reads /about/user and the transaction count with plain OkHttp; fails hard if it looks like production. */
-    private fun guardAgainstProduction(url: String, token: String, allowOwner: Boolean) {
-        val client = ApiClientFactory.createClient(token, enableHttpLogging = false)
-        fun get(path: String): String {
-            val request = Request.Builder().url(ServerUrl.apiBase(url) + path).get().build()
-            client.newCall(request).execute().use { response ->
-                val body = response.body?.string().orEmpty()
-                if (!response.isSuccessful) fail<Unit>("GET $path failed with HTTP ${response.code}")
-                return body
-            }
-        }
-        val user = FireflyJson.parseToJsonElement(get("about/user")).jsonObject["data"]!!.jsonObject
-        val role = user["attributes"]?.jsonObject?.get("role")?.jsonPrimitive?.content
-        if (role == "owner" && !allowOwner) {
-            fail<Unit>(
-                "Refusing to run: the token belongs to the instance OWNER (most likely the production account). " +
-                    "Use a dedicated test user, or set FIREFLY_TEST_ALLOW_OWNER=yes for a separate disposable instance.",
-            )
-        }
-        val meta = FireflyJson.parseToJsonElement(get("transactions?limit=1")).jsonObject["meta"]!!.jsonObject
-        val total = meta["pagination"]?.jsonObject?.get("total")?.jsonPrimitive?.content?.toIntOrNull() ?: 0
-        if (total > MAX_EXISTING_TRANSACTIONS && !allowOwner) {
-            fail<Unit>("Refusing to run: the test user already has $total transactions (max $MAX_EXISTING_TRANSACTIONS).")
-        }
+        println("Live tests against the test user, prefix $prefix")
     }
 
     @AfterAll
@@ -380,7 +339,7 @@ class LiveServerWriteTest {
         var loseAnswer = true
         // Same server and token; the first POST is stored, but its answer "is lost" on the way back.
         val flaky = RemoteFireflyRepository(
-            settings = FixedSettings(credentials),
+            settings = LiveServer.FixedSettings(credentials),
             apiFactory = { c ->
                 val real = ApiClientFactory.create(c, enableHttpLogging = false)
                 object : FireflyApi by real {
@@ -1000,24 +959,4 @@ class LiveServerWriteTest {
             zip.closeEntry()
         }
     }.toByteArray()
-
-    private class FixedSettings(private val credentials: Credentials) : SettingsRepository {
-        override val settings: Flow<AppSettings> =
-            flowOf(AppSettings(connectionMode = ConnectionMode.SERVER, serverUrl = credentials.baseUrl, themeMode = ThemeMode.SYSTEM))
-        override suspend fun credentials(): Credentials = credentials
-        override suspend fun saveCredentials(baseUrl: String, token: String) = Unit
-        override suspend fun enableDemo() = Unit
-        override suspend fun signOut() = Unit
-        override suspend fun setThemeMode(mode: ThemeMode) = Unit
-        override suspend fun setDynamicColor(enabled: Boolean) = Unit
-        override suspend fun setAppLock(enabled: Boolean) = Unit
-        override suspend fun setDefaultAccountId(id: String?) = Unit
-        override suspend fun setHideAmounts(enabled: Boolean) = Unit
-        override suspend fun setAiTipDismissed(dismissed: Boolean) = Unit
-        override suspend fun setLocalNetworkDeclinedFor(serverUrl: String?) = Unit
-    }
-
-    private companion object {
-        const val MAX_EXISTING_TRANSACTIONS = 200
-    }
 }

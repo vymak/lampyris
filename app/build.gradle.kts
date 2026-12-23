@@ -80,8 +80,10 @@ android {
             it.useJUnitPlatform()
             // Optional: directory with real API responses for SampleResponsesParsingTest (skipped when unset).
             System.getenv("FIREFLY_SAMPLES_DIR")?.let { dir -> it.environment("FIREFLY_SAMPLES_DIR", dir) }
-            // Optional: LiveServerWriteTest writes to the TEST server in test-server.env only when this is "1".
+            // Optional: LiveServerWriteTest and LiveServerParityTest write to the TEST server in test-server.env only when this is "1".
             System.getenv("FIREFLY_LIVE_TESTS")?.let { flag -> it.environment("FIREFLY_LIVE_TESTS", flag) }
+            // Optional: another sequence of random work for LiveServerParityTest.
+            System.getenv("FIREFLY_PARITY_SEED")?.let { seed -> it.environment("FIREFLY_PARITY_SEED", seed) }
             it.environment("FIREFLY_TEST_ENV_FILE", rootProject.file("test-server.env").absolutePath)
             // Live tests must always run, never come from the build cache.
             if (System.getenv("FIREFLY_LIVE_TESTS") == "1") it.outputs.upToDateWhen { false }
