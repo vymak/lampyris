@@ -4,6 +4,7 @@ import com.android.billingclient.api.BillingClient.BillingResponseCode
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class PlusUnlockRulesTest {
@@ -132,21 +133,34 @@ class PlusUnlockRulesTest {
         val owner = Entitlement(unlocked = true)
         assertEquals(owner, owner.after(owned = null, now = 0))
         val missing = owner.after(owned = false, now = 10 * day)
-        assertEquals(Entitlement(unlocked = true, missingSince = 10 * day), missing)
+        assertEquals(Entitlement(unlocked = true, missingAt = 10 * day), missing)
         assertEquals(PlusNotice.MISSING, missing.notice)
-        assertEquals(missing, missing.after(owned = false, now = 13 * day - 1))
+        val third = missing.after(owned = false, now = 11 * day).after(owned = false, now = 12 * day)
+        assertEquals(PlusNotice.MISSING, third.notice)
+        assertTrue(third.after(owned = false, now = 13 * day - 1).unlocked)
         // Listed again: as if nothing had happened.
-        assertEquals(owner, missing.after(owned = true, now = 11 * day))
-        val lost = missing.after(owned = false, now = 13 * day)
+        assertEquals(owner, third.after(owned = true, now = 13 * day))
+        val lost = third.after(owned = false, now = 13 * day)
         assertEquals(Entitlement(unlocked = false, lost = true), lost)
         assertEquals(PlusNotice.LOST, lost.notice)
         assertEquals(owner, lost.after(owned = true, now = 14 * day))
     }
 
     @Test
-    fun `a clock moved back does not prolong the days for ever, and who never had Plus is told nothing`() {
-        val missing = Entitlement(unlocked = true, missingSince = 1_000_000)
-        assertEquals(500L, missing.after(owned = false, now = 500).missingSince)
+    fun `a clock that jumps neither takes Plus away nor prolongs the days for ever`() {
+        val day = 24 * 60 * 60 * 1000L
+        // Started with a flat battery and the date of 1970, then the network told the right one.
+        val jumped = Entitlement(unlocked = true).after(owned = false, now = 0).after(owned = false, now = 20_000 * day)
+        assertTrue(jumped.unlocked)
+        assertEquals(day, jumped.missingFor)
+        // Moved back: the days so far stay and go on from the new time.
+        val back = jumped.after(owned = false, now = 19_000 * day)
+        assertEquals(day to 19_000 * day, back.missingFor to back.missingAt)
+        assertFalse(back.after(owned = false, now = 19_001 * day).after(owned = false, now = 19_002 * day).unlocked)
+    }
+
+    @Test
+    fun `who never had Plus is told nothing`() {
         val stranger = Entitlement(unlocked = false)
         assertEquals(stranger, stranger.after(owned = false, now = 5))
         assertNull(stranger.notice)

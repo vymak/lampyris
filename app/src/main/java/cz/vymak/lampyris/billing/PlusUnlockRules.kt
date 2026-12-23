@@ -86,13 +86,18 @@ internal fun checkUnlock(
 }
 
 /**
- * What is stored on the device. [missingSince] (epoch milliseconds): since when Google Play has not listed the purchase of
- * an owner; [lost]: Plus was closed because of that.
+ * What is stored on the device. [missingAt] (epoch milliseconds): the last time Google Play did not list the purchase of an
+ * owner; [missingFor]: how long it has not listed it by now; [lost]: Plus was closed because of that.
  */
-internal data class Entitlement(val unlocked: Boolean, val missingSince: Long? = null, val lost: Boolean = false) {
+internal data class Entitlement(
+    val unlocked: Boolean,
+    val missingAt: Long? = null,
+    val missingFor: Long = 0,
+    val lost: Boolean = false,
+) {
     val notice: PlusNotice?
         get() = when {
-            unlocked -> PlusNotice.MISSING.takeIf { missingSince != null }
+            unlocked -> PlusNotice.MISSING.takeIf { missingAt != null }
             lost -> PlusNotice.LOST
             else -> null
         }
@@ -101,19 +106,19 @@ internal data class Entitlement(val unlocked: Boolean, val missingSince: Long? =
 /** An owner keeps Plus so long after Google Play has stopped listing the purchase. */
 internal const val GRACE_MILLIS = 3 * 24 * 60 * 60 * 1000L
 
+/** Between two answers at most this much counts: a phone that finds out the right date jumps by months. */
+internal const val GRACE_STEP_MILLIS = 24 * 60 * 60 * 1000L
+
 /**
  * The entitlement after an answer of Google Play ([owned], null: none). Another active Google account or an emptied
  * cache of the Play Store give an empty list too, so a single one does not take Plus away; a refund does after
- * [GRACE_MILLIS].
+ * [GRACE_MILLIS]. A clock that was moved back adds nothing.
  */
-internal fun Entitlement.after(owned: Boolean?, now: Long): Entitlement = when {
-    owned == null -> this
-    owned -> Entitlement(unlocked = true)
-    !unlocked -> this
-    // Also when the clock was moved back: otherwise the days would never pass.
-    missingSince == null || now < missingSince -> copy(missingSince = now)
-    now - missingSince < GRACE_MILLIS -> this
-    else -> Entitlement(unlocked = false, lost = true)
+internal fun Entitlement.after(owned: Boolean?, now: Long): Entitlement {
+    if (owned == null || (!owned && !unlocked)) return this
+    if (owned) return Entitlement(unlocked = true)
+    val missing = missingFor + if (missingAt == null) 0 else (now - missingAt).coerceIn(0, GRACE_STEP_MILLIS)
+    return if (missing < GRACE_MILLIS) copy(missingAt = now, missingFor = missing) else Entitlement(unlocked = false, lost = true)
 }
 
 /** The purchases Google Play still waits for an acknowledgement of (it refunds them after 3 days). */

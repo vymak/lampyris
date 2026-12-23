@@ -2,6 +2,7 @@ package cz.vymak.lampyris.billing
 
 import android.app.Activity
 import com.android.billingclient.api.BillingClient.BillingResponseCode
+import java.io.IOException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -13,6 +14,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -20,7 +22,6 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import java.io.IOException
 
 /** The whole way of a purchase with a pretended Google Play. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -43,6 +44,7 @@ class PlayPlusUnlockTest {
         var price: String? = "249,00 Kč"
         var acknowledgement: CompletableDeferred<Int>? = null
         var acknowledgeError: Exception? = null
+        var onAcknowledge: () -> Int = { BillingResponseCode.OK }
         val acknowledged = mutableListOf<String>()
         var asked = 0
         var onPurchases: suspend () -> Unit = {}
@@ -57,7 +59,7 @@ class PlayPlusUnlockTest {
         override suspend fun acknowledge(token: String): Int {
             acknowledged += token
             acknowledgeError?.let { throw it }
-            return acknowledgement?.await() ?: BillingResponseCode.OK
+            return acknowledgement?.await() ?: onAcknowledge()
         }
         override suspend fun openSheet(activity: Activity) = sheet
     }
@@ -106,6 +108,26 @@ class PlayPlusUnlockTest {
     }
 
     @Test
+    fun `a failed acknowledgement is tried again without another start of the app`() = runTest {
+        val unlock = unlock()
+        val answers = ArrayDeque(listOf(BillingResponseCode.SERVICE_UNAVAILABLE, BillingResponseCode.NETWORK_ERROR))
+        billing.onAcknowledge = { answers.removeFirstOrNull() ?: BillingResponseCode.OK }
+        billing.listed = listOf(bought)
+        unlock.purchase(Activity())
+        billing.updates.emit(PlayAnswer(BillingResponseCode.OK, listOf(bought)))
+        runCurrent()
+        assertTrue(unlock.isUnlocked())
+        assertEquals(1, billing.acknowledged.size)
+        advanceTimeBy(2_001)
+        assertEquals(2, billing.acknowledged.size)
+        advanceTimeBy(10_001)
+        assertEquals(3, billing.acknowledged.size)
+        // Done: nothing is asked any more.
+        advanceTimeBy(3_600_000)
+        assertEquals(3, billing.acknowledged.size)
+    }
+
+    @Test
     fun `a full phone does not lock out somebody who has paid`() = runTest {
         store.full = true
         billing.listed = listOf(bought)
@@ -122,8 +144,11 @@ class PlayPlusUnlockTest {
         unlock.checkNow()
         assertTrue(unlock.isUnlocked())
         assertEquals(PlusNotice.MISSING, unlock.notice.first())
-        now = GRACE_MILLIS
-        unlock.checkNow()
+        repeat(3) {
+            now += GRACE_STEP_MILLIS
+            assertTrue(unlock.isUnlocked())
+            unlock.checkNow()
+        }
         assertFalse(unlock.isUnlocked())
         assertEquals(PlusNotice.LOST, unlock.notice.first())
         billing.listed = listOf(bought)
@@ -140,7 +165,7 @@ class PlayPlusUnlockTest {
         unlock.checkNow()
         assertEquals(PlusUnlockState.Unreachable, unlock.state.value)
         assertTrue(unlock.isUnlocked())
-        assertNull(store.entitlement.value.missingSince)
+        assertNull(store.entitlement.value.missingAt)
         billing.connection = BillingResponseCode.OK
         billing.listed = listOf(bought)
         unlock.checkNow()

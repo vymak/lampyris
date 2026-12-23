@@ -42,7 +42,8 @@ internal class DataStorePlusUnlockStore(
 
     private val dataStore = context.applicationContext.billingDataStore
     private val unlocked = booleanPreferencesKey(key)
-    private val missingSince = longPreferencesKey("${key}_missing_since")
+    private val missingAt = longPreferencesKey("${key}_missing_at")
+    private val missingFor = longPreferencesKey("${key}_missing_for")
     private val lost = booleanPreferencesKey("${key}_lost")
 
     override val entitlement: Flow<Entitlement> = dataStore.data
@@ -54,11 +55,12 @@ internal class DataStorePlusUnlockStore(
         dataStore.edit { it.write(transform(it.read())) }
     }
 
-    private fun Preferences.read() = Entitlement(this[unlocked] ?: default, this[missingSince], this[lost] ?: false)
+    private fun Preferences.read() = Entitlement(this[unlocked] ?: default, this[missingAt], this[missingFor] ?: 0, this[lost] ?: false)
 
     private fun MutablePreferences.write(value: Entitlement) {
         this[unlocked] = value.unlocked
-        if (value.missingSince == null) remove(missingSince) else this[missingSince] = value.missingSince
+        if (value.missingAt == null) remove(missingAt) else this[missingAt] = value.missingAt
+        if (value.missingFor == 0L) remove(missingFor) else this[missingFor] = value.missingFor
         if (value.lost) this[lost] = true else remove(lost)
     }
 

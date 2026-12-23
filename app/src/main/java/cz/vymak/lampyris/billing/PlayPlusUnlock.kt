@@ -8,6 +8,7 @@ import com.android.billingclient.api.BillingClient.BillingResponseCode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -58,6 +59,7 @@ internal class PlayPlusUnlock(
 
     /** One question round at a time (connection, purchases, product), so a slow answer never overwrites a newer one. */
     private val mutex = Mutex()
+    private var acknowledging: Job? = null
 
     init {
         // Undispatched: subscribed before the first sheet can open.
@@ -148,14 +150,45 @@ internal class PlayPlusUnlock(
     /** A paid or a pending purchase. Opens Plus first: the buyer must not wait for the acknowledgement. */
     private suspend fun settle(purchases: List<PlayPurchase>) {
         apply(checkUnlock(PlayReply.OK, purchases, productReply = null, price = null))
+        if (!acknowledge(purchases)) acknowledgeLater()
+    }
+
+    /** True when Google Play waits for nothing any more. */
+    private suspend fun acknowledge(purchases: List<PlayPurchase>): Boolean {
+        var done = true
         for (purchase in toAcknowledge(purchases)) {
             try {
-                // A failure is retried by the next check (Google Play waits 3 days).
-                billing.acknowledge(purchase.token)
+                if (billing.acknowledge(purchase.token) != BillingResponseCode.OK) done = false
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                // The same: it says nothing about the purchase itself.
+                // It says nothing about the purchase itself.
+                done = false
+            }
+        }
+        return done
+    }
+
+    /**
+     * Google Play refunds what is not acknowledged in 3 days, and the buyer, who sees Plus open, has no reason to come back
+     * soon. After the last attempt the next check on a start of the app tries again.
+     */
+    private fun acknowledgeLater() {
+        if (acknowledging?.isActive == true) return
+        acknowledging = scope.launch {
+            for (wait in ACKNOWLEDGE_RETRY_MILLIS) {
+                delay(wait)
+                val done = mutex.withLock {
+                    try {
+                        val owned = if (billing.connect() == BillingResponseCode.OK) billing.purchases() else null
+                        owned?.code == BillingResponseCode.OK && acknowledge(owned.value)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                        false
+                    }
+                }
+                if (done) return@launch
             }
         }
     }
@@ -178,5 +211,6 @@ internal class PlayPlusUnlock(
     private companion object {
         const val OWNED_ATTEMPTS = 3
         const val OWNED_RETRY_MILLIS = 2_000L
+        val ACKNOWLEDGE_RETRY_MILLIS = listOf(2_000L, 10_000L, 60_000L, 600_000L)
     }
 }
