@@ -169,14 +169,16 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
    ještě zkontrolovat ([answer/9859654](https://support.google.com/googleplay/android-developer/answer/9859654)). Mezi neodeslanými
    změnami zůstaly snímky hodinek (cs, en), typ zařízení Wear OS a jeho vyhrazený kanál: odešlou se s 0.20.0.
 1. **Web a zásady ochrany soukromí** (`/lampyris-web-content-check`): u šesti funkcí uvést, co je v Plus, a v zásadách
-   nákup přes Google Play. Připravené 2026-12-23 (image `2026.12.23.2`); musí být nasazené před odesláním ke kontrole.
+   nákup přes Google Play. Hotovo a nasazené 2026-12-23 (image `2026.12.23.2`).
 2. **Veřejný klíč** (hotovo 2026-12-23): ze Zpeněžení pomocí Play → Nastavení zpeněžení → Licencování je v `PLAY_PUBLIC_KEY`
    (`billing/PurchaseSignature.kt`). Podle něj aplikace pozná, že nákup potvrdil Google Play; s klíčem, kterým se podepisuje
    aplikace, nesouvisí. Chybný klíč by zamkl všechny kupující, proto se bez zkoušky nákupu nevydává.
-3. **Zkouška nákupu v interním testování** (build s `-Plampyris.play`, licenční tester). Bez ní se nevydává, nákup testovací
-   kartou ještě nikdy neproběhl. Play nepřijme dvakrát stejný versionCode: před každým dalším nahráním zvyš `versionCode`
+3. **Zkouška nákupu v interním testování** (build s `-Plampyris.play`, licenční tester). Bez ní se nevydává. Vydání
+   20 (0.20.0) je v interním testování od 2026-12-23. Zkoušej účtem, který Plus ještě nemá, na jiném telefonu: do seznamu
+   „Interní“ (platí i pro testování licence) přidej jeho adresu a pozvánku v něm přijmi. Play nepřijme dvakrát stejný versionCode: před každým dalším nahráním zvyš `versionCode`
    v `app/build.gradle.kts` o 2.
-   - [ ] karta, která vždy projde: Plus se odemkne hned a v Order management je nákup potvrzený (acknowledged),
+   - [x] karta, která vždy projde: Plus se odemkne hned a nákup v Order management zůstane Zpracováno i po 3 minutách
+     (nepotvrzený testovací nákup by Google zrušil). Ověřeno 2026-12-23 druhým účtem,
    - [ ] zamítnutá karta: aplikace řekne, že nákup neproběhl, a nabídne ho znovu,
    - [ ] pomalá karta: „Platba se zpracovává“, po schválení se Plus odemkne, po zamítnutí se vrátí nabídka,
    - [ ] vrácení peněz s odebráním: aplikaci pak otevírej každý den. Plus se zamkne, až se nasčítají 3 dny (mezi dvěma
