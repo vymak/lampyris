@@ -182,20 +182,26 @@ fun OnboardingScreen(onConnected: () -> Unit) {
             currentOnConnected()
         }
     }
+    // A backup being restored switches the app to its data at the end: nothing else may be started meanwhile, not even
+    // from a dialog that is still open.
+    val localWork = LocalAppContainer.current.localDataWork
+    val restoring by localWork.state.collectAsStateWithLifecycle()
+    fun unlessRestoring(action: () -> Unit): () -> Unit = { if (!localWork.state.value.running) action() }
     OnboardingContent(
         state = state,
+        blocked = restoring.running,
         onUrlChange = viewModel::onUrlChange,
         onTokenChange = viewModel::onTokenChange,
         onTokenPasted = viewModel::onTokenPasted,
-        onConnect = viewModel::connect,
-        onStartDemo = viewModel::startDemo,
+        onConnect = unlessRestoring(viewModel::connect),
+        onStartDemo = unlessRestoring(viewModel::startDemo),
         onDismissError = viewModel::dismissError,
         localNetwork = OnboardingLocalNetwork(
             permissionMissingForUrl = permissionMissingForUrl,
             permanentlyDenied = localNetwork.permanentlyDenied,
         ),
         onOpenAppSettings = localNetwork::openAppSettings,
-        onConnectAnyway = viewModel::connectAnyway,
+        onConnectAnyway = unlessRestoring(viewModel::connectAnyway),
         onDismissLocalNetwork = viewModel::dismissLocalNetworkDenied,
         headerActions = OnboardingHeaderActions(
             onAdd = viewModel::onAddHeader,
@@ -242,6 +248,8 @@ internal fun OnboardingContent(
     onDismissLocalNetwork: () -> Unit,
     modifier: Modifier = Modifier,
     headerActions: OnboardingHeaderActions = OnboardingHeaderActions(),
+    /** The offline mode is being started or restored: connecting and the demo have to wait. */
+    blocked: Boolean = false,
     localStart: @Composable () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -365,7 +373,7 @@ internal fun OnboardingContent(
 
                 ConnectButton(
                     connecting = state.connecting,
-                    enabled = !state.busy,
+                    enabled = !state.busy && !blocked,
                     onClick = onConnect,
                 )
 
@@ -375,7 +383,7 @@ internal fun OnboardingContent(
 
                 DemoButton(
                     loading = state.enablingDemo,
-                    enabled = !state.busy,
+                    enabled = !state.busy && !blocked,
                     onClick = onStartDemo,
                 )
                 Text(

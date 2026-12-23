@@ -50,6 +50,9 @@ sealed class FireflyException(message: String, cause: Throwable? = null) : Excep
             /** The change could not be stored (e.g. a full storage) and was taken back. */
             NOT_SAVED,
 
+            /** The phone's Keystore refuses to make or use the key that protects the data; nothing was changed. */
+            KEY_FAILED,
+
             /** One attachment is missing or damaged; the rest of the data is fine. */
             FILE_UNREADABLE,
 

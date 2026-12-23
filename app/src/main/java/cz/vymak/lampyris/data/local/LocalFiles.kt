@@ -96,7 +96,10 @@ internal class LocalFiles(private val directory: File) {
     /** Puts back a file from a backup, still sealed. Needs a [settle] like [store]. */
     suspend fun putSealed(name: String, content: InputStream) {
         val target = fileOf(name)
-        synchronized(this) { fresh += name }
+        synchronized(this) {
+            fresh += name
+            doomed -= name // deleted while a backup runs, and now back
+        }
         writeAtomically(target) { out ->
             copyCancellable(content, out)
             (out as? FileOutputStream)?.fd?.sync()
@@ -118,8 +121,12 @@ internal class LocalFiles(private val directory: File) {
         parts.filter { it.lastModified() < old }.forEach { it.delete() }
     }
 
+    /** Also what is being written. Under a running backup the files wait like in [delete]; their keys are gone by then. */
+    @Synchronized
     fun deleteAll() {
-        directory.listFiles().orEmpty().forEach { it.delete() }
+        val (files, parts) = directory.listFiles().orEmpty().partition { isName(it.name) }
+        delete(files.map { it.name })
+        parts.forEach { it.delete() }
     }
 
     /** Keeps every file in place until [release] (a running backup). */

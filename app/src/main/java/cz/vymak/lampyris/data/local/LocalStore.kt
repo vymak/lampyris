@@ -42,3 +42,17 @@ internal interface KeyWrapper {
 
     fun delete()
 }
+
+/**
+ * Wraps [key] for data that will replace everything stored. A wrapping key the system has broken (after an update, say)
+ * would refuse that every time, and a restored backup is just the way out of it. So it is made anew, but only when nothing
+ * is lost with it: the present data was not read in this process ([dataIsReadable]) and its key, [stored], does not open.
+ */
+internal fun KeyWrapper.wrapForReplacement(key: ByteArray, dataIsReadable: Boolean, stored: () -> String?): String = try {
+    wrap(key)
+} catch (e: Exception) {
+    val present = runCatching(stored).getOrNull()
+    if (dataIsReadable || (present != null && unwrap(present) != null)) throw e
+    delete()
+    wrap(key)
+}

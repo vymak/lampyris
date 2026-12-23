@@ -61,6 +61,7 @@ import cz.vymak.lampyris.domain.RecentSearchRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.TemplateRepository
 import cz.vymak.lampyris.ui.history.TransactionHistoryStore
+import cz.vymak.lampyris.ui.local.LocalDataWork
 import cz.vymak.lampyris.ui.search.SearchCache
 import cz.vymak.lampyris.ui.receipts.ReceiptInbox
 import cz.vymak.lampyris.ui.shell.TemplateShortcuts
@@ -305,11 +306,14 @@ class AppContainer(context: Context) {
     }
 
     /** Deletes the offline mode's data for good (the user has confirmed it) and returns to onboarding. */
-    suspend fun deleteLocalData() {
+    suspend fun deleteLocalData() = withContext(NonCancellable) {
         // First, so that a failure is reported while the app still shows the mode it belongs to.
         localRepository.deleteAll()
         leaveDataSource()
     }
+
+    /** Backup, restore and deletion of the offline data: one at a time, whatever screen started it. */
+    internal val localDataWork: LocalDataWork = LocalDataWork(backgroundScope)
 
     /** Starts the offline mode with no data. */
     suspend fun startLocal(primaryCurrencyCode: String) {
@@ -363,6 +367,7 @@ class AppContainer(context: Context) {
             if (historyLazy.isInitialized()) history.drop()
             val gone = localAppData.replace(documents)
             TemplateShortcuts.disable(appContext, gone)
+            TemplateShortcuts.enable(appContext, templates.templates.first(), AppSettings.LOCAL_SOURCE_KEY)
             localRepository.restoredAppDataTaken()
             runCatching { widgets.clearSnapshot() }
             runCatching { widgets.refresh() }
@@ -436,6 +441,14 @@ class AppContainer(context: Context) {
                 .distinctUntilChanged()
                 .catch { /* Unreadable settings: the next start tries again. */ }
                 .collect { waiting -> if (waiting) runCatching { finishLocalRestore() } }
+        }
+        backgroundScope.launch {
+            runCatching {
+                // The app was killed between deleting the offline data and leaving its mode (deleteLocalData). Starting it
+                // and restoring store the data before they switch the mode, and damaged data counts as data.
+                val mode = settingsRepository.settings.first().connectionMode
+                if (mode == ConnectionMode.LOCAL && !localRepository.hasData()) leaveDataSource()
+            }
         }
         startDailyRuns()
         startWidgetUpdates()

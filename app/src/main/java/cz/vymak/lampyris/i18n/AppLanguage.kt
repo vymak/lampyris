@@ -111,6 +111,17 @@ object AppLanguage {
         return base.createConfigurationContext(config)
     }
 
+    /**
+     * The phone's locales with their regions, the most telling one first: that of the language the user has chosen for the
+     * app, then the order of the phone. The default Locale is of no use for a region: a Polish phone that shows the app in
+     * English has "en" there.
+     */
+    fun regionLocales(context: Context): List<Locale> {
+        val system = systemLocales(context)
+        val chosen = selected(context)?.tag
+        return system.filter { it.language == chosen } + system.filter { it.language != chosen }
+    }
+
     /** [language] with the region of the phone's locale in that language ("en-GB" on a British phone). */
     private fun localeOf(language: UiLanguage, system: List<Locale>): Locale =
         system.firstOrNull { it.language == language.tag } ?: Locale.forLanguageTag(language.tag)

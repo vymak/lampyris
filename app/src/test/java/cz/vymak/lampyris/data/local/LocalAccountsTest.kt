@@ -755,8 +755,11 @@ class LocalAccountsTest {
             val known = LocalCurrencies("CZK").foreignByCode(currency.currencyCode)
             assertEquals(currency.defaultFractionDigits, known?.decimals, currency.currencyCode)
         }
-        fun suggested(region: String) = LocalCurrencies.suggestedCode(Locale.Builder().setLanguage("en").setRegion(region).build())
-        assertEquals(listOf("GEL", "CZK", "EUR", "EUR"), listOf("GE", "CZ", "DE", "TN").map(::suggested))
+        fun suggested(vararg phone: String) = LocalCurrencies.suggestedCode(phone.map(Locale::forLanguageTag))
+        assertEquals(listOf("GEL", "CZK", "EUR", "PLN", "CHF"), listOf("en-GE", "cs-CZ", "de-DE", "pl-PL", "de-CH").map { suggested(it) })
+        assertEquals("CZK", suggested("cs", "es-419", "ar-TN", "cs-CZ", "en-US"), "the first region with a currency to offer")
+        assertEquals("EUR", suggested("cs"))
+        assertEquals("EUR", suggested())
     }
 
     @Test

@@ -1,8 +1,11 @@
 package cz.vymak.lampyris.ui.local
 
+import androidx.lifecycle.ViewModelStore
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.local.BackupException
 import cz.vymak.lampyris.data.local.LocalBackupStatus
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -30,33 +33,53 @@ class LocalDataViewModelTest {
         var writeFails: IOException? = null
         var missing = 0
         var during: () -> Unit = {}
+
+        /** A backup or restore waits for it, like for a slow storage. */
+        var gate: CompletableDeferred<Unit>? = null
         override suspend fun hasData() = data
         override suspend fun check() = Unit
         override suspend fun start(currencyCode: String) { calls += "start $currencyCode" }
         override suspend fun resume() { calls += "resume" }
         override suspend fun backUp(uri: String, password: String, onProgress: (Float) -> Unit): Int {
+            gate?.await()
             writeFails?.let { throw it }
             onProgress(0.421f)
             during()
             calls += "backed up $uri"
             return missing
         }
+        override suspend fun discardEmpty(uri: String) { calls += "discarded $uri" }
         override suspend fun isBackup(uri: String) = uri != "photo"
         override suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit) {
             if (uri == "damaged") throw BackupException(BackupException.Reason.DAMAGED)
             if (password != "right") throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED)
+            onProgress(0.4f)
+            gate?.await()
             calls += "restored $uri"
         }
         override suspend fun deleteAll() { calls += "deleted" }
     }
 
     private val actions = Fake()
+    private lateinit var work: LocalDataWork
     private lateinit var viewModel: LocalDataViewModel
+
+    /** The back stack entry of Settings; [leave] goes back from it. */
+    private var entry = ViewModelStore()
+
+    private fun open(onFirstScreen: Boolean = false) =
+        LocalDataViewModel(actions, work, onFirstScreen).also { entry.put("local_data", it) }
+
+    private fun leave() {
+        entry.clear()
+        entry = ViewModelStore()
+    }
 
     @BeforeEach
     fun setUp() {
         Dispatchers.setMain(UnconfinedTestDispatcher())
-        viewModel = LocalDataViewModel(actions)
+        work = LocalDataWork(CoroutineScope(UnconfinedTestDispatcher()))
+        viewModel = open()
     }
 
     @AfterEach
@@ -89,10 +112,73 @@ class LocalDataViewModelTest {
         viewModel.backupPasswordEntered("password")
         viewModel.backupTo("place")
         assertEquals(listOf("backed up place"), actions.calls)
-        // Cancelled, or the password was lost with the process: nothing is written.
-        viewModel.backupTo("other")
-        assertEquals(LocalDialog.BackupPassword, viewModel.state.value.dialog)
+        viewModel.backupPasswordEntered("password")
+        viewModel.backupTo(null) // cancelled
         assertEquals(1, actions.calls.size)
+    }
+
+    /** The system had its "save as" open, creates an empty file there, and starts the app again without the password. */
+    @Test
+    fun `a place chosen before the process ended is used, or left without a file`() {
+        viewModel.backupTo("place")
+        assertEquals(LocalDialog.BackupPassword(placeChosen = true), viewModel.state.value.dialog)
+        assertTrue(actions.calls.isEmpty())
+        viewModel.backupPasswordEntered("password")
+        assertFalse(viewModel.state.value.chooseTarget)
+        assertEquals(listOf("backed up place"), actions.calls)
+        viewModel.backupTo("other")
+        viewModel.dismissDialog()
+        assertEquals("discarded other", actions.calls.last())
+        viewModel.backupTo("third")
+        leave()
+        assertEquals("discarded third", actions.calls.last())
+        assertEquals(3, actions.calls.size)
+    }
+
+    @Test
+    fun `a backup goes on without the screen and its result waits for the next one`() {
+        actions.gate = CompletableDeferred()
+        actions.writeFails = BackupFailedException(fileLeft = true, IOException())
+        viewModel.backupPasswordEntered("password")
+        viewModel.backupTo("place")
+        leave()
+        val again = open()
+        assertTrue(again.state.value.busy)
+        again.delete() // waits for nothing and does nothing: one action at a time
+        assertTrue(actions.calls.isEmpty())
+        leave()
+        actions.gate?.complete(Unit)
+        assertEquals(R.string.local_message_backup_failed, open().state.value.message?.text)
+        leave()
+        assertNull(open().state.value.message, "shown once")
+    }
+
+    @Test
+    fun `a restore goes on without the screen`() {
+        actions.gate = CompletableDeferred()
+        viewModel.restoreFrom("file")
+        viewModel.restore("right")
+        assertEquals(40, viewModel.state.value.progress)
+        leave()
+        actions.gate?.complete(Unit)
+        assertEquals(listOf("restored file"), actions.calls)
+        assertEquals(R.string.local_message_restored, open().state.value.message?.text)
+    }
+
+    /** Its view model stays with the activity: the user may be back after deleting everything. */
+    @Test
+    fun `the first screen does not say later that a backup was restored`() {
+        val first = open(onFirstScreen = true)
+        first.restoreFrom("file")
+        first.restore("right")
+        assertEquals(listOf("restored file"), actions.calls)
+        assertNull(first.state.value.message)
+        assertNull(work.state.value.message, "nor do the Settings")
+        first.restoreFrom("file")
+        first.restore("wrong")
+        assertEquals(R.string.local_message_wrong_password, first.state.value.message?.text)
+        first.messageShown() // the first screen goes
+        assertNull(first.state.value.message)
     }
 
     @Test
@@ -125,7 +211,7 @@ class LocalDataViewModelTest {
     fun `a long backup shows how far it is and says what is missing`() {
         val shown = mutableListOf<Int?>()
         actions.missing = 3
-        actions.during = { shown += viewModel.state.value.progress }
+        actions.during = { shown += work.state.value.progress }
         viewModel.backupPasswordEntered("password")
         viewModel.backupTo("place")
         assertEquals(listOf<Int?>(42), shown)

@@ -40,9 +40,7 @@ internal class SqliteLocalStore(context: Context, private val keys: KeyWrapper =
 
     override fun load(): List<StoredRecord> = try {
         val db = database()
-        val wrapped = db.rawQuery("SELECT wrapped_key FROM vault WHERE id = 1", null).use { cursor ->
-            if (cursor.moveToFirst()) cursor.getString(0) else null
-        } ?: throw UnreadableStoreException("no data key")
+        val wrapped = wrappedKey(db) ?: throw UnreadableStoreException("no data key")
         val key = keys.unwrap(wrapped) ?: throw UnreadableStoreException("the data key cannot be decrypted")
         val opened = RecordCipher(key)
         val records = db.rawQuery("SELECT kind, id, data FROM records", null).use { cursor ->
@@ -55,6 +53,9 @@ internal class SqliteLocalStore(context: Context, private val keys: KeyWrapper =
     } catch (e: SQLiteException) {
         throw UnreadableStoreException("the database cannot be read", e)
     }
+
+    private fun wrappedKey(db: SQLiteDatabase): String? =
+        db.rawQuery("SELECT wrapped_key FROM vault WHERE id = 1", null).use { if (it.moveToFirst()) it.getString(0) else null }
 
     override fun apply(upserts: List<StoredRecord>, deletes: List<RecordKey>) {
         val current = checkNotNull(cipher) { "the data is not loaded" }
@@ -72,8 +73,8 @@ internal class SqliteLocalStore(context: Context, private val keys: KeyWrapper =
     override fun replaceAll(records: List<StoredRecord>) {
         val key = RecordCipher.newKey()
         val fresh = RecordCipher(key)
-        val wrapped = keys.wrap(key)
         val db = database()
+        val wrapped = keys.wrapForReplacement(key, dataIsReadable = cipher != null) { wrappedKey(db) }
         db.beginTransaction()
         try {
             db.delete("records", null, null)

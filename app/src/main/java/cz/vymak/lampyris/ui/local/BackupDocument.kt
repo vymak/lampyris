@@ -34,6 +34,18 @@ internal interface BackupDocument {
 /** A backup was not made. [fileLeft]: something that is no usable backup may lie at the chosen place. */
 internal class BackupFailedException(val fileLeft: Boolean, cause: Throwable) : IOException(cause)
 
+/** False when it is not known: never delete what may be somebody's file. */
+private fun BackupDocument.isEmpty(): Boolean = try {
+    openForReading().use { it.read() } < 0
+} catch (_: IOException) {
+    false
+}
+
+/** The user chose this place, but no backup will be written there: the file the system has made for it goes. */
+internal fun BackupDocument.discardEmpty() {
+    if (isEmpty()) delete()
+}
+
 /**
  * Writes a backup into this document with [write] and reads it back with [check] (which must throw when it could not be
  * restored): only then it counts. A failure leaves no file that looks like a backup: a document that was new is deleted
@@ -45,11 +57,7 @@ internal suspend fun BackupDocument.writeBackup(
     write: suspend (out: OutputStream, onProgress: (Float) -> Unit) -> LocalBackup,
     check: suspend (input: InputStream) -> Unit,
 ): LocalBackup {
-    val wasEmpty = try {
-        openForReading().use { it.read() } < 0
-    } catch (_: IOException) {
-        false // unknown: never delete what may be somebody's file
-    }
+    val wasEmpty = isEmpty()
     var opened = false
     try {
         val written = MessageDigest.getInstance("SHA-256")

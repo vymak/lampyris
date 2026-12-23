@@ -9,7 +9,7 @@
     <string name="local_currency_text">Totals and charts use this currency. It can\'t be changed later.</string>
     <string name="local_currency_confirm">Start</string>
     <string name="local_currency_fixed">An account with transactions or recurring transactions can\'t change its currency.</string>
-    <string name="local_info">Your data is encrypted and stored only in this phone. Only the AI (it sends data to Google Gemini) and email statements connect to the internet, and only if you set them up. A watch with the Lampyris app gets this month\'s figures.</string>
+    <string name="local_info">Your data is encrypted and stored only in this phone. Only the AI (it sends data to Google Gemini) and email statements connect to the internet, and only if you set them up. A watch with the Lampyris app also gets this month\'s figures, account balances, recent transactions, budgets, piggy banks and upcoming payments.</string>
     <string name="local_backup">Back up</string>
     <string name="local_backup_never">Never backed up. If you lose the phone or uninstall the app, the data is gone.</string>
     <string name="local_backup_done">Last backup: %1$s</string>
@@ -19,7 +19,8 @@
     <string name="local_delete_supporting">Ends the mode without a server.</string>
     <string name="local_unreadable">The data can\'t be read</string>
     <string name="local_backup_password_title">Backup password</string>
-    <string name="local_backup_password_text">The file is encrypted with this password. Without it nobody can restore the backup, not even the author of Lampyris. Keep it somewhere other than this phone.\n\nThe backup has all your data with the attachments, and also templates, low balance limits, the default account, the planned income and your choices in the statistics. It does not have the look of the app, the AI key and the mailbox with its passwords.</string>
+    <string name="local_backup_password_text">The file is encrypted with this password. Without it nobody can restore the backup, not even the author of Lampyris. Keep it somewhere other than this phone.\n\nThe backup has all your data with the attachments, and also templates, low balance limits, the default account, the planned income and your choices in the statistics. It does not have the other settings of the app (look, app lock, notifications), the AI key and the mailbox with its passwords; set these up again on a new phone.</string>
+    <string name="local_backup_password_lost">The phone closed Lampyris meanwhile, so the password is needed once more. The place you chose stays.</string>
     <string name="local_password">Password</string>
     <string name="local_password_again">Password again</string>
     <string name="local_password_short">At least %1$d characters.</string>
@@ -48,6 +49,7 @@
     <string name="local_error_title">Data in the phone</string>
     <string name="local_error_unreadable">The data stored in this phone can\'t be decrypted or read. Nothing has been deleted. You can restore a backup in Settings.</string>
     <string name="local_error_not_saved">The change could not be saved to the phone, so it was not made. Check the free space.</string>
+    <string name="local_error_key_failed">The phone could not create the key that protects your data. Nothing was changed. Restart the phone and try again.</string>
     <string name="local_error_file_unreadable">This attachment is missing in the phone or damaged. Your other data is fine.</string>
     <string name="local_error_not_available">This isn\'t available without a server.</string>
     <string name="local_error_deleted_by_rule">One of your rules deleted this transaction right after it was saved.</string>

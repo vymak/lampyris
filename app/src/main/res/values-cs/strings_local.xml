@@ -9,7 +9,7 @@
     <string name="local_currency_text">V této měně budou součty a grafy. Později ji nejde změnit.</string>
     <string name="local_currency_confirm">Začít</string>
     <string name="local_currency_fixed">Účtu s transakcemi nebo opakovanými transakcemi nejde změnit měnu.</string>
-    <string name="local_info">Vaše data jsou zašifrovaná a uložená jen v tomto telefonu. K internetu se připojuje jen AI (posílá data do Google Gemini) a výpisy z e-mailu, a to jen když si je nastavíte. Hodinky s aplikací Lampyris dostávají čísla tohoto měsíce.</string>
+    <string name="local_info">Vaše data jsou zašifrovaná a uložená jen v tomto telefonu. K internetu se připojuje jen AI (posílá data do Google Gemini) a výpisy z e-mailu, a to jen když si je nastavíte. Hodinky s aplikací Lampyris dostávají také čísla tohoto měsíce, zůstatky účtů, poslední transakce, rozpočty, pokladničky a nadcházející platby.</string>
     <string name="local_backup">Zálohovat</string>
     <string name="local_backup_never">Zatím bez zálohy. Když telefon ztratíte nebo aplikaci odinstalujete, o data přijdete.</string>
     <string name="local_backup_done">Poslední záloha: %1$s</string>
@@ -19,7 +19,8 @@
     <string name="local_delete_supporting">Ukončí režim bez serveru.</string>
     <string name="local_unreadable">Data nejde přečíst</string>
     <string name="local_backup_password_title">Heslo zálohy</string>
-    <string name="local_backup_password_text">Tímto heslem se soubor zašifruje. Bez něj zálohu nikdo neobnoví, ani autor Lampyrisu. Uložte si ho jinam než do tohoto telefonu.\n\nV záloze jsou všechna data i s přílohami a také šablony, hranice nízkého zůstatku, výchozí účet, plánovaný příjem a vaše volby ve statistikách. Není v ní vzhled aplikace, klíč k AI ani poštovní schránka s hesly.</string>
+    <string name="local_backup_password_text">Tímto heslem se soubor zašifruje. Bez něj zálohu nikdo neobnoví, ani autor Lampyrisu. Uložte si ho jinam než do tohoto telefonu.\n\nV záloze jsou všechna data i s přílohami a také šablony, hranice nízkého zůstatku, výchozí účet, plánovaný příjem a vaše volby ve statistikách. Nejsou v ní ostatní nastavení aplikace (vzhled, zámek, oznámení), klíč k AI ani poštovní schránka s hesly; v novém telefonu je nastavte znovu.</string>
+    <string name="local_backup_password_lost">Telefon mezitím Lampyris ukončil, proto je potřeba heslo ještě jednou. Vybrané místo zůstává.</string>
     <string name="local_password">Heslo</string>
     <string name="local_password_again">Heslo znovu</string>
     <string name="local_password_short">Alespoň %1$d znaků.</string>
@@ -29,7 +30,7 @@
     <string name="local_choose_place">Vybrat, kam uložit</string>
     <string name="local_restore_title">Obnovení zálohy</string>
     <string name="local_restore_text">Zadejte heslo, se kterým záloha vznikla.</string>
-    <string name="local_restore_replaces">Všechna data, která jsou teď v telefonu, i šablony a hranice nízkého zůstatku nahradí obsah zálohy. Nejde to vrátit.</string>
+    <string name="local_restore_replaces">Záloha nahradí všechna data, která jsou teď v telefonu, včetně šablon a hranic nízkého zůstatku. Nejde to vrátit.</string>
     <string name="local_restore_confirm">Obnovit</string>
     <string name="local_delete_title">Smazat všechna data?</string>
     <string name="local_delete_text">Všechna vaše data v Lampyrisu se nenávratně smažou: účty, transakce, rozpočty, pokladničky, pravidelné platby, pravidla, přílohy i šablony. Vrátit je půjde jen ze záložního souboru. Odebere se i schránka pro výpisy z e-mailu.</string>
@@ -48,6 +49,7 @@
     <string name="local_error_title">Data v telefonu</string>
     <string name="local_error_unreadable">Data uložená v telefonu nejde dešifrovat nebo přečíst. Nic se nesmazalo. V Nastavení můžete obnovit zálohu.</string>
     <string name="local_error_not_saved">Změnu se nepodařilo uložit do telefonu, proto se neprovedla. Zkontrolujte volné místo.</string>
+    <string name="local_error_key_failed">Telefonu se nepodařilo vytvořit klíč, který chrání vaše data. Nic se nezměnilo. Restartujte telefon a zkuste to znovu.</string>
     <string name="local_error_file_unreadable">Tato příloha v telefonu chybí nebo je poškozená. Ostatní data jsou v pořádku.</string>
     <string name="local_error_not_available">Bez serveru tato funkce není k dispozici.</string>
     <string name="local_error_deleted_by_rule">Tuto transakci hned po uložení smazalo jedno z vašich pravidel.</string>

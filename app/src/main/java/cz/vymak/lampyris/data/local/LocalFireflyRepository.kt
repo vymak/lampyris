@@ -18,6 +18,8 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.security.GeneralSecurityException
+import java.security.ProviderException
 import java.time.Clock
 import java.time.Duration
 import java.time.Instant
@@ -80,6 +82,13 @@ class LocalFireflyRepository internal constructor(
      * replaced data are never left with the new ids, even when the app is killed in between.
      */
     internal val restoredAppData: StateFlow<Map<String, String>?> = mutableRestoredAppData.asStateFlow()
+
+    /**
+     * Records of [restoredAppData] the app has taken over, but which could not be removed from the store: the next write
+     * takes them along, and until then they are not offered again. Not in [Opened], a failed write drops that one.
+     * Guarded by [mutex].
+     */
+    private var takenAppData: List<RecordKey> = emptyList()
 
     private val mutableDateDoubt = MutableStateFlow<LocalDateDoubt?>(null)
 
@@ -177,7 +186,7 @@ class LocalFireflyRepository internal constructor(
         opened = value
         publishDateDoubt(value.ledger)
         publishStatus(value.backup)
-        mutableRestoredAppData.value = value.restoredApp
+        mutableRestoredAppData.value = value.restoredApp.takeIf { takenAppData.isEmpty() }
     }
 
     private fun publishStatus(meta: BackupMeta) {
@@ -201,7 +210,8 @@ class LocalFireflyRepository internal constructor(
         val changes = current.stored.changes(ledger)
         if (changes.isEmpty) return
         val backup = if (countsForBackup) current.backup.copy(changes = current.backup.changes + 1) else current.backup
-        store.apply(changes.upserts + LedgerRecords.backupMeta(backup), changes.deletes)
+        store.apply(changes.upserts + LedgerRecords.backupMeta(backup), changes.deletes + takenAppData)
+        takenAppData = emptyList()
         changes.accept()
         current.backup = backup
         val fileNames = ledger.fileNames()
@@ -322,14 +332,16 @@ class LocalFireflyRepository internal constructor(
     internal suspend fun restoredAppDataTaken() = locked {
         val current = open()
         val waiting = current.restoredApp ?: return@locked
-        val keys = LedgerRecords.restoredAppData(waiting).map { RecordKey(it.kind, it.id) }
+        // First of all: whatever happens now, what the user changes from here on must not be replaced again.
+        takenAppData = LedgerRecords.restoredAppData(waiting).map { RecordKey(it.kind, it.id) }
+        current.restoredApp = null
+        mutableRestoredAppData.value = null
         try {
-            store.apply(emptyList(), keys)
+            store.apply(emptyList(), takenAppData)
+            takenAppData = emptyList()
         } catch (e: Exception) {
             throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
         }
-        current.restoredApp = null
-        mutableRestoredAppData.value = null
     }
 
     /** Reads a backup and checks that it is whole: readable records and every attachment they speak of. */
@@ -392,8 +404,14 @@ class LocalFireflyRepository internal constructor(
                 try {
                     store.replaceAll(records)
                 } catch (e: Exception) {
-                    throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
+                    val reason = if (e is GeneralSecurityException || e is ProviderException) {
+                        FireflyException.LocalData.Reason.KEY_FAILED
+                    } else {
+                        FireflyException.LocalData.Reason.NOT_SAVED
+                    }
+                    throw FireflyException.LocalData(reason, e)
                 }
+                takenAppData = emptyList()
                 show(fresh)
                 automaticFailed = null // the replaced data's failure says nothing about these
             }
@@ -406,6 +424,7 @@ class LocalFireflyRepository internal constructor(
     suspend fun deleteAll() = withContext(NonCancellable) {
         locked {
             opened = null
+            takenAppData = emptyList()
             mutableBackupStatus.value = null
             mutableRestoredAppData.value = null
             mutableDateDoubt.value = null

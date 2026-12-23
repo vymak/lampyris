@@ -238,8 +238,8 @@ funguje i bez internetu, kromě AI funkcí a výpisů z e-mailu.
 - Kurzy měn tu nejsou: částky v různých měnách se zobrazují zvlášť a nikdy se nesčítají.
 - Data jsou jen v jednom telefonu a nesynchronizují se. **Nastavení → Zálohovat** zapíše všechno do jednoho souboru
   zašifrovaného vaším heslem: účetnictví i s přílohami a také šablony, hranice nízkého zůstatku, výchozí účet,
-  plánovaný příjem a vaše volby ve statistikách. Vzhled aplikace, klíč k AI a poštovní schránka s hesly v něm nejsou.
-  **Obnovit ze zálohy** (v Nastavení nebo na první obrazovce) nahradí data v telefonu obsahem souboru. Bez hesla soubor
+  plánovaný příjem a vaše volby ve statistikách. Ostatní nastavení aplikace (vzhled, zámek, oznámení),
+  klíč k AI a poštovní schránka s hesly v něm nejsou. **Obnovit ze zálohy** (v Nastavení nebo na první obrazovce) nahradí data v telefonu obsahem souboru. Bez hesla soubor
   nikdo neotevře.
 
 ## Připojení k serveru

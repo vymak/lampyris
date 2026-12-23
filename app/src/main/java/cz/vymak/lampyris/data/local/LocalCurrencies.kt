@@ -116,11 +116,11 @@ internal class LocalCurrencies(primaryCode: String) : LedgerCurrencies {
 
         private fun clean(code: String?): String? = code?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.isNotEmpty() }
 
-        /** The currency of the phone's region when the offline mode knows it, else the euro. */
-        fun suggestedCode(locale: Locale): String {
-            val local = runCatching { java.util.Currency.getInstance(locale)?.currencyCode }.getOrNull()
-            return local?.takeIf { find(it) != null } ?: "EUR"
-        }
+        /** The currency of the first of [locales] whose region has one the offline mode knows, else the euro. */
+        fun suggestedCode(locales: List<Locale>): String = locales.firstNotNullOfOrNull { locale ->
+            // "es-419" or a language alone has no currency.
+            runCatching { java.util.Currency.getInstance(locale)?.currencyCode }.getOrNull()?.takeIf { find(it) != null }
+        } ?: "EUR"
 
         private fun currency(code: String, symbol: String) = Currency(
             id = code,

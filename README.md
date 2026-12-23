@@ -240,9 +240,10 @@ described above works without the internet, except the AI features and the state
 - There are no exchange rates: amounts in different currencies are shown separately and never added up.
 - The data is in one phone only and is not synchronized. **Settings → Back up** writes everything into one file
   encrypted with your password: the accounting with the attachments, and also templates, low balance limits, the
-  default account, the planned income and your choices in the statistics. The look of the app, the AI key and the
-  mailbox with its passwords are not in it. **Restore from a backup** (in Settings or on the first screen) replaces the
-  data in the phone with the file. Nobody can open the file without the password.
+  default account, the planned income and your choices in the statistics. The other settings
+  of the app (look, app lock, notifications), the AI key and the mailbox with its passwords are not in it. **Restore
+  from a backup** (in Settings or on the first screen) replaces the data in the phone with the file. Nobody can open the
+  file without the password.
 
 ## Connecting to your server
 

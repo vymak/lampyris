@@ -22,8 +22,8 @@ import java.math.BigDecimal
  * ledger, because ids start at 1 in each, and the income is in its main currency. So they travel with it in a backup
  * (a few named documents) and a restore replaces all of them, also with nothing.
  *
- * Left out on purpose: how the app looks, the AI key and the mailbox with its passwords belong to the phone, recent
- * searches and what was notified already belong to the replaced data.
+ * Left out on purpose: how the app looks, its lock, which notifications it shows, the AI key and the mailbox with its
+ * passwords belong to the phone, recent searches and what was notified already belong to the replaced data.
  */
 internal class LocalAppData(
     private val settings: SettingsRepository,

@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.ui.local
 
 import android.content.ActivityNotFoundException
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -50,6 +51,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -70,6 +72,7 @@ import cz.vymak.lampyris.data.local.BackupFile
 import cz.vymak.lampyris.data.local.LocalBackupStatus
 import cz.vymak.lampyris.data.local.LocalCurrencies
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.i18n.AppLanguage
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.errorMessage
@@ -80,7 +83,6 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.Locale
 
 /** A backup older than this with changes since then is worth a warning. */
 private val BACKUP_DUE_AFTER: Duration = Duration.ofDays(30)
@@ -104,12 +106,21 @@ internal fun localBackupText(status: LocalBackupStatus): String {
     return done + " · " + pluralStringResource(R.plurals.local_backup_changes, status.changes, status.changes)
 }
 
-/** Onboarding: start without a server, or from a backup. Switching the mode replaces onboarding by itself. */
+/**
+ * Onboarding: start without a server, or from a backup. Switching the mode replaces onboarding by itself. What runs is in
+ * [cz.vymak.lampyris.di.AppContainer.localDataWork]; the rest of the screen must be disabled meanwhile.
+ */
 @Composable
 internal fun LocalStartSection(enabled: Boolean) {
     val container = LocalAppContainer.current
-    val viewModel: LocalDataViewModel = viewModel(key = "local_start") { LocalDataViewModel(ContainerLocalDataActions(container)) }
+    val viewModel: LocalDataViewModel = viewModel(key = "local_start") {
+        LocalDataViewModel(ContainerLocalDataActions(container), container.localDataWork, onFirstScreen = true)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
+    DisposableEffect(viewModel) {
+        onDispose { if (activity?.isChangingConfigurations != true) viewModel.messageShown() }
+    }
     val pickBackup = rememberBackupPicker(viewModel)
     val active = enabled && !state.busy
     Column(
@@ -150,7 +161,9 @@ internal fun LocalStartSection(enabled: Boolean) {
 @Composable
 internal fun LocalDataSection(onDeleted: () -> Unit) {
     val container = LocalAppContainer.current
-    val viewModel: LocalDataViewModel = viewModel(key = "local_data") { LocalDataViewModel(ContainerLocalDataActions(container)) }
+    val viewModel: LocalDataViewModel = viewModel(key = "local_data") {
+        LocalDataViewModel(ContainerLocalDataActions(container), container.localDataWork)
+    }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val status by viewModel.backupStatus.collectAsStateWithLifecycle(initialValue = null)
     val pickBackup = rememberBackupPicker(viewModel)
@@ -273,10 +286,11 @@ private fun LocalDialogs(state: LocalDataUiState, status: LocalBackupStatus?, vi
     when (val dialog = state.dialog) {
         null -> Unit
         LocalDialog.Currency -> CurrencyDialog(onConfirm = viewModel::start, onDismiss = viewModel::dismissDialog)
-        LocalDialog.BackupPassword -> PasswordDialog(
+        is LocalDialog.BackupPassword -> PasswordDialog(
             title = stringResource(R.string.local_backup_password_title),
             text = stringResource(R.string.local_backup_password_text),
-            confirm = stringResource(R.string.local_choose_place),
+            warning = if (dialog.placeChosen) stringResource(R.string.local_backup_password_lost) else null,
+            confirm = stringResource(if (dialog.placeChosen) R.string.local_backup else R.string.local_choose_place),
             isNew = true,
             onConfirm = viewModel::backupPasswordEntered,
             onDismiss = viewModel::dismissDialog,
@@ -303,7 +317,8 @@ private fun LocalDialogs(state: LocalDataUiState, status: LocalBackupStatus?, vi
 
 @Composable
 private fun CurrencyDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
-    val suggested = remember { LocalCurrencies.suggestedCode(Locale.getDefault()) }
+    val context = LocalContext.current
+    val suggested = remember { LocalCurrencies.suggestedCode(AppLanguage.regionLocales(context)) }
     val currencies = remember { LocalCurrencies(suggested).all }
     var selected by rememberSaveable { mutableStateOf(suggested) }
     AlertDialog(
@@ -443,9 +458,9 @@ private fun DeleteDialog(
         icon = { Icon(Icons.Rounded.DeleteForever, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
         title = { Text(stringResource(R.string.local_delete_title)) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.local_delete_text))
+            Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (notBackedUp) InfoBanner(text = stringResource(R.string.local_delete_not_backed_up), tone = BannerTone.Warning)
+                Text(stringResource(R.string.local_delete_text))
                 if (canBackUp) {
                     FilledTonalButton(onClick = onBackup, modifier = Modifier.fillMaxWidth()) {
                         Text(stringResource(R.string.local_backup_first))

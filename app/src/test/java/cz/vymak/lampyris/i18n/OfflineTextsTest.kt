@@ -52,9 +52,9 @@ class OfflineTextsTest {
     @Test
     fun `the backup dialog says what is in the file and what is not`() {
         val (english, czech) = languages.map { it.strings.getValue("local_backup_password_text") }
-        val expected = listOf("attachments", "templates", "low balance limits", "default account", "planned income", "statistics", "AI key", "mailbox")
+        val expected = listOf("attachments", "templates", "low balance limits", "default account", "planned income", "statistics", "notifications", "AI key", "mailbox")
         for (word in expected) assertTrue(word in english, word)
-        val translated = listOf("přílohami", "šablony", "hranice nízkého zůstatku", "výchozí účet", "plánovaný příjem", "statistikách", "klíč k AI", "schránka")
+        val translated = listOf("přílohami", "šablony", "hranice nízkého zůstatku", "výchozí účet", "plánovaný příjem", "statistikách", "oznámení", "klíč k AI", "schránka")
         for (word in translated) assertTrue(word in czech, word)
     }
 
