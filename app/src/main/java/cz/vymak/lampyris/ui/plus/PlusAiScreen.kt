@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +37,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.history.InsightCard
 import cz.vymak.lampyris.ui.history.NoteText
@@ -73,7 +75,8 @@ internal fun PlusAiScreen(onBack: () -> Unit, onReady: () -> Unit) {
     }
 
     val settings = state.settings
-    val guide = settings?.unlocked == true && !settings.hasKey
+    // While the sheet is open the guide stays behind it, also in the moment after the key has been stored.
+    val guide = settings?.unlocked == true && (!settings.hasKey || state.sheet != null)
     PlusPage(
         title = stringResource(if (guide) R.string.plus_guide_title else R.string.plus_ai),
         snackbarHostState = snackbarHostState,
@@ -92,6 +95,11 @@ internal fun PlusAiScreen(onBack: () -> Unit, onReady: () -> Unit) {
                 } else {
                     TextButton(onClick = { showAbout = true }) { Text(stringResource(R.string.plus_guide_about)) }
                 }
+            }
+            settings.unlocked -> {
+                InfoBanner(text = stringResource(R.string.plus_ai_on), icon = Icons.Rounded.CheckCircle, tone = BannerTone.Success)
+                Button(onClick = onReady, modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.plus_ai_open_settings)) }
+                AboutKey(onOpenPricing = { openInBrowser(GEMINI_PRICING_URL) })
             }
             else -> {
                 Text(stringResource(R.string.plus_ai_intro), style = MaterialTheme.typography.bodyLarge)

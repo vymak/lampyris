@@ -18,6 +18,8 @@
     <!-- Android 11+: the launcher apps, so Settings → Platby z oznámení can offer them (bank and wallet apps). No
          QUERY_ALL_PACKAGES. -->
     <queries>
+        <!-- Whether the phone has the Play Store: without it Lampyris Plus cannot be bought (billing/CopySources). -->
+        <package android:name="com.android.vending" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />

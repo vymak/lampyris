@@ -1,9 +1,12 @@
 package cz.vymak.lampyris.ui.plus
 
 import android.app.Activity
+import cz.vymak.lampyris.billing.CopySource
+import cz.vymak.lampyris.billing.PlusNotice
 import cz.vymak.lampyris.billing.PlusUnlock
 import cz.vymak.lampyris.billing.PlusUnlockState
 import cz.vymak.lampyris.billing.PurchaseProblem
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -29,9 +32,17 @@ private class FakePlusUnlock(initial: PlusUnlockState = PlusUnlockState.Locked("
 
     override fun start() = Unit
 
-    override fun refresh() {
+    override suspend fun checkNow() {
         refreshes++
+        gate?.await()
+        answer?.let { state.value = it }
     }
+
+    var gate: CompletableDeferred<Unit>? = null
+    var answer: PlusUnlockState? = null
+    override val checking = MutableStateFlow(false)
+    override val notice = MutableStateFlow<PlusNotice?>(null)
+    override val copySource = CopySource.ELSEWHERE
 
     override suspend fun purchase(activity: Activity) {
         purchases++
@@ -96,8 +107,35 @@ class PlusViewModelTest {
         unlock.unlocked.value = true
         assertFalse(vm.state.value.justBought)
 
-        vm.checkAgain()
-        assertEquals(1, unlock.refreshes)
         assertFalse(vm.state.value.canLockForTesting)
+    }
+
+    @Test
+    fun `the same answer to Check again is said, another one is not`() {
+        val unlock = FakePlusUnlock(PlusUnlockState.Unreachable)
+        val vm = PlusViewModel(unlock)
+        vm.checkAgain()
+        assertTrue(vm.state.value.unchanged)
+        vm.unchangedShown()
+        unlock.answer = PlusUnlockState.Locked("249,00 Kč")
+        vm.checkAgain()
+        assertFalse(vm.state.value.unchanged)
+        assertEquals(PlusUnlockState.Locked("249,00 Kč"), vm.state.value.unlock)
+
+        // While Google Play is being asked another tap asks nothing.
+        unlock.checking.value = true
+        vm.checkAgain()
+        assertEquals(2, unlock.refreshes)
+    }
+
+    @Test
+    fun `a problem belongs to the screen that started the purchase`() {
+        val unlock = FakePlusUnlock()
+        val below = PlusViewModel(unlock)
+        val above = PlusViewModel(unlock)
+        above.purchase(Activity())
+        unlock.problems.tryEmit(PurchaseProblem.NETWORK)
+        assertEquals(PurchaseProblem.NETWORK, above.state.value.problem)
+        assertNull(below.state.value.problem)
     }
 }

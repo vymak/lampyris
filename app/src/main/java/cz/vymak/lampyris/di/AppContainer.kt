@@ -12,9 +12,11 @@ import androidx.lifecycle.ProcessLifecycleOwner
 import cz.vymak.lampyris.BuildConfig
 import cz.vymak.lampyris.billing.DataStorePlusUnlockStore
 import cz.vymak.lampyris.billing.DebugPlusUnlock
+import cz.vymak.lampyris.billing.GooglePlayBilling
 import cz.vymak.lampyris.billing.PlayPlusUnlock
 import cz.vymak.lampyris.billing.PlusAccess
 import cz.vymak.lampyris.billing.PlusUnlock
+import cz.vymak.lampyris.billing.copySourceOf
 import cz.vymak.lampyris.billing.plusAccess
 import cz.vymak.lampyris.data.ai.GeminiAiRepository
 import cz.vymak.lampyris.data.attachments.DemoAttachmentRepository
@@ -165,18 +167,19 @@ class AppContainer(context: Context) {
 
     /**
      * The one-time Google Play purchase of Lampyris Plus. Debug builds (applicationId `.debug`, which
-     * Google Play never sells to) simulate it, unlocked by default.
+     * Google Play never sells to) simulate it.
      */
     val plusUnlock: PlusUnlock = if (BuildConfig.DEBUG) {
         DebugPlusUnlock(
-            store = DataStorePlusUnlockStore(appContext, DataStorePlusUnlockStore.DEBUG_KEY, default = true),
+            store = DataStorePlusUnlockStore(appContext, DataStorePlusUnlockStore.DEBUG_KEY, default = BuildConfig.PLUS_UNLOCKED),
             scope = backgroundScope,
         )
     } else {
         PlayPlusUnlock(
-            context = appContext,
+            billing = GooglePlayBilling(appContext),
             store = DataStorePlusUnlockStore(appContext, DataStorePlusUnlockStore.PLAY_KEY, default = false),
             scope = backgroundScope,
+            copySource = copySourceOf(appContext),
         )
     }
 

@@ -23,9 +23,13 @@ android {
         applicationId = "cz.vymak.lampyris"
         minSdk = 26
         targetSdk = 37
+        // Google Play gets a code one higher than the APK on GitHub, so that its version installs over that one:
+        // ./gradlew :app:bundleRelease :wear:bundleRelease -Plampyris.play. A release therefore adds 2.
         versionCode = 17
+        if (providers.gradleProperty("lampyris.play").isPresent) versionCode = versionCode!! + 1
         versionName = "0.14.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "PLUS_UNLOCKED", "false")
     }
 
     signingConfigs {
@@ -43,6 +47,8 @@ android {
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // Lampyris Plus without its simulated purchase, for screenshots and development (CONTRIBUTING.md).
+            buildConfigField("boolean", "PLUS_UNLOCKED", "${providers.gradleProperty("lampyris.plusUnlocked").isPresent}")
         }
         release {
             signingConfig = signingConfigs.findByName("release")

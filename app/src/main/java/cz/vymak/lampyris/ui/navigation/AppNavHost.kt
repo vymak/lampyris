@@ -214,7 +214,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenOutlook = { navController.navigateFrom(entry, OutlookRoute) },
                 onOpenReserve = { navController.navigateFrom(entry, ReserveRoute) },
                 onOpenPaymentMonitor = { navController.navigateFrom(entry, RegularRoute) },
-                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+                onOpenPlus = { navController.openPlus(entry) },
             )
         }
 
@@ -433,14 +433,14 @@ private fun AppNavGraph(navController: NavHostController) {
             PaymentMonitorScreen(
                 onBack = { navController.popFrom(entry) },
                 onAddSubscription = { navController.navigateFrom(entry, SubscriptionEditorRoute.forNew(it.toPrefill())) },
-                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+                onOpenPlus = { navController.openPlus(entry) },
             )
         }
 
         composable<ReserveRoute> { entry ->
             ReserveScreen(
                 onBack = { navController.popFrom(entry) },
-                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+                onOpenPlus = { navController.openPlus(entry) },
             )
         }
 
@@ -448,7 +448,7 @@ private fun AppNavGraph(navController: NavHostController) {
             OutlookScreen(
                 onBack = { navController.popFrom(entry) },
                 onAddIncome = { navController.navigateFrom(entry, RecurrenceEditorRoute(type = TransactionType.DEPOSIT.name)) },
-                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+                onOpenPlus = { navController.openPlus(entry) },
             )
         }
 
@@ -495,7 +495,7 @@ private fun AppNavGraph(navController: NavHostController) {
                     )
                 },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
-                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+                onOpenPlus = { navController.openPlus(entry) },
             )
         }
 
@@ -520,7 +520,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenTransactions = { rows, row, period ->
                     navController.navigateFrom(entry, monthlyTarget(rows, row, period))
                 },
-                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+                onOpenPlus = { navController.openPlus(entry) },
             )
         }
 
@@ -546,7 +546,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 initialMonth = route.month,
                 onBack = { navController.popFrom(entry) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
-                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+                onOpenPlus = { navController.openPlus(entry) },
             )
         }
 
@@ -723,7 +723,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenNotifications = { navController.navigateFrom(entry, NotificationSettingsRoute) },
                 onOpenPayments = { navController.navigateFrom(entry, PaymentCaptureRoute) },
                 onOpenMailStatements = { navController.navigateFrom(entry, MailSettingsRoute) },
-                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+                onOpenPlus = { navController.openPlus(entry) },
                 openAtAi = entry.toRoute<SettingsRoute>().atAi,
             )
         }
@@ -799,6 +799,11 @@ private fun routePeriod(start: String?, end: String?): Period? {
 /** Navigates only while [from] is the current entry (ignores double taps and taps during an exit animation). */
 private fun NavController.navigateFrom(from: NavBackStackEntry, route: Any) {
     if (isCurrent(from)) navigate(route)
+}
+
+/** The Plus screen, the one already open below (its rows lead to the functions, whose offers lead back) or a new one. */
+private fun NavController.openPlus(from: NavBackStackEntry) {
+    if (isCurrent(from) && !popBackStack<PlusRoute>(inclusive = false)) navigate(PlusRoute)
 }
 
 /** Pops [entry] only while it is the current one, so a double tap on Back never pops two screens. */

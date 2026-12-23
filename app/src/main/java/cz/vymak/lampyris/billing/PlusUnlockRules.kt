@@ -39,24 +39,26 @@ internal data class PlayPurchase(
     val pending: Boolean,
     val acknowledged: Boolean,
     val token: String,
+    /** False when Google Play's signature does not fit: something else pretends to be Google Play. */
+    val genuine: Boolean = true,
 ) {
-    val isPlus: Boolean get() = PLUS_PRODUCT_ID in productIds
+    val isPlus: Boolean get() = genuine && PLUS_PRODUCT_ID in productIds
 
     override fun toString(): String =
         "PlayPurchase(productIds=$productIds, purchased=$purchased, pending=$pending, acknowledged=$acknowledged)"
 }
 
-/** The new state and, when Google Play's answer settles it, the entitlement to store (null: keep the stored one). */
-internal data class UnlockCheck(val state: PlusUnlockState, val storeUnlocked: Boolean?)
+/** The new state and whether the account owns the purchase (null: Google Play did not say). */
+internal data class UnlockCheck(val state: PlusUnlockState, val owned: Boolean?)
 
 /**
  * Decides the state from one round of questions to Google Play: [purchasesReply] and [purchases] from
  * queryPurchasesAsync (or the connection setup when it failed), [productReply] and [price] from queryProductDetails
  * (null when it was not asked).
  *
- * Only a successful list of purchases changes the stored entitlement: a paid purchase stores true, a list without it
- * stores false (refunded or revoked). A failure keeps what is stored, so Plus keeps working offline or while the
- * Play Store updates itself.
+ * Only a successful list of purchases says anything about the ownership; what it does to the stored entitlement is
+ * [Entitlement.after]. A failure keeps what is stored, so Plus keeps working offline or while the Play Store updates
+ * itself.
  */
 internal fun checkUnlock(
     purchasesReply: PlayReply,
@@ -64,23 +66,54 @@ internal fun checkUnlock(
     productReply: PlayReply?,
     price: String?,
 ): UnlockCheck = when (purchasesReply) {
-    PlayReply.NOT_OFFERED -> UnlockCheck(PlusUnlockState.NotOffered, storeUnlocked = null)
-    PlayReply.TRANSIENT -> UnlockCheck(PlusUnlockState.Unreachable, storeUnlocked = null)
+    PlayReply.NOT_OFFERED -> UnlockCheck(PlusUnlockState.NotOffered, owned = null)
+    PlayReply.TRANSIENT -> UnlockCheck(PlusUnlockState.Unreachable, owned = null)
     PlayReply.OK -> {
         val ai = purchases.filter { it.isPlus }
         when {
-            ai.any { it.purchased } -> UnlockCheck(PlusUnlockState.Unlocked, storeUnlocked = true)
-            ai.any { it.pending } -> UnlockCheck(PlusUnlockState.Pending, storeUnlocked = false)
+            ai.any { it.purchased } -> UnlockCheck(PlusUnlockState.Unlocked, owned = true)
+            ai.any { it.pending } -> UnlockCheck(PlusUnlockState.Pending, owned = false)
             else -> UnlockCheck(
                 state = when (productReply) {
                     PlayReply.OK -> if (price.isNullOrBlank()) PlusUnlockState.NotOffered else PlusUnlockState.Locked(price)
                     PlayReply.NOT_OFFERED -> PlusUnlockState.NotOffered
                     PlayReply.TRANSIENT, null -> PlusUnlockState.Unreachable
                 },
-                storeUnlocked = false,
+                owned = false,
             )
         }
     }
+}
+
+/**
+ * What is stored on the device. [missingSince] (epoch milliseconds): since when Google Play has not listed the purchase of
+ * an owner; [lost]: Plus was closed because of that.
+ */
+internal data class Entitlement(val unlocked: Boolean, val missingSince: Long? = null, val lost: Boolean = false) {
+    val notice: PlusNotice?
+        get() = when {
+            unlocked -> PlusNotice.MISSING.takeIf { missingSince != null }
+            lost -> PlusNotice.LOST
+            else -> null
+        }
+}
+
+/** An owner keeps Plus so long after Google Play has stopped listing the purchase. */
+internal const val GRACE_MILLIS = 3 * 24 * 60 * 60 * 1000L
+
+/**
+ * The entitlement after an answer of Google Play ([owned], null: none). Another active Google account or an emptied
+ * cache of the Play Store give an empty list too, so a single one does not take Plus away; a refund does after
+ * [GRACE_MILLIS].
+ */
+internal fun Entitlement.after(owned: Boolean?, now: Long): Entitlement = when {
+    owned == null -> this
+    owned -> Entitlement(unlocked = true)
+    !unlocked -> this
+    // Also when the clock was moved back: otherwise the days would never pass.
+    missingSince == null || now < missingSince -> copy(missingSince = now)
+    now - missingSince < GRACE_MILLIS -> this
+    else -> Entitlement(unlocked = false, lost = true)
 }
 
 /** The purchases Google Play still waits for an acknowledgement of (it refunds them after 3 days). */

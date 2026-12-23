@@ -30,7 +30,7 @@ android {
         minSdk = 33
         targetSdk = 36
         // Never the same as a phone APK of the same package (Google Play keeps one version code per package).
-        versionCode = 1_000_000 + phoneVersionCode
+        versionCode = 1_000_000 + phoneVersionCode + if (providers.gradleProperty("lampyris.play").isPresent) 1 else 0
         versionName = phoneVersionName
     }
 

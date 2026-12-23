@@ -66,11 +66,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.billing.CopySource
 import cz.vymak.lampyris.billing.PlusAccess
+import cz.vymak.lampyris.billing.PlusNotice
 import cz.vymak.lampyris.billing.PlusUnlockState
 import cz.vymak.lampyris.billing.PurchaseProblem
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.ui.common.LocalOfflineData
+import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.HeroCard
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.history.NoteText
@@ -104,9 +108,10 @@ internal fun PlusScreen(onBack: () -> Unit, links: PlusLinks) {
     val viewModel: PlusViewModel = viewModel { PlusViewModel(container.plusUnlock) }
     val state by viewModel.state.collectAsStateWithLifecycle()
     val aiSettings = container.ai.settings
-    val aiReady by remember(aiSettings) {
-        aiSettings.map<AiSettings, Boolean> { it.isReady }.catch { emit(false) }
-    }.collectAsStateWithLifecycle(initialValue = false)
+    // Null until it is read: neither "add a key" nor "on" may flash first.
+    val aiReady: Boolean? by remember(aiSettings) {
+        aiSettings.map<AiSettings, Boolean?> { it.isReady }.catch { emit(false) }
+    }.collectAsStateWithLifecycle(initialValue = null)
     PlusContent(
         state = state,
         demo = rememberPlusAccess() == PlusAccess.DEMO,
@@ -117,6 +122,7 @@ internal fun PlusScreen(onBack: () -> Unit, links: PlusLinks) {
         onCheckAgain = viewModel::checkAgain,
         onBoughtShown = viewModel::boughtShown,
         onProblemShown = viewModel::problemShown,
+        onUnchangedShown = viewModel::unchangedShown,
         onLockForTesting = viewModel::lockForTesting,
     )
 }
@@ -126,13 +132,14 @@ internal fun PlusScreen(onBack: () -> Unit, links: PlusLinks) {
 internal fun PlusContent(
     state: PlusUiState,
     demo: Boolean,
-    aiReady: Boolean,
+    aiReady: Boolean?,
     links: PlusLinks,
     onBack: () -> Unit,
     onPurchase: (Activity) -> Unit,
     onCheckAgain: () -> Unit,
     onBoughtShown: () -> Unit,
     onProblemShown: () -> Unit,
+    onUnchangedShown: () -> Unit,
     onLockForTesting: () -> Unit,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
@@ -152,14 +159,28 @@ internal fun PlusContent(
                 when (problem) {
                     PurchaseProblem.NOT_AVAILABLE -> R.string.plus_problem_not_available
                     PurchaseProblem.NETWORK -> R.string.plus_problem_network
+                    PurchaseProblem.ALREADY_OWNED -> R.string.plus_problem_already_owned
                     PurchaseProblem.FAILED -> R.string.plus_problem_failed
                 },
             ),
         )
         onProblemShown()
     }
+    LaunchedEffect(state.unchanged) {
+        if (state.unchanged) {
+            val text = if (state.unlock == PlusUnlockState.Pending) R.string.plus_unchanged_pending else R.string.plus_unchanged
+            snackbarHostState.showSnackbar(resources.getString(text))
+            onUnchangedShown()
+        }
+    }
     PlusPage(title = stringResource(R.string.plus_title), snackbarHostState = snackbarHostState, onBack = onBack) {
         val owned = state.owned ?: return@PlusPage
+        state.notice?.let { notice ->
+            InfoBanner(
+                text = stringResource(if (notice == PlusNotice.MISSING) R.string.plus_notice_missing else R.string.plus_notice_lost),
+                tone = BannerTone.Warning,
+            )
+        }
         if (owned) {
             OwnerPlaque()
         } else {
@@ -243,7 +264,7 @@ private fun OwnerPlaque() {
 
 /** Every row opens its screen, also before the purchase: the free part is there to be tried. */
 @Composable
-private fun Features(owned: Boolean, aiReady: Boolean, links: PlusLinks) {
+private fun Features(owned: Boolean, aiReady: Boolean?, links: PlusLinks) {
     SettingsSection(title = stringResource(if (owned) R.string.plus_owned_features else R.string.plus_features)) {
         FeatureRow(R.string.outlook_title, R.string.plus_outlook.takeUnless { owned }, Icons.Rounded.Timeline, links.onOpenOutlook)
         FeatureRow(R.string.regular_title, R.string.plus_monitor.takeUnless { owned }, Icons.Rounded.Radar, links.onOpenPaymentMonitor)
@@ -255,11 +276,12 @@ private fun Features(owned: Boolean, aiReady: Boolean, links: PlusLinks) {
             title = R.string.plus_ai,
             text = when {
                 !owned -> R.string.plus_ai_text
+                aiReady == null -> null
                 aiReady -> R.string.plus_ai_ready
                 else -> R.string.plus_ai_no_key
             },
             icon = Icons.Rounded.AutoAwesome,
-            onClick = if (owned && aiReady) links.onOpenAiSettings else links.onOpenAi,
+            onClick = if (owned && aiReady == true) links.onOpenAiSettings else links.onOpenAi,
         )
     }
     if (!owned) NoteText(stringResource(R.string.plus_free), modifier = Modifier.padding(horizontal = 16.dp))
@@ -303,29 +325,55 @@ private fun Purchase(
                         if (state.purchasing) Progress() else Text(stringResource(R.string.plus_buy, unlock.price))
                     }
                     NoteText(stringResource(R.string.plus_buy_note))
+                    TextButton(onClick = onCheckAgain, enabled = !state.checking, contentPadding = PaddingValues(0.dp)) {
+                        Text(stringResource(R.string.plus_already_bought))
+                    }
                 }
                 PlusUnlockState.Pending -> {
                     Answer(R.string.plus_pending, R.string.plus_pending_text)
-                    OutlinedButton(onClick = onCheckAgain, modifier = wide) { Text(stringResource(R.string.plus_check_again)) }
+                    OutlinedButton(onClick = onCheckAgain, enabled = !state.checking, modifier = wide) { CheckAgain(state.checking) }
                 }
                 PlusUnlockState.NotOffered -> {
-                    Answer(R.string.plus_not_offered, R.string.plus_not_offered_text)
-                    Button(onClick = onOpenStore, modifier = wide) { Text(stringResource(R.string.plus_get)) }
-                    TextButton(onClick = onCheckAgain, modifier = wide) { Text(stringResource(R.string.plus_check_again)) }
+                    NotOffered(state.copySource)
+                    if (state.copySource == CopySource.ELSEWHERE) {
+                        Button(onClick = onOpenStore, modifier = wide) { Text(stringResource(R.string.plus_get)) }
+                        TextButton(onClick = onCheckAgain, enabled = !state.checking, modifier = wide) { CheckAgain(state.checking) }
+                    } else if (state.copySource == CopySource.GOOGLE_PLAY) {
+                        Button(onClick = onCheckAgain, enabled = !state.checking, modifier = wide) { CheckAgain(state.checking) }
+                    }
                 }
                 PlusUnlockState.Unreachable -> {
                     Answer(R.string.plus_unreachable, R.string.plus_unreachable_text)
-                    Button(onClick = onCheckAgain, modifier = wide) { Text(stringResource(R.string.plus_check_again)) }
+                    Button(onClick = onCheckAgain, enabled = !state.checking, modifier = wide) { CheckAgain(state.checking) }
                 }
-                // Unlocked here but not stored yet: a moment until the stored flag follows.
+                // Unlocked counts at once (PlayPlusUnlock.unlocked), so it is here for a frame at most.
                 PlusUnlockState.Checking, PlusUnlockState.Unlocked ->
                     Button(onClick = {}, enabled = false, modifier = wide) { Text(stringResource(R.string.plus_checking)) }
             }
             HorizontalDivider(modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
-            Text(stringResource(R.string.plus_key_note), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            Text(stringResource(R.string.plus_key_note) + " " + stringResource(R.string.plus_ai_key_text_rest), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
             TextButton(onClick = onOpenAi, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.plus_key_more)) }
         }
     }
+}
+
+/** Why Google Play does not sell here, and what can be done about it. */
+@Composable
+private fun NotOffered(source: CopySource) {
+    when (source) {
+        CopySource.GOOGLE_PLAY -> Answer(R.string.plus_not_offered_play, R.string.plus_not_offered_play_text)
+        CopySource.NO_PLAY_STORE -> Answer(R.string.plus_not_offered_no_store, R.string.plus_not_offered_no_store_text)
+        CopySource.ELSEWHERE -> Answer(
+            R.string.plus_not_offered,
+            // Uninstalling would delete the only copy of the data.
+            if (LocalOfflineData.current) R.string.plus_not_offered_text_offline else R.string.plus_not_offered_text,
+        )
+    }
+}
+
+@Composable
+private fun CheckAgain(checking: Boolean) {
+    if (checking) Progress() else Text(stringResource(R.string.plus_check_again))
 }
 
 @Composable
@@ -395,7 +443,7 @@ private val PreviewLinks = PlusLinks({}, {}, {}, {}, {}, {}, {}, {})
 @Composable
 private fun PreviewPlus(state: PlusUiState) {
     LampyrisTheme {
-        PlusContent(state, demo = false, aiReady = false, PreviewLinks, {}, {}, {}, {}, {}, {})
+        PlusContent(state, demo = false, aiReady = false, PreviewLinks, {}, {}, {}, {}, {}, {}, {})
     }
 }
 
