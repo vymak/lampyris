@@ -1,0 +1,5 @@
+First release for Wear OS:
+• This month's figures, today's spending, account balances and recent transactions
+• Budgets and piggy banks with their progress around the screen, upcoming subscription payments
+• Two tiles and four complications for your watch face
+It needs the Lampyris app of the same version on your phone, which sends the data to the watch.

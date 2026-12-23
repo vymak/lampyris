@@ -1,0 +1,5 @@
+První vydání pro Wear OS:
+• Čísla měsíce, dnešní útrata, zůstatky účtů a poslední transakce
+• Rozpočty a pokladničky s průběhem kolem displeje, blížící se pravidelné platby
+• Dvě dlaždice a čtyři komplikace na ciferník
+Potřebuje aplikaci Lampyris stejné verze v telefonu, která do hodinek posílá data.
