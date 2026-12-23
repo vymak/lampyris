@@ -566,7 +566,7 @@ fun needsLocalNetworkPermission(context: Context, serverUrl: String?): Boolean
 ## Lampyris Plus (Google Play)
 
 Lampyris Plus is a one-time purchase on Google Play: the details of the balance outlook, the payment monitor, the
-emergency fund and the year in review, and the AI features. What is free, the texts and the principles are in
+emergency fund, the year in review, the monthly comparison and the spending calendar, and the AI features. What is free, the texts and the principles are in
 `docs/PLUS_NOTES.md`. The product id is `ai_features` (`billing/PlusUnlockRules.kt` `PLUS_PRODUCT_ID`, a one-time product
 in Play Console from the time when it unlocked only the AI; an id can never be reused, so never change it). There is no
 server of our own and no unlock code in the app (Google Play forbids hidden features): the developer and testers
@@ -583,14 +583,17 @@ unlock as license testers in Play Console (test purchases) or with Google Play p
   GitHub (same key) is not verified; a license tester can in any copy with the applicationId `cz.vymak.lampyris`.
 - Debug builds (`.debug`, never sold by Google Play) use `DebugPlusUnlock`: unlocked by default (emulator,
   screenshots), the Plus screen can lock it again and "buy" it back without Google Play.
-- `AppContainer.plusAccess` (`billing/PlusAccess`): OWNED, DEMO (everything open to anybody) or LOCKED. Screens read it
-  with `rememberPlusAccess()`; null means not read yet, then they show neither the details nor an offer.
+- `AppContainer.plusAccess` (`billing/PlusAccess`): OWNED, DEMO (everything open to anybody) or LOCKED. A
+  StateFlow kept for the whole process: a screen that comes back must know it in its first frame, otherwise it would show
+  a skeleton and lose its place in the list. Screens read it with `rememberPlusAccess()`; null means not read yet, then
+  they show neither the details nor an offer.
 - `ui/plus`: `PlusScreen` (`PlusRoute`, the only place with the price; for an owner a plaque instead of it),
   `PlusAiScreen` (`PlusAiRoute`: what the own AI key is, after the purchase a guide), `PlusOfferCard` below the free
   part of a screen (grey bars, the hidden values are never rendered), `PlusBadge` (filled: owned) and `PlusLabel`
   (outlined: belongs to Plus).
-- The outlook without Plus is calculated for `FREE_HORIZON` (7 days) in the ViewModel; the other three screens load the
-  same data and leave the details out.
+- Three ViewModels take `AppContainer.plusOpen`: the outlook (`FREE_HORIZON`, 7 days), the monthly comparison (`FREE_ROWS`
+  of the last `FREE_COUNT` months; the choices stay saved and come back with Plus) and the spending calendar (the running
+  month) load only the free part. The other three screens load the same data and leave the details out.
 - The Overview's card (`ui/regular/Findings.kt`, `FindingViewModel`, `ui/plus/FindingCard`): a regular payment got dearer
   or did not come, or it is the time of the year in review (20 December to the end of January). It needs a year of
   transactions, so it is looked for once a day at most, after the Overview has loaded, and only keys are stored
@@ -887,7 +890,8 @@ Screen contracts (CHANGED and new):
 // ui/templates
 @Composable fun TemplatesScreen(onBack: () -> Unit, onUseTemplate: (TransactionTemplate) -> Unit)
 // ui/spending — initialMonth ISO "2026-12", null = this month
-@Composable fun SpendingCalendarScreen(initialMonth: String?, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
+@Composable fun SpendingCalendarScreen(initialMonth: String?, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit,
+    onOpenPlus: () -> Unit)
 // ui/more — CHANGED: two entries
 @Composable fun MoreScreen(/* … as before … */, onOpenCashFlow: () -> Unit, onOpenTemplates: () -> Unit = {}, onOpenSpendingCalendar: () -> Unit = {})
 ```
@@ -1095,7 +1099,7 @@ dropped, so these screens collect it instead of `repository.changes` and never r
 one split; `effect` is what it does to a set of accounts. `regularPayments` lists every regular payment once (recurring
 transactions, subscriptions, series found by `findSeries`) as of any day, which is also how the outlook looks back.
 `InsightPreferences` (own DataStore, per data source, removed on sign-out) keeps the hidden payments, the unticked
-accounts and the goal. `LineChart` has a `band` for the range. The picture of the year (`YearPicture`) is drawn on a
+accounts, the goal, what the daily check found for the Overview and the cards closed there. `LineChart` has a `band` for the range. The picture of the year (`YearPicture`) is drawn on a
 Canvas from a `YearCard`, which has no amounts, accounts or merchants; it goes through `exportDirectory` like the other
 exports. "Add" in the monitor opens `SubscriptionEditorRoute.forNew(SubscriptionPrefill)`; nothing is written before it
 is saved there.
@@ -1130,13 +1134,19 @@ beside the names.
 // ui/plan
 @Composable fun BudgetPlanScreen(onBack: () -> Unit, onAddBudget: () -> Unit)
 // ui/months
-@Composable fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit)
+@Composable fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit,
+    onOpenPlus: () -> Unit)
 // ui/year, ui/regular, ui/reserve, ui/outlook
 @Composable fun YearScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String, period: Period) -> Unit,
-    onOpenMerchant: (merchant: NamedAmount, period: Period) -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
-@Composable fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) -> Unit)
-@Composable fun ReserveScreen(onBack: () -> Unit)
-@Composable fun OutlookScreen(onBack: () -> Unit)
+    onOpenMerchant: (merchant: NamedAmount, period: Period) -> Unit, onOpenTransaction: (transactionId: String) -> Unit,
+    onOpenPlus: () -> Unit)
+@Composable fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) -> Unit, onOpenPlus: () -> Unit)
+@Composable fun ReserveScreen(onBack: () -> Unit, onOpenPlus: () -> Unit)
+@Composable fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, onOpenPlus: () -> Unit)
+// ui/plus
+@Composable internal fun PlusScreen(onBack: () -> Unit, links: PlusLinks)
+@Composable internal fun PlusAiScreen(onBack: () -> Unit, onReady: () -> Unit)
+// ui/dashboard: DashboardScreen (+ onOpenPaymentMonitor, onOpenYear); ui/more: MoreScreen (+ onOpenPlus); ui/settings: SettingsScreen (+ onOpenPlus)
 // ui/subscriptions: SubscriptionsScreen (+ onOpenMonitor), SubscriptionEditorScreen (+ prefill)
 // ui/transactions: TransactionsScreen (+ onBack)
 // ui/insights: InsightsScreen (+ initialMode, initialPeriod, initialSelection); ui/budgets: BudgetsScreen (+ onOpenPlan)

@@ -17,7 +17,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -34,17 +33,11 @@ import cz.vymak.lampyris.billing.PlusAccess
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.ui.history.InsightCard
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 
 /** Whether Lampyris Plus is open here; null until it is read from the device (show neither the details nor an offer). */
 @Composable
 internal fun rememberPlusAccess(): PlusAccess? {
-    val flow: Flow<PlusAccess> = LocalAppContainer.current.plusAccess
-    val access by remember(flow) {
-        flow.map<PlusAccess, PlusAccess?> { it }.catch { emit(PlusAccess.LOCKED) }
-    }.collectAsStateWithLifecycle(initialValue = null)
+    val access by LocalAppContainer.current.plusAccess.collectAsStateWithLifecycle()
     return access
 }
 

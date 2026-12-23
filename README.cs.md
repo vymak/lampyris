@@ -72,9 +72,11 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 | Hlídač plateb | cena za rok, kolik plateb se změnilo nebo nepřišlo | které to jsou, platby, které mezi pravidelnými chybí |
 | Finanční rezerva | na kolik měsíců vystačí | cíl, tempo spoření, z čeho se skládají výdaje |
 | Rok v číslech | souhrn a obrázek ke sdílení | měsíce, kategorie, obchodníci a co se změnilo |
+| Měsíční srovnání | poslední 3 měsíce podle kategorií | 6 a 12 měsíců, rozpočty, obchodníci, štítky, dřívější období, srovnání s loňskem, CSV |
+| Kalendář výdajů | tento měsíc s výdaji každého dne | všechny dřívější měsíce |
 | AI funkce | – | všechny, s vlastním klíčem Google AI Studio |
 
-- Všechno ostatní je zdarma. Žádné předplatné, žádné reklamy. V demu jsou první čtyři funkce otevřené na vyzkoušení.
+- Všechno ostatní je zdarma. Žádné předplatné, žádné reklamy. V demu je otevřené všechno kromě AI, na vyzkoušení.
 - Cenu ukáže aplikace (Více → Lampyris Plus). Nákup patří k vašemu účtu Google a vrátí se i v novém telefonu. Kdo si
   dřív koupil AI funkce, má Plus.
 - V kopii nainstalované z GitHubu aplikace nabídne nákup, když jí ho Google Play prodá, jinak odkaz na verzi z Google

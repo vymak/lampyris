@@ -7,6 +7,7 @@ import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -21,6 +22,8 @@ data class SpendingCalendarUiState(
     val today: LocalDate,
     val data: LoadState<SpendingCalendarMonth> = LoadState.Loading,
     val selectedDay: LocalDate? = null,
+    /** False: only the running month, the earlier ones belong to Lampyris Plus. */
+    val plus: Boolean = true,
 ) {
     /** Months after the current one have no expenses yet. */
     val canGoNext: Boolean get() = month < YearMonth.from(today)
@@ -28,26 +31,24 @@ data class SpendingCalendarUiState(
 
 /**
  * Loads the withdrawals of one month at a time (every page, merged) for the spending calendar. A month that was shown
- * once is kept until something is saved ([FireflyRepository.changes]).
+ * once is kept until something is saved ([FireflyRepository.changes]). Nothing is loaded before [plus] says whether
+ * Lampyris Plus is open.
  */
 class SpendingCalendarViewModel(
     private val repository: FireflyRepository,
-    initialMonth: YearMonth?,
+    private val initialMonth: YearMonth?,
+    private val plus: Flow<Boolean>,
     private val clock: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(
-        clock().let { today ->
-            SpendingCalendarUiState(
-                month = initialMonth?.takeIf { it <= YearMonth.from(today) } ?: YearMonth.from(today),
-                today = today,
-            )
-        },
+        clock().let { today -> SpendingCalendarUiState(month = firstMonth(today), today = today) },
     )
     val state: StateFlow<SpendingCalendarUiState> = mutableState.asStateFlow()
 
     private val cache = HashMap<YearMonth, SpendingCalendarMonth>()
     private var loadJob: Job? = null
+    private var plusOpen: Boolean? = null
 
     internal val changeGate: ChangeGate = ChangeGate(viewModelScope, repository.changes) {
         cache.clear()
@@ -55,8 +56,20 @@ class SpendingCalendarViewModel(
     }
 
     init {
-        load(showLoading = true)
+        viewModelScope.launch {
+            plus.collect { open ->
+                val first = plusOpen == null
+                if (plusOpen == open) return@collect
+                plusOpen = open
+                // Bought while the calendar is open: it stays where it is and can go back from now on.
+                mutableState.update { it.copy(plus = open, month = if (open && first) firstMonth(it.today) else it.month) }
+                load(showLoading = first)
+            }
+        }
     }
+
+    private fun firstMonth(today: LocalDate): YearMonth =
+        initialMonth?.takeIf { it <= YearMonth.from(today) } ?: YearMonth.from(today)
 
     fun previousMonth() = showMonth(mutableState.value.month.minusMonths(1))
 
@@ -72,13 +85,20 @@ class SpendingCalendarViewModel(
     fun retry() = load(showLoading = true)
 
     private fun showMonth(month: YearMonth) {
+        if (plusOpen != true) return
         mutableState.update { it.copy(month = month, selectedDay = null) }
         load(showLoading = true)
     }
 
     private fun load(showLoading: Boolean) {
+        val open = plusOpen ?: return
         loadJob?.cancel()
         val today = clock()
+        // Without Plus always the running month, also when a new one has begun meanwhile.
+        if (!open) {
+            val running = YearMonth.from(today)
+            mutableState.update { it.copy(month = running, selectedDay = it.selectedDay?.takeIf { day -> YearMonth.from(day) == running }) }
+        }
         val month = mutableState.value.month
         cache[month]?.let { cached ->
             mutableState.update { it.copy(today = today, data = LoadState.Success(cached)) }

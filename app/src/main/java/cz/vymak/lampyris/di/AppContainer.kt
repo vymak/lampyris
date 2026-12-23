@@ -21,14 +21,15 @@ import cz.vymak.lampyris.data.attachments.DemoAttachmentRepository
 import cz.vymak.lampyris.data.attachments.RemoteAttachmentRepository
 import cz.vymak.lampyris.data.attachments.RoutingAttachmentRepository
 import cz.vymak.lampyris.data.demo.DemoFireflyRepository
+import cz.vymak.lampyris.data.demo.DemoManagementRepository
 import cz.vymak.lampyris.data.extras.DemoExtrasRepository
 import cz.vymak.lampyris.data.extras.RemoteExtrasRepository
 import cz.vymak.lampyris.data.extras.RoutingExtrasRepository
-import cz.vymak.lampyris.data.demo.DemoManagementRepository
 import cz.vymak.lampyris.data.imap.DataStoreMailImportStore
 import cz.vymak.lampyris.data.imap.ImapClient
 import cz.vymak.lampyris.data.imap.MailImportStore
 import cz.vymak.lampyris.data.imap.MailboxClient
+import cz.vymak.lampyris.data.insights.DataStoreInsightPreferences
 import cz.vymak.lampyris.data.local.LocalAppData
 import cz.vymak.lampyris.data.local.LocalAttachmentRepository
 import cz.vymak.lampyris.data.local.LocalBackup
@@ -36,7 +37,6 @@ import cz.vymak.lampyris.data.local.LocalFiles
 import cz.vymak.lampyris.data.local.LocalFireflyRepository
 import cz.vymak.lampyris.data.local.LocalManagementRepository
 import cz.vymak.lampyris.data.local.SqliteLocalStore
-import cz.vymak.lampyris.data.insights.DataStoreInsightPreferences
 import cz.vymak.lampyris.data.notifications.DataStoreNotificationSettings
 import cz.vymak.lampyris.data.repository.RemoteConnectionTester
 import cz.vymak.lampyris.data.repository.RemoteFireflyRepository
@@ -50,24 +50,18 @@ import cz.vymak.lampyris.data.templates.DataStoreTemplateRepository
 import cz.vymak.lampyris.domain.AccentColor
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.AttachmentRepository
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.ConnectionTester
 import cz.vymak.lampyris.domain.ExtrasRepository
-import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.InsightPreferences
 import cz.vymak.lampyris.domain.ManagementRepository
-import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.RecentSearchRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.TemplateRepository
-import cz.vymak.lampyris.ui.OpenShells
-import cz.vymak.lampyris.ui.history.TransactionHistoryStore
-import cz.vymak.lampyris.ui.local.LocalDataWork
-import cz.vymak.lampyris.ui.search.SearchCache
-import cz.vymak.lampyris.ui.receipts.ReceiptInbox
-import cz.vymak.lampyris.ui.shell.TemplateShortcuts
 import cz.vymak.lampyris.domain.ThemeMode
+import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
 import cz.vymak.lampyris.files.MediaFiles
 import cz.vymak.lampyris.notifications.AndroidNotificationSink
@@ -75,8 +69,17 @@ import cz.vymak.lampyris.notifications.ChangeFollower
 import cz.vymak.lampyris.notifications.NotificationCheck
 import cz.vymak.lampyris.notifications.NotificationScheduler
 import cz.vymak.lampyris.payments.PaymentCapture
+import cz.vymak.lampyris.ui.OpenShells
+import cz.vymak.lampyris.ui.history.TransactionHistoryStore
+import cz.vymak.lampyris.ui.local.LocalDataWork
+import cz.vymak.lampyris.ui.receipts.ReceiptInbox
+import cz.vymak.lampyris.ui.search.SearchCache
+import cz.vymak.lampyris.ui.shell.TemplateShortcuts
 import cz.vymak.lampyris.wear.WearSync
 import cz.vymak.lampyris.widget.WidgetUpdater
+import java.io.File
+import java.io.InputStream
+import java.io.OutputStream
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -86,20 +89,21 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.InputStream
-import java.io.OutputStream
 
 /**
  * After a restored backup: longer than the root takes to replace the shell it shows, and enough for what an ended screen may
@@ -176,8 +180,15 @@ class AppContainer(context: Context) {
         )
     }
 
-    /** Whether the parts of the app that belong to Lampyris Plus are open now. */
-    val plusAccess: Flow<PlusAccess> = plusAccess(plusUnlock, settingsRepository)
+    /**
+     * Whether the parts of the app that belong to Lampyris Plus are open now; null until it is read from the device.
+     * Kept for the whole process, so a screen that comes back knows the answer at once and keeps its place in the list.
+     */
+    val plusAccess: StateFlow<PlusAccess?> =
+        plusAccess(plusUnlock, settingsRepository).stateIn(backgroundScope, SharingStarted.Eagerly, null)
+
+    /** [plusAccess] for the ViewModels: open or not, once it is known. */
+    val plusOpen: Flow<Boolean> = plusAccess.filterNotNull().map { it.isOpen }.distinctUntilChanged()
 
     /** Gemini with the user's own Google AI Studio key; independent of the Firefly III connection. */
     val ai: AiRepository = GeminiAiRepository(

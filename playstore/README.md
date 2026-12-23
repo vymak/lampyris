@@ -158,9 +158,10 @@ Lampyris Plus odemyká jednorázový nákup přes Google Play Billing (`billing/
 návrh v `docs/PLUS_NOTES.md`). Do verze 0.14.0 odemykal stejný produkt jen AI funkce.
 
 **S vydáním verze s Plus, ne dřív:** (dokud je na Play starší verze, produkt prodává jen AI)
-- **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, emergency fund goal, year in detail and
+- **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, fund goal, year and earlier months in detail,
   AI features with your own Google AI Studio key.“ / „Delší výhled zůstatku, podrobnosti plateb, cíl rezervy, rok
-  podrobně a AI funkce s vlastním klíčem Google AI Studio.“
+  a dřívější měsíce podrobně, AI funkce s vlastním klíčem Google AI Studio.“
+- **Novinky k vydání** musí říct, že Měsíční srovnání a Kalendář výdajů mají bez Plus jen část (na Play byly celé zdarma).
 - **Cena:** Česko 249 Kč včetně DPH (tužkou v řádku Česko), eurozóna 9,99 €, USA 9,99 $. Pozor na zadávání bez daně níže.
 - Verzi 0.14.0 na Play nevydávat: čtyři funkce by tam byly nejdřív zdarma.
 

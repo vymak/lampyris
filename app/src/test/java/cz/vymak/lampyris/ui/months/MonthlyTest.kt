@@ -12,10 +12,18 @@ import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.i18n.UiLanguage
 import cz.vymak.lampyris.i18n.XmlTexts
 import cz.vymak.lampyris.ui.common.LoadState
+import java.io.File
+import java.lang.reflect.Proxy
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -28,11 +36,6 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.io.File
-import java.lang.reflect.Proxy
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.YearMonth
 
 private val CZK = Currency(id = "1", code = "CZK", symbol = "Kč")
 private val EUR = Currency(id = "2", code = "EUR", symbol = "€")
@@ -180,8 +183,10 @@ class MonthlyViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) =
-        MonthlyViewModel(server, extras, saved, directory, defaultCount = 3, ioDispatcher = UnconfinedTestDispatcher(), today = { today })
+    private val plus = MutableStateFlow(true)
+
+    private fun viewModel(saved: SavedStateHandle = SavedStateHandle(), defaultCount: Int = 3, plus: Flow<Boolean> = this.plus) =
+        MonthlyViewModel(server, extras, saved, directory, defaultCount, plus, ioDispatcher = UnconfinedTestDispatcher(), today = { today })
 
     private val MonthlyViewModel.now get() = state.value
     private fun MonthlyViewModel.cell() = MonthlyCell("id:1", now.months.first().month)
@@ -284,6 +289,54 @@ class MonthlyViewModelTest {
         assertEquals(MonthlyRows.MERCHANTS to MonthlyView.YEAR_ON_YEAR, restored.rows to restored.view)
         assertEquals(6, restored.months.size)
         assertEquals(YearMonth.of(2026, 6), restored.months.last().month)
+    }
+
+    @Test
+    fun `without Plus it is the last 3 months by categories, whatever is asked for`() {
+        plus.value = false
+        val viewModel = viewModel(defaultCount = 6)
+        viewModel.setRows(MonthlyRows.MERCHANTS)
+        viewModel.setView(MonthlyView.YEAR_ON_YEAR)
+        viewModel.setCount(12)
+        viewModel.move(-1)
+        viewModel.makeCsv(CsvAction.SHARE)
+        assertFalse(viewModel.now.plus)
+        assertEquals(MonthlyRows.CATEGORIES to MonthlyView.AMOUNTS, viewModel.now.rows to viewModel.now.view)
+        assertEquals(listOf(10, 11, 12), viewModel.now.months.map { it.month.monthValue })
+        assertNull(viewModel.now.csv)
+        // An amount can still be opened, last year is neither asked for nor known.
+        viewModel.select(viewModel.cell())
+        assertNotNull(viewModel.now.cell)
+        assertNull(viewModel.now.table?.comparable)
+        assertEquals(3, server.asked.size)
+    }
+
+    @Test
+    fun `buying Plus brings back what was chosen before`() {
+        val saved = SavedStateHandle()
+        viewModel(saved).run {
+            setCount(6)
+            move(-1)
+            setView(MonthlyView.YEAR_ON_YEAR)
+        }
+        plus.value = false
+        val viewModel = viewModel(saved)
+        assertEquals(YearMonth.of(2026, 12), viewModel.now.months.last().month)
+        plus.value = true
+        assertTrue(viewModel.now.plus)
+        assertEquals(6 to YearMonth.of(2026, 6), viewModel.now.months.size to viewModel.now.months.last().month)
+        assertEquals(MonthlyView.YEAR_ON_YEAR, viewModel.now.view)
+        assertNotNull(viewModel.now.table?.comparable)
+    }
+
+    @Test
+    fun `nothing is loaded before it is known whether Plus is open`() {
+        val viewModel = viewModel(plus = emptyFlow())
+        viewModel.refresh()
+        viewModel.onShown()
+        assertEquals(0, server.asked.size)
+        assertTrue(viewModel.now.content is LoadState.Loading)
+        assertFalse(viewModel.now.refreshing)
     }
 
     @Test

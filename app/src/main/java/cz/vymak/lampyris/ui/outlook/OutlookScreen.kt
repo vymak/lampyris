@@ -79,7 +79,6 @@ import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountListItem
 import java.math.BigDecimal
 import java.time.LocalDate
-import kotlinx.coroutines.flow.map
 
 /** "Výhled zůstatku": the balance of the coming weeks with its range, lowest point and what it is made of. */
 @Composable
@@ -91,7 +90,7 @@ fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, onOpenPlus: () ->
             management = container.management,
             history = container.history,
             savedState = createSavedStateHandle(),
-            plus = container.plusAccess.map { it.isOpen },
+            plus = container.plusOpen,
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)

@@ -4,12 +4,12 @@
     <string name="plus_title">Lampyris Plus</string>
     <string name="plus_badge">PLUS</string>
     <string name="plus_label">Plus</string>
-    <string name="plus_more_description">Delší výhled, podrobnosti plateb, cíl rezervy a AI</string>
+    <string name="plus_more_description">Delší výhled, starší měsíce, podrobnosti plateb a AI</string>
     <string name="plus_owned">Odemčeno natrvalo</string>
     <string name="plus_owned_title">Máte Lampyris Plus</string>
     <string name="plus_owned_text">Odemčeno natrvalo, bez předplatného. Díky, že Lampyris podporujete.</string>
     <string name="plus_owned_features">Co máte odemčené</string>
-    <string name="plus_intro_title">Uvidíte víc dopředu</string>
+    <string name="plus_intro_title">Uvidíte dál dopředu i zpátky</string>
     <string name="plus_intro_text">Plus přidává podrobnosti k číslům, která vidíte i zdarma. Platíte jednou, žádné předplatné.</string>
     <string name="plus_demo_text">V demu je z Plus otevřené všechno kromě AI, ať si ho můžete vyzkoušet.</string>
     <string name="plus_features">Co Plus přidává</string>
@@ -17,6 +17,8 @@
     <string name="plus_monitor">Které platby zdražily nebo nepřišly a které chybí mezi pravidelnými platbami. Zdarma: kolik jich je.</string>
     <string name="plus_reserve">Cíl, tempo spoření a z čeho se skládají výdaje. Zdarma: na jak dlouho peníze vystačí.</string>
     <string name="plus_year">Měsíce, kategorie, obchodníci a co se změnilo. Zdarma: souhrn a obrázek ke sdílení.</string>
+    <string name="plus_monthly">6 a 12 měsíců, rozpočty, obchodníci a štítky, změna proti loňsku a soubor CSV. Zdarma: kategorie za poslední 3 měsíce.</string>
+    <string name="plus_calendar">Všechny dřívější měsíce. Zdarma: tento měsíc.</string>
     <string name="plus_ai">AI funkce</string>
     <string name="plus_ai_text">Účtenky z fotky, zadání větou i hlasem, návrhy pravidel a chat. Potřebujete vlastní klíč od Googlu.</string>
     <string name="plus_ai_no_key">Zbývá přidat klíč Google AI Studio</string>
@@ -55,6 +57,10 @@
     <string name="plus_offer_reserve">Plus ukáže, kolik chybí do 3, 6 nebo 12 měsíců, kdy se tam dostanete a z čeho se skládají vaše výdaje.</string>
     <string name="plus_offer_year_title">Z čeho se rok skládal</string>
     <string name="plus_offer_year">Plus ukáže měsíce, kategorie, obchodníky a co se změnilo proti předchozímu roku.</string>
+    <string name="plus_offer_monthly_title">Víc než tři měsíce</string>
+    <string name="plus_offer_monthly">Plus porovná až 12 měsíců, i podle rozpočtů, obchodníků a štítků, ukáže změnu proti stejnému měsíci loni a uloží tabulku jako CSV.</string>
+    <string name="plus_offer_calendar_title">Jak vypadaly dřívější měsíce</string>
+    <string name="plus_offer_calendar">Plus otevře i všechny dřívější měsíce, den po dni.</string>
     <string name="plus_monitor_found">Co se našlo</string>
     <string name="plus_monitor_changes">Změnily cenu</string>
     <string name="plus_monitor_missing">Nepřišly</string>

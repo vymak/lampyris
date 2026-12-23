@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,6 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
+import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Lock
@@ -31,6 +34,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -86,6 +90,8 @@ internal class PlusLinks(
     val onOpenPaymentMonitor: () -> Unit,
     val onOpenReserve: () -> Unit,
     val onOpenYear: () -> Unit,
+    val onOpenMonthly: () -> Unit,
+    val onOpenCalendar: () -> Unit,
     /** The page about the user's own AI key, which is also the guide after the purchase. */
     val onOpenAi: () -> Unit,
     val onOpenAiSettings: () -> Unit,
@@ -159,9 +165,7 @@ internal fun PlusContent(
         } else {
             Intro()
             if (demo) InfoBanner(text = stringResource(R.string.plus_demo_text), icon = Icons.Rounded.Science)
-        }
-        Features(owned = owned, aiReady = aiReady, links = links)
-        if (!owned) {
+            // Above the list: with seven rows the price would be two screens down.
             Purchase(
                 state = state,
                 onBuy = { activity?.let(onPurchase) },
@@ -170,6 +174,7 @@ internal fun PlusContent(
                 onOpenAi = links.onOpenAi,
             )
         }
+        Features(owned = owned, aiReady = aiReady, links = links)
         if (owned && state.canLockForTesting) {
             SettingsItem(
                 title = stringResource(R.string.plus_debug_lock),
@@ -244,6 +249,8 @@ private fun Features(owned: Boolean, aiReady: Boolean, links: PlusLinks) {
         FeatureRow(R.string.regular_title, R.string.plus_monitor.takeUnless { owned }, Icons.Rounded.Radar, links.onOpenPaymentMonitor)
         FeatureRow(R.string.reserve_title, R.string.plus_reserve.takeUnless { owned }, Icons.Rounded.HealthAndSafety, links.onOpenReserve)
         FeatureRow(R.string.year_title, R.string.plus_year.takeUnless { owned }, Icons.Rounded.Celebration, links.onOpenYear)
+        FeatureRow(R.string.months_title, R.string.plus_monthly.takeUnless { owned }, Icons.Rounded.BarChart, links.onOpenMonthly)
+        FeatureRow(R.string.spending_calendar_title, R.string.plus_calendar.takeUnless { owned }, Icons.Rounded.CalendarMonth, links.onOpenCalendar)
         FeatureRow(
             title = R.string.plus_ai,
             text = when {
@@ -290,8 +297,6 @@ private fun Purchase(
     ) {
         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             val wide = Modifier.fillMaxWidth()
-            Text(stringResource(R.string.plus_key_note), style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onOpenAi) { Text(stringResource(R.string.plus_key_more)) }
             when (val unlock = state.unlock) {
                 is PlusUnlockState.Locked -> {
                     Button(onClick = onBuy, enabled = !state.purchasing, modifier = wide) {
@@ -316,6 +321,9 @@ private fun Purchase(
                 PlusUnlockState.Checking, PlusUnlockState.Unlocked ->
                     Button(onClick = {}, enabled = false, modifier = wide) { Text(stringResource(R.string.plus_checking)) }
             }
+            HorizontalDivider(modifier = Modifier.padding(top = 8.dp), color = MaterialTheme.colorScheme.outlineVariant)
+            Text(stringResource(R.string.plus_key_note), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+            TextButton(onClick = onOpenAi, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.plus_key_more)) }
         }
     }
 }
@@ -382,7 +390,7 @@ internal fun PlusPage(
     }
 }
 
-private val PreviewLinks = PlusLinks({}, {}, {}, {}, {}, {})
+private val PreviewLinks = PlusLinks({}, {}, {}, {}, {}, {}, {}, {})
 
 @Composable
 private fun PreviewPlus(state: PlusUiState) {

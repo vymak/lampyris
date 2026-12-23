@@ -6,8 +6,8 @@ import kotlinx.coroutines.flow.StateFlow
 
 /**
  * Lampyris Plus is a one-time purchase on Google Play ([PLUS_PRODUCT_ID]): the details of the balance outlook, the
- * payment monitor, the emergency fund and the year in review, and the AI features. Where Google Play does not sell to
- * this copy of the app (e.g. no Play Store), Plus stays locked and the app links to the store page.
+ * payment monitor, the emergency fund, the year in review, the monthly comparison and the spending calendar, and the AI
+ * features. Where Google Play does not sell to this copy of the app (e.g. no Play Store), Plus stays locked and the app links to the store page.
  *
  * Implemented by [PlayPlusUnlock] in release builds and by [DebugPlusUnlock] in debug builds (their `.debug`
  * applicationId is not the app on Google Play, so Google Play would never sell to them).

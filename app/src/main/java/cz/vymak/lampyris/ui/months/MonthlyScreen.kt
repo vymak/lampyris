@@ -128,6 +128,7 @@ import cz.vymak.lampyris.ui.format.formatMonthYear
 import cz.vymak.lampyris.ui.format.formatNumber
 import cz.vymak.lampyris.ui.format.formatPercent
 import cz.vymak.lampyris.ui.insights.label
+import cz.vymak.lampyris.ui.plus.PlusOfferCard
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.financeColors
 import cz.vymak.lampyris.ui.theme.tabularNumbers
@@ -144,7 +145,11 @@ import java.time.YearMonth
  * exact value and leads to its transactions ([onOpenTransactions]).
  */
 @Composable
-fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit) {
+fun MonthlyScreen(
+    onBack: () -> Unit,
+    onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit,
+    onOpenPlus: () -> Unit,
+) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
     val resources = LocalResources.current
@@ -156,6 +161,7 @@ fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, ro
             savedState = createSavedStateHandle(),
             csvDir = exportDirectory(container.appContext),
             defaultCount = if (wide) COUNTS[1] else COUNTS[0],
+            plus = container.plusOpen,
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
@@ -217,6 +223,7 @@ fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, ro
         ),
         onBack = onBack,
         onOpenTransactions = onOpenTransactions,
+        onOpenPlus = onOpenPlus,
     )
 }
 
@@ -242,6 +249,7 @@ internal fun MonthlyContent(
     actions: MonthlyActions,
     onBack: () -> Unit,
     onOpenTransactions: (MonthlyRows, MonthlyRow, Period) -> Unit,
+    onOpenPlus: () -> Unit = {},
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val notice = state.notice?.let { noticeText(it) }
@@ -267,12 +275,12 @@ internal fun MonthlyContent(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
-                actions = { CsvMenu(enabled = table?.isEmpty == false && !state.updating, onCsv = actions.onCsv) },
+                actions = { if (state.plus) CsvMenu(enabled = table?.isEmpty == false && !state.updating, onCsv = actions.onCsv) },
             )
         },
         bottomBar = {
             if (data != null && table != null && cell != null) {
-                CellBar(data, table, cell, state.beforeError, actions, onOpenTransactions)
+                CellBar(data, table, cell, state.plus, state.beforeError, actions, onOpenTransactions)
             }
         },
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -301,7 +309,7 @@ internal fun MonthlyContent(
                     bottom = innerPadding.calculateBottomPadding() + 24.dp,
                 ),
             ) {
-                item(key = "controls") { Controls(state, actions) }
+                item(key = "controls") { if (state.plus) Controls(state, actions) else FreeRange(state) }
                 when (val content = state.content) {
                     LoadState.Loading -> item(key = "loading") { SkeletonList(rows = 8) }
                     is LoadState.Error -> item(key = "error") { ErrorState(error = content.error, onRetry = actions.onRetry) }
@@ -317,6 +325,16 @@ internal fun MonthlyContent(
                         item(key = "messages") { Messages(state, content.data, table, actions) }
                         tableItems(state, content.data, table, width, scroll, actions)
                         item(key = "legend") { Legend(state, content.data, table) }
+                        if (!state.plus) {
+                            item(key = "plus") {
+                                PlusOfferCard(
+                                    title = stringResource(R.string.plus_offer_monthly_title),
+                                    text = stringResource(R.string.plus_offer_monthly),
+                                    onOpenPlus = onOpenPlus,
+                                    modifier = Modifier.padding(top = 16.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -380,8 +398,7 @@ private fun Controls(state: MonthlyUiState, actions: MonthlyActions) {
                 Icon(Icons.Rounded.ChevronLeft, contentDescription = stringResource(R.string.common_period_previous))
             }
             Text(
-                text = "${formatMonthShort(state.months.first().month, withYear = true)} – " +
-                    formatMonthShort(state.months.last().month, withYear = true),
+                text = rangeText(state),
                 style = MaterialTheme.typography.titleSmall,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
@@ -393,6 +410,22 @@ private fun Controls(state: MonthlyUiState, actions: MonthlyActions) {
             }
         }
     }
+}
+
+private fun rangeText(state: MonthlyUiState): String =
+    "${formatMonthShort(state.months.first().month, withYear = true)} – " + formatMonthShort(state.months.last().month, withYear = true)
+
+/** Without Lampyris Plus there is nothing to choose: only which months these are. */
+@Composable
+private fun FreeRange(state: MonthlyUiState) {
+    Text(
+        text = rangeText(state),
+        style = MaterialTheme.typography.titleSmall,
+        textAlign = TextAlign.Center,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 12.dp),
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -723,6 +756,7 @@ private fun CellBar(
     data: MonthlyData,
     table: MonthlyTable,
     cell: MonthlyCell,
+    plus: Boolean,
     beforeError: Throwable?,
     actions: MonthlyActions,
     onOpenTransactions: (MonthlyRows, MonthlyRow, Period) -> Unit,
@@ -751,7 +785,7 @@ private fun CellBar(
                 }
             }
             MoneyText(row.values[index], data.primary, style = MaterialTheme.typography.titleLarge)
-            Text(
+            if (plus) Text(
                 text = if (beforeError == null) yearAgoText(data, table, row, index) else errorMessage(beforeError),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,

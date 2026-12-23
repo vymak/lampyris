@@ -462,6 +462,8 @@ private fun AppNavGraph(navController: NavHostController) {
                     onOpenPaymentMonitor = { navController.navigateFrom(entry, RegularRoute) },
                     onOpenReserve = { navController.navigateFrom(entry, ReserveRoute) },
                     onOpenYear = { navController.navigateFrom(entry, YearRoute) },
+                    onOpenMonthly = { navController.navigateFrom(entry, MonthlyRoute) },
+                    onOpenCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
                     onOpenAi = { navController.navigateFrom(entry, PlusAiRoute) },
                     onOpenAiSettings = { navController.navigateFrom(entry, SettingsRoute(atAi = true)) },
                 ),
@@ -518,6 +520,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenTransactions = { rows, row, period ->
                     navController.navigateFrom(entry, monthlyTarget(rows, row, period))
                 },
+                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
             )
         }
 
@@ -543,6 +546,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 initialMonth = route.month,
                 onBack = { navController.popFrom(entry) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
             )
         }
 

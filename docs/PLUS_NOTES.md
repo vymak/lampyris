@@ -9,7 +9,9 @@ Lampyris Plus.
 - One-time purchase, no subscription, no ads. The product id stays `ai_features` (an id can never be reused); only its
   name, description and price change in Play Console. Whoever bought the AI features owns Plus.
 - The price always comes from Google Play. It is 249 Kč (decided 2026-12-23).
-- Everything that is free on Google Play today stays free, including the cash flow and the statement import.
+- What is free on Google Play today stays free, including the cash flow and the statement import. Two exceptions, decided
+  by the owner on 2026-12-23: the monthly comparison and the spending calendar keep only a free part. People who have the
+  app from Google Play lose something they had, so the release notes have to say it plainly.
 
 | Feature | Free | Plus |
 |---|---|---|
@@ -17,6 +19,8 @@ Lampyris Plus.
 | Balance outlook | 7 days | 30, 60 and 90 days, lowest point, "What if I buy something?" |
 | Emergency fund | how many months it lasts | goal, saving pace, split of the expenses |
 | Year in review | summary and the picture to share (its footer promotes lampyris.app) | months, categories, merchants, changes |
+| Monthly comparison | the last 3 months by categories | 6 and 12 months, budgets, merchants, tags, earlier periods, against last year, CSV |
+| Spending calendar | this month with the expenses of each day | all the earlier months |
 | AI features | – | all, with the user's own Google AI Studio key |
 
 ## 2. Principles
@@ -35,10 +39,12 @@ Lampyris Plus.
 - **Overview:** one card, only when something was found (e.g. a payment got dearer). Closing it hides that finding for
   good. From 20 December to the end of January the card may offer the year in review. An owner sees the card too. It says
   no name nor amount and opens the function, not the purchase.
-- **More:** a "Plus" label on the four features and a "Lampyris Plus" row in the App section.
+- **More:** a "Plus" label on the six features and a "Lampyris Plus" row in the App section.
 - **Subscriptions:** the existing link to the payment monitor, with the number of findings.
 - **Settings → Artificial intelligence:** leads to the Plus screen while locked.
-- **Plus screen:** the one place with the price. Order: outlook, payment monitor, emergency fund, year in review, AI last.
+- **Plus screen:** the one place with the price, right under the introduction, with the note about the AI key below the
+  button. Order of the list: outlook, payment monitor, emergency fund, year in review, monthly comparison, spending
+  calendar, AI last.
 - The dialog that used to offer the AI after connecting to a server is gone.
 - A copy installed from GitHub: see section 5.
 

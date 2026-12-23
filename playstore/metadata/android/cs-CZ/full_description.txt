@@ -43,7 +43,8 @@ LAMPYRIS PLUS (VOLITELNĚ, JEDNORÁZOVÝ NÁKUP)
 • Výhled zůstatku na 30, 60 a 90 dní s nejnižším bodem a „Co když si něco koupím?“ (zdarma 7 dní)
 • Které pravidelné platby zdražily nebo nepřišly (zdarma jejich počet)
 • Cíl finanční rezervy a podrobný rok v číslech (zdarma souhrn)
-• AI s vlastním klíčem Google AI Studio, který účtuje Google: účtenka z fotky, zadání větou, návrhy pravidel a chat, který data jen čte. Každá funkce se nejdřív zeptá na souhlas.
+• Měsíční srovnání až za 12 měsíců a dřívější měsíce v kalendáři výdajů (zdarma 3 měsíce a tento měsíc)
+• AI s vlastním klíčem Google AI Studio (jeho používání účtuje Google): účtenka z fotky, zadání větou, návrhy pravidel a chat, který data jen čte. Každá funkce se nejdřív zeptá na souhlas.
 Bez předplatného, nákup patří k vašemu účtu Google. Vše ostatní je v Lampyris zdarma.
 
 SOUKROMÍ A ZABEZPEČENÍ

@@ -212,10 +212,10 @@ internal fun MoreContent(
     val showPlus = plusAccess == PlusAccess.LOCKED || plusAccess == PlusAccess.DEMO
     val classification = listOf(
         MoreEntry("insights", Icons.Rounded.QueryStats, R.string.more_insights, R.string.more_insights_description, onOpenInsights),
-        MoreEntry("monthly", Icons.Rounded.BarChart, R.string.months_title, R.string.months_more_description, onOpenMonthly),
+        MoreEntry("monthly", Icons.Rounded.BarChart, R.string.months_title, R.string.months_more_description, onOpenMonthly, plus = true),
         MoreEntry("year", Icons.Rounded.Celebration, R.string.year_title, R.string.year_more_description, onOpenYear, plus = true),
         MoreEntry("cash_flow", Icons.Rounded.Waves, R.string.common_cash_flow, R.string.more_cash_flow_description, onOpenCashFlow),
-        MoreEntry("spending_calendar", Icons.Rounded.CalendarMonth, R.string.spending_calendar_title, R.string.spending_calendar_more_description, onOpenSpendingCalendar),
+        MoreEntry("spending_calendar", Icons.Rounded.CalendarMonth, R.string.spending_calendar_title, R.string.spending_calendar_more_description, onOpenSpendingCalendar, plus = true),
         MoreEntry("categories", Icons.Rounded.Category, R.string.common_categories, R.string.more_categories_description, onOpenCategories),
         MoreEntry("tags", Icons.Rounded.Sell, R.string.common_tags, R.string.more_tags_description, onOpenTags),
         MoreEntry("groups", Icons.Rounded.Workspaces, R.string.more_object_groups, R.string.more_object_groups_description, onOpenObjectGroups),

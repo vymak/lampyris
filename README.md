@@ -70,9 +70,11 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 | Payment monitor | the cost per year, how many payments changed or did not come | which ones they are, payments missing among your subscriptions |
 | Emergency fund | how many months it lasts | the goal, the pace of saving, what your expenses consist of |
 | Year in review | the summary and the picture to share | months, categories, merchants and what changed |
+| Monthly comparison | the last 3 months by categories | 6 and 12 months, budgets, merchants, tags, earlier periods, against last year, CSV |
+| Spending calendar | this month with the expenses of each day | all the earlier months |
 | AI features | – | all of them, with your own Google AI Studio key |
 
-- Everything else is free. No subscription, no ads. The demo has the first four open, so you can try them.
+- Everything else is free. No subscription, no ads. The demo has all but the AI open, so you can try them.
 - The price is shown in the app (More → Lampyris Plus). The purchase belongs to your Google account and comes back on a
   new phone. Whoever bought the AI features earlier has Plus.
 - In a copy installed from GitHub the app offers the purchase when Google Play sells to it, otherwise a link to the

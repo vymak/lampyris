@@ -6,11 +6,12 @@
 
 - **Lampyris Plus:** one purchase on Google Play, no subscription. It adds the details of the balance outlook (30, 60 and
   90 days, the lowest point, "What if I buy something?"), the payment monitor (which payments they are), the emergency
-  fund (goal, pace, what your expenses consist of) and the year in review (months, categories, merchants, changes), and
-  the AI features with your own Google AI Studio key. Whoever bought the AI features has it already. The free part of
+  fund (goal, pace, what your expenses consist of), the year in review (months, categories, merchants, changes), the
+  monthly comparison (6 and 12 months, budgets, merchants, tags, last year, CSV) and the spending calendar (earlier
+  months), and the AI features with your own Google AI Studio key. Whoever bought the AI features has it already. The free part of
   these functions stays: 7 days of the outlook, the cost of regular payments and how many of them changed or did not
-  come, how long the fund lasts, the summary of the year with the picture. Everything else in Lampyris is free, and the
-  demo has the four functions open.
+  come, how long the fund lasts, the summary of the year with the picture, the last 3 months by categories and the
+  calendar of this month. Everything else in Lampyris is free, and the demo has everything but the AI open.
 - **Overview:** a card says when a regular payment got dearer or did not come, and at the turn of the year that your year
   in figures is ready. Closing it is for good.
 - **The AI key explained:** a page says before the purchase what the key is, why it is needed and that Google charges for
@@ -34,6 +35,8 @@
 
 - **Outlook, payment monitor, emergency fund and year in review:** in 0.14.0 from GitHub they were free as a whole. Their
   details are now part of Lampyris Plus.
+- **Monthly comparison and spending calendar:** both were free as a whole. Without Lampyris Plus the comparison now shows
+  the last 3 months by categories and the calendar this month; the rest is part of Plus.
 - **The offer of the AI features** after connecting to a server is gone. The purchase is in More → Lampyris Plus.
 - **Texts for both ways of use:** the import, receipts, reconciliation, attachments, budgets and rules no longer speak of
   the server where it makes no difference, and About → Privacy says where your data is with a server and without one.

@@ -17,6 +17,11 @@ import cz.vymak.lampyris.ui.common.dataOrNull
 import cz.vymak.lampyris.ui.export.ExportSaveException
 import cz.vymak.lampyris.ui.export.ExportSaveTarget
 import cz.vymak.lampyris.ui.export.copyExport
+import java.io.File
+import java.io.IOException
+import java.math.BigDecimal
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +29,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -32,11 +38,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.IOException
-import java.math.BigDecimal
-import java.time.LocalDate
-import java.time.YearMonth
 
 /**
  * The months that were loaded. The server has no table of this kind: every month is its own insight request, so each
@@ -126,33 +127,38 @@ data class MonthlyUiState(
     val allRows: Boolean = false,
     val csv: CsvFile? = null,
     val notice: MonthlyNotice? = null,
+    /** False: only the free table ([FREE_ROWS] of the last [FREE_COUNT] months), the choices belong to Lampyris Plus. */
+    val plus: Boolean = true,
 )
+
+/** The table without Lampyris Plus. */
+internal val FREE_ROWS = MonthlyRows.CATEGORIES
+internal const val FREE_COUNT = 3
 
 /**
  * "Měsíční srovnání": one kind of rows over [MonthlyUiState.count] months. Last year is as many requests again, so it
- * is asked for only once it is shown (the year-on-year view or a tapped amount). The choice is kept in [savedState].
+ * is asked for only once it is shown (the year-on-year view or a tapped amount). The choice is kept in [savedState],
+ * also while [plus] is closed and the free table is shown. Nothing is loaded before it is known which one to show.
  */
 class MonthlyViewModel(
     private val repository: FireflyRepository,
     private val extras: ExtrasRepository,
     private val savedState: SavedStateHandle,
     private val csvDir: File,
-    defaultCount: Int,
+    private val defaultCount: Int,
+    private val plus: Flow<Boolean>,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
 
     /** The last shown month; null = the running one. */
-    private var end: YearMonth? = savedState.get<String>(KEY_END)?.let(YearMonth::parse)
+    private var end: YearMonth? = savedEnd()
+
+    /** Null until it is known. */
+    private var plusOpen: Boolean? = null
 
     private val _state = MutableStateFlow(
-        MonthlyUiState(
-            rows = MonthlyRows.entries.firstOrNull { it.name == savedState.get<String>(KEY_ROWS) } ?: MonthlyRows.CATEGORIES,
-            view = MonthlyView.entries.firstOrNull { it.name == savedState.get<String>(KEY_VIEW) } ?: MonthlyView.AMOUNTS,
-            count = savedState[KEY_COUNT] ?: defaultCount,
-            months = emptyList(),
-            atEnd = true,
-        ).withMonths(),
+        MonthlyUiState(rows = FREE_ROWS, view = MonthlyView.AMOUNTS, count = defaultCount, months = emptyList(), atEnd = true).chosen(open = true),
     )
     val state: StateFlow<MonthlyUiState> = _state.asStateFlow()
 
@@ -167,12 +173,34 @@ class MonthlyViewModel(
     internal val changeGate: ChangeGate
 
     init {
-        load()
+        viewModelScope.launch {
+            plus.collect { open ->
+                if (open == plusOpen) return@collect
+                plusOpen = open
+                end = if (open) savedEnd() else null
+                _state.update { it.chosen(open).copy(cell = null) }
+                load()
+            }
+        }
         changeGate = ChangeGate(viewModelScope, repository.changes) {
             cache = MonthlyCache()
             load()
         }
     }
+
+    private fun savedEnd(): YearMonth? = savedState.get<String>(KEY_END)?.let(YearMonth::parse)
+
+    /** What the user has chosen, or the free table. */
+    private fun MonthlyUiState.chosen(open: Boolean): MonthlyUiState = if (open) {
+        copy(
+            plus = true,
+            rows = MonthlyRows.entries.firstOrNull { it.name == savedState.get<String>(KEY_ROWS) } ?: MonthlyRows.CATEGORIES,
+            view = MonthlyView.entries.firstOrNull { it.name == savedState.get<String>(KEY_VIEW) } ?: MonthlyView.AMOUNTS,
+            count = savedState[KEY_COUNT] ?: defaultCount,
+        )
+    } else {
+        copy(plus = false, rows = FREE_ROWS, view = MonthlyView.AMOUNTS, count = FREE_COUNT)
+    }.withMonths()
 
     private fun MonthlyUiState.withMonths(): MonthlyUiState {
         val now = today()
@@ -184,20 +212,21 @@ class MonthlyViewModel(
     // ---- What the user says ----
 
     fun setRows(rows: MonthlyRows) {
-        if (rows == _state.value.rows) return
+        if (plusOpen != true || rows == _state.value.rows) return
         savedState[KEY_ROWS] = rows.name
         _state.update { it.copy(rows = rows, cell = null, allRows = false) }
         load()
     }
 
     fun setView(view: MonthlyView) {
+        if (plusOpen != true) return
         savedState[KEY_VIEW] = view.name
         _state.update { it.copy(view = view) }
         loadBefore()
     }
 
     fun setCount(count: Int) {
-        if (count == _state.value.count) return
+        if (plusOpen != true || count == _state.value.count) return
         savedState[KEY_COUNT] = count
         _state.update { it.copy(count = count, cell = null).withMonths() }
         load()
@@ -206,7 +235,7 @@ class MonthlyViewModel(
     /** [step] whole ranges later or earlier (negative). */
     fun move(step: Int) {
         val state = _state.value
-        if (step > 0 && state.atEnd) return
+        if (plusOpen != true || (step > 0 && state.atEnd)) return
         val next = state.months.last().month.plusMonths(step.toLong() * state.count)
         end = next.takeIf { it.isBefore(YearMonth.from(today())) }
         savedState[KEY_END] = end?.toString()
@@ -232,6 +261,7 @@ class MonthlyViewModel(
     fun retryBefore() = loadBefore()
 
     fun refresh() {
+        if (plusOpen == null) return
         cache = MonthlyCache()
         _state.update { it.copy(refreshing = true) }
         load()
@@ -248,6 +278,7 @@ class MonthlyViewModel(
     // ---- Loading ----
 
     private fun load() {
+        if (plusOpen == null) return
         loadJob?.cancel()
         beforeJob?.cancel()
         _state.update { state ->
@@ -295,6 +326,8 @@ class MonthlyViewModel(
     private fun loadBefore() {
         val state = _state.value
         val data = state.content.dataOrNull ?: return
+        // The comparison with last year belongs to Plus.
+        if (plusOpen != true) return
         if (state.updating || before != null || (state.view == MonthlyView.AMOUNTS && state.cell == null)) return
         if (beforeJob?.isActive == true) return
         _state.update { it.copy(beforeError = null) }
@@ -318,7 +351,7 @@ class MonthlyViewModel(
         val state = _state.value
         val data = state.content.dataOrNull ?: return
         val table = state.table ?: return
-        if (state.updating) return
+        if (state.updating || !state.plus) return
         viewModelScope.launch {
             try {
                 val text = csvOf(data, table)

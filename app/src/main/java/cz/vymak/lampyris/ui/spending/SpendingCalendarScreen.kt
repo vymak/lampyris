@@ -61,6 +61,7 @@ import cz.vymak.lampyris.ui.format.formatMoney
 import cz.vymak.lampyris.ui.format.formatMoneyCompact
 import cz.vymak.lampyris.ui.format.formatMonthYear
 import cz.vymak.lampyris.ui.format.weekdayNameShort
+import cz.vymak.lampyris.ui.plus.PlusOfferCard
 import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.financeColors
 import java.time.DayOfWeek
@@ -79,12 +80,14 @@ fun SpendingCalendarScreen(
     initialMonth: String?,
     onBack: () -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
+    onOpenPlus: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: SpendingCalendarViewModel = viewModel(key = "spending-calendar-$initialMonth") {
         SpendingCalendarViewModel(
             repository = container.repository,
             initialMonth = initialMonth?.let { runCatching { YearMonth.parse(it) }.getOrNull() },
+            plus = container.plusOpen,
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
@@ -97,6 +100,7 @@ fun SpendingCalendarScreen(
         onSelectDay = viewModel::selectDay,
         onRetry = viewModel::retry,
         onOpenTransaction = onOpenTransaction,
+        onOpenPlus = onOpenPlus,
     )
 }
 
@@ -112,6 +116,7 @@ internal fun SpendingCalendarContent(
     onRetry: () -> Unit,
     onOpenTransaction: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenPlus: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -144,6 +149,8 @@ internal fun SpendingCalendarContent(
                 item(key = "month") {
                     MonthSwitcher(
                         month = state.month,
+                        // The other months belong to Plus: no arrows that would lead nowhere.
+                        canMove = state.plus,
                         canGoNext = state.canGoNext,
                         onPrevious = onPrevious,
                         onNext = onNext,
@@ -186,6 +193,16 @@ internal fun SpendingCalendarContent(
                         } else {
                             dayTransactions(day, month, onOpenTransaction)
                         }
+                        if (!state.plus && month.byDay.isNotEmpty()) {
+                            item(key = "plus") {
+                                PlusOfferCard(
+                                    title = stringResource(R.string.plus_offer_calendar_title),
+                                    text = stringResource(R.string.plus_offer_calendar),
+                                    onOpenPlus = onOpenPlus,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
                     }
                 }
             }
@@ -194,14 +211,14 @@ internal fun SpendingCalendarContent(
 }
 
 @Composable
-private fun MonthSwitcher(month: YearMonth, canGoNext: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
+private fun MonthSwitcher(month: YearMonth, canMove: Boolean, canGoNext: Boolean, onPrevious: () -> Unit, onNext: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 4.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconButton(onClick = onPrevious) {
+        if (canMove) IconButton(onClick = onPrevious) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
                 contentDescription = stringResource(R.string.common_period_previous),
@@ -213,9 +230,10 @@ private fun MonthSwitcher(month: YearMonth, canGoNext: Boolean, onPrevious: () -
             textAlign = TextAlign.Center,
             modifier = Modifier
                 .weight(1f)
+                .padding(vertical = if (canMove) 0.dp else 12.dp)
                 .semantics { heading() },
         )
-        IconButton(onClick = onNext, enabled = canGoNext) {
+        if (canMove) IconButton(onClick = onNext, enabled = canGoNext) {
             Icon(
                 imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
                 contentDescription = stringResource(R.string.common_period_next),
