@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 – 2026-12-23
+
+Lampyris can now be used without a server, with all your data encrypted only in the phone, and Lampyris Plus, a one-time
+purchase, adds the details of six functions to the AI features.
 
 ### New
 
