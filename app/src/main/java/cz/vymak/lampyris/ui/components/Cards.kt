@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ChevronRight
@@ -354,7 +356,7 @@ private fun Color.darkenedTo(maxLuminance: Float): Color {
 enum class BannerTone { Info, Success, Warning, Error }
 
 /**
- * One of a few ways to go on, all of the same weight: an icon, what it is and what it means. [footer] stands below a line
+ * One of a few ways to go on: an icon, what it is and what it means. [badge] marks the one that suits most. [footer] stands below a line
  * in the same card and is not a part of the tap. While [busy] the arrow is a progress.
  */
 @Composable
@@ -366,6 +368,7 @@ fun ChoiceCard(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     busy: Boolean = false,
+    badge: String? = null,
     footer: (@Composable ColumnScope.() -> Unit)? = null,
 ) {
     Card(
@@ -391,7 +394,11 @@ fun ChoiceCard(
             )
             Spacer(Modifier.width(16.dp))
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, style = MaterialTheme.typography.titleMedium)
+                // Beside the title, or under it when the font is large.
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), itemVerticalAlignment = Alignment.CenterVertically) {
+                    Text(text = title, style = MaterialTheme.typography.titleMedium)
+                    if (badge != null) ChoiceBadge(badge)
+                }
                 Spacer(Modifier.height(4.dp))
                 Text(
                     text = text,
@@ -414,6 +421,22 @@ fun ChoiceCard(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             footer()
         }
+    }
+}
+
+@Composable
+private fun ChoiceBadge(text: String) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+    ) {
+        Text(
+            text = text,
+            style = MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+        )
     }
 }
 

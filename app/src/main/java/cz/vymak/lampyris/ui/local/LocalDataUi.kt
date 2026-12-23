@@ -138,6 +138,7 @@ internal fun LocalStartSection(enabled: Boolean) {
         onClick = viewModel::startClicked,
         enabled = active,
         busy = state.busy,
+        badge = stringResource(R.string.onboarding_recommended),
     ) {
         Column(
             modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),

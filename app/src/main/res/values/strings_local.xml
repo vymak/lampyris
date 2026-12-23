@@ -2,9 +2,9 @@
 <!-- Offline mode without a server, its backup and restore (prefix local_). -->
 <resources>
     <string name="local_title">Data only in this phone</string>
-    <string name="local_start">Only on this phone</string>
-    <string name="local_start_supporting">Start right away, no registration. Your data stays on the phone.</string>
-    <string name="local_restore">Restore from a backup</string>
+    <string name="local_start">Start on this phone</string>
+    <string name="local_start_supporting">No account or sign-up. Everything stays private on your device.</string>
+    <string name="local_restore">Restore from backup</string>
     <string name="local_currency_title">Main currency</string>
     <string name="local_currency_text">Totals and charts use this currency. It can\'t be changed later.</string>
     <string name="local_currency_confirm">Start</string>

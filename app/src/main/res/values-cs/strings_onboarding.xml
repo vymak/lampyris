@@ -4,19 +4,20 @@
     <string name="onboarding_tagline">Vaše finance v kapse</string>
 
     <!-- The choice: a server or only the phone (the card of the phone is local_start) -->
-    <string name="onboarding_choice_title">Jak chcete Lampyris používat?</string>
-    <string name="onboarding_server">Se serverem Firefly III</string>
-    <string name="onboarding_server_supporting">Pro ty, kdo už Firefly III používají.</string>
+    <string name="onboarding_choice_title">Jak chcete začít?</string>
+    <string name="onboarding_recommended">Doporučeno</string>
+    <string name="onboarding_server">Připojit k Firefly III</string>
+    <string name="onboarding_server_supporting">Pro pokročilé, kteří už mají vlastní server s Firefly III.</string>
 
     <!-- The question mark: for whom each way is -->
-    <string name="onboarding_ways_title">Který způsob je pro vás?</string>
-    <string name="onboarding_ways_phone_who">Chcete mít přehled o penězích a nic nenastavovat.</string>
-    <string name="onboarding_ways_phone">Účty, transakce, rozpočty, pokladničky, pravidelné platby i pravidla jsou zašifrované v tomto telefonu a fungují bez internetu. Nikde jinde nejsou, proto si je občas zálohujte (Nastavení → Zálohovat). Na počítači je neuvidíte.</string>
-    <string name="onboarding_ways_server_who">Firefly III už používáte, nebo si umíte provozovat vlastní server.</string>
-    <string name="onboarding_ways_server">Firefly III je bezplatný program pro osobní finance, který běží na vašem serveru. Data jsou na něm, takže je uvidíte i na počítači a ve více zařízeních. Potřebujete adresu serveru a přístupový token.</string>
-    <string name="onboarding_ways_demo_who">Chcete se nejdřív jen podívat.</string>
-    <string name="onboarding_ways_demo">Ukázková data, se kterými můžete dělat cokoli, nic se neuloží. Demo opustíte v Nastavení.</string>
-    <string name="onboarding_ways_note">Data z telefonu na server ani zpět později převést nejde.</string>
+    <string name="onboarding_ways_title">Nevíte, co vybrat?</string>
+    <string name="onboarding_ways_phone_who">Nejjednodušší volba pro většinu lidí.</string>
+    <string name="onboarding_ways_phone">Aplikaci můžete používat okamžitě, bez registrace a i bez internetu. Všechna vaše data jsou zašifrovaná přímo v tomto telefonu a nikam se neodesílají. Jen si je občas zálohujte (Nastavení → Zálohovat), ať o ně při ztrátě telefonu nepřijdete.</string>
+    <string name="onboarding_ways_server_who">Jen pokud už Firefly III znáte a používáte.</string>
+    <string name="onboarding_ways_server">Firefly III je samostatný program pro správu financí, který si uživatelé provozují na vlastním serveru. Pokud vám ten název nic neříká, tuhle možnost klidně přeskočte – v telefonu máte všechny funkce i bez něj.</string>
+    <string name="onboarding_ways_demo_who">Chcete si aplikaci nejdřív osahat.</string>
+    <string name="onboarding_ways_demo">Otevře se aplikace s vymyšlenými účty a platbami. Můžete si vše vyzkoušet nanečisto, nic se neuloží. Demo kdykoli ukončíte v Nastavení.</string>
+    <string name="onboarding_ways_note">Data z telefonu nejde později přenést na server Firefly III (ani opačně).</string>
 
     <!-- The form of the server -->
     <string name="onboarding_form_title">Připojení k serveru</string>
@@ -47,7 +48,7 @@
     <string name="onboarding_connect">Připojit</string>
     <string name="onboarding_connecting">Připojování…</string>
     <string name="onboarding_demo">Vyzkoušet demo</string>
-    <string name="onboarding_demo_supporting">Prohlédněte si aplikaci na ukázkových datech.</string>
+    <string name="onboarding_demo_supporting">Prohlédněte si aplikaci s ukázkovými daty.</string>
 
     <!-- Help -->
     <string name="onboarding_help_title">Jak získat token</string>

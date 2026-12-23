@@ -42,10 +42,13 @@ class OfflineTextsTest {
     }
 
     @Test
-    fun `the first screen says what works without a server, and its card speaks of no server at all`() {
+    fun `the way without a server speaks of no server and says that the data has to be backed up`() {
         val (english, czech) = languages.map { it.strings.getValue("onboarding_ways_phone") }
-        for (word in listOf("budgets", "piggy banks", "subscriptions", "rules")) assertTrue(word in english, word)
-        for (word in listOf("rozpočty", "pokladničky", "pravidelné platby", "pravidla")) assertTrue(word in czech, word)
+        for (word in listOf("encrypted", "offline", "back it up")) assertTrue(word in english, word)
+        for (word in listOf("zašifrovaná", "bez internetu", "zálohujte")) assertTrue(word in czech, word)
+        for (text in languages.flatMap { texts -> listOf("local_start", "onboarding_ways_phone_who", "onboarding_ways_phone").map(texts.strings::getValue) }) {
+            assertFalse(speaksOfServer(text), text)
+        }
         for (card in languages.map { it.strings.getValue("local_start_supporting") }) {
             assertFalse(speaksOfServer(card), card)
             assertTrue(card.length <= 70, "short: $card")
