@@ -61,7 +61,7 @@ internal class LocalAppData(
         notifications.updateSource(KEY) { SourceNotificationState(thresholds = limitsOf(documents[LOW_BALANCE])) }
         recentSearches.removeSource(KEY)
         choices.removeSource(KEY)
-        InsightChoicesCodec.decode(documents[CHOICES])[KEY]?.let { restored -> choices.update { restored } }
+        InsightChoicesCodec.decode(documents[CHOICES])[KEY]?.let { restored -> choices.update { restored.copy(findings = null) } }
         val restored = documents.keys
             .mapNotNull { name -> name.removePrefix(TEMPLATE).takeIf { it != name }?.toIntOrNull()?.let { it to name } }
             .sortedBy { (index, _) -> index }

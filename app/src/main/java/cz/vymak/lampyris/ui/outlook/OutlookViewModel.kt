@@ -20,6 +20,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -41,6 +42,8 @@ data class OutlookView(
     val outlook: Outlook?,
     val hasScope: Boolean,
     val checks: List<LookBack>,
+    /** False: only the free [FREE_HORIZON] days, without the lowest point, a trial purchase and [checks]. */
+    val plus: Boolean = true,
 )
 
 /** "What if I buy something?", only on screen. */
@@ -83,6 +86,8 @@ class OutlookViewModel(
     private val management: ManagementRepository,
     private val history: TransactionHistoryStore,
     private val savedState: SavedStateHandle,
+    /** Whether Lampyris Plus is open. Nothing is shown before it is known. */
+    private val plus: Flow<Boolean>,
     private val computation: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
@@ -95,6 +100,7 @@ class OutlookViewModel(
     val state: StateFlow<OutlookUiState> = _state.asStateFlow()
 
     private var source: OutlookSource? = null
+    private var plusOpen: Boolean? = null
     private var loadJob: Job? = null
     private var computeJob: Job? = null
 
@@ -103,6 +109,13 @@ class OutlookViewModel(
 
     init {
         load()
+        viewModelScope.launch {
+            plus.collect { open ->
+                plusOpen = open
+                if (!open) setPurchase(Purchase())
+                compute()
+            }
+        }
     }
 
     fun setAccount(accountId: String?) {
@@ -154,12 +167,13 @@ class OutlookViewModel(
 
     private fun compute() {
         val source = source ?: return
+        val plus = plusOpen ?: return
         computeJob?.cancel()
         computeJob = viewModelScope.launch {
             val accounts = outlookAccounts(source.accounts)
             // The chosen account may be gone.
             val accountId = _state.value.accountId?.takeIf { id -> accounts.any { it.id == id } }
-            val horizon = _state.value.horizon
+            val horizon = if (plus) _state.value.horizon else FREE_HORIZON
             val view = withContext(computation) {
                 val scope = outlookScope(accounts, accountId, source.primary)
                 OutlookView(
@@ -169,7 +183,8 @@ class OutlookViewModel(
                     horizon = horizon,
                     outlook = scope?.let { outlook(source, it, horizon) },
                     hasScope = scope != null,
-                    checks = scope?.let { lookBack(source, it) }.orEmpty(),
+                    checks = scope?.takeIf { plus }?.let { lookBack(source, it) }.orEmpty(),
+                    plus = plus,
                 )
             }
             _state.update { it.copy(accountId = accountId, content = LoadState.Success(view), refreshing = false) }

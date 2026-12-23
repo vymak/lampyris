@@ -39,8 +39,12 @@ WEAR OS WATCH APP
 • Complications for your watch face: left to spend, one budget, one account's balance and today's spending
 • The watch gets its data from the phone app and never talks to your server; it needs the phone app
 
-ARTIFICIAL INTELLIGENCE (OPTIONAL, ONE-TIME PURCHASE)
-A one-time in-app purchase unlocks AI features, which then run on your own Google AI Studio key: Lampyris can read receipts from a photo or a PDF, turn a sentence such as "yesterday gas 45 on card" into a transaction, suggest rules for transactions without a category and answer questions about your finances in a chat that can only read your data. The purchase belongs to your Google account, so it restores on a new phone. Each feature asks for your consent first, and only what you use is sent to the Google Gemini API. Everything else in Lampyris is free.
+LAMPYRIS PLUS (OPTIONAL, ONE-TIME PURCHASE)
+• A balance outlook for 30, 60 and 90 days with the lowest point and "What if I buy something?" (7 days are free)
+• Which regular payments got dearer or did not come (their number is free)
+• An emergency fund goal and a detailed year in review (the summary is free)
+• AI with your own Google AI Studio key, which Google charges for: receipts from a photo, entry by sentence, rule suggestions and a chat that only reads your data. Each feature asks for your consent first.
+No subscription; the purchase belongs to your Google account. Everything else in Lampyris is free.
 
 PRIVACY AND SECURITY
 • The app talks only to your Firefly III server, plus Google AI if you use the optional AI features; the purchase is handled entirely by Google Play

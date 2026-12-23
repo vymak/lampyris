@@ -40,24 +40,25 @@ import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resume
 
 /**
- * [AiUnlock] through the Google Play Billing Library, with no server of our own: the app asks Google Play on the
- * device whether the Google account owns [AI_PRODUCT_ID] (every time it comes to the foreground), acknowledges a new
+ * [PlusUnlock] through the Google Play Billing Library, with no server of our own: the app asks Google Play on the
+ * device whether the Google account owns [PLUS_PRODUCT_ID] (every time it comes to the foreground), acknowledges a new
  * purchase (else Google Play refunds it after 3 days) and keeps the answer in [store].
  *
- * Google Play sells only to a copy of the app it signed: a copy installed from GitHub gets
- * [AiUnlockState.NotOffered]. A license tester in Play Console can also buy (with a test card) in a copy installed
+ * Google documents the library as "blocked for apps that aren't signed and uploaded to Google Play". The APK on GitHub
+ * has the same key; whether an ordinary account can buy in it is not verified (docs/PLUS_NOTES.md, section 5), so the
+ * app handles both answers: [PlusUnlockState.Locked] and [PlusUnlockState.NotOffered]. A license tester in Play Console can also buy (with a test card) in a copy installed
  * another way, as long as the applicationId is the one on Google Play.
  */
-internal class PlayAiUnlock(
+internal class PlayPlusUnlock(
     context: Context,
-    private val store: AiUnlockStore,
+    private val store: PlusUnlockStore,
     private val scope: CoroutineScope,
-) : AiUnlock {
+) : PlusUnlock {
 
     private val appContext = context.applicationContext
 
-    private val _state = MutableStateFlow<AiUnlockState>(AiUnlockState.Checking)
-    override val state: StateFlow<AiUnlockState> = _state.asStateFlow()
+    private val _state = MutableStateFlow<PlusUnlockState>(PlusUnlockState.Checking)
+    override val state: StateFlow<PlusUnlockState> = _state.asStateFlow()
 
     override val unlocked: Flow<Boolean> = store.unlocked
 
@@ -118,7 +119,7 @@ internal class PlayAiUnlock(
                 report(result.billingResult.responseCode)
                 return
             }
-            result.productDetailsList.orEmpty().firstOrNull { it.productId == AI_PRODUCT_ID }
+            result.productDetailsList.orEmpty().firstOrNull { it.productId == PLUS_PRODUCT_ID }
         }
         if (product == null) {
             _problems.tryEmit(PurchaseProblem.NOT_AVAILABLE)
@@ -146,7 +147,7 @@ internal class PlayAiUnlock(
         mutex.withLock {
             guarded {
                 val updated = purchases.map { it.toPlayPurchase() }
-                if (updated.none { it.isAi }) {
+                if (updated.none { it.isPlus }) {
                     check()
                 } else {
                     acknowledge(updated)
@@ -163,7 +164,7 @@ internal class PlayAiUnlock(
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            _state.value = AiUnlockState.Unreachable
+            _state.value = PlusUnlockState.Unreachable
         }
     }
 
@@ -177,14 +178,14 @@ internal class PlayAiUnlock(
         val owned = client.queryPurchasesAsync(QueryPurchasesParams.newBuilder().setProductType(ProductType.INAPP).build())
         val purchasesReply = playReply(owned.billingResult.responseCode)
         val purchases = owned.purchasesList.orEmpty().map { it.toPlayPurchase() }
-        if (purchasesReply != PlayReply.OK || purchases.any { it.isAi && (it.purchased || it.pending) }) {
+        if (purchasesReply != PlayReply.OK || purchases.any { it.isPlus && (it.purchased || it.pending) }) {
             acknowledge(purchases)
             applyCheck(checkUnlock(purchasesReply, purchases, productReply = null, price = null))
             return
         }
         val details = client.queryProductDetails(productQuery())
         val price = details.productDetailsList.orEmpty()
-            .firstOrNull { it.productId == AI_PRODUCT_ID }
+            .firstOrNull { it.productId == PLUS_PRODUCT_ID }
             ?.offer()
             ?.formattedPrice
         applyCheck(checkUnlock(purchasesReply, purchases, playReply(details.billingResult.responseCode), price))
@@ -239,7 +240,7 @@ internal class PlayAiUnlock(
         .setProductList(
             listOf(
                 QueryProductDetailsParams.Product.newBuilder()
-                    .setProductId(AI_PRODUCT_ID)
+                    .setProductId(PLUS_PRODUCT_ID)
                     .setProductType(ProductType.INAPP)
                     .build(),
             ),

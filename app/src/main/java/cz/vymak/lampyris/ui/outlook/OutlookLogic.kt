@@ -32,6 +32,9 @@ import kotlin.math.sqrt
 
 internal val OUTLOOK_HORIZONS = listOf(30, 60, 90)
 
+/** The length without Lampyris Plus. */
+internal const val FREE_HORIZON = 7
+
 /** The outlook is checked as of this many days ago. */
 private val LOOK_BACK_DAYS = listOf(30L, 60L, 90L)
 private const val LOOK_BACK_HORIZON = 30

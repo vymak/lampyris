@@ -3,10 +3,11 @@ package cz.vymak.lampyris.billing
 import com.android.billingclient.api.BillingClient.BillingResponseCode
 
 /**
- * Product id of the one-time purchase that unlocks the AI features: a one-time product in Play Console
- * (Monetize with Play → Products → One-time products). Google Play never lets an id be reused, so never change it.
+ * Product id of the one-time purchase of Lampyris Plus: a one-time product in Play Console
+ * (Monetize with Play → Products → One-time products). Google Play never lets an id be reused, so never change it:
+ * the id comes from the time when the purchase unlocked only the AI features. Whoever bought them owns Plus.
  */
-const val AI_PRODUCT_ID = "ai_features"
+const val PLUS_PRODUCT_ID = "ai_features"
 
 /** One answer of Google Play, reduced to what decides the state. */
 internal enum class PlayReply {
@@ -39,14 +40,14 @@ internal data class PlayPurchase(
     val acknowledged: Boolean,
     val token: String,
 ) {
-    val isAi: Boolean get() = AI_PRODUCT_ID in productIds
+    val isPlus: Boolean get() = PLUS_PRODUCT_ID in productIds
 
     override fun toString(): String =
         "PlayPurchase(productIds=$productIds, purchased=$purchased, pending=$pending, acknowledged=$acknowledged)"
 }
 
 /** The new state and, when Google Play's answer settles it, the entitlement to store (null: keep the stored one). */
-internal data class UnlockCheck(val state: AiUnlockState, val storeUnlocked: Boolean?)
+internal data class UnlockCheck(val state: PlusUnlockState, val storeUnlocked: Boolean?)
 
 /**
  * Decides the state from one round of questions to Google Play: [purchasesReply] and [purchases] from
@@ -54,7 +55,7 @@ internal data class UnlockCheck(val state: AiUnlockState, val storeUnlocked: Boo
  * (null when it was not asked).
  *
  * Only a successful list of purchases changes the stored entitlement: a paid purchase stores true, a list without it
- * stores false (refunded or revoked). A failure keeps what is stored, so the AI keeps working offline or while the
+ * stores false (refunded or revoked). A failure keeps what is stored, so Plus keeps working offline or while the
  * Play Store updates itself.
  */
 internal fun checkUnlock(
@@ -63,18 +64,18 @@ internal fun checkUnlock(
     productReply: PlayReply?,
     price: String?,
 ): UnlockCheck = when (purchasesReply) {
-    PlayReply.NOT_OFFERED -> UnlockCheck(AiUnlockState.NotOffered, storeUnlocked = null)
-    PlayReply.TRANSIENT -> UnlockCheck(AiUnlockState.Unreachable, storeUnlocked = null)
+    PlayReply.NOT_OFFERED -> UnlockCheck(PlusUnlockState.NotOffered, storeUnlocked = null)
+    PlayReply.TRANSIENT -> UnlockCheck(PlusUnlockState.Unreachable, storeUnlocked = null)
     PlayReply.OK -> {
-        val ai = purchases.filter { it.isAi }
+        val ai = purchases.filter { it.isPlus }
         when {
-            ai.any { it.purchased } -> UnlockCheck(AiUnlockState.Unlocked, storeUnlocked = true)
-            ai.any { it.pending } -> UnlockCheck(AiUnlockState.Pending, storeUnlocked = false)
+            ai.any { it.purchased } -> UnlockCheck(PlusUnlockState.Unlocked, storeUnlocked = true)
+            ai.any { it.pending } -> UnlockCheck(PlusUnlockState.Pending, storeUnlocked = false)
             else -> UnlockCheck(
                 state = when (productReply) {
-                    PlayReply.OK -> if (price.isNullOrBlank()) AiUnlockState.NotOffered else AiUnlockState.Locked(price)
-                    PlayReply.NOT_OFFERED -> AiUnlockState.NotOffered
-                    PlayReply.TRANSIENT, null -> AiUnlockState.Unreachable
+                    PlayReply.OK -> if (price.isNullOrBlank()) PlusUnlockState.NotOffered else PlusUnlockState.Locked(price)
+                    PlayReply.NOT_OFFERED -> PlusUnlockState.NotOffered
+                    PlayReply.TRANSIENT, null -> PlusUnlockState.Unreachable
                 },
                 storeUnlocked = false,
             )
@@ -84,7 +85,7 @@ internal fun checkUnlock(
 
 /** The purchases Google Play still waits for an acknowledgement of (it refunds them after 3 days). */
 internal fun toAcknowledge(purchases: List<PlayPurchase>): List<PlayPurchase> =
-    purchases.filter { it.isAi && it.purchased && !it.acknowledged }
+    purchases.filter { it.isPlus && it.purchased && !it.acknowledged }
 
 /**
  * The problem to show for a failed purchase ([responseCode] of launchBillingFlow or of the purchase update), or null

@@ -44,6 +44,7 @@ internal fun NavController.openFromSearch(search: NavBackStackEntry, target: Sea
             SearchPage.TEMPLATES -> replaceSearch(TemplatesRoute)
             SearchPage.RECURRENCES -> replaceSearch(RecurrencesRoute)
             SearchPage.RULES -> replaceSearch(RulesRoute)
+            SearchPage.PLUS -> replaceSearch(PlusRoute)
             SearchPage.SETTINGS -> replaceSearch(SettingsRoute())
             SearchPage.NOTIFICATIONS -> replaceSearch(NotificationSettingsRoute)
             SearchPage.PAYMENTS -> replaceSearch(PaymentCaptureRoute)

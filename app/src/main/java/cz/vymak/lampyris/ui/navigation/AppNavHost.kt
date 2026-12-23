@@ -1,12 +1,12 @@
 package cz.vymak.lampyris.ui.navigation
 
 import androidx.compose.animation.AnimatedContentScope
-import androidx.compose.animation.ExperimentalSharedTransitionApi
-import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
@@ -43,11 +43,11 @@ import cz.vymak.lampyris.ui.budgets.BudgetEditorScreen
 import cz.vymak.lampyris.ui.budgets.BudgetsScreen
 import cz.vymak.lampyris.ui.cashflow.CashFlowScreen
 import cz.vymak.lampyris.ui.categories.CategoriesScreen
+import cz.vymak.lampyris.ui.categories.CategoryDetailScreen
 import cz.vymak.lampyris.ui.chat.ChatScreen
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.components.LocalSharedTransitionScope
 import cz.vymak.lampyris.ui.components.ProvideNavAnimatedScope
-import cz.vymak.lampyris.ui.categories.CategoryDetailScreen
 import cz.vymak.lampyris.ui.dashboard.DashboardScreen
 import cz.vymak.lampyris.ui.editor.TransactionEditorScreen
 import cz.vymak.lampyris.ui.groups.ObjectGroupDetailScreen
@@ -57,19 +57,21 @@ import cz.vymak.lampyris.ui.insights.InsightsScreen
 import cz.vymak.lampyris.ui.months.MonthlyScreen
 import cz.vymak.lampyris.ui.more.MoreScreen
 import cz.vymak.lampyris.ui.onboarding.OnboardingScreen
+import cz.vymak.lampyris.ui.outlook.OutlookScreen
 import cz.vymak.lampyris.ui.piggybanks.PiggyBankEditorScreen
 import cz.vymak.lampyris.ui.piggybanks.PiggyBanksScreen
-import cz.vymak.lampyris.ui.outlook.OutlookScreen
 import cz.vymak.lampyris.ui.plan.BudgetPlanScreen
-import cz.vymak.lampyris.ui.regular.PaymentMonitorScreen
-import cz.vymak.lampyris.ui.regular.toPrefill
-import cz.vymak.lampyris.ui.reserve.ReserveScreen
-import cz.vymak.lampyris.ui.year.YearScreen
+import cz.vymak.lampyris.ui.plus.PlusAiScreen
+import cz.vymak.lampyris.ui.plus.PlusLinks
+import cz.vymak.lampyris.ui.plus.PlusScreen
+import cz.vymak.lampyris.ui.receipts.ReceiptsScreen
+import cz.vymak.lampyris.ui.reconcile.ReconcileScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceDetailScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrenceEditorScreen
 import cz.vymak.lampyris.ui.recurrences.RecurrencesScreen
-import cz.vymak.lampyris.ui.receipts.ReceiptsScreen
-import cz.vymak.lampyris.ui.reconcile.ReconcileScreen
+import cz.vymak.lampyris.ui.regular.PaymentMonitorScreen
+import cz.vymak.lampyris.ui.regular.toPrefill
+import cz.vymak.lampyris.ui.reserve.ReserveScreen
 import cz.vymak.lampyris.ui.rules.RuleEditorScreen
 import cz.vymak.lampyris.ui.rules.RuleSuggestionsScreen
 import cz.vymak.lampyris.ui.rules.RuleTestScreen
@@ -82,16 +84,17 @@ import cz.vymak.lampyris.ui.settings.NotificationSettingsScreen
 import cz.vymak.lampyris.ui.settings.PaymentCaptureScreen
 import cz.vymak.lampyris.ui.settings.SettingsScreen
 import cz.vymak.lampyris.ui.shell.topLevelDestination
+import cz.vymak.lampyris.ui.spending.SpendingCalendarScreen
 import cz.vymak.lampyris.ui.statements.MailSettingsScreen
 import cz.vymak.lampyris.ui.statements.StatementImportScreen
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorScreen
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionsScreen
-import cz.vymak.lampyris.ui.spending.SpendingCalendarScreen
 import cz.vymak.lampyris.ui.tags.TagDetailScreen
 import cz.vymak.lampyris.ui.tags.TagsScreen
 import cz.vymak.lampyris.ui.templates.TemplatesScreen
 import cz.vymak.lampyris.ui.transactions.TransactionDetailScreen
 import cz.vymak.lampyris.ui.transactions.TransactionsScreen
+import cz.vymak.lampyris.ui.year.YearScreen
 import java.time.LocalDate
 
 /**
@@ -156,6 +159,8 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenCashFlow = { navController.navigateFrom(entry, CashFlowRoute) },
                 onOpenSpendingCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
                 onOpenSearch = { navController.navigateFrom(entry, QuickSearchRoute) },
+                onOpenPaymentMonitor = { navController.navigateFrom(entry, RegularRoute) },
+                onOpenYear = { navController.navigateFrom(entry, YearRoute) },
                 // Back to the Overview, which then shows the account.
                 onAddAccount = {
                     navController.navigateFrom(entry, AccountEditorRoute(type = AccountType.ASSET.name, forScreenBelow = true))
@@ -209,6 +214,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenOutlook = { navController.navigateFrom(entry, OutlookRoute) },
                 onOpenReserve = { navController.navigateFrom(entry, ReserveRoute) },
                 onOpenPaymentMonitor = { navController.navigateFrom(entry, RegularRoute) },
+                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
             )
         }
 
@@ -427,15 +433,50 @@ private fun AppNavGraph(navController: NavHostController) {
             PaymentMonitorScreen(
                 onBack = { navController.popFrom(entry) },
                 onAddSubscription = { navController.navigateFrom(entry, SubscriptionEditorRoute.forNew(it.toPrefill())) },
+                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
             )
         }
 
-        composable<ReserveRoute> { entry -> ReserveScreen(onBack = { navController.popFrom(entry) }) }
+        composable<ReserveRoute> { entry ->
+            ReserveScreen(
+                onBack = { navController.popFrom(entry) },
+                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+            )
+        }
 
         composable<OutlookRoute> { entry ->
             OutlookScreen(
                 onBack = { navController.popFrom(entry) },
                 onAddIncome = { navController.navigateFrom(entry, RecurrenceEditorRoute(type = TransactionType.DEPOSIT.name)) },
+                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
+            )
+        }
+
+        // ---- Lampyris Plus ----
+
+        composable<PlusRoute> { entry ->
+            PlusScreen(
+                onBack = { navController.popFrom(entry) },
+                links = PlusLinks(
+                    onOpenOutlook = { navController.navigateFrom(entry, OutlookRoute) },
+                    onOpenPaymentMonitor = { navController.navigateFrom(entry, RegularRoute) },
+                    onOpenReserve = { navController.navigateFrom(entry, ReserveRoute) },
+                    onOpenYear = { navController.navigateFrom(entry, YearRoute) },
+                    onOpenAi = { navController.navigateFrom(entry, PlusAiRoute) },
+                    onOpenAiSettings = { navController.navigateFrom(entry, SettingsRoute(atAi = true)) },
+                ),
+            )
+        }
+
+        composable<PlusAiRoute> { entry ->
+            PlusAiScreen(
+                onBack = { navController.popFrom(entry) },
+                // Back from the settings then leads to the Plus screen, not to the finished guide.
+                onReady = {
+                    if (navController.isCurrent(entry)) {
+                        navController.navigate(SettingsRoute(atAi = true)) { popUpTo<PlusAiRoute> { inclusive = true } }
+                    }
+                },
             )
         }
 
@@ -452,6 +493,7 @@ private fun AppNavGraph(navController: NavHostController) {
                     )
                 },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
+                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
             )
         }
 
@@ -677,6 +719,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenNotifications = { navController.navigateFrom(entry, NotificationSettingsRoute) },
                 onOpenPayments = { navController.navigateFrom(entry, PaymentCaptureRoute) },
                 onOpenMailStatements = { navController.navigateFrom(entry, MailSettingsRoute) },
+                onOpenPlus = { navController.navigateFrom(entry, PlusRoute) },
                 openAtAi = entry.toRoute<SettingsRoute>().atAi,
             )
         }

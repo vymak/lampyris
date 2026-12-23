@@ -1,9 +1,5 @@
 package cz.vymak.lampyris.ui.settings
 
-import android.app.Activity
-import cz.vymak.lampyris.billing.AiUnlock
-import cz.vymak.lampyris.billing.AiUnlockState
-import cz.vymak.lampyris.billing.PurchaseProblem
 import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.AiModel
 import cz.vymak.lampyris.domain.ai.AiRepository
@@ -23,7 +19,6 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -153,25 +148,6 @@ private class FakeAiRepository(initial: AiSettings = AiSettings()) : AiRepositor
     ): List<RuleSuggestion> = throw UnsupportedOperationException()
 }
 
-/** Google Play as the test sets it; [purchase] counts the purchase sheets opened. */
-private class FakeAiUnlock(initial: AiUnlockState = AiUnlockState.Locked("50,00 Kč")) : AiUnlock {
-    override val unlocked = MutableStateFlow(false)
-    override val state = MutableStateFlow(initial)
-    override val problems = MutableSharedFlow<PurchaseProblem>(extraBufferCapacity = 1)
-    var purchases = 0
-    var refreshes = 0
-
-    override fun start() = Unit
-
-    override fun refresh() {
-        refreshes++
-    }
-
-    override suspend fun purchase(activity: Activity) {
-        purchases++
-    }
-}
-
 class AiSettingsLogicTest {
 
     @Test
@@ -227,7 +203,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `adding a key verifies it, preselects the recommended model and saves both`() {
         val ai = FakeAiRepository()
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         assertEquals(AiSettings(), vm.state.value.settings)
 
         vm.openAddKey()
@@ -262,7 +238,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `typed key is trimmed and checked locally before anything is sent`() {
         val ai = FakeAiRepository()
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.openAddKey()
         vm.onKeyChange("   ")
         vm.verifyKey()
@@ -283,7 +259,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `invalid key stays on the key step with the error`() {
         val ai = FakeAiRepository().apply { listError = AiException.InvalidKey() }
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.openAddKey()
         vm.onKeyChange("bad")
         vm.verifyKey()
@@ -300,7 +276,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `failed smoke test stores nothing and keeps the sheet open`() {
         val ai = FakeAiRepository().apply { saveError = AiException.PermissionDenied("Your API key was reported as leaked.") }
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.openAddKey()
         vm.onKeyChange("key")
         vm.verifyKey()
@@ -321,7 +297,7 @@ class AiSettingsViewModelTest {
     fun `sheet cannot be closed while saving`() {
         val gate = CompletableDeferred<Unit>()
         val ai = FakeAiRepository().apply { this.gate = gate }
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.openAddKey()
         vm.onKeyChange("key")
         vm.verifyKey()
@@ -341,7 +317,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `changing the key keeps the current model selected when the new key offers it`() {
         val ai = FakeAiRepository(AiSettings(hasKey = true, modelId = "hydrogen", modelDisplayName = "Model hydrogen"))
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.openAddKey()
         assertEquals(AiSheetMode.CHANGE_KEY, vm.state.value.sheet?.mode)
         vm.onKeyChange("new")
@@ -352,7 +328,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `changing the model uses the saved key and skips an unchanged choice`() {
         val ai = FakeAiRepository(AiSettings(hasKey = true, modelId = "hydrogen", modelDisplayName = "Model hydrogen"))
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.openChangeModel()
         val sheet = vm.state.value.sheet!!
         assertEquals(AiSheetMode.CHANGE_MODEL, sheet.mode)
@@ -379,7 +355,7 @@ class AiSettingsViewModelTest {
         val ai = FakeAiRepository(AiSettings(hasKey = true, modelId = "lite")).apply {
             listError = AiException.PermissionDenied(null)
         }
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.openChangeModel()
         val sheet = vm.state.value.sheet!!
         assertFalse(sheet.loadingModels)
@@ -401,7 +377,7 @@ class AiSettingsViewModelTest {
     fun `closing during verification drops the late result`() {
         val listGate = CompletableDeferred<Unit>()
         val ai = FakeAiRepository().apply { this.listGate = listGate }
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.openAddKey()
         vm.onKeyChange("key")
         vm.verifyKey()
@@ -421,7 +397,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `removing the key reports success or the failure`() {
         val ai = FakeAiRepository(AiSettings(hasKey = true, modelId = "lite", consentGiven = true))
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.removeKey()
         assertEquals(1, ai.removeCalls)
         assertEquals(AiSettingsEvent.KeyRemoved, vm.state.value.event)
@@ -437,7 +413,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `consent switch writes through`() {
         val ai = FakeAiRepository(AiSettings(hasKey = true, modelId = "lite"))
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.setConsent(true)
         vm.setConsent(false)
         assertEquals(listOf(true, false), ai.consents)
@@ -447,7 +423,7 @@ class AiSettingsViewModelTest {
     @Test
     fun `the text-entry consent switch writes through on its own`() {
         val ai = FakeAiRepository(AiSettings(hasKey = true, modelId = "lite", consentGiven = true))
-        val vm = AiSettingsViewModel(ai, FakeAiUnlock())
+        val vm = AiSettingsViewModel(ai)
         vm.setTextEntryConsent(true)
         assertEquals(listOf(true), ai.textEntryConsents)
         assertTrue(ai.consents.isEmpty())
@@ -455,60 +431,5 @@ class AiSettingsViewModelTest {
         assertTrue(vm.state.value.settings!!.consentGiven)
         vm.setTextEntryConsent(false)
         assertFalse(vm.state.value.settings!!.textEntryConsentGiven)
-    }
-
-    @Test
-    fun `a purchase started here confirms the unlock once Google Play delivers it`() {
-        val ai = FakeAiRepository()
-        val unlock = FakeAiUnlock()
-        val vm = AiSettingsViewModel(ai, unlock)
-        assertEquals(AiUnlockState.Locked("50,00 Kč"), vm.state.value.unlock)
-
-        vm.purchase(Activity())
-        assertEquals(1, unlock.purchases)
-        assertFalse(vm.state.value.purchasing)
-        assertNull(vm.state.value.event)
-
-        ai.state.value = AiSettings(unlocked = true)
-        assertEquals(AiSettingsEvent.Unlocked, vm.state.value.event)
-        vm.eventShown()
-        ai.state.value = AiSettings(unlocked = false)
-        ai.state.value = AiSettings(unlocked = true)
-        assertNull(vm.state.value.event, "only the purchase started here is confirmed")
-    }
-
-    @Test
-    fun `no purchase sheet unless Google Play sells it and the AI is still locked`() {
-        val unlock = FakeAiUnlock(AiUnlockState.NotOffered)
-        val vm = AiSettingsViewModel(FakeAiRepository(), unlock)
-        vm.purchase(Activity())
-        unlock.state.value = AiUnlockState.Pending
-        vm.purchase(Activity())
-        assertEquals(0, unlock.purchases)
-
-        unlock.state.value = AiUnlockState.Locked("2,00 €")
-        val unlocked = AiSettingsViewModel(FakeAiRepository(AiSettings(unlocked = true)), unlock)
-        unlocked.purchase(Activity())
-        assertEquals(0, unlock.purchases)
-    }
-
-    @Test
-    fun `a failed purchase is shown once and retry asks Google Play again`() {
-        val ai = FakeAiRepository()
-        val unlock = FakeAiUnlock()
-        val vm = AiSettingsViewModel(ai, unlock)
-        vm.purchase(Activity())
-        unlock.problems.tryEmit(PurchaseProblem.NETWORK)
-        assertEquals(PurchaseProblem.NETWORK, vm.state.value.purchaseProblem)
-        vm.purchaseProblemShown()
-        assertNull(vm.state.value.purchaseProblem)
-
-        // The failed attempt no longer waits for an unlock: a later one (e.g. a promo code) is not "confirmed" here.
-        ai.state.value = AiSettings(unlocked = true)
-        assertNull(vm.state.value.event)
-
-        vm.retryUnlock()
-        assertEquals(1, unlock.refreshes)
-        assertFalse(vm.state.value.canLockForTesting)
     }
 }

@@ -45,8 +45,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -58,16 +58,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
-import kotlinx.coroutines.flow.catch
-import kotlinx.coroutines.flow.map
 import cz.vymak.lampyris.ui.budgets.BudgetLimitDialog
+import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.common.dataOrNull
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.format.formatMonthYear
-import kotlinx.coroutines.launch
+import cz.vymak.lampyris.ui.plus.FindingCard
+import cz.vymak.lampyris.ui.regular.Finding
+import cz.vymak.lampyris.ui.regular.FindingViewModel
 import java.time.YearMonth
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 /**
  * The dashboard ("Přehled"): net worth with a 30-day trend, KPI tiles, accounts, income vs expenses, expenses by
@@ -91,6 +95,8 @@ fun DashboardScreen(
     onOpenCashFlow: () -> Unit,
     onOpenSpendingCalendar: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenPaymentMonitor: () -> Unit,
+    onOpenYear: () -> Unit,
     onAddAccount: () -> Unit = {},
 ) {
     val container = LocalAppContainer.current
@@ -108,6 +114,14 @@ fun DashboardScreen(
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
+
+    val findingViewModel: FindingViewModel = viewModel {
+        FindingViewModel(container.repository, container.management, container.history, container.insightPreferences)
+    }
+    val finding by findingViewModel.finding.collectAsStateWithLifecycle()
+    // After the Overview itself, so that the year of transactions it may need does not hold up the first screen.
+    val overviewLoaded = state.recent is LoadState.Success && state.summary is LoadState.Success
+    LaunchedEffect(overviewLoaded, state.today) { if (overviewLoaded) findingViewModel.check() }
 
     // A new day (or month) while the app was in the background moves the dashboard on.
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.onResumed() }
@@ -137,7 +151,13 @@ fun DashboardScreen(
     CompositionLocalProvider(LocalHideAmounts provides state.hideAmounts) {
         DashboardContent(
             state = state,
-            onRefresh = viewModel::refresh,
+            finding = finding,
+            onOpenFinding = { if (it is Finding.Review) onOpenYear() else onOpenPaymentMonitor() },
+            onCloseFinding = findingViewModel::close,
+            onRefresh = {
+                viewModel.refresh()
+                findingViewModel.refresh()
+            },
             onRetry = viewModel::retry,
             onToggleHideAmounts = viewModel::toggleHideAmounts,
             onOpenAccount = onOpenAccount,
@@ -210,6 +230,9 @@ internal fun DashboardContent(
     onPaceExcludeSubscriptionsChange: (Boolean) -> Unit = {},
     onEditBudgetLimit: ((budgetId: String) -> Unit)? = null,
     onAddAccount: () -> Unit = {},
+    finding: Finding? = null,
+    onOpenFinding: (Finding) -> Unit = {},
+    onCloseFinding: (Finding) -> Unit = {},
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -280,6 +303,18 @@ internal fun DashboardContent(
                         onOpenSubscriptions = onOpenSubscriptions,
                         modifier = Modifier.padding(top = 12.dp),
                     )
+                }
+                if (finding != null) {
+                    item(key = "finding", contentType = "finding") {
+                        FindingCard(
+                            finding = finding,
+                            onOpen = { onOpenFinding(finding) },
+                            onClose = { onCloseFinding(finding) },
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                        )
+                    }
                 }
                 item(key = "accounts", contentType = "accounts") {
                     AccountsSection(

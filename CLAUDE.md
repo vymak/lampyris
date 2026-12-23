@@ -45,6 +45,6 @@ TZ=Europe/Prague FIREFLY_LIVE_TESTS=1 ./gradlew :app:testDebugUnitTest --tests '
 - Personal Access Token nikdy nevypisuj, neloguj ani neukládej do repozitáře. V aplikaci je šifrovaný klíčem
   z Android Keystore.
 - Částky jsou vždy `BigDecimal`, formátují se jen přes `ui/format`.
-- AI funkce odemyká jednorázový nákup na Google Play (`billing/`, produkt `ai_features`, detaily v
-  `docs/ARCHITECTURE.md`). Žádný tajný ani vývojářský kód do aplikace nepatří (Google Play zakazuje skryté funkce);
+- Lampyris Plus (AI a podrobnosti výhledu, hlídače plateb, rezervy a roku v číslech) odemyká jednorázový nákup na Google
+  Play (`billing/`, produkt `ai_features`, návrh v `docs/PLUS_NOTES.md`, detaily v `docs/ARCHITECTURE.md`). Žádný tajný ani vývojářský kód do aplikace nepatří (Google Play zakazuje skryté funkce);
   vývojář a testeři odemykají jako licenční testeři nebo promo kódem. Debug build nákup jen simuluje.

@@ -60,6 +60,23 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Emergency fund: how many months you would manage without an income, with all your expenses or with regular payments only,
   how far your goal is, and what share of your income you save. You choose the accounts that count.
 - All of this is calculated on the phone from your own data; nothing is written or sent anywhere.
+- What is free and what belongs to Lampyris Plus is in the table below.
+
+**Lampyris Plus (optional, a one-time purchase on Google Play)**
+
+| | Free | With Plus |
+|---|---|---|
+| Balance outlook | 7 days | 30, 60 and 90 days, the lowest point, "What if I buy something?" |
+| Payment monitor | the cost per year, how many payments changed or did not come | which ones they are, payments missing among your subscriptions |
+| Emergency fund | how many months it lasts | the goal, the pace of saving, what your expenses consist of |
+| Year in review | the summary and the picture to share | months, categories, merchants and what changed |
+| AI features | – | all of them, with your own Google AI Studio key |
+
+- Everything else is free. No subscription, no ads. The demo has the first four open, so you can try them.
+- The price is shown in the app (More → Lampyris Plus). The purchase belongs to your Google account and comes back on a
+  new phone. Whoever bought the AI features earlier has Plus.
+- In a copy installed from GitHub the app offers the purchase when Google Play sells to it, otherwise a link to the
+  version on Google Play.
 
 **Transactions**
 - Withdrawals, deposits and transfers, including split transactions and foreign currency. You can create, edit,
@@ -121,11 +138,9 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   can be reached (at home, for a server on your home network); without a server they need no internet. Nothing comes
   between 9 pm and 8 am. A tap opens the subscription list, the budget or the account.
 
-**Artificial intelligence (optional, a one-time purchase on Google Play and your own Google AI Studio key)**
-- The AI features are unlocked by a one-time purchase in the app installed from Google Play (Settings → Artificial
-  intelligence; the price is shown there). They then run on your own Google AI Studio key. The purchase belongs to
-  your Google account and comes back on a new phone. A copy of the app installed from GitHub does not offer the AI
-  features.
+**Artificial intelligence (optional, part of Lampyris Plus, with your own Google AI Studio key)**
+- The AI features run on your own Google AI Studio key. Google charges for its use by its own price list; it is not
+  included in Plus.
 - A photo of a receipt fills in the amount, description and line items (the items go into the notes).
 - "Enter as a sentence": type or dictate a transaction, for example "yesterday gas 1,250 from card".
 - Rule suggestions based on transactions without a category. A new rule never overwrites a category or budget that a
@@ -178,7 +193,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Notifications ask only your own server or the data in the phone. On the lock screen they show only the kind of alert
   when the system hides sensitive content, and with hidden amounts or the app lock on they contain no amounts.
 - The widget does the same; with hidden amounts or the app lock on it shows no amounts.
-- The purchase that unlocks the AI is handled entirely by Google Play: the app only asks the Play Store on the phone
+- The purchase of Lampyris Plus is handled entirely by Google Play: the app only asks the Play Store on the phone
   whether you own it and sends nothing about it anywhere.
 - Shared files are copied into the app. With AI set up, a shared receipt photo or PDF is sent to the Google Gemini API
   right away to be read (once you have agreed); other files go nowhere until you save the transaction. You can turn
@@ -259,7 +274,7 @@ A server behind a gateway that lets apps in by HTTP headers (a Cloudflare Access
 later in **Settings → Custom headers**. A gateway that signs in through the `Authorization` header cannot be used: the
 app sends its token there; let the `/api/` path through instead.
 
-For the AI features (unlocked by the one-time purchase in the Google Play version), create a key in
+For the AI features (part of Lampyris Plus), create a key in
 [Google AI Studio](https://aistudio.google.com/app/apikey) and paste it in **Settings → Artificial intelligence**. The app checks the key and offers the models
 you can choose from.
 

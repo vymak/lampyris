@@ -71,7 +71,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import cz.vymak.lampyris.BuildConfig
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.billing.PlusAccess
 import cz.vymak.lampyris.ui.components.CircleIcon
+import cz.vymak.lampyris.ui.plus.PlusBadge
+import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import kotlinx.coroutines.launch
 
@@ -100,7 +103,7 @@ private val Libraries = listOf(
  */
 @Composable
 fun AboutScreen(onBack: () -> Unit) {
-    AboutContent(appVersion = BuildConfig.VERSION_NAME, onBack = onBack)
+    AboutContent(appVersion = BuildConfig.VERSION_NAME, plusOwned = rememberPlusAccess() == PlusAccess.OWNED, onBack = onBack)
 }
 
 /** Stateless About screen (previewable). */
@@ -110,6 +113,7 @@ internal fun AboutContent(
     appVersion: String,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    plusOwned: Boolean = false,
 ) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val layoutDirection = LocalLayoutDirection.current
@@ -157,6 +161,7 @@ internal fun AboutContent(
                 item(key = "hero") {
                     AboutHero(
                         appVersion = appVersion,
+                        plusOwned = plusOwned,
                         onOpenWebsite = {
                             openLink(
                                 resources.getString(R.string.about_website_url),
@@ -294,7 +299,7 @@ internal fun AboutContent(
 }
 
 @Composable
-private fun AboutHero(appVersion: String, onOpenWebsite: () -> Unit) {
+private fun AboutHero(appVersion: String, plusOwned: Boolean, onOpenWebsite: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -319,16 +324,19 @@ private fun AboutHero(appVersion: String, onOpenWebsite: () -> Unit) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Spacer(Modifier.height(12.dp))
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.secondaryContainer,
-            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
-        ) {
-            Text(
-                text = stringResource(R.string.about_version, appVersion),
-                style = MaterialTheme.typography.labelLarge,
-                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-            )
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            ) {
+                Text(
+                    text = stringResource(R.string.about_version, appVersion),
+                    style = MaterialTheme.typography.labelLarge,
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                )
+            }
+            if (plusOwned) PlusBadge()
         }
         Spacer(Modifier.height(16.dp))
         Text(

@@ -152,9 +152,18 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
    Správa účtu → Obchody s aplikacemi třetích stran: bez volby Google v USA zveřejňuje záznamy aplikací i v cizích
    obchodech (soudní příkaz, od 22. 7. 2026); rozhoduje vývojář.
 
-### 5. Placené AI funkce (jednorázový produkt `ai_features`)
+### 5. Lampyris Plus (jednorázový produkt `ai_features`)
 
-AI funkce odemyká jednorázový nákup přes Google Play Billing (`billing/`, podrobnosti v `docs/ARCHITECTURE.md`).
+Lampyris Plus odemyká jednorázový nákup přes Google Play Billing (`billing/`, podrobnosti v `docs/ARCHITECTURE.md`,
+návrh v `docs/PLUS_NOTES.md`). Do verze 0.14.0 odemykal stejný produkt jen AI funkce.
+
+**S vydáním verze s Plus, ne dřív:** (dokud je na Play starší verze, produkt prodává jen AI)
+- **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, emergency fund goal, year in detail and
+  AI features with your own Google AI Studio key.“ / „Delší výhled zůstatku, podrobnosti plateb, cíl rezervy, rok
+  podrobně a AI funkce s vlastním klíčem Google AI Studio.“
+- **Cena:** Česko 249 Kč včetně DPH (tužkou v řádku Česko), eurozóna 9,99 €, USA 9,99 $. Pozor na zadávání bez daně níže.
+- Verzi 0.14.0 na Play nevydávat: čtyři funkce by tam byly nejdřív zdarma.
+
 V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřený 2026-12-14
 ([answer/1153481](https://support.google.com/googleplay/android-developer/answer/1153481),
 [answer/16430488](https://support.google.com/googleplay/android-developer/answer/16430488),
@@ -172,7 +181,7 @@ V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřen
    Play Billing. Telefonní AAB ji má, oprávnění `com.android.vending.BILLING` přidává knihovna.
 3. **Produkt:** Zpeněžení pomocí Play → Jednorázové produkty → Vytvořit jednorázový produkt. Hotovo a aktivní
    2026-12-14.
-   - **Product ID:** `ai_features`. Musí odpovídat `AI_PRODUCT_ID` v `billing/AiUnlockRules.kt`. ID nejde změnit
+   - **Product ID:** `ai_features`. Musí odpovídat `PLUS_PRODUCT_ID` v `billing/PlusUnlockRules.kt`. ID nejde změnit
      ani znovu použít, ani po smazání produktu.
    - **Name a Description** anglicky i česky, například „AI features“ / „AI funkce“ a „Receipt scanning, sentence and
      voice entry, rule suggestions and the AI chat. Runs on your own Google AI Studio key.“ / „Čtení účtenek, zadání
@@ -182,7 +191,7 @@ V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřen
    - **Cena:** 59 Kč. Pozor: Nastavit ceny → Hromadně upravit ceny bere cenu **bez DPH** (59 Kč dalo v Česku
      69,99 Kč). Cenu pro Česko proto nastav zvlášť tužkou v řádku Česko, tam je včetně DPH. Ostatní země jsou
      přepočtené z 59 Kč bez daně (Slovensko 2,99 €, Německo 2,89 €, USA 2,59 $ bez daně).
-   - **Aktivovat.** Neaktivní produkt Play neprodává a aplikace pak ukáže „Jen ve verzi z Google Play“.
+   - **Aktivovat.** Neaktivní produkt Play neprodává a aplikace pak ukáže „Plus se kupuje ve verzi z Google Play“.
 4. **Licenční testeři:** Správa účtu → Testování licence, seznam e-mailů nebo Skupina Google
    ([answer/6062777](https://support.google.com/googleplay/android-developer/answer/6062777)). Zaškrtni seznam
    „Interní“ a Uložit změny. Licenční testeři kupují testovací kartou bez platby a koupit můžou i v kopii nainstalované
@@ -197,7 +206,7 @@ V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřen
    ([answer/6321495](https://support.google.com/googleplay/android-developer/answer/6321495)). Kód jde uplatnit
    v Obchodě Play; aplikace odemčení zjistí, až se do ní uživatel vrátí.
 6. **Kontrola po interním vydání** na Galaxy S24: nákup testovací kartou odemkne AI, po přeinstalaci se odemčení
-   vrátí. Nabídka AI po připojení k serveru se ukáže jen jednou. 2026-12-14: verze 0.9.0 z Play se nainstalovala přes
+   vrátí. 2026-12-14: verze 0.9.0 z Play se nainstalovala přes
    0.8.0 z GitHubu a promo kód AI odemkl. Aplikace ale napřed hlásila „Nákup nejde ověřit“ (Obchod Play byl předtím
    přes adb násilně ukončen) a pomohlo až zavřít a znovu otevřít Lampyris. Nákup testovací kartou zatím ověřený není.
 
@@ -278,7 +287,7 @@ server uživatele Play nemá, proto doporučuji konzervativní vyplnění:
   neuchovává.
 - **Neuvádí se:** čtení oznámení (zpracování jen v telefonu), synchronizace hodinek přes Data Layer (end-to-end
   šifrovaná, mezi zařízeními uživatele).
-- **Nákup AI (Financial info → Purchase history):** neuvádí se. Platbu vybírá Google Play a na platební službu,
+- **Nákup Plus (Financial info → Purchase history):** neuvádí se. Platbu vybírá Google Play a na platební službu,
   jejíž údaje aplikace nevidí, se vztahuje výjimka. Aplikace jen v telefonu zjistí, že nákup existuje, potvrdí ho přes
   Google Play a uloží si příznak; vývojáři nic nechodí. Data zpracovaná jen v telefonu se neuvádějí. Nápověda
   výslovně neříká, jestli se historie nákupů z Google Play Billing uvádí, takže jde o výklad. Kdyby se někdy nákup

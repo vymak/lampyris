@@ -74,17 +74,25 @@ import cz.vymak.lampyris.ui.history.InsightScreen
 import cz.vymak.lampyris.ui.history.NoteText
 import cz.vymak.lampyris.ui.history.OptionSegments
 import cz.vymak.lampyris.ui.history.ValueRow
+import cz.vymak.lampyris.ui.plus.PlusOfferCard
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountListItem
 import java.math.BigDecimal
 import java.time.LocalDate
+import kotlinx.coroutines.flow.map
 
 /** "Výhled zůstatku": the balance of the coming weeks with its range, lowest point and what it is made of. */
 @Composable
-fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit) {
+fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, onOpenPlus: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel: OutlookViewModel = viewModel {
-        OutlookViewModel(container.repository, container.management, container.history, createSavedStateHandle())
+        OutlookViewModel(
+            repository = container.repository,
+            management = container.management,
+            history = container.history,
+            savedState = createSavedStateHandle(),
+            plus = container.plusAccess.map { it.isOpen },
+        )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -103,20 +111,28 @@ fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit) {
             item(key = "choice") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (accounts.isNotEmpty()) AccountChips(accounts, state.accountId, viewModel::setAccount)
-                    val label = stringResource(R.string.outlook_horizon)
-                    OptionSegments(
-                        options = OUTLOOK_HORIZONS.map { it to pluralStringResource(R.plurals.outlook_days, it, it) },
-                        selected = state.horizon,
-                        onSelect = viewModel::setHorizon,
-                        modifier = Modifier.semantics { contentDescription = label },
-                    )
+                    if (state.content.dataOrNull?.plus == true) {
+                        val label = stringResource(R.string.outlook_horizon)
+                        OptionSegments(
+                            options = OUTLOOK_HORIZONS.map { it to pluralStringResource(R.plurals.outlook_days, it, it) },
+                            selected = state.horizon,
+                            onSelect = viewModel::setHorizon,
+                            modifier = Modifier.semantics { contentDescription = label },
+                        )
+                    }
                 }
             }
         },
-    ) { view -> outlookItems(view, state, onPurchase = viewModel::setPurchase, onAddIncome = onAddIncome) }
+    ) { view -> outlookItems(view, state, onPurchase = viewModel::setPurchase, onAddIncome = onAddIncome, onOpenPlus = onOpenPlus) }
 }
 
-private fun LazyListScope.outlookItems(view: OutlookView, state: OutlookUiState, onPurchase: (Purchase) -> Unit, onAddIncome: () -> Unit) {
+private fun LazyListScope.outlookItems(
+    view: OutlookView,
+    state: OutlookUiState,
+    onPurchase: (Purchase) -> Unit,
+    onAddIncome: () -> Unit,
+    onOpenPlus: () -> Unit,
+) {
     val plain = view.outlook
     if (plain == null) {
         item(key = "empty") {
@@ -145,7 +161,7 @@ private fun LazyListScope.outlookItems(view: OutlookView, state: OutlookUiState,
             )
         }
     }
-    item(key = "hero") { Hero(shown) }
+    item(key = "hero") { if (view.plus) Hero(shown) else FreeHero(shown) }
     val belowZero = shown.belowZero
     val couldDrop = shown.couldDrop
     if (belowZero != null || couldDrop != null) {
@@ -158,7 +174,13 @@ private fun LazyListScope.outlookItems(view: OutlookView, state: OutlookUiState,
         }
     }
     item(key = "chart") { OutlookChart(plain, trial) }
-    item(key = "whatIf") { WhatIf(plain, state, onPurchase) }
+    if (view.plus) {
+        item(key = "whatIf") { WhatIf(plain, state, onPurchase) }
+    } else {
+        item(key = "plus") {
+            PlusOfferCard(stringResource(R.string.plus_offer_outlook_title), stringResource(R.string.plus_offer_outlook), onOpenPlus)
+        }
+    }
     item(key = "events") { Events(plain) }
     if (view.checks.isNotEmpty()) item(key = "checks") { Checks(view.checks, plain) }
 }
@@ -192,19 +214,39 @@ private fun Hero(outlook: Outlook) {
         ValueRow(label = stringResource(R.string.outlook_end, formatDate(end.date))) {
             MoneyText(end.balance, outlook.currency, style = MaterialTheme.typography.amountListItem)
         }
-        Text(
-            text = stringResource(R.string.outlook_likely) + ": " +
-                stringResource(R.string.outlook_range, moneyString(end.low, outlook.currency), moneyString(end.high, outlook.currency)),
-            style = MaterialTheme.typography.bodySmall,
-        )
-        Spacer(Modifier.height(16.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            HeroFigure(R.string.outlook_income, Modifier.weight(1f)) {
-                MoneyText(outlook.income, outlook.currency, style = MaterialTheme.typography.amountListItem, showPlusSign = true)
-            }
-            HeroFigure(R.string.outlook_spending, Modifier.weight(1f)) {
-                MoneyText(outlook.spending.negate(), outlook.currency, style = MaterialTheme.typography.amountListItem)
-            }
+        RangeAndFlows(outlook)
+    }
+}
+
+/** Without Lampyris Plus: the end of the free days is a true answer, the lowest point belongs to Plus. */
+@Composable
+private fun FreeHero(outlook: Outlook) {
+    val end = outlook.end
+    HeroCard(modifier = Modifier.fillMaxWidth()) {
+        Text(stringResource(R.string.outlook_expected), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(8.dp))
+        MoneyText(end.balance, outlook.currency, style = MaterialTheme.typography.amountHero)
+        Text(stringResource(R.string.outlook_end, formatDate(end.date)), style = MaterialTheme.typography.bodyLarge)
+        RangeAndFlows(outlook)
+    }
+}
+
+/** The likely range at the end and what comes and goes until then. */
+@Composable
+private fun RangeAndFlows(outlook: Outlook) {
+    val end = outlook.end
+    Text(
+        text = stringResource(R.string.outlook_likely) + ": " +
+            stringResource(R.string.outlook_range, moneyString(end.low, outlook.currency), moneyString(end.high, outlook.currency)),
+        style = MaterialTheme.typography.bodySmall,
+    )
+    Spacer(Modifier.height(16.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        HeroFigure(R.string.outlook_income, Modifier.weight(1f)) {
+            MoneyText(outlook.income, outlook.currency, style = MaterialTheme.typography.amountListItem, showPlusSign = true)
+        }
+        HeroFigure(R.string.outlook_spending, Modifier.weight(1f)) {
+            MoneyText(outlook.spending.negate(), outlook.currency, style = MaterialTheme.typography.amountListItem)
         }
     }
 }

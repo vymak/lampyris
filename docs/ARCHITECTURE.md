@@ -15,7 +15,7 @@ API details are in `docs/API_NOTES.md`.
   Preferences 1.2.1, WorkManager 2.12.0 (background checks for notifications and the widget), Glance 1.2.0 (widget),
   Profile Installer 1.4.1 (Baseline Profile), Core SplashScreen, Biometric 1.4.0,
   Fragment 1.9.1 (`MainActivity` is a `FragmentActivity` because `BiometricPrompt` needs one).
-- Google Play Billing Library 9.2.1 (`billing-ktx`): the one-time purchase that unlocks the AI features (`billing/`).
+- Google Play Billing Library 9.2.1 (`billing-ktx`): the one-time purchase of Lampyris Plus (`billing/`).
 - Networking: Retrofit 3.0.0 + `converter-kotlinx-serialization`, OkHttp 4.12.0 (+ logging-interceptor, debug only,
   **never log the Authorization header**: use `redactHeader("Authorization")`).
 - Tests: JUnit 5 (Jupiter) on the JVM (`./gradlew :app:testDebugUnitTest`), kotlinx-coroutines-test, OkHttp
@@ -72,8 +72,10 @@ files/SharedContent.kt     content shared to Lampyris (ACTION_SEND), copied into
 payments/                  payments from bank and wallet notifications: parser and offer (pure), PaymentCapture, listener
 domain/notifications/      NotificationPrefs, SourceNotificationState, NotificationSettingsRepository
 data/notifications/        DataStoreNotificationSettings (own DataStore "notifications", one JSON document)
-billing/                   AiUnlock: the one-time Google Play purchase that unlocks the AI (PlayAiUnlock; DebugAiUnlock
-                           in debug builds; pure rules in AiUnlockRules, the stored flag in AiUnlockStore)
+billing/                   PlusUnlock: the one-time Google Play purchase of Lampyris Plus (PlayPlusUnlock;
+                           DebugPlusUnlock in debug builds; pure rules in PlusUnlockRules, the stored flag in
+                           PlusUnlockStore, what is open now in PlusAccess)
+ui/plus/                   the Plus screen, the page about the AI key, the offer card, the badge and the label
 notifications/             channels and sink, NotificationRules + NotificationCheck (pure, tested), the periodic
                            NotificationCheckWorker, the daily reminder (alarm + ReminderReceiver), NotificationScheduler
 ```
@@ -561,32 +563,42 @@ fun needsLocalNetworkPermission(context: Context, serverUrl: String?): Boolean
 @Composable fun rememberLocalNetworkPermission(onResult: (Boolean) -> Unit): LocalNetworkPermissionRequester
 ```
 
-## AI unlock (Google Play)
+## Lampyris Plus (Google Play)
 
-The AI features are a one-time purchase on Google Play: product id `ai_features` (`billing/AiUnlockRules.kt`
-`AI_PRODUCT_ID`, a one-time product in Play Console; an id can never be reused, so never change it). There is no
+Lampyris Plus is a one-time purchase on Google Play: the details of the balance outlook, the payment monitor, the
+emergency fund and the year in review, and the AI features. What is free, the texts and the principles are in
+`docs/PLUS_NOTES.md`. The product id is `ai_features` (`billing/PlusUnlockRules.kt` `PLUS_PRODUCT_ID`, a one-time product
+in Play Console from the time when it unlocked only the AI; an id can never be reused, so never change it). There is no
 server of our own and no unlock code in the app (Google Play forbids hidden features): the developer and testers
 unlock as license testers in Play Console (test purchases) or with Google Play promo codes.
 
-- `AppContainer.aiUnlock` (`billing/AiUnlock`): `unlocked` is the stored entitlement (DataStore "billing", apart from
-  the AI setup, so removing the key or signing out keeps it), `state` what Google Play says now (Checking, Unlocked,
-  Locked(price), Pending, NotOffered, Unreachable) for Settings → Umělá inteligence, `problems` the failures of a
-  purchase the user started.
-- `PlayAiUnlock` asks Google Play on every app start to the foreground (`ProcessLifecycleOwner` ON_START; this also
+- `AppContainer.plusUnlock` (`billing/PlusUnlock`): `unlocked` is the stored entitlement (DataStore "billing", apart from
+  the AI setup, so removing the key or signing out keeps it; its keys keep their old names), `state` what Google Play
+  says now (Checking, Unlocked, Locked(price), Pending, NotOffered, Unreachable), `problems` the failures of a purchase
+  the user started.
+- `PlayPlusUnlock` asks Google Play on every app start to the foreground (`ProcessLifecycleOwner` ON_START; this also
   catches a promo code redeemed in the Play Store or a pending payment completed later), acknowledges new purchases
   (Google Play refunds unacknowledged ones after 3 days) and stores the answer. Only a successful list of purchases
-  changes the stored flag; failures keep it, so the AI works offline. Google Play sells only to a copy it signed, so
-  the APK from GitHub gets `NotOffered`; a license tester can buy in any copy with the applicationId
-  `cz.vymak.lampyris`.
-- Debug builds (`.debug`, never sold by Google Play) use `DebugAiUnlock`: unlocked by default (emulator,
-  screenshots), Settings can lock it again and "buy" it back without Google Play.
-- A one-time offer (`ui/shell/AiUnlockOffer`, a dialog over the Overview) tells about the unlock once per
-  installation: only after connecting to an own server (not in the demo), only while Google Play sells it
-  (`Locked`) and the AI is locked. "Otevřít nastavení" opens `SettingsRoute(atAi = true)`; any way of closing it
-  stores `AppContainer.aiOffer` (DataStore "billing", kept across signing out).
-- `AiSettings.unlocked` follows `aiUnlock.unlocked`; `AiSettings.isReady` needs it, so every AI entry point (editor,
+  changes the stored flag; failures keep it, so Plus works offline. Whether an ordinary account can buy in the APK from
+  GitHub (same key) is not verified; a license tester can in any copy with the applicationId `cz.vymak.lampyris`.
+- Debug builds (`.debug`, never sold by Google Play) use `DebugPlusUnlock`: unlocked by default (emulator,
+  screenshots), the Plus screen can lock it again and "buy" it back without Google Play.
+- `AppContainer.plusAccess` (`billing/PlusAccess`): OWNED, DEMO (everything open to anybody) or LOCKED. Screens read it
+  with `rememberPlusAccess()`; null means not read yet, then they show neither the details nor an offer.
+- `ui/plus`: `PlusScreen` (`PlusRoute`, the only place with the price; for an owner a plaque instead of it),
+  `PlusAiScreen` (`PlusAiRoute`: what the own AI key is, after the purchase a guide), `PlusOfferCard` below the free
+  part of a screen (grey bars, the hidden values are never rendered), `PlusBadge` (filled: owned) and `PlusLabel`
+  (outlined: belongs to Plus).
+- The outlook without Plus is calculated for `FREE_HORIZON` (7 days) in the ViewModel; the other three screens load the
+  same data and leave the details out.
+- The Overview's card (`ui/regular/Findings.kt`, `FindingViewModel`, `ui/plus/FindingCard`): a regular payment got dearer
+  or did not come, or it is the time of the year in review (20 December to the end of January). It needs a year of
+  transactions, so it is looked for once a day at most, after the Overview has loaded, and only keys are stored
+  (`InsightChoices.findings`, `closedFindings`). Everybody sees it, an owner too. A write takes back "did not come".
+- `AiSettings.unlocked` follows `plusUnlock.unlocked`; `AiSettings.isReady` needs it, so every AI entry point (editor,
   chat, rule suggestions, widget, launcher shortcuts) hides while locked. `GeminiAiRepository` refuses every call that
-  would send anything to Google with `AiException.NotConfigured`; removing the key still works.
+  would send anything to Google with `AiException.NotConfigured`; removing the key still works. The demo does not open
+  the AI.
 
 ## Phase 4: AI sentence/voice entry, AI rule suggestions, insights, links, recurrence trigger, CSV export
 

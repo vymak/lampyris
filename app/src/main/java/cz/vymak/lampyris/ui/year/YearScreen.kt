@@ -71,6 +71,7 @@ import cz.vymak.lampyris.ui.charts.BarGroup
 import cz.vymak.lampyris.ui.charts.BudgetProgressBar
 import cz.vymak.lampyris.ui.charts.ChartLegend
 import cz.vymak.lampyris.ui.charts.LegendItem
+import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.common.dataOrNull
@@ -105,6 +106,8 @@ import cz.vymak.lampyris.ui.history.ValueRow
 import cz.vymak.lampyris.ui.insights.isCashAccount
 import cz.vymak.lampyris.ui.insights.label
 import cz.vymak.lampyris.ui.months.Change
+import cz.vymak.lampyris.ui.plus.PlusOfferCard
+import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.financeColors
@@ -125,6 +128,7 @@ fun YearScreen(
     onOpenCategory: (categoryId: String, period: Period) -> Unit,
     onOpenMerchant: (merchant: NamedAmount, period: Period) -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
+    onOpenPlus: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val context = LocalContext.current
@@ -162,9 +166,10 @@ fun YearScreen(
         }
     }
 
+    val access = rememberPlusAccess()
     InsightScreen(
         title = stringResource(R.string.year_title),
-        content = state.content,
+        content = if (access == null) LoadState.Loading else state.content,
         refreshing = state.refreshing,
         reloadError = null,
         snackbarHostState = snackbarHostState,
@@ -186,10 +191,12 @@ fun YearScreen(
     ) { review ->
         yearItems(
             review = review,
+            plus = access?.isOpen == true,
             onOpenCategory = { onOpenCategory(it, review.range) },
             onOpenMerchant = { onOpenMerchant(it, review.range) },
             onOpenTransaction = onOpenTransaction,
             onShare = viewModel::makePicture,
+            onOpenPlus = onOpenPlus,
         )
     }
 
@@ -257,10 +264,12 @@ private fun YearSwitcher(state: YearUiState, onPrevious: () -> Unit, onNext: () 
 
 private fun LazyListScope.yearItems(
     review: YearReview,
+    plus: Boolean,
     onOpenCategory: (String) -> Unit,
     onOpenMerchant: (NamedAmount) -> Unit,
     onOpenTransaction: (String) -> Unit,
     onShare: () -> Unit,
+    onOpenPlus: () -> Unit,
 ) {
     if (review.isEmpty) {
         item(key = "empty") {
@@ -277,6 +286,33 @@ private fun LazyListScope.yearItems(
     if (!review.complete) {
         item(key = "incomplete") { InfoBanner(text = stringResource(R.string.year_incomplete), tone = BannerTone.Warning) }
     }
+    if (plus) {
+        details(review, onOpenCategory, onOpenMerchant, onOpenTransaction)
+    }
+    if (review.otherCurrencies.isNotEmpty()) {
+        item(key = "currencies") { NoteText(stringResource(R.string.insights_other_currencies, review.currency.label())) }
+    }
+    item(key = "share") {
+        Button(onClick = onShare, modifier = Modifier.fillMaxWidth(), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
+            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
+            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+            Text(stringResource(R.string.year_share))
+        }
+    }
+    if (!plus) {
+        item(key = "plus") {
+            PlusOfferCard(stringResource(R.string.plus_offer_year_title), stringResource(R.string.plus_offer_year), onOpenPlus)
+        }
+    }
+}
+
+/** What the year was made of: the part of Lampyris Plus. */
+private fun LazyListScope.details(
+    review: YearReview,
+    onOpenCategory: (String) -> Unit,
+    onOpenMerchant: (NamedAmount) -> Unit,
+    onOpenTransaction: (String) -> Unit,
+) {
     item(key = "months") { Months(review) }
     if (review.categories.isNotEmpty()) {
         item(key = "categories") {
@@ -301,16 +337,6 @@ private fun LazyListScope.yearItems(
     review.moments?.let { moments -> item(key = "moments") { Moments(review, moments, onOpenTransaction) } }
     if (review.netWorthStart != null && review.netWorthEnd != null) {
         item(key = "worth") { NetWorth(review, review.netWorthStart, review.netWorthEnd) }
-    }
-    if (review.otherCurrencies.isNotEmpty()) {
-        item(key = "currencies") { NoteText(stringResource(R.string.insights_other_currencies, review.currency.label())) }
-    }
-    item(key = "share") {
-        Button(onClick = onShare, modifier = Modifier.fillMaxWidth(), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
-            Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
-            Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-            Text(stringResource(R.string.year_share))
-        }
     }
 }
 

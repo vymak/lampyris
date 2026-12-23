@@ -2,15 +2,15 @@ package cz.vymak.lampyris.ui.subscriptions
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.ExperimentalAnimationApi
-import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
@@ -32,8 +32,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.EventRepeat
-import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -85,9 +86,12 @@ import cz.vymak.lampyris.ui.components.SectionHeader
 import cz.vymak.lampyris.ui.components.SkeletonBlock
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.rememberShimmerProgress
+import cz.vymak.lampyris.ui.regular.paymentFindings
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import java.math.BigDecimal
 import java.time.LocalDate
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
 
 /** Maximum width of the list on tablets and in landscape. */
 private val MaxContentWidth = 720.dp
@@ -121,6 +125,11 @@ fun SubscriptionsScreen(
         }
     }
 
+    val choicesFlow = container.insightPreferences.choices
+    val monitorFindings by remember(choicesFlow) {
+        choicesFlow.map { it.paymentFindings(LocalDate.now()) }.catch { emit(0) }
+    }.collectAsStateWithLifecycle(initialValue = 0)
+
     SubscriptionsContent(
         state = state,
         snackbarHostState = snackbarHostState,
@@ -134,6 +143,7 @@ fun SubscriptionsScreen(
         onAddSubscription = onAddSubscription,
         onEditSubscription = onEditSubscription,
         onOpenMonitor = onOpenMonitor,
+        monitorFindings = monitorFindings,
     )
 }
 
@@ -154,6 +164,7 @@ internal fun SubscriptionsContent(
     onEditSubscription: (subscriptionId: String) -> Unit,
     modifier: Modifier = Modifier,
     onOpenMonitor: () -> Unit = {},
+    monitorFindings: Int = 0,
     /** Extra actions of the top bar. Empty by default, no dead buttons. */
     topBarActions: @Composable RowScope.() -> Unit = {},
 ) {
@@ -236,6 +247,7 @@ internal fun SubscriptionsContent(
                         onAddSubscription = onAddSubscription,
                         onEditSubscription = onEditSubscription,
                         onOpenMonitor = onOpenMonitor,
+                        monitorFindings = monitorFindings,
                         listState = listState,
                         bottomPadding = bottomPadding,
                     )
@@ -259,6 +271,7 @@ private fun SubscriptionsList(
     onAddSubscription: () -> Unit,
     onEditSubscription: (String) -> Unit,
     onOpenMonitor: () -> Unit,
+    monitorFindings: Int,
     listState: LazyListState,
     bottomPadding: Dp,
 ) {
@@ -300,7 +313,7 @@ private fun SubscriptionsList(
                                     Spacer(Modifier.width(ButtonDefaults.IconSpacing))
                                     Text(stringResource(R.string.subs_add))
                                 }
-                                MonitorButton(onOpenMonitor)
+                                MonitorButton(monitorFindings, onOpenMonitor)
                             }
                         },
                     )
@@ -313,7 +326,7 @@ private fun SubscriptionsList(
                     SubscriptionsSummaryCard(summaries = data.summaries, modifier = Modifier.animateItem())
                 }
             }
-            item(key = "monitor") { MonitorButton(onOpenMonitor) }
+            item(key = "monitor") { MonitorButton(monitorFindings, onOpenMonitor) }
 
             if (data.active.isEmpty()) {
                 item(key = "noActive") {
@@ -375,13 +388,19 @@ private fun SubscriptionsList(
     }
 }
 
-/** Opens the payment monitor. */
+/** Opens the payment monitor; [findings] is what today's check of the Overview found (0: nothing, or no check yet). */
 @Composable
-private fun MonitorButton(onClick: () -> Unit) {
+private fun MonitorButton(findings: Int, onClick: () -> Unit) {
     TextButton(onClick = onClick, contentPadding = ButtonDefaults.TextButtonWithIconContentPadding) {
         Icon(imageVector = Icons.Rounded.Radar, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
         Spacer(Modifier.width(ButtonDefaults.IconSpacing))
-        Text(stringResource(R.string.regular_open))
+        Text(
+            if (findings > 0) {
+                pluralStringResource(R.plurals.plus_monitor_link, findings, findings)
+            } else {
+                stringResource(R.string.regular_open)
+            },
+        )
     }
 }
 

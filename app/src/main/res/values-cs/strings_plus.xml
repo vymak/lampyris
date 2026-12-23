@@ -1,0 +1,117 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Lampyris Plus (prefix plus_). Design: docs/PLUS_NOTES.md. -->
+<resources>
+    <string name="plus_title">Lampyris Plus</string>
+    <string name="plus_badge">PLUS</string>
+    <string name="plus_label">Plus</string>
+    <string name="plus_more_description">Delší výhled, podrobnosti plateb, cíl rezervy a AI</string>
+    <string name="plus_owned">Odemčeno natrvalo</string>
+    <string name="plus_owned_title">Máte Lampyris Plus</string>
+    <string name="plus_owned_text">Odemčeno natrvalo, bez předplatného. Díky, že Lampyris podporujete.</string>
+    <string name="plus_owned_features">Co máte odemčené</string>
+    <string name="plus_intro_title">Uvidíte víc dopředu</string>
+    <string name="plus_intro_text">Plus přidává podrobnosti k číslům, která vidíte i zdarma. Platíte jednou, žádné předplatné.</string>
+    <string name="plus_demo_text">V demu je z Plus otevřené všechno kromě AI, ať si ho můžete vyzkoušet.</string>
+    <string name="plus_features">Co Plus přidává</string>
+    <string name="plus_outlook">30, 60 a 90 dní dopředu, nejnižší bod a „Co když si něco koupím?“. Zdarma: 7 dní.</string>
+    <string name="plus_monitor">Které platby zdražily nebo nepřišly a které chybí mezi pravidelnými platbami. Zdarma: kolik jich je.</string>
+    <string name="plus_reserve">Cíl, tempo spoření a z čeho se skládají výdaje. Zdarma: na jak dlouho peníze vystačí.</string>
+    <string name="plus_year">Měsíce, kategorie, obchodníci a co se změnilo. Zdarma: souhrn a obrázek ke sdílení.</string>
+    <string name="plus_ai">AI funkce</string>
+    <string name="plus_ai_text">Účtenky z fotky, zadání větou i hlasem, návrhy pravidel a chat. Potřebujete vlastní klíč od Googlu.</string>
+    <string name="plus_ai_no_key">Zbývá přidat klíč Google AI Studio</string>
+    <string name="plus_ai_ready">Zapnuto. Nastavení klíče a souhlasů</string>
+    <string name="plus_free">Všechno ostatní v Lampyris zůstává zdarma.</string>
+
+    <!-- Purchase -->
+    <string name="plus_buy">Koupit za %1$s</string>
+    <string name="plus_buy_note">Jedna platba přes Google Play, platí natrvalo pro váš účet Google.</string>
+    <string name="plus_key_note">AI funkce potřebují vlastní klíč Google AI Studio. Jeho používání účtuje Google zvlášť.</string>
+    <string name="plus_key_more">Víc o klíči</string>
+    <string name="plus_checking">Zjišťuje se na Google Play…</string>
+    <string name="plus_pending">Platba se zpracovává</string>
+    <string name="plus_pending_text">Google Play ještě čeká na dokončení platby. Plus se odemkne, jakmile ji potvrdí.</string>
+    <string name="plus_not_offered">Plus se kupuje ve verzi z Google Play</string>
+    <string name="plus_not_offered_text">Google Play této kopii aplikace nic neprodává. Nainstalujte Lampyris z Google Play a tuto kopii předtím neodinstalujte, ať zůstanou nastavení i data.</string>
+    <string name="plus_get">Pořídit na Google Play</string>
+    <string name="plus_unreachable">Google Play neodpovídá</string>
+    <string name="plus_unreachable_text">Zkontrolujte připojení a zkuste to znovu.</string>
+    <string name="plus_check_again">Zkontrolovat znovu</string>
+    <string name="plus_bought">Lampyris Plus je odemčené</string>
+    <string name="plus_problem_not_available">Google Play teď nákup nenabízí. Zkuste to později.</string>
+    <string name="plus_problem_network">Google Play není dostupný. Zkontrolujte připojení a zkuste to znovu.</string>
+    <string name="plus_problem_failed">Nákup se nepodařilo dokončit. Zkuste to znovu.</string>
+    <string name="plus_browser_unavailable">Odkaz nemá která aplikace otevřít.</string>
+    <string name="plus_debug_lock">Zamknout Plus (ladicí verze)</string>
+    <string name="plus_debug_lock_text">Jen v ladicí verzi: zapomene simulovaný nákup.</string>
+
+    <!-- Offers inside the free screens -->
+    <string name="plus_offer_action">Zobrazit Lampyris Plus</string>
+    <string name="plus_offer_outlook_title">Co bude po těchto 7 dnech</string>
+    <string name="plus_offer_outlook">Plus ukáže 30, 60 a 90 dní dopředu, nejnižší bod zůstatku a nechá vás vyzkoušet „Co když si něco koupím?“.</string>
+    <string name="plus_offer_monitor_title">Které platby to jsou</string>
+    <string name="plus_offer_monitor">Plus ukáže každou platbu s původní a novou cenou a platby, které se opakují, ale mezi pravidelnými platbami chybí.</string>
+    <string name="plus_offer_reserve_title">Jak se dostat k cíli</string>
+    <string name="plus_offer_reserve">Plus ukáže, kolik chybí do 3, 6 nebo 12 měsíců, kdy se tam dostanete a z čeho se skládají vaše výdaje.</string>
+    <string name="plus_offer_year_title">Z čeho se rok skládal</string>
+    <string name="plus_offer_year">Plus ukáže měsíce, kategorie, obchodníky a co se změnilo proti předchozímu roku.</string>
+    <string name="plus_monitor_found">Co se našlo</string>
+    <string name="plus_monitor_changes">Změnily cenu</string>
+    <string name="plus_monitor_missing">Nepřišly</string>
+    <string name="plus_monitor_dearer_year">Celkem o %1$s za rok víc</string>
+    <string name="plus_monitor_cheaper_year">Celkem o %1$s za rok míň</string>
+
+    <!-- The AI features and the user's own key -->
+    <string name="plus_ai_intro">Účtenky z fotky, zadání větou i hlasem, návrhy pravidel a chat o vašich financích.</string>
+    <string name="plus_ai_key_title">Potřebujete vlastní klíč od Googlu</string>
+    <string name="plus_ai_key_text">Bez něj AI nefunguje. Ostatní funkce Plus klíč nepotřebují.</string>
+    <string name="plus_ai_what">Co je to za klíč?</string>
+    <string name="plus_ai_what_text">Kód, kterým se Lampyris přihlásí ke Google AI vaším jménem. Vytvoříte ho v Google AI Studio s účtem Google.</string>
+    <string name="plus_ai_why">Proč není součástí Plus?</string>
+    <string name="plus_ai_why_text">Data z účtenek a transakcí jdou z telefonu rovnou do Googlu. Přes server autora neprojdou.</string>
+    <string name="plus_ai_cost">Bude mě to něco stát?</string>
+    <string name="plus_ai_cost_text">Používání AI účtuje Google podle svého ceníku a není v ceně Plus. Útratu uvidíte v Google AI Studio.</string>
+    <string name="plus_ai_who">Kdo ho může používat?</string>
+    <string name="plus_ai_who_text">Podle podmínek Googlu jen lidé od 18 let.</string>
+    <string name="plus_ai_pricing">Otevřít ceník Googlu</string>
+    <string name="plus_ai_back">Zpět na Lampyris Plus</string>
+    <string name="plus_guide_title">Zapnout AI</string>
+    <string name="plus_guide_intro">Plus máte. Zbývá přidat klíč Google AI Studio.</string>
+    <string name="plus_guide_create">Vytvořte klíč</string>
+    <string name="plus_guide_create_text">Přihlaste se do Google AI Studio, potvrďte podmínky a vytvořte klíč API.</string>
+    <string name="plus_guide_copy">Zkopírujte ho sem</string>
+    <string name="plus_guide_copy_text">Lampyris ho ověří a uloží šifrovaně jen v telefonu. Potom už ho nezobrazí.</string>
+    <string name="plus_guide_model">Vyberte model</string>
+    <string name="plus_guide_model_text">Doporučený model je předvybraný.</string>
+    <string name="plus_guide_note">Klíč nikomu neposílejte. Kdykoli ho můžete v Lampyris odebrat a v Google AI Studio zrušit.</string>
+    <string name="plus_guide_insert">Vložit klíč</string>
+    <string name="plus_guide_later">Udělat to později</string>
+    <string name="plus_guide_about">Co je to za klíč a kolik stojí</string>
+
+    <!-- The card on the Overview -->
+    <string name="plus_finding_open">Zobrazit</string>
+    <string name="plus_finding_close">Zavřít a už neukazovat</string>
+    <string name="plus_finding_review">Váš rok %1$s v číslech</string>
+    <string name="plus_finding_review_text">Kolik jste vydělali, utratili a ušetřili, i s obrázkem ke sdílení.</string>
+    <string name="plus_finding_dearer_text">Hlídač plateb ukáže, kolik to dělá za rok.</string>
+    <string name="plus_finding_missing_text">Může se opozdit, být zrušená nebo jen ještě není zapsaná.</string>
+
+    <plurals name="plus_finding_dearer">
+        <item quantity="one">%1$d pravidelná platba zdražila</item>
+        <item quantity="few">%1$d pravidelné platby zdražily</item>
+        <item quantity="many">%1$d pravidelné platby zdražilo</item>
+        <item quantity="other">%1$d pravidelných plateb zdražilo</item>
+    </plurals>
+    <plurals name="plus_finding_missing">
+        <item quantity="one">%1$d pravidelná platba nepřišla</item>
+        <item quantity="few">%1$d pravidelné platby nepřišly</item>
+        <item quantity="many">%1$d pravidelné platby nepřišlo</item>
+        <item quantity="other">%1$d pravidelných plateb nepřišlo</item>
+    </plurals>
+    <plurals name="plus_monitor_link">
+        <item quantity="one">Hlídač plateb: %1$d nález</item>
+        <item quantity="few">Hlídač plateb: %1$d nálezy</item>
+        <item quantity="many">Hlídač plateb: %1$d nálezu</item>
+        <item quantity="other">Hlídač plateb: %1$d nálezů</item>
+    </plurals>
+</resources>

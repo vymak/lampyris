@@ -54,6 +54,8 @@ import cz.vymak.lampyris.ui.history.InsightCard
 import cz.vymak.lampyris.ui.history.InsightScreen
 import cz.vymak.lampyris.ui.history.NoteText
 import cz.vymak.lampyris.ui.history.ValueRow
+import cz.vymak.lampyris.ui.plus.PlusOfferCard
+import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.amountHero
@@ -67,7 +69,7 @@ import java.time.LocalDate
  * [onAddSubscription] opens the subscription editor filled in from such a payment.
  */
 @Composable
-fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) -> Unit) {
+fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) -> Unit, onOpenPlus: () -> Unit) {
     val container = LocalAppContainer.current
     val viewModel: PaymentMonitorViewModel = viewModel {
         PaymentMonitorViewModel(container.repository, container.management, container.history, container.insightPreferences)
@@ -77,8 +79,11 @@ fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) 
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
+    val access = rememberPlusAccess()
     PaymentMonitorContent(
-        state = state,
+        state = if (access == null) state.copy(content = LoadState.Loading) else state,
+        plus = access?.isOpen == true,
+        onOpenPlus = onOpenPlus,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
         onRefresh = viewModel::refresh,
@@ -100,7 +105,7 @@ fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) 
     )
 }
 
-/** Stateless content of [PaymentMonitorScreen] (previewable). */
+/** Stateless content of [PaymentMonitorScreen] (previewable). Without [plus] it says how many, not which ones. */
 @Composable
 internal fun PaymentMonitorContent(
     state: PaymentMonitorUiState,
@@ -113,6 +118,8 @@ internal fun PaymentMonitorContent(
     onHide: (PaymentSeries) -> Unit,
     onRestore: (PaymentSeries) -> Unit,
     onToggleHidden: () -> Unit,
+    plus: Boolean = true,
+    onOpenPlus: () -> Unit = {},
 ) {
     InsightScreen(
         title = stringResource(R.string.regular_title),
@@ -130,6 +137,16 @@ internal fun PaymentMonitorContent(
         }
         if (data.perYear.signum() > 0) item(key = "total") { Total(data) }
         if (data.isQuiet) item(key = "quiet") { if (data.hasPayments) Quiet() else NoPayments() }
+        if (!plus) {
+            if (data.changes.isNotEmpty() || data.missing.isNotEmpty()) item(key = "summary") { Summary(data) }
+            // Nothing found, nothing to offer.
+            if (!data.isQuiet) {
+                item(key = "plus") {
+                    PlusOfferCard(stringResource(R.string.plus_offer_monitor_title), stringResource(R.string.plus_offer_monitor), onOpenPlus)
+                }
+            }
+            return@InsightScreen
+        }
         if (data.changes.isNotEmpty()) item(key = "changes") { Changes(data.changes) }
         if (data.missing.isNotEmpty()) item(key = "missing") { Missing(data.missing) }
         if (data.found.isNotEmpty()) item(key = "found") { Found(data.found, onAdd, onHide) }
@@ -150,6 +167,29 @@ private fun Total(data: MonitorData) {
             text = stringResource(R.string.regular_per_month, moneyString(data.perMonth, data.currency)),
             style = MaterialTheme.typography.bodyLarge,
         )
+    }
+}
+
+/** How many payments changed or did not come and what it makes in a year, without their names. */
+@Composable
+private fun Summary(data: MonitorData) {
+    InsightCard(title = stringResource(R.string.plus_monitor_found)) {
+        val style = MaterialTheme.typography.titleLarge
+        if (data.changes.isNotEmpty()) {
+            val perYear = data.changesPerYear?.takeIf { it.signum() != 0 }
+            ValueRow(
+                label = stringResource(R.string.plus_monitor_changes),
+                supporting = perYear?.let {
+                    val text = if (it.signum() > 0) R.string.plus_monitor_dearer_year else R.string.plus_monitor_cheaper_year
+                    stringResource(text, moneyString(it.abs(), data.currency))
+                },
+            ) { Text("${data.changes.size}", style = style) }
+        }
+        if (data.missing.isNotEmpty()) {
+            ValueRow(label = stringResource(R.string.plus_monitor_missing), supporting = stringResource(R.string.regular_missing_note)) {
+                Text("${data.missing.size}", style = style)
+            }
+        }
     }
 }
 

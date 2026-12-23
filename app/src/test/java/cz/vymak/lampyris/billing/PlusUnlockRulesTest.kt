@@ -6,10 +6,10 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 
-class AiUnlockRulesTest {
+class PlusUnlockRulesTest {
 
     private fun purchase(
-        product: String = AI_PRODUCT_ID,
+        product: String = PLUS_PRODUCT_ID,
         purchased: Boolean = true,
         pending: Boolean = false,
         acknowledged: Boolean = true,
@@ -19,7 +19,7 @@ class AiUnlockRulesTest {
     @Test
     fun `a paid purchase unlocks and is stored`() {
         val check = checkUnlock(PlayReply.OK, listOf(purchase()), productReply = null, price = null)
-        assertEquals(UnlockCheck(AiUnlockState.Unlocked, storeUnlocked = true), check)
+        assertEquals(UnlockCheck(PlusUnlockState.Unlocked, storeUnlocked = true), check)
     }
 
     @Test
@@ -30,28 +30,28 @@ class AiUnlockRulesTest {
             productReply = null,
             price = null,
         )
-        assertEquals(UnlockCheck(AiUnlockState.Pending, storeUnlocked = false), check)
+        assertEquals(UnlockCheck(PlusUnlockState.Pending, storeUnlocked = false), check)
     }
 
     @Test
     fun `without the purchase Google Play's price is offered and a refunded one is forgotten`() {
         val other = purchase(product = "something_else")
         val check = checkUnlock(PlayReply.OK, listOf(other), PlayReply.OK, "50,00 Kč")
-        assertEquals(UnlockCheck(AiUnlockState.Locked("50,00 Kč"), storeUnlocked = false), check)
+        assertEquals(UnlockCheck(PlusUnlockState.Locked("50,00 Kč"), storeUnlocked = false), check)
     }
 
     @Test
     fun `a product Google Play does not list is not offered`() {
         assertEquals(
-            UnlockCheck(AiUnlockState.NotOffered, storeUnlocked = false),
+            UnlockCheck(PlusUnlockState.NotOffered, storeUnlocked = false),
             checkUnlock(PlayReply.OK, emptyList(), PlayReply.OK, price = null),
         )
         assertEquals(
-            UnlockCheck(AiUnlockState.NotOffered, storeUnlocked = false),
+            UnlockCheck(PlusUnlockState.NotOffered, storeUnlocked = false),
             checkUnlock(PlayReply.OK, emptyList(), PlayReply.NOT_OFFERED, price = null),
         )
         assertEquals(
-            UnlockCheck(AiUnlockState.Unreachable, storeUnlocked = false),
+            UnlockCheck(PlusUnlockState.Unreachable, storeUnlocked = false),
             checkUnlock(PlayReply.OK, emptyList(), PlayReply.TRANSIENT, price = null),
         )
     }
@@ -59,11 +59,11 @@ class AiUnlockRulesTest {
     @Test
     fun `failures keep the stored entitlement`() {
         assertEquals(
-            UnlockCheck(AiUnlockState.NotOffered, storeUnlocked = null),
+            UnlockCheck(PlusUnlockState.NotOffered, storeUnlocked = null),
             checkUnlock(PlayReply.NOT_OFFERED, emptyList(), productReply = null, price = null),
         )
         assertEquals(
-            UnlockCheck(AiUnlockState.Unreachable, storeUnlocked = null),
+            UnlockCheck(PlusUnlockState.Unreachable, storeUnlocked = null),
             checkUnlock(PlayReply.TRANSIENT, listOf(purchase()), productReply = null, price = null),
         )
     }

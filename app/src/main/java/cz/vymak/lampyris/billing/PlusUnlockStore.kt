@@ -14,7 +14,7 @@ import kotlinx.coroutines.flow.map
 import java.io.IOException
 
 /** The stored entitlement (a DataStore in the app, an in-memory fake in JVM tests). */
-internal interface AiUnlockStore {
+internal interface PlusUnlockStore {
     val unlocked: Flow<Boolean>
 
     suspend fun setUnlocked(value: Boolean)
@@ -27,37 +27,12 @@ internal interface AiUnlockStore {
  */
 private val Context.billingDataStore: DataStore<Preferences> by preferencesDataStore(name = "billing")
 
-/**
- * Whether the one-time offer to unlock the AI ([cz.vymak.lampyris.ui.shell.AiUnlockOffer]) was already shown and
- * closed on this device. Kept across signing out: it is shown once per installation.
- */
-interface AiOfferStore {
-    val shown: Flow<Boolean>
-
-    suspend fun markShown()
-}
-
-internal class DataStoreAiOfferStore(context: Context) : AiOfferStore {
-
-    private val dataStore = context.applicationContext.billingDataStore
-    private val preference = booleanPreferencesKey("ai_offer_shown")
-
-    override val shown: Flow<Boolean> = dataStore.data
-        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
-        .map { it[preference] ?: false }
-        .distinctUntilChanged()
-
-    override suspend fun markShown() {
-        dataStore.edit { it[preference] = true }
-    }
-}
-
 /** [key] is the preference that holds the flag, [default] its value before anything was stored. */
-internal class DataStoreAiUnlockStore(
+internal class DataStorePlusUnlockStore(
     context: Context,
     key: String,
     private val default: Boolean,
-) : AiUnlockStore {
+) : PlusUnlockStore {
 
     private val dataStore = context.applicationContext.billingDataStore
     private val preference = booleanPreferencesKey(key)
@@ -72,10 +47,10 @@ internal class DataStoreAiUnlockStore(
     }
 
     companion object {
-        /** Set by [PlayAiUnlock] from Google Play's answers. */
+        /** Set by [PlayPlusUnlock] from Google Play's answers. */
         const val PLAY_KEY = "ai_unlocked"
 
-        /** The simulated purchase of [DebugAiUnlock]. */
+        /** The simulated purchase of [DebugPlusUnlock]. */
         const val DEBUG_KEY = "debug_ai_unlocked"
     }
 }

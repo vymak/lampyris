@@ -39,8 +39,12 @@ APLIKACE PRO HODINKY WEAR OS
 • Komplikace na ciferník: zbývá utratit, jeden rozpočet, zůstatek jednoho účtu a dnešní útrata
 • Hodinky dostávají data z aplikace v telefonu a s vaším serverem nikdy nekomunikují; aplikaci v telefonu potřebují
 
-UMĚLÁ INTELIGENCE (VOLITELNĚ, JEDNORÁZOVÝ NÁKUP)
-AI funkce odemyká jednorázový nákup v aplikaci a pak běží na vašem vlastním klíči Google AI Studio: Lampyris umí přečíst účtenku z fotky nebo PDF, převést větu jako „včera benzín 1 250 z karty“ na transakci, navrhnout pravidla pro transakce bez kategorie a odpovídat na otázky o vašich financích v chatu, který data jen čte. Nákup patří k vašemu účtu Google, takže se obnoví i na novém telefonu. Každá funkce se nejdřív zeptá na souhlas a do Google Gemini API odchází jen to, co použijete. Vše ostatní je v Lampyris zdarma.
+LAMPYRIS PLUS (VOLITELNĚ, JEDNORÁZOVÝ NÁKUP)
+• Výhled zůstatku na 30, 60 a 90 dní s nejnižším bodem a „Co když si něco koupím?“ (zdarma 7 dní)
+• Které pravidelné platby zdražily nebo nepřišly (zdarma jejich počet)
+• Cíl finanční rezervy a podrobný rok v číslech (zdarma souhrn)
+• AI s vlastním klíčem Google AI Studio, který účtuje Google: účtenka z fotky, zadání větou, návrhy pravidel a chat, který data jen čte. Každá funkce se nejdřív zeptá na souhlas.
+Bez předplatného, nákup patří k vašemu účtu Google. Vše ostatní je v Lampyris zdarma.
 
 SOUKROMÍ A ZABEZPEČENÍ
 • Aplikace komunikuje jen s vaším serverem Firefly III a s Google AI, pokud použijete volitelné AI funkce; celý nákup vyřizuje Google Play

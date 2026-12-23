@@ -63,7 +63,7 @@ class OfflineTextsTest {
 
         /** Servers and keys that have nothing to do with where the accounting is. */
         val OTHER_SERVICES = Regex(
-            "(Google )?Gemini API|API (key|klíč)\\w*|(mail|IMAP) server\\w*|poštovní\\w* server\\w*|server\\w* (e-mailu|IMAP)",
+            "(Google )?Gemini API|API (key|klíč)\\w*|klíč\\w* API|(mail|IMAP) server\\w*|poštovní\\w* server\\w*|server\\w* (e-mailu|IMAP)",
             RegexOption.IGNORE_CASE,
         )
 
@@ -75,7 +75,7 @@ class OfflineTextsTest {
             "about_subtitle", "about_description", "about_unofficial_text", "about_firefly_link", "about_open_firefly_web",
             "about_privacy_server_text", "about_privacy_token_text", "about_privacy_notifications_text",
             "about_privacy_widget_text", "about_privacy_watch_text", "about_privacy_mail_text",
-            "local_start_supporting", "local_delete_supporting", "local_error_not_available",
+            "local_start_supporting", "local_delete_supporting", "local_error_not_available", "plus_ai_why_text",
             // The mail server or Google's.
             "imap_preset_custom", "imap_remove_text", "imap_error_tls", "ai_text_consent_text",
             // Only in the demo.

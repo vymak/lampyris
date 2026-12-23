@@ -4,6 +4,17 @@
 
 ### New
 
+- **Lampyris Plus:** one purchase on Google Play, no subscription. It adds the details of the balance outlook (30, 60 and
+  90 days, the lowest point, "What if I buy something?"), the payment monitor (which payments they are), the emergency
+  fund (goal, pace, what your expenses consist of) and the year in review (months, categories, merchants, changes), and
+  the AI features with your own Google AI Studio key. Whoever bought the AI features has it already. The free part of
+  these functions stays: 7 days of the outlook, the cost of regular payments and how many of them changed or did not
+  come, how long the fund lasts, the summary of the year with the picture. Everything else in Lampyris is free, and the
+  demo has the four functions open.
+- **Overview:** a card says when a regular payment got dearer or did not come, and at the turn of the year that your year
+  in figures is ready. Closing it is for good.
+- **The AI key explained:** a page says before the purchase what the key is, why it is needed and that Google charges for
+  it; after the purchase a guide helps to add it.
 - **Lampyris without a server:** "Use only on this phone" on the first screen keeps all your data only in the phone,
   encrypted with a key from the Android Keystore: accounts and transactions, budgets, piggy banks, subscriptions, rules,
   recurring transactions, attachments and links between transactions. Everything works as with a server; only the AI
@@ -21,6 +32,9 @@
 
 ### Changes
 
+- **Outlook, payment monitor, emergency fund and year in review:** in 0.14.0 from GitHub they were free as a whole. Their
+  details are now part of Lampyris Plus.
+- **The offer of the AI features** after connecting to a server is gone. The purchase is in More → Lampyris Plus.
 - **Texts for both ways of use:** the import, receipts, reconciliation, attachments, budgets and rules no longer speak of
   the server where it makes no difference, and About → Privacy says where your data is with a server and without one.
 - **Empty screens** of the overview, the payment monitor and the year in review say what is missing when there is no data

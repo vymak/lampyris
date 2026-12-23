@@ -42,6 +42,11 @@ data class MonitorData(
 ) {
     val perMonth: BigDecimal get() = perYear.divide(BigDecimal(12), MathContext.DECIMAL64)
     val isQuiet: Boolean get() = changes.isEmpty() && missing.isEmpty() && found.isEmpty()
+
+    /** What the changes in [currency] make in a year together (dearer is positive); null without one. */
+    val changesPerYear: BigDecimal?
+        get() = changes.filter { it.currency.sameAs(currency) }.takeIf { it.isNotEmpty() }
+            ?.fold(BigDecimal.ZERO) { sum, item -> sum + item.change.perYear }
 }
 
 /** What the editor of a new subscription starts with; every 2 weeks is weekly, every second time. */

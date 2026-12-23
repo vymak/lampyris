@@ -1,6 +1,5 @@
 package cz.vymak.lampyris.ui.settings
 
-import android.app.Activity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -18,12 +17,8 @@ import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.CloudUpload
 import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.Email
-import androidx.compose.material.icons.rounded.HourglassTop
 import androidx.compose.material.icons.rounded.KeyOff
-import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.material.icons.rounded.LockOpen
 import androidx.compose.material.icons.rounded.PrivacyTip
-import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Tune
@@ -42,7 +37,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import cz.vymak.lampyris.R
-import cz.vymak.lampyris.billing.AiUnlockState
 import cz.vymak.lampyris.domain.ai.AiSettings
 
 /** Google AI Studio page where the user creates an API key. */
@@ -74,10 +68,6 @@ internal class AiSettingsActions(
     val onCloseSheet: () -> Unit,
     val onEventShown: () -> Unit,
     val onMessageShown: () -> Unit,
-    val onPurchase: (Activity) -> Unit,
-    val onRetryUnlock: () -> Unit,
-    val onLockForTesting: () -> Unit,
-    val onPurchaseProblemShown: () -> Unit,
 ) {
     companion object {
         fun from(viewModel: AiSettingsViewModel) = AiSettingsActions(
@@ -101,23 +91,18 @@ internal class AiSettingsActions(
             onCloseSheet = viewModel::closeSheet,
             onEventShown = viewModel::eventShown,
             onMessageShown = viewModel::messageShown,
-            onPurchase = viewModel::purchase,
-            onRetryUnlock = viewModel::retryUnlock,
-            onLockForTesting = viewModel::lockForTesting,
-            onPurchaseProblemShown = viewModel::purchaseProblemShown,
         )
 
         /** Does nothing; for previews. */
         val None = AiSettingsActions(
-            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+            {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
         )
     }
 }
 
 /**
- * "Umělá inteligence" section. Until the one-time purchase on Google Play unlocks the AI ([AiSettings.unlocked]) only
- * the purchase item by [unlock] (with the price, a pending payment, "only in the Google Play version" or "try again")
- * and, for a key saved earlier, its removal. Unlocked: without a key an invitation to add one (with a link to Google AI
+ * "Umělá inteligence" section. Without Lampyris Plus ([AiSettings.unlocked]) only the way to its screen
+ * ([onOpenPlus]) and, for a key saved earlier, its removal. Unlocked: without a key an invitation to add one (with a link to Google AI
  * Studio), with a key its state (never any character of the key), the model, change / remove actions and the consent
  * switches. Below the card a short note on how Google handles the data.
  *
@@ -129,13 +114,8 @@ internal class AiSettingsActions(
 @Composable
 internal fun AiSettingsSection(
     settings: AiSettings?,
-    unlock: AiUnlockState,
-    purchasing: Boolean,
-    canLockForTesting: Boolean,
     removing: Boolean,
-    onPurchase: () -> Unit,
-    onRetryUnlock: () -> Unit,
-    onLockForTesting: () -> Unit,
+    onOpenPlus: () -> Unit,
     onAddKey: () -> Unit,
     onChangeModel: () -> Unit,
     onRemoveKeyClick: () -> Unit,
@@ -157,15 +137,20 @@ internal fun AiSettingsSection(
                     supporting = stringResource(R.string.common_loading),
                     enabled = false,
                 )
-                !settings.unlocked -> LockedItems(
-                    unlock = unlock,
-                    purchasing = purchasing,
-                    hasKey = settings.hasKey,
-                    removing = removing,
-                    onPurchase = onPurchase,
-                    onRetry = onRetryUnlock,
-                    onRemoveKeyClick = onRemoveKeyClick,
-                )
+                !settings.unlocked -> {
+                    SettingsItem(
+                        title = stringResource(R.string.ai_in_plus),
+                        icon = Icons.Rounded.AutoAwesome,
+                        supporting = stringResource(R.string.plus_ai_text),
+                        onClick = onOpenPlus,
+                        titleColor = MaterialTheme.colorScheme.primary,
+                        iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                        iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+                    )
+                    // A refund, or an update from a version without the purchase: the key can still be removed.
+                    if (settings.hasKey) RemoveKeyItem(removing = removing, onRemoveKeyClick = onRemoveKeyClick)
+                }
                 !settings.hasKey -> NoKeyItems(onAddKey = onAddKey, onOpenInBrowser = onOpenInBrowser)
                 else -> SavedKeyItems(
                     settings = settings,
@@ -181,86 +166,9 @@ internal fun AiSettingsSection(
                     onAutoExtractSharedChange = onAutoExtractSharedChange,
                 )
             }
-            if (canLockForTesting && settings?.unlocked == true) {
-                SettingsItem(
-                    title = stringResource(R.string.ai_unlock_debug_lock),
-                    icon = Icons.Rounded.Lock,
-                    supporting = stringResource(R.string.ai_unlock_debug_lock_supporting),
-                    onClick = onLockForTesting,
-                    enabled = !removing,
-                )
-            }
         }
         AiPrivacyNote(onOpenTerms = { onOpenInBrowser(GEMINI_TERMS_URL) })
     }
-}
-
-/**
- * The AI is not unlocked: one item for what Google Play says, and the removal of a key saved before (an update from a
- * version without the purchase, or a refund).
- */
-@Composable
-private fun LockedItems(
-    unlock: AiUnlockState,
-    purchasing: Boolean,
-    hasKey: Boolean,
-    removing: Boolean,
-    onPurchase: () -> Unit,
-    onRetry: () -> Unit,
-    onRemoveKeyClick: () -> Unit,
-) {
-    val retryLabel = stringResource(R.string.ai_unlock_retry)
-    when (unlock) {
-        is AiUnlockState.Locked -> SettingsItem(
-            title = stringResource(R.string.ai_unlock),
-            icon = Icons.Rounded.LockOpen,
-            supporting = stringResource(R.string.ai_unlock_supporting, unlock.price),
-            onClick = onPurchase,
-            onClickLabel = stringResource(R.string.ai_unlock_buy),
-            enabled = !purchasing,
-            titleColor = MaterialTheme.colorScheme.primary,
-            iconContainerColor = MaterialTheme.colorScheme.primaryContainer,
-            iconContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            // The price is in the supporting text: next to it a long price would squeeze the text into a narrow column.
-            trailing = if (purchasing) {
-                { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) }
-            } else {
-                { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) }
-            },
-        )
-        AiUnlockState.Pending -> SettingsItem(
-            title = stringResource(R.string.ai_unlock_pending),
-            icon = Icons.Rounded.HourglassTop,
-            supporting = stringResource(R.string.ai_unlock_pending_supporting),
-            onClick = onRetry,
-            onClickLabel = retryLabel,
-            trailing = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-        )
-        AiUnlockState.NotOffered -> SettingsItem(
-            title = stringResource(R.string.ai_unlock_not_offered),
-            icon = Icons.Rounded.Lock,
-            supporting = stringResource(R.string.ai_unlock_not_offered_supporting),
-            onClick = onRetry,
-            onClickLabel = retryLabel,
-        )
-        AiUnlockState.Unreachable -> SettingsItem(
-            title = stringResource(R.string.ai_unlock_unreachable),
-            icon = Icons.Rounded.Lock,
-            supporting = stringResource(R.string.ai_unlock_unreachable_supporting),
-            onClick = onRetry,
-            onClickLabel = retryLabel,
-            trailing = { Icon(Icons.Rounded.Refresh, contentDescription = null) },
-        )
-        // Unlocked here but not stored yet: a moment until the stored flag follows.
-        AiUnlockState.Checking, AiUnlockState.Unlocked -> SettingsItem(
-            title = stringResource(R.string.ai_unlock),
-            icon = Icons.Rounded.LockOpen,
-            supporting = stringResource(R.string.ai_unlock_checking),
-            enabled = false,
-            trailing = { CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp) },
-        )
-    }
-    if (hasKey) RemoveKeyItem(removing = removing, onRemoveKeyClick = onRemoveKeyClick)
 }
 
 @Composable

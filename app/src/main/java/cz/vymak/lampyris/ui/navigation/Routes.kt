@@ -113,7 +113,7 @@ import java.time.LocalDate
 @Serializable data class CategoryDetailRoute(val categoryId: String, val start: String? = null, val end: String? = null)
 @Serializable data object PiggyBanksRoute
 @Serializable data object SubscriptionsRoute
-/** [atAi]: open scrolled to the "Umělá inteligence" section (from the AI unlock offer). */
+/** [atAi]: open scrolled to the "Umělá inteligence" section (from the Plus screen). */
 @Serializable data class SettingsRoute(val atAi: Boolean = false)
 /** Settings → Notifications (reminder, upcoming payments, budgets, low balances). */
 @Serializable data object NotificationSettingsRoute
@@ -193,6 +193,10 @@ import java.time.LocalDate
     val end: String? = null,
     val selected: String? = null,
 )
+/** "Lampyris Plus": what it adds and its purchase. */
+@Serializable data object PlusRoute
+/** The user's own AI key: why it is needed, and for an owner of Plus how to add it. */
+@Serializable data object PlusAiRoute
 /** "Rok v číslech": a year in figures with a picture to share. */
 @Serializable data object YearRoute
 /** "Hlídač plateb": price changes, missing payments and payments that repeat without a subscription. */

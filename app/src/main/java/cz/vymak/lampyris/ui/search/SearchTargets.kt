@@ -13,17 +13,15 @@ import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bookmarks
 import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Celebration
-import androidx.compose.material.icons.rounded.HealthAndSafety
-import androidx.compose.material.icons.rounded.Radar
-import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.Celebration
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Dashboard
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.EditCalendar
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.EventRepeat
+import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Mic
@@ -32,18 +30,21 @@ import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PictureAsPdf
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.QueryStats
+import androidx.compose.material.icons.rounded.Radar
 import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Storefront
+import androidx.compose.material.icons.rounded.Timeline
 import androidx.compose.material.icons.rounded.UploadFile
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Waves
+import androidx.compose.material.icons.rounded.WorkspacePremium
 import androidx.compose.material.icons.rounded.Workspaces
 import androidx.compose.ui.graphics.vector.ImageVector
-import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.ui.components.transactionTypeIcon
@@ -148,6 +149,7 @@ enum class SearchPage(
     TEMPLATES("templates", R.string.templates_title, R.string.more_section_planning, Icons.Rounded.Bookmarks),
     RECURRENCES("recurrences", R.string.more_recurrences, R.string.more_section_planning, Icons.Rounded.Autorenew),
     RULES("rules", R.string.more_rules, R.string.more_section_planning, Icons.Rounded.AutoFixHigh),
+    PLUS("plus", R.string.plus_title, R.string.more_section_app, Icons.Rounded.WorkspacePremium),
     SETTINGS("settings", R.string.common_settings, R.string.more_section_app, Icons.Rounded.Settings),
     NOTIFICATIONS("notifications", R.string.notif_settings_title, R.string.common_settings, Icons.Rounded.Notifications),
     PAYMENTS("payments", R.string.payments_title, R.string.common_settings, Icons.Rounded.Payments),

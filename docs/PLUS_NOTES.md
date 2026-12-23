@@ -1,7 +1,8 @@
 # Lampyris Plus
 
 Design notes for the one-time purchase that replaces "AI features". Android only: the web app stays entirely free and
-gets none of this. Nothing here is built yet; the work starts after the offline mode (`offline-mode`) is finished.
+gets none of this. Built on the branch `lampyris-plus` (from `offline-mode`); how it works is in `docs/ARCHITECTURE.md`,
+Lampyris Plus.
 
 ## 1. Product
 
@@ -32,12 +33,13 @@ gets none of this. Nothing here is built yet; the work starts after the offline 
 ## 3. Where Plus appears
 
 - **Overview:** one card, only when something was found (e.g. a payment got dearer). Closing it hides that finding for
-  good. From late December to the end of January the card may offer the year in review.
+  good. From 20 December to the end of January the card may offer the year in review. An owner sees the card too. It says
+  no name nor amount and opens the function, not the purchase.
 - **More:** a "Plus" label on the four features and a "Lampyris Plus" row in the App section.
 - **Subscriptions:** the existing link to the payment monitor, with the number of findings.
 - **Settings → Artificial intelligence:** leads to the Plus screen while locked.
 - **Plus screen:** the one place with the price. Order: outlook, payment monitor, emergency fund, year in review, AI last.
-- The current dialog after connecting to a server (`AiUnlockOffer`) is removed.
+- The dialog that used to offer the AI after connecting to a server is gone.
 - A copy installed from GitHub: see section 5.
 
 ### The owner's badge (approved 2026-12-23)
@@ -105,14 +107,15 @@ One APK for both, no separate build without Plus. The app asks Google Play and s
 - `Unreachable`: "Check again", as today.
 
 With the same signing key the Google Play version installs over the one from GitHub and keeps the settings, but only when
-its versionCode is not lower. Google Play must therefore not lag behind GitHub (on 2026-12-23: GitHub 17, Google Play 16
+its versionCode is not lower. With the same versionCode the store may offer only "Open" (not verified), so the installed
+copy would stay the one from GitHub. Google Play must therefore not lag behind GitHub (on 2026-12-23: GitHub 17, Google Play 16
 in review).
 
 Whether Google Play sells to an ordinary user of the GitHub APK is NOT verified. Google says the library is "blocked for
 apps that aren't signed and uploaded to Google Play" (<https://developer.android.com/google/play/billing/test/setup>); it
 does not say what happens to an APK installed elsewhere with the same key. Test: an account that is not a license tester,
-the GitHub APK of a version that is live on Google Play, open the purchase, buy, refund in Order management. Then correct
-`README*.md`, `CHANGELOG.md` and the `PlayAiUnlock` comment, which say that it is not sold there.
+the GitHub APK of a version that is live on Google Play, open the purchase, buy, refund in Order management. Then write
+the result to the `PlayPlusUnlock` comment and `docs/ARCHITECTURE.md`; `README*.md` already speaks of both answers.
 
 ## 6. Texts to change with the release
 

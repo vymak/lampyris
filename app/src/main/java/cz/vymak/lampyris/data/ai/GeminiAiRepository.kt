@@ -59,7 +59,7 @@ import kotlin.coroutines.resumeWithException
  *   DataStore and only after a successful smoke test; [settings] never exposes it.
  *
  * Nothing goes to Google while [unlocked] is false (the one-time purchase on Google Play, see
- * [cz.vymak.lampyris.billing.AiUnlock]): every call that would throws [AiException.NotConfigured].
+ * [cz.vymak.lampyris.billing.PlusUnlock]): every call that would throws [AiException.NotConfigured].
  *
  * Every function is main-safe (network, Keystore and JSON work run on [ioDispatcher]) and throws only
  * [AiException] (plus [CancellationException]).

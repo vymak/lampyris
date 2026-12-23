@@ -5,23 +5,24 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
- * The AI features are unlocked by a one-time purchase on Google Play ([AI_PRODUCT_ID]). A copy of the app that Google
- * Play does not sell to (installed from GitHub, no Play Store) never offers them.
+ * Lampyris Plus is a one-time purchase on Google Play ([PLUS_PRODUCT_ID]): the details of the balance outlook, the
+ * payment monitor, the emergency fund and the year in review, and the AI features. Where Google Play does not sell to
+ * this copy of the app (e.g. no Play Store), Plus stays locked and the app links to the store page.
  *
- * Implemented by [PlayAiUnlock] in release builds and by [DebugAiUnlock] in debug builds (their `.debug`
+ * Implemented by [PlayPlusUnlock] in release builds and by [DebugPlusUnlock] in debug builds (their `.debug`
  * applicationId is not the app on Google Play, so Google Play would never sell to them).
  */
-interface AiUnlock {
+interface PlusUnlock {
 
     /**
      * The stored entitlement: true from the moment Google Play confirms the purchase until a later check says it is
-     * gone (refunded). Emits at once from the device, without asking Google Play, so the AI works offline and in the
-     * widget. This is what [cz.vymak.lampyris.domain.ai.AiSettings.unlocked] follows.
+     * gone (refunded). Emits at once from the device, without asking Google Play, so Plus works offline. The AI follows
+     * it ([cz.vymak.lampyris.domain.ai.AiSettings.unlocked]); the screens ask for [PlusAccess].
      */
     val unlocked: Flow<Boolean>
 
-    /** What Google Play says now, for the purchase item in Settings → Artificial intelligence. */
-    val state: StateFlow<AiUnlockState>
+    /** What Google Play says now, for the Lampyris Plus screen. */
+    val state: StateFlow<PlusUnlockState>
 
     /** One-off problems of a purchase the user started, for a snackbar. */
     val problems: Flow<PurchaseProblem>
@@ -35,7 +36,7 @@ interface AiUnlock {
     /** Opens Google Play's purchase sheet over [activity]; the outcome arrives in [state] or [problems]. */
     suspend fun purchase(activity: Activity)
 
-    /** True only in debug builds: Settings offers to lock the AI again, to test the purchase item. */
+    /** True only in debug builds: the Plus screen offers to lock Plus again, to test the purchase. */
     val canLockForTesting: Boolean get() = false
 
     /** Debug builds only: forgets the (simulated) purchase. */
@@ -43,27 +44,27 @@ interface AiUnlock {
 }
 
 /** What Google Play says about the purchase. */
-sealed interface AiUnlockState {
+sealed interface PlusUnlockState {
     /** Google Play has not answered yet. */
-    data object Checking : AiUnlockState
+    data object Checking : PlusUnlockState
 
     /** The purchase is owned. */
-    data object Unlocked : AiUnlockState
+    data object Unlocked : PlusUnlockState
 
     /** Google Play sells the purchase; [price] is formatted by Google Play (e.g. "50,00 Kč"). */
-    data class Locked(val price: String) : AiUnlockState
+    data class Locked(val price: String) : PlusUnlockState
 
     /** Bought, but the payment is not complete yet (e.g. cash at a shop); unlocks once Google Play confirms it. */
-    data object Pending : AiUnlockState
+    data object Pending : PlusUnlockState
 
     /**
-     * Google Play does not sell the purchase to this copy of the app: not installed from Google Play, no Play Store
+     * Google Play does not sell the purchase to this copy of the app: e.g. not installed from Google Play, no Play Store
      * on the device, or the product is not offered (yet).
      */
-    data object NotOffered : AiUnlockState
+    data object NotOffered : PlusUnlockState
 
     /** Google Play could not be asked now (offline, Play Store busy or not signed in); worth trying again. */
-    data object Unreachable : AiUnlockState
+    data object Unreachable : PlusUnlockState
 }
 
 /** Why a purchase the user started did not happen. Cancelling the sheet is not a problem. */

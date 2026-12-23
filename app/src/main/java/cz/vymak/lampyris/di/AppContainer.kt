@@ -10,12 +10,12 @@ import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
 import cz.vymak.lampyris.BuildConfig
-import cz.vymak.lampyris.billing.AiOfferStore
-import cz.vymak.lampyris.billing.AiUnlock
-import cz.vymak.lampyris.billing.DataStoreAiOfferStore
-import cz.vymak.lampyris.billing.DataStoreAiUnlockStore
-import cz.vymak.lampyris.billing.DebugAiUnlock
-import cz.vymak.lampyris.billing.PlayAiUnlock
+import cz.vymak.lampyris.billing.DataStorePlusUnlockStore
+import cz.vymak.lampyris.billing.DebugPlusUnlock
+import cz.vymak.lampyris.billing.PlayPlusUnlock
+import cz.vymak.lampyris.billing.PlusAccess
+import cz.vymak.lampyris.billing.PlusUnlock
+import cz.vymak.lampyris.billing.plusAccess
 import cz.vymak.lampyris.data.ai.GeminiAiRepository
 import cz.vymak.lampyris.data.attachments.DemoAttachmentRepository
 import cz.vymak.lampyris.data.attachments.RemoteAttachmentRepository
@@ -82,6 +82,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -159,29 +160,29 @@ class AppContainer(context: Context) {
     val backgroundScope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     /**
-     * The one-time Google Play purchase that unlocks the AI features. Debug builds (applicationId `.debug`, which
+     * The one-time Google Play purchase of Lampyris Plus. Debug builds (applicationId `.debug`, which
      * Google Play never sells to) simulate it, unlocked by default.
      */
-    val aiUnlock: AiUnlock = if (BuildConfig.DEBUG) {
-        DebugAiUnlock(
-            store = DataStoreAiUnlockStore(appContext, DataStoreAiUnlockStore.DEBUG_KEY, default = true),
+    val plusUnlock: PlusUnlock = if (BuildConfig.DEBUG) {
+        DebugPlusUnlock(
+            store = DataStorePlusUnlockStore(appContext, DataStorePlusUnlockStore.DEBUG_KEY, default = true),
             scope = backgroundScope,
         )
     } else {
-        PlayAiUnlock(
+        PlayPlusUnlock(
             context = appContext,
-            store = DataStoreAiUnlockStore(appContext, DataStoreAiUnlockStore.PLAY_KEY, default = false),
+            store = DataStorePlusUnlockStore(appContext, DataStorePlusUnlockStore.PLAY_KEY, default = false),
             scope = backgroundScope,
         )
     }
 
-    /** The one-time offer to unlock the AI, shown on the Overview after connecting to an own server. */
-    val aiOffer: AiOfferStore = DataStoreAiOfferStore(appContext)
+    /** Whether the parts of the app that belong to Lampyris Plus are open now. */
+    val plusAccess: Flow<PlusAccess> = plusAccess(plusUnlock, settingsRepository)
 
     /** Gemini with the user's own Google AI Studio key; independent of the Firefly III connection. */
     val ai: AiRepository = GeminiAiRepository(
         context = appContext,
-        unlocked = aiUnlock.unlocked,
+        unlocked = plusUnlock.unlocked,
         enableHttpLogging = BuildConfig.DEBUG,
     )
 
@@ -457,7 +458,7 @@ class AppContainer(context: Context) {
      */
     fun startBackgroundWork() {
         notificationSink.ensureChannels()
-        aiUnlock.start()
+        plusUnlock.start()
         backgroundScope.launch {
             combine(settingsRepository.settings, notifications.settings) { app, notif -> app to notif }
                 .distinctUntilChanged { old, new ->

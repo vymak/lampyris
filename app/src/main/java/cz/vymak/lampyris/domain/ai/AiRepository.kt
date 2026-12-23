@@ -62,7 +62,7 @@ data class AiSettings(
      */
     val autoExtractShared: Boolean = true,
     /**
-     * The AI features are unlocked by the one-time purchase on Google Play ([cz.vymak.lampyris.billing.AiUnlock]).
+     * The AI features are unlocked by the one-time purchase on Google Play ([cz.vymak.lampyris.billing.PlusUnlock]).
      * Without it no AI feature is offered, even with a saved key.
      */
     val unlocked: Boolean = false,
