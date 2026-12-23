@@ -39,26 +39,28 @@ private fun DemoLedger.scheduledThroughAtLeast(today: LocalDate) {
     if (scheduledThrough?.isAfter(today) != true) scheduledThrough = today
 }
 
-/**
- * The user has written something, or this run was done, on a later day than [today]. Either the clock is wrong now: a
- * phone that lost its time (an empty battery) starts years back. Or it was ahead before. Nothing may happen by itself
- * until the user writes something, which says that today is right ([trustClock]): the years until the right time would
- * be made up for a second time. Meanwhile nothing is missing, as the days up to the later one are done.
- */
-internal fun DemoLedger.clockIsBehind(today: LocalDate): Boolean {
-    val latest = today.plusDays(JOURNEY_DAYS)
-    return lastWriteDay?.isAfter(latest) == true || scheduledThrough?.isAfter(latest) == true
-}
+/** A clock that was this much further on is a journey to the west; more than that was a wrong one. */
+internal const val JOURNEY_DAYS = 2L
 
 /**
- * The user has written something [today]. After a clock that was ahead the runs go on from here, and what they made for
- * days that have not come yet is taken back: the transactions at once, the limits by the next run ([createDueLimits]).
+ * The runs have got to a later day than [today]. Either the clock is wrong now: a phone that lost its time (an empty
+ * battery) starts years back. Or it was ahead before. Nothing in the ledger can tell which, not even something the user
+ * writes meanwhile, and a wrong guess would delete payments of the real past. So nothing happens by itself: when the
+ * right time comes back, the runs go on from [DemoLedger.scheduledThrough] and nothing was missed; when today is right,
+ * the user has to say so ([goBackTo]).
  */
-internal fun DemoLedger.trustClock(today: LocalDate) {
-    lastWriteDay = today
-    if (scheduledThrough?.isAfter(today.plusDays(JOURNEY_DAYS)) != true) return
+internal fun DemoLedger.clockIsBehind(today: LocalDate): Boolean =
+    scheduledThrough?.isAfter(today.plusDays(JOURNEY_DAYS)) == true
+
+/**
+ * The user says that [today] is right, so the clock was ahead before. The runs go on from here, and what they made for
+ * days that have not come yet is taken back, unless somebody has touched it. It comes again on its day.
+ */
+internal fun DemoLedger.goBackTo(today: LocalDate) {
     scheduledThrough = today
     takeBackFutureTransactions(today)
+    takeBackFutureLimits(today)
+    invalidate()
 }
 
 /**

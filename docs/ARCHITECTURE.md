@@ -346,12 +346,14 @@ runs and stores every write before reporting it as done.
   changes it; `DemoBudget.autoFrom` is the first period not settled yet. A coming month has no limit unless the user
   entered one, which is what the budget planning expects. The server adds the leftover of a limit in another currency,
   the ledger does not.
-- **A wrong clock:** `DemoLedger.lastWriteDay` is the day of the last write the user asked for. While the phone shows a day
-  more than two before it or before `scheduledThrough`, `runDaily` does nothing (`clockIsBehind`): a phone that lost its
-  time would otherwise make up for years. The next write of the user says that the clock is right (`trustClock`, in
-  `commit`). Then the automatic limits of periods that have not begun and the recurring transactions of days that have not
-  come, unless somebody has touched them, came from a clock that was ahead: they are taken back and come again on their
-  day. One or two days less are a journey to the west: nothing is done twice and nothing is taken back.
+- **A wrong clock:** while the phone shows a day more than two before `scheduledThrough` (`clockIsBehind`), either the
+  clock is wrong now (a phone that lost its time) or it was ahead before. The ledger cannot tell, not even from what the
+  user writes meanwhile, so `runDaily` does nothing and nothing is ever taken back by itself. When the date gets right, the
+  runs go on where they were. Until then `LocalFireflyRepository.dateDoubt` makes the app ask (`DateQuestion`, a dialog over
+  the shell; put off, it stays in the header of More). Only the answer "the date is right" (`confirmToday`, `goBackTo`)
+  removes the recurring transactions and automatic limits made for later days that nobody has touched. That nobody typed
+  such a transaction is stored with it (`RECURRENCE_ORIGIN`), also after its recurrence was deleted. One or two days less
+  are a journey to the west: nothing is done twice and nobody is asked.
 - **Older data:** `DemoLedger.migrate()` (`LedgerSchedule.kt`) brings data of the first offline version to these shapes once
   after opening; it is stored at once and does not count as a write to back up.
 - **Search** (`DemoSearch.kt`, also in the demo): it only reads the query. The operators and aliases are those of the

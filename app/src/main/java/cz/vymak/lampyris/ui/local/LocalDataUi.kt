@@ -85,9 +85,15 @@ import java.util.Locale
 /** A backup older than this with changes since then is worth a warning. */
 private val BACKUP_DUE_AFTER: Duration = Duration.ofDays(30)
 
+/** A backup made this much later than now was made with a wrong clock: how old it is cannot be known. */
+private val BACKUP_FROM_FUTURE: Duration = Duration.ofDays(1)
+
 /** There are changes and no backup of the last 30 days. */
-internal fun LocalBackupStatus.isDue(now: Instant = Instant.now()): Boolean =
-    changes > 0 && (lastBackup == null || Duration.between(lastBackup, now) > BACKUP_DUE_AFTER)
+internal fun LocalBackupStatus.isDue(now: Instant = Instant.now()): Boolean {
+    if (changes == 0) return false
+    val age = Duration.between(lastBackup ?: return true, now)
+    return age > BACKUP_DUE_AFTER || age < BACKUP_FROM_FUTURE.negated()
+}
 
 @Composable
 internal fun localBackupText(status: LocalBackupStatus): String {

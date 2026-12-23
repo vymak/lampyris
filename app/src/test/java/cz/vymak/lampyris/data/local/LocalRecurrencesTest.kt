@@ -155,6 +155,12 @@ class LocalRecurrencesTest {
         return shown.map { it.date.toLocalDate() }
     }
 
+    /** The user answers the question about the date: the one the phone shows is right. */
+    private suspend fun rightDate() {
+        repository.catchUp()
+        repository.confirmToday(checkNotNull(repository.dateDoubt.value))
+    }
+
     private suspend fun balance() = repository.account(bank.id).balance.stripTrailingZeros().toPlainString()
 
     private suspend fun spend(amount: String = "1", on: OffsetDateTime = OffsetDateTime.now(clock)): TransactionGroup =
@@ -456,13 +462,13 @@ class LocalRecurrencesTest {
         assertEquals(12, made(rent).size)
 
         openOn("2026-12-21")
-        val ahead = store.rows.toMap()
         assertEquals("98200", balance(), "today's bread and the rent paid early are there")
-        assertEquals(ahead, store.rows.toMap(), "nothing by itself before the user has written something")
         spend("100")
+        assertEquals(365, made(bread).size, "an entry of the user says nothing about the date")
+        rightDate()
         // What nobody has touched is gone: on its day it comes again, as the recurrence is then.
         repeat(2) {
-            assertEquals(days("2026-12-21", "2026-12-22", "2026-12-23"), made(bread))
+            assertEquals(days("2026-12-21"), made(bread))
             assertEquals(listOf(early.id), ofRecurrence(rent).map { it.id })
             assertTrue(made(twice).isEmpty())
             restart()
@@ -495,8 +501,9 @@ class LocalRecurrencesTest {
             ),
         )
         openOn("2026-12-22")
-        assertEquals(6, made(rent).size)
         spend()
+        assertEquals(6, made(rent).size)
+        rightDate()
         assertEquals(days("2027-02-28"), made(rent))
         openOn("2027-04-01")
         assertEquals(days("2026-12-28", "2027-01-28", "2027-02-28", "2027-03-28"), made(rent))
@@ -511,6 +518,8 @@ class LocalRecurrencesTest {
         assertEquals(6, made(rent).size)
         openOn("2026-12-29")
         management.deleteRecurrence(rent.id)
+        restart() // that nobody typed these payments is known also without the recurrence
+        rightDate()
         repeat(2) {
             assertEquals(days("2026-12-28", "2026-12-28"), repository.transactions(1).items.map { it.date.toLocalDate() })
             assertEquals(day("2026-12-28"), management.recurrence(gym.id).latestDate)
@@ -526,6 +535,7 @@ class LocalRecurrencesTest {
         repository.tags()
         openOn("2026-12-20")
         val bread = daily("2026-12-25")
+        rightDate()
         openOn("2027-01-03")
         assertEquals((0L..9L).map { day("2026-12-25").plusDays(it) }, made(bread))
     }

@@ -98,9 +98,8 @@ private const val META_SUPPRESSED_LIMITS = "suppressed_limits"
 private const val APP_MARKER = "waiting"
 private const val APP_DOCUMENT = "document/"
 
-/** @param lastWrite the day of the last write the user asked for. */
 @Serializable
-private data class LedgerMeta(val schema: Int, val primaryCurrency: String, val lastWrite: String? = null)
+private data class LedgerMeta(val schema: Int, val primaryCurrency: String)
 
 /** @param through the last day whose automatic transactions and limits are made. */
 @Serializable
@@ -299,10 +298,10 @@ private data class RecurrenceTransactionRecord(
 )
 
 @Serializable
-private data class OriginRecord(val recurrenceId: String, val occurrence: String? = null)
+private data class OriginRecord(val recurrenceId: String? = null, val occurrence: String? = null)
 
 /** The recurrence that created a transaction and the occurrence it stands for (null = the day it is dated). */
-internal data class RecurrenceOrigin(val recurrenceId: String, val occurrence: LocalDate?)
+internal data class RecurrenceOrigin(val recurrenceId: String?, val occurrence: LocalDate?)
 
 /** By journal id. */
 @Serializable
@@ -343,7 +342,7 @@ internal object LedgerRecords {
         StoredRecord(
             RecordKind.META,
             META_LEDGER,
-            json.encodeToString(LedgerMeta(LOCAL_SCHEMA, ledger.primary.code, ledger.lastWriteDay?.toString())),
+            json.encodeToString(LedgerMeta(LOCAL_SCHEMA, ledger.primary.code)),
         ),
         StoredRecord(RecordKind.META, META_IDS, json.encodeToString(ledger.lastIds.toSortedMap().toMap())),
         StoredRecord(RecordKind.META, META_SCHEDULE, json.encodeToString(ScheduleMeta(ledger.scheduledThrough?.toString()))),
@@ -355,7 +354,7 @@ internal object LedgerRecords {
     fun storedSingles(records: List<StoredRecord>): List<StoredRecord> =
         records.filter { it.kind == RecordKind.META && it.id != META_BACKUP }
 
-    /** The version of the shapes, and the day of the last write. */
+    /** The version of the shapes. */
     fun isVersion(record: StoredRecord): Boolean = record.kind == RecordKind.META && record.id == META_LEDGER
 
     /**
@@ -392,8 +391,9 @@ internal object LedgerRecords {
         for (item in ledger.ruleGroups) action(RecordKey(RecordKind.RULE_GROUP, item.id), item)
         for (item in ledger.rules) action(RecordKey(RecordKind.RULE, item.id), item)
         for (item in ledger.recurrences) action(RecordKey(RecordKind.RECURRENCE, item.id), item)
-        for ((groupId, recurrenceId) in ledger.recurrenceOfGroup) {
-            val origin = RecurrenceOrigin(recurrenceId, ledger.triggeredOccurrences[groupId])
+        // Also of deleted recurrences: the occurrence says that nobody typed the transaction (takeBackFutureTransactions).
+        for (groupId in ledger.recurrenceOfGroup.keys + ledger.triggeredOccurrences.keys) {
+            val origin = RecurrenceOrigin(ledger.recurrenceOfGroup[groupId], ledger.triggeredOccurrences[groupId])
             action(RecordKey(RecordKind.RECURRENCE_ORIGIN, groupId), origin)
         }
         for ((groupId, times) in ledger.groupTimes) action(RecordKey(RecordKind.TRANSACTION_TIMES, groupId), times)
@@ -446,7 +446,6 @@ internal object LedgerRecords {
         if (meta.schema > LOCAL_SCHEMA) throw NewerStoreException("data of a newer version of the app")
         val currencies = LocalCurrencies(meta.primaryCurrency)
         val ledger = DemoLedger(currencies)
-        ledger.lastWriteDay = meta.lastWrite?.let(LocalDate::parse)
         fun currency(code: String): Currency = currencies.stored(code) ?: throw UnreadableStoreException("unknown currency")
 
         byKind[RecordKind.OBJECT_GROUP].orEmpty().mapTo(ledger.objectGroups) {
@@ -499,7 +498,7 @@ internal object LedgerRecords {
         }
         byKind[RecordKind.RECURRENCE_ORIGIN].orEmpty().forEach {
             val record = json.decodeFromString<OriginRecord>(it.json)
-            ledger.recurrenceOfGroup[it.id] = record.recurrenceId
+            if (record.recurrenceId != null) ledger.recurrenceOfGroup[it.id] = record.recurrenceId
             if (record.occurrence != null) ledger.triggeredOccurrences[it.id] = LocalDate.parse(record.occurrence)
         }
         byKind[RecordKind.LINK].orEmpty().mapTo(ledger.links) {
@@ -929,7 +928,7 @@ internal class StoredState private constructor() {
         val deletes = entities.keys.filter { it !in present } +
             singles.keys.filter { key -> current.none { it.kind == key.kind && it.id == key.id } }
         val upserts = changed.mapTo(ArrayList()) { (key, entity) -> LedgerRecords.encode(key, entity) }
-        // The version and the day alone are no change: they are stored together with the first real one.
+        // The version alone is no change: it is stored together with the first real one.
         val changedSingles = current.filter { singles[RecordKey(it.kind, it.id)] != it.json }
         if (upserts.isNotEmpty() || deletes.isNotEmpty() || changedSingles.any { !LedgerRecords.isVersion(it) }) {
             upserts += changedSingles

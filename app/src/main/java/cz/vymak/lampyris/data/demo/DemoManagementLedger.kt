@@ -665,7 +665,9 @@ private fun DemoLedger.checkBudget(draft: BudgetDraft, existing: DemoBudget?): C
     }
     val code = draft.autoBudgetCurrencyCode.clean()
     val currency = when {
-        code == null -> existing?.autoCurrency ?: primary
+        // Kept only while there is an automatic amount in it. One switched off and on again starts in the main currency,
+        // which is what the editor shows then.
+        code == null -> existing?.autoCurrency?.takeIf { auto && existing.autoType != AutoBudgetType.NONE } ?: primary
         // POST silently falls back to the primary currency; PUT validates the code.
         existing == null -> currencies.byCode(code) ?: primary
         else -> currencies.byCode(code) ?: run {

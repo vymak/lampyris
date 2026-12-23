@@ -57,6 +57,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -77,6 +80,7 @@ import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.HeroCard
 import cz.vymak.lampyris.ui.local.isDue
+import cz.vymak.lampyris.ui.local.DateQuestionDialog
 import cz.vymak.lampyris.ui.local.localBackupText
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 
@@ -111,9 +115,16 @@ fun MoreScreen(
 ) {
     val container = LocalAppContainer.current
     val viewModel: MoreViewModel = viewModel {
-        MoreViewModel(container.settingsRepository, container.repository, container.localRepository.backupStatus)
+        MoreViewModel(
+            settingsRepository = container.settingsRepository,
+            repository = container.repository,
+            backupStatus = container.localRepository.backupStatus,
+            dateDoubt = container.localRepository.dateDoubt,
+        )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    var asksAboutDate by rememberSaveable { mutableStateOf(false) }
+    if (asksAboutDate) state.dateDoubt?.let { DateQuestionDialog(it, onDismiss = { asksAboutDate = false }) }
     MoreContent(
         state = state,
         onOpenCategories = onOpenCategories,
@@ -137,6 +148,7 @@ fun MoreScreen(
         onOpenOutlook = onOpenOutlook,
         onOpenReserve = onOpenReserve,
         onOpenPaymentMonitor = onOpenPaymentMonitor,
+        onAskAboutDate = { asksAboutDate = true },
     )
 }
 
@@ -179,6 +191,7 @@ internal fun MoreContent(
     onOpenOutlook: () -> Unit = {},
     onOpenReserve: () -> Unit = {},
     onOpenPaymentMonitor: () -> Unit = {},
+    onAskAboutDate: () -> Unit = {},
 ) {
     val classification = listOf(
         MoreEntry("insights", Icons.Rounded.QueryStats, R.string.more_insights, R.string.more_insights_description, onOpenInsights),
@@ -236,7 +249,7 @@ internal fun MoreContent(
             ) {
                 if (state.connectionMode != null && state.connectionMode != ConnectionMode.NONE) {
                     item(key = "connection") {
-                        ConnectionHeader(state = state, onClick = onOpenSettings)
+                        ConnectionHeader(state = state, onClick = if (state.dateDoubt != null) onAskAboutDate else onOpenSettings)
                     }
                 }
                 item(key = "classification") {
@@ -253,7 +266,10 @@ internal fun MoreContent(
     }
 }
 
-/** Where the app is connected: the server (address, version, user) or demo data. Opens Settings. */
+/**
+ * Where the app is connected: the server (address, version, user) or demo data. Opens Settings. In the offline mode also
+ * what the user has to settle: a missing backup, or a date that does not fit the data (then it opens that question).
+ */
 @Composable
 private fun ConnectionHeader(state: MoreUiState, onClick: () -> Unit) {
     val title: String
@@ -265,7 +281,11 @@ private fun ConnectionHeader(state: MoreUiState, onClick: () -> Unit) {
             subtitle = stringResource(R.string.more_header_demo_text)
             icon = Icons.Rounded.Science
         }
-        ConnectionMode.LOCAL -> {
+        ConnectionMode.LOCAL -> if (state.dateDoubt != null) {
+            title = stringResource(R.string.local_date_title)
+            subtitle = stringResource(R.string.local_date_waiting)
+            icon = Icons.Rounded.Warning
+        } else {
             title = stringResource(R.string.local_title)
             subtitle = state.localBackup?.let { localBackupText(it) }
             icon = if (state.localBackup?.isDue() == true) Icons.Rounded.Warning else Icons.Rounded.PhoneAndroid

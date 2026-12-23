@@ -152,5 +152,7 @@ class LocalDataViewModelTest {
         assertFalse(LocalBackupStatus(now - Duration.ofDays(29), 5).isDue(now))
         assertTrue(LocalBackupStatus(now - Duration.ofDays(31), 5).isDue(now))
         assertFalse(LocalBackupStatus(now - Duration.ofDays(31), 0).isDue(now))
+        assertFalse(LocalBackupStatus(now + Duration.ofHours(2), 5).isDue(now), "a clock corrected a little")
+        assertTrue(LocalBackupStatus(now + Duration.ofDays(365), 5).isDue(now), "made with a wrong clock")
     }
 }

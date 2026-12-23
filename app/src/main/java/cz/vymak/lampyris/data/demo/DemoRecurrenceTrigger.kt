@@ -190,8 +190,7 @@ private fun DemoLedger.storeOccurrence(recurrence: DemoRecurrence, date: LocalDa
  * comes again on its day, as the recurrence is then.
  */
 internal fun DemoLedger.takeBackFutureTransactions(today: LocalDate) {
-    val last = today.plusDays(JOURNEY_DAYS)
-    val ahead = triggeredOccurrences.filterValues { it.isAfter(last) }.keys.toHashSet()
+    val ahead = triggeredOccurrences.filterValues { it.isAfter(today) }.keys.toHashSet()
     if (ahead.isNotEmpty()) {
         val used = links.flatMapTo(HashSet()) { listOf(it.inwardJournalId, it.outwardJournalId) }
         attachments.mapNotNullTo(used) { it.attachment.journalId }
@@ -204,7 +203,7 @@ internal fun DemoLedger.takeBackFutureTransactions(today: LocalDate) {
     }
     // The recurrences go on from today, not from the latest date they reached then.
     recurrences.replaceAll { recurrence ->
-        if (recurrence.latestDate?.isAfter(last) != true) return@replaceAll recurrence
+        if (recurrence.latestDate?.isAfter(today) != true) return@replaceAll recurrence
         recurrence.copy(latestDate = createdOccurrences(recurrence.id).filter { !it.isAfter(today) }.maxOrNull())
     }
 }

@@ -62,7 +62,7 @@ class DemoManagementRepository(private val demo: LedgerFireflyRepository) : Mana
 
     /** Runs [block] as a write of the demo ledger and notifies both change flows when it succeeded. */
     private suspend fun <T> write(block: DemoLedger.(today: LocalDate) -> T): T {
-        val result = demo.writeLedger(block)
+        val result = demo.writeLedger(block = block)
         mutableChanges.tryEmit(Unit)
         return result
     }

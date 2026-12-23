@@ -87,9 +87,9 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
     }
 
     /** Like [read], then notifies [changes] (only when [block] succeeded). Derived data is always rebuilt. */
-    private suspend fun <T> write(block: DemoLedger.() -> T): T = withContext(NonCancellable) {
+    private suspend fun <T> write(byUser: Boolean = true, block: DemoLedger.() -> T): T = withContext(NonCancellable) {
         // Not cancellable: a stored change must always be announced, also when its screen is already gone.
-        mutate(block).also { notifyChanged() }
+        mutate(block).also { notifyChanged(byUser) }
     }
 
     /** Like [write] without the notification, for bulk edits (they emit once at the end). */
@@ -121,9 +121,10 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
 
     /**
      * Write access for [DemoManagementRepository]: like [readLedger], then emits on [changes] when [block] succeeded,
-     * so every screen reloads.
+     * so every screen reloads. [byUser] false for a change that is no entry of the user ([userWrites]).
      */
-    internal suspend fun <T> writeLedger(block: DemoLedger.(today: LocalDate) -> T): T = write { block(today()) }
+    internal suspend fun <T> writeLedger(byUser: Boolean = true, block: DemoLedger.(today: LocalDate) -> T): T =
+        write(byUser) { block(today()) }
 
     override suspend fun primaryCurrency(): Currency = read { primary }
 

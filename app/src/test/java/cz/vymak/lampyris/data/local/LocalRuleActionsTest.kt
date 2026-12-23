@@ -547,7 +547,7 @@ class LocalRuleActionsTest {
         phone.restart(daysLater = 60)
         assertEquals(listOf("2027-01-10", "2027-02-10") to "200", days() to inPiggy())
         phone.restart(daysLater = -60)
-        save(TransactionType.WITHDRAWAL, split("1", from = bank, payee = "Obchod"))
+        phone.rightDate()
         assertEquals(listOf("2027-01-10", "2027-02-10") to "200", days() to inPiggy())
         phone.restart(daysLater = 85)
         assertEquals(listOf("2027-01-10", "2027-02-10", "2027-03-10") to "300", days() to inPiggy())

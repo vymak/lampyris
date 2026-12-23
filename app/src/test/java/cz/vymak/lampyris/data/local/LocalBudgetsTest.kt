@@ -194,6 +194,7 @@ class LocalBudgetsTest {
     @Test
     fun `a payment entered later changes no limit that exists`() = offline {
         openOn("2026-11-10")
+        phone.rightDate()
         val food = budget()
         openOn("2026-12-05")
         assertEquals("2026-12-01 10000", limits(food).last())
@@ -282,6 +283,17 @@ class LocalBudgetsTest {
         assertEquals(listOf("2026-12-01 5000", "2027-01-01 100 EUR", "2027-02-01 5000"), limits(food))
     }
 
+    /** The editor shows the main currency then, and a draft without a code means it. */
+    @Test
+    fun `an automatic budget switched off and on again is in the main currency`() = offline {
+        val trips = budget(AutoBudgetType.RESET, "200", currency = "EUR")
+        edit(trips) { it.copy(autoBudgetType = AutoBudgetType.NONE, autoBudgetAmount = null, autoBudgetCurrencyCode = null) }
+        assertEquals("CZK", setLimit(trips, "2027-06-01", "2027-06-30", "1", currency = null)?.currency?.code)
+        edit(trips) { it.copy(autoBudgetType = AutoBudgetType.RESET, autoBudgetAmount = BigDecimal("5000"), autoBudgetCurrencyCode = null) }
+        openOn("2027-01-01")
+        assertEquals(listOf("2026-12-01 200 EUR", "2027-01-01 5000", "2027-06-01 1"), limits(trips))
+    }
+
     @Test
     fun `every kind of period begins on its first day`() = offline {
         val expected = mapOf(
@@ -361,6 +373,7 @@ class LocalBudgetsTest {
         spend(null, "1") // also something entered on that day
         val late = budget(name = "Založený později")
         openOn("2026-12-20")
+        phone.rightDate()
         spend(food, "3000")
         openOn("2026-12-21")
         assertEquals(listOf("2026-12-01 5000", "2027-05-01 77"), limits(food))

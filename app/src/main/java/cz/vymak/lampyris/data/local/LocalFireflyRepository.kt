@@ -3,9 +3,9 @@ package cz.vymak.lampyris.data.local
 import cz.vymak.lampyris.data.demo.DemoLedger
 import cz.vymak.lampyris.data.demo.LedgerFireflyRepository
 import cz.vymak.lampyris.data.demo.clockIsBehind
+import cz.vymak.lampyris.data.demo.goBackTo
 import cz.vymak.lampyris.data.demo.migrate
 import cz.vymak.lampyris.data.demo.runDaily
-import cz.vymak.lampyris.data.demo.trustClock
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.ServerInfo
 import kotlinx.coroutines.Dispatchers
@@ -26,6 +26,12 @@ import java.time.ZoneId
 
 /** How well the offline data is backed up. [lastBackup] null = never; [changes] = writes since then. */
 data class LocalBackupStatus(val lastBackup: Instant?, val changes: Int)
+
+/**
+ * The phone shows [today], but the data has already got to [through]: due transactions and limits are made up to that
+ * day. One of the two is wrong, see [clockIsBehind].
+ */
+data class LocalDateDoubt(val today: LocalDate, val through: LocalDate)
 
 /**
  * The offline mode ([cz.vymak.lampyris.domain.ConnectionMode.LOCAL]): the user's own data, only in this phone and
@@ -75,10 +81,39 @@ class LocalFireflyRepository internal constructor(
      */
     internal val restoredAppData: StateFlow<Map<String, String>?> = mutableRestoredAppData.asStateFlow()
 
+    private val mutableDateDoubt = MutableStateFlow<LocalDateDoubt?>(null)
+
+    /**
+     * Not null while the phone's date is earlier than the data ([LocalDateDoubt]): nothing is made by itself then, and
+     * only the user can say that the date is right ([confirmToday]). Every use of the data keeps it current, and it ends
+     * on its own when the date is right again.
+     */
+    val dateDoubt: StateFlow<LocalDateDoubt?> = mutableDateDoubt.asStateFlow()
+
     override fun openLedger(): DemoLedger {
         val current = open()
         if (current.automaticDay != today() && mayRunAutomatic()) runAutomatic(current)
-        return open().ledger
+        return open().ledger.also(::publishDateDoubt)
+    }
+
+    private fun publishDateDoubt(ledger: DemoLedger) {
+        val today = today()
+        mutableDateDoubt.value = ledger.scheduledThrough?.takeIf { ledger.clockIsBehind(today) }?.let { LocalDateDoubt(today, it) }
+    }
+
+    /**
+     * The user says that the date of [doubt] is right: what was made for later days and nobody has touched goes, and the
+     * automatic runs go on from here. Does nothing when the phone shows another day by now, because that is not what the
+     * user has answered.
+     */
+    suspend fun confirmToday(doubt: LocalDateDoubt) {
+        writeLedger(byUser = false) { today ->
+            if (doubt == mutableDateDoubt.value && doubt.today == today) {
+                goBackTo(today)
+                opened?.automaticDay = null
+            }
+        }
+        catchUp()
     }
 
     private fun mayRunAutomatic(): Boolean {
@@ -140,6 +175,7 @@ class LocalFireflyRepository internal constructor(
 
     private fun show(value: Opened) {
         opened = value
+        publishDateDoubt(value.ledger)
         publishStatus(value.backup)
         mutableRestoredAppData.value = value.restoredApp
     }
@@ -151,11 +187,7 @@ class LocalFireflyRepository internal constructor(
 
     override fun commit(ledger: DemoLedger) {
         try {
-            val current = checkNotNull(opened)
-            val waiting = ledger.clockIsBehind(today())
-            ledger.trustClock(today())
-            store(current, countsForBackup = true)
-            if (waiting) current.automaticDay = null
+            store(checkNotNull(opened), countsForBackup = true)
         } catch (e: Exception) {
             opened = null // the next read takes the last stored state
             throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED, e)
@@ -376,6 +408,7 @@ class LocalFireflyRepository internal constructor(
             opened = null
             mutableBackupStatus.value = null
             mutableRestoredAppData.value = null
+            mutableDateDoubt.value = null
             store.destroy()
             files.deleteAll()
         }

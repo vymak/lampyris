@@ -31,6 +31,7 @@ import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.ui.common.LocalOfflineData
+import cz.vymak.lampyris.ui.local.DateQuestion
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
 import cz.vymak.lampyris.ui.lock.AppLockController
 import cz.vymak.lampyris.ui.lock.AppLockGate
@@ -188,6 +189,8 @@ fun AppRoot(
                                             pendingLaunch = launch?.request?.takeIf { unlocked },
                                             onLaunchHandled = onLaunchHandled,
                                         )
+                                        // Never above the lock screen.
+                                        if (unlocked && target.mode == ConnectionMode.LOCAL) DateQuestion()
                                     }
                                 }
                             }

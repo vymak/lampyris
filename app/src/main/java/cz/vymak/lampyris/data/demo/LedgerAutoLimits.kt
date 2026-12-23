@@ -15,27 +15,30 @@ import java.time.LocalDate
  * settled one after the other before the first read of a day ([runDaily]), with the same result.
  */
 
-/** A clock that was this much further on is a journey to the west; more than that was a wrong one. */
-internal const val JOURNEY_DAYS = 2L
-
 /** First day of the period after the one [date] is in. */
 internal fun BudgetPeriod.nextAfter(date: LocalDate): LocalDate = next(startOf(date))
 
 /**
  * Stores the limits of all periods that have begun by [today] and are not settled yet. The transactions of these days
- * must be there already, rollover and adjusted limits count the spending of the period before. Returns how many limits
- * have changed.
+ * must be there already, rollover and adjusted limits count the spending of the period before. Returns how many there
+ * are.
  */
 internal fun DemoLedger.createDueLimits(today: LocalDate): Int {
-    // Made while the phone's clock was ahead: from half a period's spending, and they would stand for years. What the
-    // user typed (also over an automatic limit) stays.
-    val before = budgetLimits.size
-    budgetLimits.removeAll { it.automatic && it.start.isAfter(today.plusDays(JOURNEY_DAYS)) }
-    var changed = before - budgetLimits.size
-    for (budget in budgets.toList()) changed += createDueLimits(budget, today)
+    val created = budgets.toList().sumOf { createDueLimits(it, today) }
     suppressedAutoLimits.clear()
-    if (changed > 0) invalidate()
-    return changed
+    return created
+}
+
+/**
+ * Undoes what [createDueLimits] made while the phone's clock was ahead, for periods after [today]: such limits come from
+ * half a period's spending and would stand for years. What the user typed (also over an automatic limit) stays.
+ */
+internal fun DemoLedger.takeBackFutureLimits(today: LocalDate) {
+    budgetLimits.removeAll { it.automatic && it.start.isAfter(today) }
+    budgets.replaceAll { budget ->
+        val next = budget.autoPeriod.nextAfter(today)
+        if (budget.autoFrom?.isAfter(next) == true) budget.copy(autoFrom = next) else budget
+    }
 }
 
 /** [createDueLimits] of one budget. */
@@ -43,10 +46,9 @@ internal fun DemoLedger.createDueLimits(budget: DemoBudget, today: LocalDate): I
     val amount = budget.autoAmount
     val unsettled = budget.autoFrom
     if (!budget.active || budget.autoType == AutoBudgetType.NONE || amount == null || unsettled == null) return 0
+    if (unsettled.isAfter(today)) return 0
     val period = budget.autoPeriod
-    val clockWasAhead = unsettled.isAfter(period.nextAfter(today.plusDays(JOURNEY_DAYS)))
-    var start = if (clockWasAhead) period.nextAfter(today) else unsettled
-    if (start.isAfter(today) && start == unsettled) return 0
+    var start: LocalDate = unsettled
 
     val byDates = budgetLimits.filter { it.budgetId == budget.id }.groupByTo(HashMap()) { it.start to it.end }
     var created = 0

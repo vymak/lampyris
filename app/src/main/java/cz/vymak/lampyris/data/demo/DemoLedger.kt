@@ -108,9 +108,6 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
      */
     var scheduledThrough: LocalDate? = null
 
-    /** The day of the last write the user asked for, see [clockIsBehind]; null when not known. */
-    var lastWriteDay: LocalDate? = null
-
     /** First day of the generated history. */
     var historyStart: LocalDate = LocalDate.of(2000, 1, 1)
 

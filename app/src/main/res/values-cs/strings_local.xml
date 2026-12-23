@@ -63,6 +63,16 @@
     <string name="local_export_hint">Soubor vznikne v telefonu. Rozdělená transakce má v souboru řádek pro každou svou část.</string>
     <string name="local_search_no_results_text">Zkuste jiné slovo. Transakce jde hledat i pomocí operátorů, např. category:Potraviny nebo amount_more:1000.</string>
 
+    <!-- The phone's date is earlier than the data -->
+    <string name="local_date_title">Je v telefonu správné datum?</string>
+    <string name="local_date_text">Telefon ukazuje %1$s, ale Lampyris už vytvořil opakované transakce a limity rozpočtů do %2$s. Dokud se to nevyřeší, žádné nové nevytvoří.</string>
+    <string name="local_date_wrong">Pokud je datum v telefonu špatně, opravte ho. Dál už všechno poběží samo.</string>
+    <string name="local_date_settings">Otevřít nastavení data</string>
+    <string name="local_date_right">Pokud je správně, Lampyris odebere opakované transakce a automatické limity, které vytvořil na pozdější dny, kromě těch, které jste upravili. Aktivní opakované transakce je vytvoří znovu, až jejich den přijde.</string>
+    <string name="local_date_confirm">Datum je správné</string>
+    <string name="local_date_later">Později</string>
+    <string name="local_date_waiting">Je dřívější než vaše data, opakované transakce se proto nevytvářejí. Klepnutím to vyřešíte.</string>
+
     <plurals name="local_message_backup_missing">
         <item quantity="one">%1$d příloha v telefonu chybí nebo je poškozená, proto není ani v záloze.</item>
         <item quantity="few">%1$d přílohy v telefonu chybí nebo jsou poškozené, proto nejsou ani v záloze.</item>

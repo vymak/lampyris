@@ -44,6 +44,12 @@ internal class TestPhone(private val directory: File, now: String = "2026-12-20T
         extras = DemoExtrasRepository(repository)
     }
 
+    /** The user answers the question about the date: the one the phone shows is right. */
+    suspend fun rightDate() {
+        repository.catchUp()
+        repository.confirmToday(checkNotNull(repository.dateDoubt.value))
+    }
+
     /** Names of the stored attachment files, also of unfinished ones. */
     fun storedFiles(): List<String> = filesDirectory.list().orEmpty().sorted()
 
