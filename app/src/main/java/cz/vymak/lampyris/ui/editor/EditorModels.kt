@@ -83,7 +83,10 @@ data class SplitForm(
      * while [foreignCurrencyCode] still names it ("12,345" KWD is 12.345, not 12 345).
      */
     val knownForeignCurrency: Currency? = null,
-    /** Subscription (formerly bill) link of a withdrawal, kept when editing or duplicating. */
+    /**
+     * Subscription (formerly bill) link of a withdrawal, kept when editing or duplicating; chosen by hand only with
+     * [EditorUiState.linksSubscriptions].
+     */
     val subscriptionId: String? = null,
     val subscriptionName: String? = null,
 )
@@ -232,6 +235,15 @@ data class EditorUiState(
     val primaryCurrency: Currency? = null,
     /** Active budgets for the budget dropdown. */
     val budgets: List<Suggestion> = emptyList(),
+    /**
+     * The offline mode: a withdrawal can be linked to one of [subscriptions] here, because there is no web interface to
+     * do it in. Elsewhere a link can only be removed.
+     */
+    val linksSubscriptions: Boolean = false,
+    /** Active subscriptions; loaded only with [linksSubscriptions]. */
+    val subscriptions: List<Suggestion> = emptyList(),
+    /** The data is on a Firefly III server, not in the app's own ledger (the offline mode and the demo), see [counterpartyProblem]. */
+    val server: Boolean = false,
     /** Transaction templates of the current data source ("Šablony"). */
     val templates: List<TransactionTemplate> = emptyList(),
     /** A template is being applied (its accounts, category and budget are looked up). */

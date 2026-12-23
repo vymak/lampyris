@@ -75,11 +75,13 @@ data class TransactionsUiState(
 /**
  * All transactions (newest first) with server-side search, a type filter and an optional period, loaded page by page
  * (pages may repeat a group, so groups are deduplicated by id). Reloads when [FireflyRepository.changes] emits.
+ * [pagesBySplits]: whether the end of a page can cut a split transaction, which only a server does.
  */
 @OptIn(FlowPreview::class)
 class TransactionsViewModel(
     private val repository: FireflyRepository,
     initialQuery: String? = null,
+    private val pagesBySplits: suspend () -> Boolean = { true },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(TransactionsUiState(query = initialQuery.orEmpty()))
@@ -167,10 +169,35 @@ class TransactionsViewModel(
     fun clearSelection() = _state.update { it.copy(selection = emptySet()) }
 
     /**
-     * Not in the plain list: a server pages by splits, so at the end of what is loaded a transaction may lack some only
-     * because they have not come yet, and there the change is meant for all of them.
+     * From a search only the splits it has found change. Not in the plain list: a server pages by splits, so at the end of
+     * what is loaded a transaction may lack some only because they have not come yet, and there the change is meant for all
+     * of them. After a search that is not loaded to its end, split transactions are read whole first ([readWhole]).
      */
-    fun openBulkEdit(kind: BulkKind) = _state.value.let { bulkEditor.open(kind, it.selectedGroups, partsOnly = it.isSearch) }
+    fun openBulkEdit(kind: BulkKind) {
+        val state = _state.value
+        val filter = shownFilter
+        val cut = if (state.isSearch && !state.endReached) cutGroups(state.selectedGroups) else emptyList()
+        val readCut: (suspend () -> List<TransactionGroup>)? =
+            if (filter == null || cut.isEmpty()) null else suspend { readWhole(filter, cut) }
+        bulkEditor.open(kind, state.selectedGroups, partsOnly = state.isSearch, readCut = readCut)
+    }
+
+    /**
+     * [cut] with all the splits the search of [filter] finds. Asked by their ids: the rest of a transaction need not be on
+     * the next page (see [mergedWith]). The ids come first, so nothing left open in the user's text can swallow them.
+     */
+    private suspend fun readWhole(filter: ListFilter, cut: List<TransactionGroup>): List<TransactionGroup> {
+        if (!pagesBySplits()) return cut
+        val whole = cut.associateBy { it.id }.toMutableMap()
+        for (ids in cut.map { it.id }.chunked(MAX_IDS_IN_QUERY)) {
+            var number = 1
+            do {
+                val page = repository.searchTransactions("id:${ids.joinToString(",")} ${filter.searchQuery}", number++)
+                for (group in page.items) whole[group.id]?.let { whole[group.id] = it.mergedWith(group) }
+            } while (page.hasMore && page.items.isNotEmpty())
+        }
+        return whole.values.toList()
+    }
 
     fun refresh() = reload(ReloadKind.Refresh)
 
@@ -318,12 +345,14 @@ class TransactionsViewModel(
 
     private suspend fun fetch(filter: ListFilter, page: Int): Page<TransactionGroup> =
         if (filter.query.isNotBlank()) {
-            repository.searchTransactions(buildSearchQuery(filter.query, filter.type, filter.period), page)
+            repository.searchTransactions(filter.searchQuery, page)
         } else {
             repository.transactions(page, filter.type, filter.period?.start, filter.period?.end)
         }
 
-    private data class ListFilter(val query: String, val type: TransactionListType, val period: Period?)
+    private data class ListFilter(val query: String, val type: TransactionListType, val period: Period?) {
+        val searchQuery: String get() = buildSearchQuery(query, type, period)
+    }
 
     private enum class ReloadKind(val strength: Int) {
         /** Background reload after a write; the list stays as it is until the new data arrives. */
@@ -339,6 +368,9 @@ class TransactionsViewModel(
     private companion object {
         const val SEARCH_DEBOUNCE_MS = 400L
         const val MAX_SILENT_PAGES = 4
+
+        /** The server takes queries of at most 500 characters. */
+        const val MAX_IDS_IN_QUERY = 20
     }
 }
 
@@ -356,6 +388,14 @@ internal fun buildSearchQuery(text: String, type: TransactionListType, period: P
             add("date_before:${period.end}")
         }
     }.filter { it.isNotEmpty() }.joinToString(" ")
+
+/**
+ * Those of the [selected] groups that may lack splits while a search is not loaded to its end. A server pages by splits, by
+ * the date of each, and the splits of one transaction may have different dates (from its web interface or an import), so
+ * the rest of any of them can be on a later page. A part keeps the title of its transaction; one with a single split has
+ * none.
+ */
+internal fun cutGroups(selected: List<TransactionGroup>): List<TransactionGroup> = selected.filter { !it.title.isNullOrBlank() }
 
 /** Groups transactions by their (server-local) date, keeping the order in which days first appear. */
 internal fun groupByDay(groups: List<TransactionGroup>): List<TransactionDay> {

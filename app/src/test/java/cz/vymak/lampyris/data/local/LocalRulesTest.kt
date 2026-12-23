@@ -359,6 +359,35 @@ class LocalRulesTest {
         assertNull(stored(save("Nájem 1", "1000")).first.subscriptionId)
     }
 
+    private suspend fun newPrice(subscription: Subscription, amount: String, name: String = subscription.name) = phone.management.updateSubscription(
+        subscription.id,
+        phone.management.subscriptionDraft(subscription.id).copy(name = name, amountMin = BigDecimal(amount), amountMax = BigDecimal(amount)),
+    )
+
+    @Test
+    fun `a subscription with a new price is paid by the new payments`() = offline {
+        val subscription = rent()
+        newPrice(subscription, "1200", name = "Nájemné")
+        phone.restart()
+        val paid = save("Nájem 12", "1200")
+        assertEquals(subscription.id, paid.first.subscriptionId)
+        assertEquals("Nájemné", paid.first.subscriptionName)
+        assertEquals(listOf(paid.id), december().paidDates.map { it.transactionGroupId })
+        assertMoney("0", unpaid())
+        assertNull(save("Nájem 12", "1000").first.subscriptionId, "the old price")
+    }
+
+    @Test
+    fun `amounts of a rule the user has changed stay when the price changes`() = offline {
+        val subscription = rent()
+        val rule = phone.management.rules().single()
+        val triggers = rule.triggers.map { if (it.type == "amount_less") it.copy(value = "1500") else it }
+        phone.management.updateRule(rule.id, RuleDraft(groupId = rule.groupId, title = rule.title, triggers = triggers, actions = rule.actions))
+        newPrice(subscription, "1200")
+        phone.restart()
+        assertEquals(triggers, phone.management.rules().single().triggers)
+    }
+
     // ---- Import ----
 
     private val importer by lazy {

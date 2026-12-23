@@ -2,8 +2,11 @@ package cz.vymak.lampyris.ui.outlook
 
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.Recurrence
+import cz.vymak.lampyris.domain.model.RecurrenceRepetition
+import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.ui.history.CZK
 import cz.vymak.lampyris.ui.history.EUR
 import cz.vymak.lampyris.ui.history.HistoryEntry
@@ -154,6 +157,20 @@ class OutlookLogicTest {
         assertAmount("9800", trial.days[1].balance)
         assertAmount("-100", trial.lowest.balance)
         assertEquals(TODAY.plusDays(9), trial.belowZero)
+    }
+
+    /** One Wednesday is left, but a month ago it was not the only one. */
+    @Test
+    fun `the look back has all payments of a recurring transaction that is about to end`() {
+        val lunch = recurrence("r", "Lunch", "100", 1, firstDate = "2026-07-01", repetitions = 26).copy(
+            latestDate = day("2026-12-16"),
+            repetitions = listOf(RecurrenceRepetition("1", RepetitionType.WEEKLY, "3", 0, WeekendHandling.KEEP, null, listOf(day("2026-12-23")))),
+        )
+        val source = source(shopping("700", 14), recurrences = listOf(lunch))
+        fun due(asOf: LocalDate) =
+            checkNotNull(outlook(source, everyday(source), 30, asOf)).events.filter { it.kind == OutlookEventKind.RECURRENCE }.map { it.date }
+        assertEquals(listOf("2026-11-25", "2026-12-02", "2026-12-09", "2026-12-16").map(::day), due(TODAY.minusDays(30)))
+        assertEquals(listOf(day("2026-12-23")), due(TODAY))
     }
 
     @Test

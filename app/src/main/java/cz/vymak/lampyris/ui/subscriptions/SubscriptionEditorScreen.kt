@@ -105,6 +105,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.ThemeMode
+import cz.vymak.lampyris.domain.matching.ruleAmountBounds
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.ui.common.LoadState

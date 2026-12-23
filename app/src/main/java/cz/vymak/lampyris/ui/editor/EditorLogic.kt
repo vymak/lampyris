@@ -1,6 +1,8 @@
 package cz.vymak.lampyris.ui.editor
 
+import androidx.annotation.StringRes
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.AccountType
@@ -15,6 +17,10 @@ import cz.vymak.lampyris.ui.format.formatAmountPlain
 import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.isAmountExpression
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -24,7 +30,8 @@ import java.time.ZoneId
 
 /*
  * Pure editor logic (no Android, no Compose): building the form from a stored transaction, type changes,
- * validation, the TransactionDraft sent to the repository and the mapping of server validation errors to fields.
+ * validation, the TransactionDraft sent to the repository and the mapping of server validation errors to fields. Only
+ * [autocompleteCounterparties] asks the repository.
  */
 
 // ---- Parsing ----
@@ -66,15 +73,39 @@ internal val EditorForm.foreignRequired: Boolean
     }
 
 /**
- * Currency whose decimals the foreign amount of [split] is typed in: the destination's for a transfer in two
- * currencies, otherwise the stored foreign currency while the code is unchanged; null for a code the user typed.
+ * Currency of the other account of my own in [split] when it differs from the first one's: the destination of a
+ * transfer, or a picked loan, debt or mortgage. The foreign amount must then be in it, or the transaction is refused.
+ */
+internal fun EditorForm.otherOwnCurrency(split: SplitForm): Currency? {
+    if (type == TransactionType.TRANSFER) return destination.currency.takeIf { foreignRequired }
+    if (!isFullyEditable) return null
+    val own = asset.currency ?: return null
+    val other = split.counterparty.takeIf { it.isLiability }?.currency ?: return null
+    return other.takeUnless { it.code.equals(own.code, ignoreCase = true) }
+}
+
+/**
+ * This form, changed from [before], without the foreign amounts that [otherOwnCurrency] had asked for and now does not,
+ * or in another currency: with no currency beside it such an amount would block saving. What the change itself has filled
+ * in stays.
+ */
+internal fun EditorForm.withoutLeftForeignAmounts(before: EditorForm): EditorForm = copy(
+    splits = splits.map { split ->
+        val old = before.splits.firstOrNull { it.key == split.key } ?: return@map split
+        val asked = before.otherOwnCurrency(old) ?: return@map split
+        val stillAsked = otherOwnCurrency(split)?.code.equals(asked.code, ignoreCase = true)
+        val filled = split.foreignAmount != old.foreignAmount || split.foreignCurrencyCode != old.foreignCurrencyCode
+        if (stillAsked || filled) split else split.copy(foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
+    },
+)
+
+/**
+ * Currency whose decimals the foreign amount of [split] is typed in: the other own account's between two currencies,
+ * otherwise the stored foreign currency while the code is unchanged; null for a code the user typed.
  */
 internal fun EditorForm.foreignCurrencyOf(split: SplitForm): Currency? =
-    if (foreignRequired) {
-        destination.currency
-    } else {
-        split.knownForeignCurrency?.takeIf { it.code.equals(split.foreignCurrencyCode.trim(), ignoreCase = true) }
-    }
+    otherOwnCurrency(split)
+        ?: split.knownForeignCurrency?.takeIf { it.code.equals(split.foreignCurrencyCode.trim(), ignoreCase = true) }
 
 /** Decimals the foreign amount of [split] is read with: its currency's, else those usual for the typed code. */
 internal fun EditorForm.foreignDecimalsOf(split: SplitForm): Int =
@@ -201,10 +232,81 @@ internal fun EditorUiState.emptyPicker(): EmptyPicker? {
     }
 }
 
-/** API types of the accounts the picker of [target] offers. */
+/** Whether the account is a loan, a debt or a mortgage (known only for a picked or stored account). */
+internal val AccountField.isLiability: Boolean get() = isLiabilityType(type)
+
+internal fun isLiabilityType(apiType: String?): Boolean = accountKindOf(apiType).first == AccountType.LIABILITY
+
+/**
+ * API types offered as the counterparty of a withdrawal or deposit: payees or payers, and my loans, debts and mortgages
+ * (paying one off is a withdrawal, borrowing a deposit). Not next to another liability: there are only transfers
+ * between two of them. Empty for the types without a counterparty.
+ */
+internal fun EditorForm.counterpartyTypes(): List<String> {
+    val counterparty = receiptCounterpartyType(type) ?: return emptyList()
+    return if (asset.isLiability) listOf(counterparty) else listOf(counterparty) + API_LIABILITY_TYPES
+}
+
+/**
+ * The first [limit] of the [found] counterparties, payees or payers before liabilities. A few rows are kept for the
+ * liabilities, or many payees would hide them.
+ */
+internal fun counterpartyRows(found: List<SuggestionItem>, limit: Int): List<SuggestionItem> {
+    val (liabilities, others) = found.partition { isLiabilityType(it.accountType) }
+    val last = liabilities.take(MAX_LIABILITY_ROWS)
+    return others.take(limit - last.size) + last
+}
+
+private const val MAX_LIABILITY_ROWS = 3
+
+/**
+ * Why the picked counterparty of [split] does not go with the own account, null when it does. Between two liabilities
+ * there are only transfers. A [server] takes money borrowed in another currency only with the amount in the currency of
+ * the liability (docs/API_NOTES.md 3.4), but here it is in the own account's; the app's own ledger knows it like that.
+ * A liability picked before the own account or the type changed may stop fitting: it stays and saving waits.
+ */
+@StringRes
+internal fun EditorForm.counterpartyProblem(split: SplitForm, server: Boolean): Int? = when {
+    type == TransactionType.TRANSFER || !isFullyEditable || !split.counterparty.isLiability -> null
+    asset.isLiability -> R.string.editor_error_liability_pair
+    server && type == TransactionType.DEPOSIT && otherOwnCurrency(split) != null -> R.string.editor_error_liability_currency
+    else -> null
+}
+
+/**
+ * Accounts of the [types] a counterparty can have. A [server] sorts them by type and sends the first 20, so many payees
+ * would leave no room for the liabilities: they are asked for on their own and come last. If one of the two requests
+ * fails, what the other one has found is still shown.
+ */
+internal suspend fun FireflyRepository.autocompleteCounterparties(
+    query: String,
+    types: List<String>,
+    server: Boolean,
+): List<AccountSuggestion> {
+    val (liabilities, parties) = types.partition(::isLiabilityType)
+    if (!server || liabilities.isEmpty() || parties.isEmpty()) return autocompleteAccounts(query, types)
+    val answers = coroutineScope {
+        listOf(parties, liabilities).map { part ->
+            async {
+                try {
+                    Result.success(autocompleteAccounts(query, part))
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Result.failure<List<AccountSuggestion>>(e)
+                }
+            }
+        }.awaitAll()
+    }
+    val found = answers.flatMap { it.getOrDefault(emptyList()) }
+    if (found.isEmpty()) answers.firstNotNullOfOrNull { it.exceptionOrNull() }?.let { throw it }
+    return found
+}
+
+/** API types of the accounts the picker of [target] offers; none for a destination the form does not have. */
 internal fun EditorForm.accountTypesFor(target: PickerTarget): List<String> = when (target) {
     PickerTarget.ASSET -> API_OWN_ACCOUNT_TYPES
-    PickerTarget.DESTINATION -> transferDestinationTypes(asset.type)
+    PickerTarget.DESTINATION -> if (type == TransactionType.TRANSFER) transferDestinationTypes(asset.type) else emptyList()
 }
 
 /** The types of a new account that can be chosen for [target]: a transfer from a liability leads only to another one. */
@@ -376,8 +478,8 @@ internal fun <T> Collection<T>.matching(text: String, name: (T) -> String): T? {
 
 /**
  * Switches the type and clears what does not fit the new type: counterparties of transfers, picked expense/revenue
- * accounts (their typed name is kept as free text), budgets and subscription links outside withdrawals, foreign
- * amounts when a transfer is involved, and the transfer destination.
+ * accounts (their typed name is kept as free text; a picked liability stays, both directions know it), budgets and
+ * subscription links outside withdrawals, foreign amounts when a transfer is involved, and the transfer destination.
  */
 internal fun EditorForm.withType(newType: TransactionType): EditorForm {
     if (newType == type || newType !in EDITABLE_TYPES || !isFullyEditable) return this
@@ -388,10 +490,10 @@ internal fun EditorForm.withType(newType: TransactionType): EditorForm {
         destination = AccountField(),
         splits = splits.map { split ->
             split.copy(
-                counterparty = if (newType == TransactionType.TRANSFER) {
-                    AccountField()
-                } else {
-                    AccountField(text = split.counterparty.text)
+                counterparty = when {
+                    newType == TransactionType.TRANSFER -> AccountField()
+                    split.counterparty.isLiability -> split.counterparty
+                    else -> AccountField(text = split.counterparty.text)
                 },
                 budgetId = if (withdrawal) split.budgetId else null,
                 budgetName = if (withdrawal) split.budgetName else null,
@@ -408,9 +510,10 @@ internal fun EditorForm.withType(newType: TransactionType): EditorForm {
 
 /**
  * Local checks before sending: positive amounts, descriptions, the own account(s), different transfer accounts, a
- * group title for split transactions and complete foreign amounts.
+ * counterparty that goes with the own account ([counterpartyProblem], which needs [server]), a group title for split
+ * transactions and complete foreign amounts.
  */
-internal fun EditorForm.validate(assetCurrency: Currency?): Map<FieldKey, LocalError> {
+internal fun EditorForm.validate(assetCurrency: Currency?, server: Boolean = false): Map<FieldKey, LocalError> {
     val errors = LinkedHashMap<FieldKey, LocalError>()
     if (isFullyEditable) {
         if (asset.id == null) {
@@ -428,8 +531,10 @@ internal fun EditorForm.validate(assetCurrency: Currency?): Map<FieldKey, LocalE
     if (isSplit && groupTitle.isBlank()) {
         errors[FieldKey(EditorField.GROUP_TITLE)] = LocalError(R.string.editor_error_group_title_required, eager = false)
     }
-    val foreignRequired = foreignRequired
     for (split in splits) {
+        val problem = counterpartyProblem(split, server)
+        if (problem != null) errors[FieldKey(EditorField.COUNTERPARTY, split.key)] = LocalError(problem, eager = true)
+        val foreignRequired = problem == null && otherOwnCurrency(split) != null
         val amountKey = FieldKey(EditorField.AMOUNT, split.key)
         if (split.amount.isBlank()) {
             errors[amountKey] = LocalError(R.string.editor_error_amount_required, eager = false)
@@ -449,7 +554,14 @@ internal fun EditorForm.validate(assetCurrency: Currency?): Map<FieldKey, LocalE
         val foreignKey = FieldKey(EditorField.FOREIGN_AMOUNT, split.key)
         if (split.foreignAmount.isBlank()) {
             if (foreignRequired) {
-                errors[foreignKey] = LocalError(R.string.editor_error_foreign_amount_required, eager = false)
+                errors[foreignKey] = LocalError(
+                    if (type == TransactionType.TRANSFER) {
+                        R.string.editor_error_foreign_amount_required
+                    } else {
+                        R.string.editor_error_foreign_amount_liability
+                    },
+                    eager = false,
+                )
             }
         } else {
             val foreign = foreignAmountOf(split)
@@ -497,7 +609,6 @@ internal fun EditorForm.isDateOnly(original: OffsetDateTime?, originalDate: Loca
  * split is sent as "", so that a cleared one is really removed. Rules and webhooks run.
  */
 internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currency?, dateOnly: Boolean = false): TransactionDraft {
-    val foreignRequired = foreignRequired
     val withdrawal = type == TransactionType.WITHDRAWAL
     return TransactionDraft(
         type = type,
@@ -510,11 +621,8 @@ internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currenc
             }
             val foreignAmount = foreignAmountOf(split)?.takeIf { it.signum() > 0 }
             val noName = if (split.journalId != null) "" else null
-            val foreignCode = if (foreignRequired) {
-                destination.currency?.code
-            } else {
-                split.foreignCurrencyCode.trim().uppercase().ifEmpty { null }
-            }
+            val foreignCode = otherOwnCurrency(split)?.code
+                ?: split.foreignCurrencyCode.trim().uppercase().ifEmpty { null }
             SplitDraft(
                 journalId = split.journalId,
                 date = dateTime,
@@ -593,8 +701,8 @@ private fun EditorForm.fieldKeyOf(path: String): FieldKey? {
         "tags" -> FieldKey(EditorField.TAGS, split.key)
         "notes" -> FieldKey(EditorField.NOTES, split.key)
         "foreign_amount" -> FieldKey(EditorField.FOREIGN_AMOUNT, split.key)
-        // For a transfer in two currencies the code is fixed to the destination's, so show it on the amount.
-        "foreign_currency_id", "foreign_currency_code" -> if (foreignRequired) {
+        // Between my accounts in two currencies the code is fixed to the other one's, so show it on the amount.
+        "foreign_currency_id", "foreign_currency_code" -> if (otherOwnCurrency(split) != null) {
             FieldKey(EditorField.FOREIGN_AMOUNT, split.key)
         } else {
             FieldKey(EditorField.FOREIGN_CURRENCY, split.key)

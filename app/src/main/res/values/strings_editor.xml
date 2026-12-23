@@ -22,6 +22,7 @@
     <string name="editor_no_accounts">No account matches your search.</string>
     <string name="editor_no_accounts_yet">You have no active account yet. Create one first.</string>
     <string name="editor_no_other_account">A transfer needs another account.</string>
+    <string name="editor_new_account_not_fitting">The account is saved, but it can\'t be used in this field.</string>
     <string name="editor_selected">Selected</string>
     <string name="editor_account_balance">Balance %1$s</string>
     <string name="editor_swap_accounts">Swap accounts</string>
@@ -35,10 +36,13 @@
     <string name="editor_details">Details</string>
     <string name="editor_foreign_currency">Foreign currency</string>
     <string name="editor_foreign_transfer_hint">The accounts use different currencies. Enter the amount that arrives in the destination account (in %1$s).</string>
+    <string name="editor_foreign_liability_hint">The accounts use different currencies. Also enter the amount in the liability\'s currency (%1$s).</string>
     <string name="editor_no_time">No time</string>
     <string name="editor_pick_time">Select time</string>
     <string name="editor_time_input_mode">Enter time with keyboard</string>
     <string name="editor_time_dial_mode">Pick time on dial</string>
+    <string name="editor_subscription">Subscription</string>
+    <string name="editor_no_subscription">No subscription</string>
     <string name="editor_subscription_linked">Subscription: %1$s</string>
     <string name="editor_unlink_subscription">Unlink from subscription</string>
     <string name="editor_limited_type">The type “%1$s” can only be partially edited in the app: the transaction type and accounts stay unchanged.</string>
@@ -69,6 +73,9 @@
     <string name="editor_error_same_account">The source and destination accounts must be different</string>
     <string name="editor_error_group_title_required">Enter a split description</string>
     <string name="editor_error_foreign_amount_required">Enter the amount in the destination account\'s currency</string>
+    <string name="editor_error_foreign_amount_liability">Enter the amount in the liability\'s currency</string>
+    <string name="editor_error_liability_pair">Between two liabilities, only a transfer is possible</string>
+    <string name="editor_error_liability_currency">Income from a liability in another currency can only be entered in the Firefly III web interface</string>
     <string name="editor_error_currency_required">Enter a currency code</string>
 
     <!-- Receipt scanning (AI) -->

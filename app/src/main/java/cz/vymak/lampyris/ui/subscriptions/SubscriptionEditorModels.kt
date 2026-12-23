@@ -7,6 +7,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.matching.ruleAmountBounds
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.domain.model.RuleAction
@@ -19,7 +20,6 @@ import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import cz.vymak.lampyris.ui.format.parseAmount
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 
 /*
@@ -364,16 +364,6 @@ internal fun subscriptionFieldForServerKey(key: String, fixedAmount: Boolean): S
 
 // ---------------------------------------------------------------------------------------------------------------
 // Matching rule
-
-/**
- * Amount window of the matching rule: the minimum minus 1 % rounded down and the maximum plus 1 % rounded up, both
- * to 2 decimals (the rule engine compares absolute amounts).
- */
-internal fun ruleAmountBounds(min: BigDecimal, max: BigDecimal): Pair<BigDecimal, BigDecimal> {
-    val lower = min.multiply(BigDecimal("0.99")).setScale(2, RoundingMode.FLOOR).max(BigDecimal.ZERO.setScale(2))
-    val upper = max.multiply(BigDecimal("1.01")).setScale(2, RoundingMode.CEILING)
-    return lower to upper
-}
 
 /**
  * [base] cut to [maxLength], made unique against [existing] (compared trimmed and ignoring case, as a MariaDB

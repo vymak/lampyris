@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.ui.insights
 
 import androidx.compose.runtime.Immutable
+import cz.vymak.lampyris.domain.matching.isCashAccountName
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.ui.charts.shareFractions
@@ -27,18 +28,12 @@ enum class InsightsMode {
 /** Named slices in the donut before the rest is folded into "Ostatní". */
 internal const val MAX_INSIGHT_SLICES = 6
 
-/**
- * Name Firefly III stores for the per-user cash account (AccountRepository, not localised). Cash withdrawals and
- * deposits without a counterparty end up there, so it appears among merchants and income sources.
- */
-internal const val FIREFLY_CASH_ACCOUNT_NAME = "Cash account"
-
 /** How a row is labelled and whether it can be opened. */
 enum class InsightRowKind {
     /** An expense/revenue (or liability) account or a tag: shown with its own name. */
     NORMAL,
 
-    /** Firefly III's cash account: shown as "Hotovost". */
+    /** The cash account ([isCashAccountName]): shown as "Hotovost". */
     CASH,
 
     /** Expenses without any tag (TAGS only): shown as "Bez štítku", never opened. */
@@ -117,7 +112,8 @@ internal fun Currency.sameAs(other: Currency?): Boolean =
 
 internal fun Currency.label(): String = code.ifBlank { symbol }
 
-internal fun NamedAmount.isCashAccount(): Boolean = name.trim().equals(FIREFLY_CASH_ACCOUNT_NAME, ignoreCase = true)
+/** Payments without a payee or payer end up in the cash account, so it appears among merchants and income sources. */
+internal fun NamedAmount.isCashAccount(): Boolean = isCashAccountName(name)
 
 /**
  * Builds the breakdown of one [mode] from the repository rows ([items]: per object and currency, positive).

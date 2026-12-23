@@ -2,8 +2,8 @@
 <!-- Offline mode without a server, its backup and restore (prefix local_). -->
 <resources>
     <string name="local_title">Data only in this phone</string>
-    <string name="local_start">Use without a server</string>
-    <string name="local_start_supporting">Everything stays encrypted in this phone: accounts, transactions, budgets, piggy banks, subscriptions and rules. You need no server and no registration.</string>
+    <string name="local_start">Use only on this phone</string>
+    <string name="local_start_supporting">No server and no registration. Accounts, budgets, piggy banks, subscriptions and rules stay encrypted on this phone.</string>
     <string name="local_restore">Restore from a backup</string>
     <string name="local_currency_title">Main currency</string>
     <string name="local_currency_text">Totals and charts use this currency. It can\'t be changed later.</string>
@@ -19,7 +19,7 @@
     <string name="local_delete_supporting">Ends the mode without a server.</string>
     <string name="local_unreadable">The data can\'t be read</string>
     <string name="local_backup_password_title">Backup password</string>
-    <string name="local_backup_password_text">The file is encrypted with this password. Without it nobody can restore the backup, not even the author of Lampyris. Keep it somewhere other than this phone.\n\nThe backup has all your data with the attachments, and also templates, low balance limits, the default account, the planned income and your choices in the statistics. It does not have the other settings of the app (look, app lock, notifications), the AI key and the mailbox with its passwords; set these up again on a new phone.</string>
+    <string name="local_backup_password_text">Without this password nobody can restore the backup, not even the author of Lampyris. Keep it somewhere other than this phone.\n\nIn the backup: all data with attachments, templates, low balance limits, the default account, the planned income and your choices in the statistics. Not in it: other settings (look, lock, notifications), the AI key and the mailbox.</string>
     <string name="local_backup_password_lost">The phone closed Lampyris meanwhile, so the password is needed once more. The place you chose stays.</string>
     <string name="local_password">Password</string>
     <string name="local_password_again">Password again</string>
@@ -30,7 +30,7 @@
     <string name="local_choose_place">Choose where to save</string>
     <string name="local_restore_title">Restore the backup</string>
     <string name="local_restore_text">Enter the password the backup was made with.</string>
-    <string name="local_restore_replaces">All data now in this phone, including templates and low balance limits, will be replaced by the backup. This can\'t be undone.</string>
+    <string name="local_restore_replaces">The backup replaces all Lampyris data in this phone, including templates and low balance limits, and this can\'t be undone. When it finishes, open screens close.</string>
     <string name="local_restore_confirm">Restore</string>
     <string name="local_delete_title">Delete all data?</string>
     <string name="local_delete_text">All your data in Lampyris will be deleted for good: accounts, transactions, budgets, piggy banks, subscriptions, rules, attachments and templates. It can only come back from a backup file. The mailbox for email statements is removed too.</string>
@@ -40,7 +40,10 @@
     <string name="local_message_backed_up">The backup is saved.</string>
     <string name="local_message_backup_failed">The backup failed and the file at the chosen place can\'t be used. Back up again, to another place if needed.</string>
     <string name="local_progress">%1$s done. Keep the app open until it finishes.</string>
+    <string name="local_reading">Reading the backup file…</string>
+    <string name="local_message_cancelled">Restore cancelled. Nothing has changed.</string>
     <string name="local_message_restored">The backup is restored.</string>
+    <string name="local_restored_text">Lampyris now shows the data from the backup.</string>
     <string name="local_message_wrong_password">Wrong password, or the file is damaged. Nothing has changed.</string>
     <string name="local_message_damaged">The file is damaged or incomplete, so it can\'t be restored. Nothing has changed.</string>
     <string name="local_message_not_a_backup">This isn\'t a Lampyris backup.</string>
@@ -51,6 +54,7 @@
     <string name="local_error_not_saved">The change could not be saved to the phone, so it was not made. Check the free space.</string>
     <string name="local_error_key_failed">The phone could not create the key that protects your data. Nothing was changed. Restart the phone and try again.</string>
     <string name="local_error_date_in_doubt">First settle whether the phone\'s date is right (More, at the top). Nothing was changed.</string>
+    <string name="local_error_restoring">A backup is being restored, so the change was not saved. You can make changes again once the restore finishes.</string>
     <string name="local_error_file_unreadable">This attachment is missing in the phone or damaged. Your other data is fine.</string>
     <string name="local_error_not_available">This isn\'t available without a server.</string>
     <string name="local_error_deleted_by_rule">One of your rules deleted this transaction right after it was saved.</string>

@@ -232,7 +232,7 @@
     <string name="recur_error_account_required">Vyberte účet.</string>
     <string name="recur_error_same_account">Zdrojový a cílový účet musí být různé.</string>
     <string name="recur_error_transfer_mismatch">Převod je možný jen mezi dvěma účty aktiv, nebo mezi dvěma závazky.</string>
-    <string name="recur_error_currency_mismatch">Účty mají různé měny. Takový převod lze nastavit jen ve webovém rozhraní Firefly III.</string>
+    <string name="recur_error_currency_mismatch">Účty mají různé měny. Takovou opakovanou transakci lze nastavit jen ve webovém rozhraní Firefly III.</string>
     <string name="recur_error_first_date_future">U nové opakované transakce musí být první datum v budoucnosti.</string>
     <string name="recur_error_until_required">Vyberte datum konce.</string>
     <string name="recur_error_until_before_first">Datum konce nesmí být dřív než první datum.</string>

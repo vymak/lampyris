@@ -119,7 +119,7 @@ class PrivateTexts(private val cipher: TextCipher) {
         private const val PROBE = "probe"
 
         /** The one of the app; its stores live outside the container because of DataStore's property delegates. */
-        val shared = PrivateTexts(TokenCipher(keyAlias = "lampyris_local_texts"))
+        val shared = PrivateTexts(TokenCipher(keyAlias = "lampyris_local_texts", strictLookup = true))
     }
 }
 

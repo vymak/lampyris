@@ -138,8 +138,18 @@ last one), sorted by date. "Same" means a difference of at most 2 % of the earli
 One list for the outlook, the emergency fund and the monitor, in this order of preference, so nothing counts twice:
 
 1. **Recurrences**: running ones (active and not finished), of type withdrawal, deposit or transfer. Dates from
-   `scheduleDates` (limited by the end date and by the number of repetitions counted from the first date), or those the
-   server lists when the app cannot read the rule; amount = the sum of its transactions.
+   `scheduleDates` up to the end date, or those the server lists when the app cannot read the rule; amount = the sum of its
+   transactions. A limited number of repetitions counts the transactions that exist, not the dates from the first one (a
+   pause, a deleted payment and a moved first date make them differ), so after today only as many dates come as are left:
+   - without a server: the limit minus `Recurrence.createdOccurrences`;
+   - with a server, which does not say how many it has made: the dates are counted from the first one, and those it lists
+     itself (cut to the number left, 5 dates or 9 of a daily repetition) come on top. After a pause the dates beyond its
+     list are missing. Guessing the number from the length of the list was tried and was worse: the list also leaves out
+     what lies before the first date.
+
+   Without a server dates up to today, which only the look back asks about, count without the limit, and an occurrence that
+   has its transaction is due on the day this one is dated on: one made early is over, or it falls together with the
+   payment entered ahead.
 2. **Subscriptions**: active, not ended, not linked from a recurrence of point 1 (`subscriptionId`). Amount: the last
    payment's by 2.1 "Expected amount", without payments the average of minimum and maximum. Own account: the source of the
    last payment, null without one.

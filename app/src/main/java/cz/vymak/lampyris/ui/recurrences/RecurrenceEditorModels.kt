@@ -195,20 +195,22 @@ internal fun RecurrenceForm.withType(newType: TransactionType): RecurrenceForm {
 enum class PickerTarget { SOURCE, DESTINATION, CATEGORY, BUDGET }
 
 /**
- * Account types offered for a field (Firefly III source/destination rules, docs/API_MANAGEMENT_NOTES.md 4.4):
- * withdrawal asset/liability -> expense (or cash); deposit revenue (or cash) -> asset/liability; transfer
- * asset -> asset or liability -> liability.
+ * Account types offered for a field when [other] is chosen on the other side (Firefly III source/destination rules,
+ * docs/API_MANAGEMENT_NOTES.md 4.4): withdrawal asset -> expense, cash or liability (an instalment), liability -> expense
+ * or cash; deposit revenue or cash -> asset/liability, liability -> asset (money borrowed); transfer asset -> asset or
+ * liability -> liability. The payee or payer comes first: [newAccountTypes] preselects it and [emptyAccounts] goes by it.
  */
-internal fun accountTypesFor(type: TransactionType, target: PickerTarget, source: AccountChoice?): List<String> =
-    when (target) {
+internal fun accountTypesFor(type: TransactionType, target: PickerTarget, other: AccountChoice?): List<String> {
+    val liabilities = if (other?.kind == AccountKind.LIABILITY) emptyList() else API_LIABILITY_TYPES
+    return when (target) {
         PickerTarget.SOURCE -> when (type) {
-            TransactionType.DEPOSIT -> listOf(API_REVENUE_ACCOUNT, API_CASH_ACCOUNT)
+            TransactionType.DEPOSIT -> listOf(API_REVENUE_ACCOUNT, API_CASH_ACCOUNT) + liabilities
             else -> API_OWN_ACCOUNT_TYPES
         }
         PickerTarget.DESTINATION -> when (type) {
-            TransactionType.WITHDRAWAL -> listOf(API_EXPENSE_ACCOUNT, API_CASH_ACCOUNT)
+            TransactionType.WITHDRAWAL -> listOf(API_EXPENSE_ACCOUNT, API_CASH_ACCOUNT) + liabilities
             TransactionType.DEPOSIT -> API_OWN_ACCOUNT_TYPES
-            else -> when (source?.kind) {
+            else -> when (other?.kind) {
                 AccountKind.ASSET -> listOf(API_ASSET_ACCOUNT)
                 AccountKind.LIABILITY -> API_LIABILITY_TYPES
                 else -> API_OWN_ACCOUNT_TYPES
@@ -216,13 +218,18 @@ internal fun accountTypesFor(type: TransactionType, target: PickerTarget, source
         }
         PickerTarget.CATEGORY, PickerTarget.BUDGET -> emptyList()
     }
+}
+
+/** API types of the accounts the picker of [target] offers next to the account chosen on the other side. */
+internal fun RecurrenceForm.accountTypesFor(target: PickerTarget): List<String> =
+    accountTypesFor(type, target, other = if (target == PickerTarget.SOURCE) destination else source)
 
 /** The types of a new account that can be chosen for [target]; none for categories and budgets. */
 internal fun RecurrenceForm.newAccountTypes(target: PickerTarget): List<AccountType> =
-    accountTypesFor(type, target, source).mapNotNull { accountKindOfApiType(it).toAccountType() }
+    accountTypesFor(target).mapNotNull { accountKindOfApiType(it).toAccountType() }
         .distinct().filter { it != AccountType.CASH } // the app makes that one itself
 
-/** What an empty picker of accounts says and whether it offers creating one. */
+/** What a picker without the wanted accounts says and whether it offers creating one. */
 internal enum class EmptyAccounts {
     /** Nothing matches the typed text. */
     NO_MATCH,
@@ -237,14 +244,19 @@ internal enum class EmptyAccounts {
     NO_COUNTERPARTY,
 }
 
-/** Why the open picker offers no account; null while it offers something, does not know yet or picks something else. */
+/**
+ * Why the open picker offers no account; null while it offers something, does not know yet or picks something else. My
+ * loans and the cash account are no payees: with them alone the way to a new payee stays open.
+ */
 internal fun RecurrenceEditorUiState.emptyAccounts(): EmptyAccounts? {
     val picker = picker ?: return null
     val found = (picker.results as? LoadState.Success)?.data ?: return null
     val type = form.newAccountTypes(picker.target).firstOrNull()
     return when {
-        type == null || found.isNotEmpty() -> null
-        type == AccountType.EXPENSE || type == AccountType.REVENUE -> EmptyAccounts.NO_COUNTERPARTY
+        type == null -> null
+        type == AccountType.EXPENSE || type == AccountType.REVENUE ->
+            EmptyAccounts.NO_COUNTERPARTY.takeIf { found.none { it.account?.kind == type.toKind() } }
+        found.isNotEmpty() -> null
         // While searching, the results still answer the former text.
         picker.query.isNotBlank() || picker.searching -> EmptyAccounts.NO_MATCH
         picker.target == PickerTarget.DESTINATION && form.type == TransactionType.TRANSFER && form.source != null ->
@@ -259,6 +271,19 @@ internal fun isTransferCompatible(source: AccountChoice, destination: AccountCho
     if (source.kind !in known || destination.kind !in known) return true
     return source.kind == destination.kind
 }
+
+private fun AccountChoice.isMine(): Boolean = kind == AccountKind.ASSET || kind == AccountKind.LIABILITY
+
+/**
+ * Whether [source] and [destination] can stand together in this form. Between two liabilities there is only a transfer,
+ * so an own account changed to a liability does not go with a loan that was to be paid off.
+ */
+internal fun RecurrenceForm.isPossiblePair(source: AccountChoice, destination: AccountChoice): Boolean =
+    if (type == TransactionType.TRANSFER) {
+        isTransferCompatible(source, destination)
+    } else {
+        source.kind != AccountKind.LIABILITY || destination.kind != AccountKind.LIABILITY
+    }
 
 /** One row of the picker sheet. */
 @Immutable
@@ -290,9 +315,10 @@ sealed interface FieldError {
 internal data class LocalError(@param:StringRes val res: Int, val eager: Boolean)
 
 /**
- * Local validation. [isNew]: a new recurrence must start in the future (G24). [accountsChanged]: a transfer between
- * accounts in different currencies needs a foreign amount, which this editor does not support, so it is rejected
- * when the accounts are new or were changed. [offline]: there is no web interface to send the user to for it.
+ * Local validation. [isNew]: a new recurrence must start in the future (G24). [accountsChanged]: between two accounts of
+ * my own (a transfer, an instalment of a loan) in different currencies a foreign amount is needed, which this editor does
+ * not support, so it is rejected when the accounts are new or were changed. [offline]: there is no web interface to send
+ * the user to for it.
  */
 internal fun RecurrenceForm.validate(
     isNew: Boolean,
@@ -330,7 +356,7 @@ internal fun RecurrenceForm.validate(
             errors[RecurrenceField.DESTINATION] = LocalError(R.string.recur_error_same_account, eager = true)
         src != null && type == TransactionType.TRANSFER && !isTransferCompatible(src, dst) ->
             errors[RecurrenceField.DESTINATION] = LocalError(R.string.recur_error_transfer_mismatch, eager = true)
-        src != null && type == TransactionType.TRANSFER && accountsChanged &&
+        src != null && src.isMine() && dst.isMine() && accountsChanged &&
             src.currency != null && dst.currency != null && src.currency.code != dst.currency.code ->
             errors[RecurrenceField.DESTINATION] = LocalError(
                 if (offline) R.string.demo_recurrence_transfer_currencies else R.string.recur_error_currency_mismatch,

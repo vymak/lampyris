@@ -40,7 +40,9 @@ internal class ImportData(
             // Suggestions only: without rules the import still works.
             val rules = async {
                 try {
-                    management.rules()
+                    // The rules of a switched-off group do not run on the stored transaction either.
+                    val activeGroups = management.ruleGroups().filter { it.active }.mapTo(HashSet()) { it.id }
+                    management.rules().filter { it.groupId in activeGroups }
                 } catch (_: FireflyException) {
                     emptyList()
                 }

@@ -70,6 +70,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * [FireflyRepository] over the Firefly III REST API v1 (verified against v6.7.15; details in docs/API_NOTES.md).
@@ -411,20 +412,63 @@ class RemoteFireflyRepository internal constructor(
         ids: List<String>,
         change: BulkChange,
         options: BulkOptions,
-    ): BulkResult = runBulk(ids, options, onMayHaveChanged = ::notifyChanged) { id ->
-        val group = transaction(id)
-        when (val plan = planBulkChange(group, change)) {
-            BulkPlan.Unchanged -> BulkItemResult(id, BulkStatus.UNCHANGED)
-            is BulkPlan.Skipped -> BulkItemResult(id, BulkStatus.SKIPPED, reason = plan.reason)
-            is BulkPlan.Change -> {
-                val body = WriteRequests.patchTransaction(group, plan.patches)
-                call { s ->
-                    val stored = s.api.updateTransaction(id, body).data.toTransactionGroup()
-                        ?: throw FireflyException.Server(0, "Updated transaction has no split")
-                    requireEverySplit(stored, group.splits.size)
+    ): BulkResult {
+        val newNames = NewNames()
+        return runBulk(ids, options, onMayHaveChanged = ::notifyChanged) { id ->
+            val group = transaction(id)
+            when (val plan = planBulkChange(group, change)) {
+                BulkPlan.Unchanged -> BulkItemResult(id, BulkStatus.UNCHANGED)
+                is BulkPlan.Skipped -> BulkItemResult(id, BulkStatus.SKIPPED, reason = plan.reason)
+                is BulkPlan.Change -> {
+                    val body = WriteRequests.patchTransaction(group, plan.patches)
+                    newNames.write(change.namesIn(plan)) {
+                        call { s ->
+                            val stored = s.api.updateTransaction(id, body).data.toTransactionGroup()
+                                ?: throw FireflyException.Server(0, "Updated transaction has no split")
+                            requireEverySplit(stored, group.splits.size)
+                        }
+                    }
+                    BulkItemResult(id, BulkStatus.DONE)
                 }
-                BulkItemResult(id, BulkStatus.DONE)
             }
+        }
+    }
+
+    /** The category or the tags this change writes with [plan]; the server creates those it does not know. */
+    private fun BulkChange.namesIn(plan: BulkPlan.Change): Set<String> {
+        val names = when (this) {
+            is BulkChange.SetCategory -> listOfNotNull(categoryName)
+            is BulkChange.AddTags -> tags
+            is BulkChange.SetBudget, is BulkChange.RemoveTags, is BulkChange.SetReconciled -> emptyList()
+        }
+        return names.map { it.trim() }.filterTo(HashSet()) { name ->
+            name.isNotEmpty() && plan.patches.any { it.categoryName == name || name in it.tags.orEmpty() }
+        }
+    }
+
+    /**
+     * The names one bulk edit may bring to the server. Several requests at once would each create the category or tag they
+     * do not find, and the transactions would end up spread among them. So only one request with a name goes at a time
+     * until one of them has been stored; from then on the name exists and the others go in parallel.
+     */
+    private class NewNames {
+        private val lock = Mutex()
+        private val stored: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+        suspend fun write(names: Set<String>, request: suspend () -> Unit) {
+            if (!stored.containsAll(names)) {
+                val first = lock.withLock {
+                    // The one before may have brought them meanwhile.
+                    val missing = !stored.containsAll(names)
+                    if (missing) {
+                        request()
+                        stored += names
+                    }
+                    missing
+                }
+                if (first) return
+            }
+            request()
         }
     }
 

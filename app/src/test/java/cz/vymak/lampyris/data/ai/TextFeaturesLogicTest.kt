@@ -417,6 +417,8 @@ class TextFeaturesLogicTest {
         assertEquals(listOf("1", "4", "5"), batch.rows.map { it.candidate.id })
         assertEquals(listOf(1, 2, 3), batch.rows.map { it.localId })
         assertNull(batch.rows[1].counterparty, "the cash account is not a counterparty")
+        val offline = RuleBatch(listOf(RuleCandidate("6", "Trh", "(hotovost)", BigDecimal("50"), "withdrawal")))
+        assertNull(offline.rows.single().counterparty, "nor under its offline name")
         assertEquals("withdrawal", batch.rows[1].type)
         assertNull(batch.rows[2].maskedCounterparty)
         val row = RuleSuggestionRequests.rowJson(batch.rows[0])

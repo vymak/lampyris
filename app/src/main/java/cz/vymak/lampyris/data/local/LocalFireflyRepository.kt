@@ -13,6 +13,7 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -25,6 +26,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import java.util.concurrent.atomic.AtomicInteger
 
 /** How well the offline data is backed up. [lastBackup] null = never; [changes] = writes since then. */
 data class LocalBackupStatus(val lastBackup: Instant?, val changes: Int)
@@ -89,6 +91,9 @@ class LocalFireflyRepository internal constructor(
      * Guarded by [mutex].
      */
     private var takenAppData: List<RecordKey> = emptyList()
+
+    /** So many [whileRestoring] run now: [commit] takes no change meanwhile. */
+    private val restoring = AtomicInteger()
 
     private val mutableUnreadable = MutableStateFlow(false)
 
@@ -207,6 +212,10 @@ class LocalFireflyRepository internal constructor(
     }
 
     override fun commit(ledger: DemoLedger) {
+        if (restoring.get() > 0) {
+            rollback(ledger)
+            throw FireflyException.LocalData(FireflyException.LocalData.Reason.RESTORING)
+        }
         try {
             store(checkNotNull(opened), countsForBackup = true)
         } catch (e: Exception) {
@@ -314,29 +323,58 @@ class LocalFireflyRepository internal constructor(
     }
 
     /**
+     * Until [block], which restores a backup, ends, every change of the user is refused ([FireflyException.LocalData],
+     * RESTORING): before the replacement it would be reported as saved and then be gone, and after it a screen that is still
+     * open has the ids of the replaced data. Reading and what the ledger does by itself go on. May be nested.
+     */
+    suspend fun <T> whileRestoring(block: suspend () -> T): T {
+        restoring.incrementAndGet()
+        try {
+            return block()
+        } finally {
+            // Under the lock, so after the changes that already wait for it: they come from the time of the restore too.
+            withContext(NonCancellable) { locked { restoring.decrementAndGet() } }
+        }
+    }
+
+    /**
      * Replaces everything with the content of a backup. It is read in full first, so a wrong password or a damaged file
      * changes nothing. Throws [BackupException] or [FireflyException.LocalData], and IOException when [input] fails.
      * [size]: of the whole file, when it is known. What the backup says about the app's own data then waits in
-     * [restoredAppData].
+     * [restoredAppData]. Nothing can be changed meanwhile, see [whileRestoring].
+     *
+     * A cancellation ends it at once, also while [input] hangs, and changes nothing. [onReplacing] is called when the backup
+     * is read and nothing but the replacement is left, which a cancellation no longer stops; it may still throw instead.
      */
-    suspend fun restore(input: InputStream, password: String, size: Long? = null) = withContext(Dispatchers.IO) {
-        if (size != null && !files.mayHaveRoomFor(size)) {
-            throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED)
-        }
-        val content = RestoredContent()
-        try {
-            val app = content.read(input, password)
-            // Older backups have no app part. Then too nothing of the replaced data may stay with the new ids.
-            replaceWith(content.records.filter { it.kind != RecordKind.RESTORED_APP_DATA } + LedgerRecords.restoredAppData(app))
-        } finally {
-            withContext(NonCancellable) {
-                files.settle(content.files)
-                // After a success the replaced data's files go, after a failure the ones just written.
-                locked {
-                    val current = opened
-                    if (current != null) files.retain(current.fileNames) else if (!store.hasData()) files.delete(content.files)
-                }
+    suspend fun restore(input: InputStream, password: String, size: Long? = null, onReplacing: () -> Unit = {}) = whileRestoring {
+        withContext(Dispatchers.IO) {
+            if (size != null && !files.mayHaveRoomFor(size)) {
+                throw FireflyException.LocalData(FireflyException.LocalData.Reason.NOT_SAVED)
             }
+            val content = RestoredContent()
+            try {
+                val app = abandonable {
+                    try {
+                        content.read(input, password)
+                    } finally {
+                        if (!isActive) sweepAfter(content) // it may have written another file since it was given up
+                    }
+                }
+                onReplacing()
+                // Older backups have no app part. Then too nothing of the replaced data may stay with the new ids.
+                replaceWith(content.records.filter { it.kind != RecordKind.RESTORED_APP_DATA } + LedgerRecords.restoredAppData(app))
+            } finally {
+                sweepAfter(content)
+            }
+        }
+    }
+
+    /** After a success the files of the replaced data go, after a failure the ones [content] has written. */
+    private suspend fun sweepAfter(content: RestoredContent) = withContext(NonCancellable) {
+        locked {
+            files.settleRestore(content)
+            val current = opened
+            if (current != null) files.retain(current.fileNames) else if (!store.hasData()) files.retain(emptySet())
         }
     }
 
@@ -365,7 +403,7 @@ class LocalFireflyRepository internal constructor(
         private var expected: Set<String> = emptySet()
 
         /** Those of them the backup really has, as far as it has been read. */
-        val files = HashSet<String>()
+        private val files = HashSet<String>()
 
         /** Returns the app part. */
         suspend fun read(input: InputStream, password: String): Map<String, String> {
@@ -400,7 +438,7 @@ class LocalFireflyRepository internal constructor(
         override suspend fun take(name: String, content: InputStream) {
             val source = WatchedInputStream(content)
             try {
-                this@LocalFireflyRepository.files.putSealed(name, source)
+                this@LocalFireflyRepository.files.putSealed(name, source, restore = this)
             } catch (e: IOException) {
                 // Reading the backup or writing to the phone? Only the latter is about free space.
                 if (source.failed) throw e

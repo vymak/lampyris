@@ -3,6 +3,7 @@ package cz.vymak.lampyris.ui.insights
 import androidx.compose.runtime.Immutable
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
+import cz.vymak.lampyris.domain.matching.isCashAccountName
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionSplit
@@ -88,7 +89,7 @@ private fun TransactionSplit.isPartyOf(row: InsightRow, mode: InsightsMode): Boo
     val name = (if (mode == InsightsMode.INCOME) sourceName else destinationName).orEmpty().trim()
     return when {
         row.id != null -> id == row.id
-        row.kind == InsightRowKind.CASH -> name.equals(FIREFLY_CASH_ACCOUNT_NAME, ignoreCase = true)
+        row.kind == InsightRowKind.CASH -> isCashAccountName(name)
         else -> name == row.name.trim()
     }
 }

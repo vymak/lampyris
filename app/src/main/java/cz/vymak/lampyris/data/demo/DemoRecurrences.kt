@@ -37,7 +37,7 @@ internal object DemoSchedule {
     /** Every occurrence of [repetition] from [firstDate] on (after weekend handling), ascending and distinct. */
     fun dates(repetition: DemoRepetition, firstDate: LocalDate): Sequence<LocalDate> {
         val rule = parseRepetitionRule(repetition.type, repetition.moment) ?: return emptySequence()
-        return scheduleDates(rule, repetition.skip, repetition.weekend, firstDate)
+        return scheduleDates(rule, repetition.skip, repetition.weekend, firstDate, byCalendar = true)
     }
 
     fun isOccurrence(repetition: DemoRepetition, firstDate: LocalDate, date: LocalDate): Boolean =
@@ -45,7 +45,7 @@ internal object DemoSchedule {
 
     /**
      * Up to [remaining] future occurrences (strictly after [today]), not after [repeatUntil]; like the server at most
-     * five, of a daily repetition nine.
+     * five, of a daily repetition nine. Those in [created] have their transaction already; [remaining] does not count them.
      */
     fun nextOccurrences(
         repetition: DemoRepetition,
@@ -53,9 +53,10 @@ internal object DemoSchedule {
         today: LocalDate,
         repeatUntil: LocalDate?,
         remaining: Int,
+        created: Set<LocalDate> = emptySet(),
     ): List<LocalDate> = dates(repetition, firstDate)
         .takeWhile { repeatUntil == null || !it.isAfter(repeatUntil) }
-        .filter { it.isAfter(today) }
+        .filter { it.isAfter(today) && it !in created }
         .take(minOf(if (repetition.type == RepetitionType.DAILY) 9 else 5, remaining).coerceAtLeast(0))
         .toList()
 
@@ -147,7 +148,13 @@ internal object DemoSchedule {
 internal fun DemoLedger.requireRecurrence(id: String): DemoRecurrence =
     recurrences.firstOrNull { it.id == id } ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_recurrence_not_found, id))
 
-internal fun DemoLedger.toDomain(recurrence: DemoRecurrence, today: LocalDate, generatedCount: Int): Recurrence {
+/** [created]: see [createdByRecurrence]. */
+private fun DemoLedger.toDomain(
+    recurrence: DemoRecurrence,
+    today: LocalDate,
+    generatedCount: Int,
+    created: Map<LocalDate, LocalDate>,
+): Recurrence {
     val remaining = recurrence.nrOfRepetitions?.let { it - generatedCount } ?: Int.MAX_VALUE
     return Recurrence(
         id = recurrence.id,
@@ -170,7 +177,9 @@ internal fun DemoLedger.toDomain(recurrence: DemoRecurrence, today: LocalDate, g
                 weekend = repetition.weekend,
                 description = DemoSchedule.describe(repetition),
                 // Like the server: not filtered by "active"; the UI hides them for inactive recurrences.
-                occurrences = DemoSchedule.nextOccurrences(repetition, recurrence.firstDate, today, recurrence.repeatUntil, remaining),
+                occurrences = DemoSchedule.nextOccurrences(
+                    repetition, recurrence.firstDate, today, recurrence.repeatUntil, remaining, created.keys,
+                ),
             )
         },
         transactions = recurrence.transactions.map { transaction ->
@@ -195,18 +204,21 @@ internal fun DemoLedger.toDomain(recurrence: DemoRecurrence, today: LocalDate, g
                 tags = transaction.tags,
             )
         },
+        byCalendar = true,
+        createdOccurrences = created,
     )
 }
 
 private fun DemoLedger.generatedCounts(): Map<String, Int> = recurrenceOfGroup.values.groupingBy { it }.eachCount()
 
 internal fun DemoLedger.recurrence(id: String, today: LocalDate): Recurrence =
-    toDomain(requireRecurrence(id), today, generatedCounts()[id] ?: 0)
+    toDomain(requireRecurrence(id), today, generatedCounts()[id] ?: 0, createdByRecurrence()[id].orEmpty())
 
 /** All recurrences sorted by next occurrence (none last), then title. */
 internal fun DemoLedger.recurrenceList(today: LocalDate): List<Recurrence> {
     val counts = generatedCounts()
-    return recurrences.map { toDomain(it, today, counts[it.id] ?: 0) }
+    val created = createdByRecurrence()
+    return recurrences.map { toDomain(it, today, counts[it.id] ?: 0, created[it.id].orEmpty()) }
         .sortedWith(
             compareBy<Recurrence, LocalDate?>(nullsLast()) { it.nextOccurrence }
                 .thenComparator { a, b -> collator.compare(a.title, b.title) },
@@ -353,7 +365,7 @@ internal fun DemoLedger.createRecurrence(draft: RecurrenceDraft, today: LocalDat
 private fun DemoLedger.changed(id: String, today: LocalDate): Recurrence {
     catchUpWithRuns(id, today)
     invalidate()
-    return toDomain(requireRecurrence(id), today, generatedCounts()[id] ?: 0)
+    return recurrence(id, today)
 }
 
 /** Only for recurrences with exactly one repetition and one transaction; the type never changes (like PUT). */

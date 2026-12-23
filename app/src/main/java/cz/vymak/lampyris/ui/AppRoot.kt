@@ -31,8 +31,10 @@ import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.ui.common.LocalOfflineData
+import cz.vymak.lampyris.ui.common.LocalOwnLedger
 import cz.vymak.lampyris.ui.local.DateQuestion
 import cz.vymak.lampyris.ui.local.KeepScreenOnWhileWorking
+import cz.vymak.lampyris.ui.local.RestoredNotice
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
 import cz.vymak.lampyris.ui.lock.AppLockController
 import cz.vymak.lampyris.ui.lock.AppLockGate
@@ -50,6 +52,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
@@ -97,7 +100,8 @@ class AppViewModel(settingsRepository: SettingsRepository) : ViewModel() {
  *   for a server in the local network the shell asks for the Android 17 local network permission when it is missing
  *   (see LocalNetworkPermissionGate).
  *
- * A different data source (demo vs. server, another server) gets a fresh shell, so no screen keeps ids of the old one.
+ * A different data source (demo vs. server, another server) and offline data replaced by a backup get a fresh shell, so no
+ * screen keeps ids of the old one.
  * [pendingLaunch] is opened by the shell once the app is connected and unlocked. It is dropped during onboarding and
  * when it belongs to another data source than the one shown (ids from a notification of the server, opened in demo).
  */
@@ -108,24 +112,22 @@ fun AppRoot(
     pendingLaunch: PendingLaunch?,
     onLaunchHandled: () -> Unit,
 ) {
-    val shellStores: ShellViewModelStores = viewModel { ShellViewModelStores() }
+    val container = LocalAppContainer.current
+    val shellStores: ShellViewModelStores = viewModel { ShellViewModelStores(container.openShells) }
     val activity = LocalActivity.current
-    val settingsRepository = LocalAppContainer.current.settingsRepository
+    val settingsRepository = container.settingsRepository
     val scope = rememberCoroutineScope()
     LampyrisTheme(themeMode = settings.themeMode, dynamicColor = settings.dynamicColor, accentColor = settings.accentColor) {
         CompositionLocalProvider(
             LocalHideAmounts provides settings.hideAmounts,
             LocalOfflineData provides (settings.connectionMode == ConnectionMode.LOCAL),
+            LocalOwnLedger provides (settings.connectionMode == ConnectionMode.LOCAL || settings.connectionMode == ConnectionMode.DEMO),
         ) {
             HideFromRecents(hidden = settings.appLock && settings.connectionMode != ConnectionMode.NONE)
             KeepScreenOnWhileWorking()
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                val gate: RootGate = when (settings.connectionMode) {
-                    ConnectionMode.NONE -> RootGate.Onboarding
-                    else -> RootGate.Connected(settings.connectionMode, settings.serverUrl)
-                }
                 AnimatedContent(
-                    targetState = gate,
+                    targetState = rootGateOf(settings),
                     transitionSpec = {
                         (
                             fadeIn(tween(durationMillis = 300, delayMillis = 90, easing = LinearOutSlowInEasing)) +
@@ -192,7 +194,10 @@ fun AppRoot(
                                             onLaunchHandled = onLaunchHandled,
                                         )
                                         // Never above the lock screen.
-                                        if (unlocked && target.mode == ConnectionMode.LOCAL) DateQuestion()
+                                        if (unlocked && target.mode == ConnectionMode.LOCAL) {
+                                            DateQuestion()
+                                            RestoredNotice()
+                                        }
                                     }
                                 }
                             }
@@ -228,8 +233,12 @@ private fun HideFromRecents(hidden: Boolean) {
  * survives configuration changes. The NavHost of that source's shell stores every back stack entry's ViewModels in
  * it (NavHost alone never clears them when its NavController is simply dropped).
  */
-internal class ShellViewModelStores : ViewModel() {
+internal class ShellViewModelStores(private val openShells: OpenShells) : ViewModel() {
     private val stores = HashMap<Any, ViewModelStore>()
+
+    init {
+        openShells.add(this)
+    }
 
     fun ownerFor(key: Any): ViewModelStoreOwner {
         val store = stores.getOrPut(key) { ViewModelStore() }
@@ -242,14 +251,47 @@ internal class ShellViewModelStores : ViewModel() {
         stores.remove(key)?.clear()
     }
 
+    /** See [OpenShells.endOlderThan]. The stores stay for as long as their shells are composed. */
+    fun endOlderThan(generation: Int) {
+        stores.filterKeys { it is RootGate.Connected && it.mode == ConnectionMode.LOCAL && it.generation < generation }
+            .values.forEach { it.clear() }
+    }
+
     override fun onCleared() {
+        openShells.remove(this)
         stores.values.forEach { it.clear() }
         stores.clear()
     }
 }
 
 /**
- * What the root shows. [Connected] carries the data source so that switching it recreates the shell.
+ * The shells of every activity there is (a share from another app opens a second one, in the task of that app), in
+ * [cz.vymak.lampyris.di.AppContainer.openShells]. Main thread only, except [endOlderThan].
+ */
+internal class OpenShells {
+    private val all = HashSet<ShellViewModelStores>()
+
+    fun add(shells: ShellViewModelStores) {
+        all += shells
+    }
+
+    fun remove(shells: ShellViewModelStores) {
+        all -= shells
+    }
+
+    /**
+     * A backup has replaced the offline data, which now has this [generation] ([RootGate.Connected]): the ViewModels opened
+     * over the older data end, with everything they run, before this returns. The root replaces the shell itself, but only
+     * with its next frame, and there is none while the app is in the background.
+     */
+    suspend fun endOlderThan(generation: Int) = withContext(Dispatchers.Main) {
+        all.toList().forEach { it.endOlderThan(generation) }
+    }
+}
+
+/**
+ * What the root shows. [Connected] carries the data source so that switching it recreates the shell, and so does a new
+ * [Connected.generation] of the offline data (see [AppSettings.localDataGeneration]; 0 in the other modes).
  * [stableKey] is built only from Strings, so its hash is the same after a process death (see the contentKey).
  */
 internal sealed interface RootGate {
@@ -259,9 +301,16 @@ internal sealed interface RootGate {
         override val stableKey: String get() = "onboarding"
     }
 
-    data class Connected(val mode: ConnectionMode, val serverUrl: String?) : RootGate {
-        override val stableKey: String get() = "connected:${mode.name}:${serverUrl.orEmpty()}"
+    data class Connected(val mode: ConnectionMode, val serverUrl: String?, val generation: Int = 0) : RootGate {
+        override val stableKey: String
+            get() = "connected:${mode.name}:${serverUrl.orEmpty()}" + if (generation == 0) "" else ":$generation"
     }
+}
+
+internal fun rootGateOf(settings: AppSettings): RootGate = when (settings.connectionMode) {
+    ConnectionMode.NONE -> RootGate.Onboarding
+    ConnectionMode.LOCAL -> RootGate.Connected(ConnectionMode.LOCAL, settings.serverUrl, settings.localDataGeneration)
+    ConnectionMode.SERVER, ConnectionMode.DEMO -> RootGate.Connected(settings.connectionMode, settings.serverUrl)
 }
 
 /** A request without a data source (launcher shortcut) fits any; one from a notification only its own source. */

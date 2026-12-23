@@ -21,8 +21,10 @@ import cz.vymak.lampyris.domain.model.AccountType
 
 /**
  * The way from a screen that needs an account to the editor of a new one and back: [open] shows the account editor
- * above the screen, which keeps everything it has, for an account of one of the given types (the first one is chosen at
- * first), and the id of the saved account comes back as [createdId] until [onTaken]. Closing the editor without saving brings nothing back. The navigation provides it (AppNavHost).
+ * above the screen, which keeps everything it has (what was typed also over a process death, in its SavedStateHandle), for
+ * an account of one of the given types (the first one is chosen at first), and the id of the saved account comes back as
+ * [createdId] until [onTaken]. Closing the editor without saving brings nothing back. The navigation provides it
+ * (AppNavHost). The user can change the type meanwhile, so the screen has to say when the account does not fit.
  */
 @Immutable
 class NewAccount(

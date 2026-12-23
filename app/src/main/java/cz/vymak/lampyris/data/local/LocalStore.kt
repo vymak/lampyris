@@ -26,7 +26,10 @@ internal interface LocalStore {
     /** Stores [upserts] and removes [deletes] in one transaction. */
     fun apply(upserts: List<StoredRecord>, deletes: List<RecordKey>)
 
-    /** Replaces everything with [records] under a new key, in one transaction (a new start or a restored backup). */
+    /**
+     * Replaces everything with [records] under a new key, in one transaction (a new start or a restored backup). Works also
+     * when the present data is damaged, because a backup is the way out of that. When it throws, nothing has changed.
+     */
     fun replaceAll(records: List<StoredRecord>)
 
     /** Deletes the data and its key for good. */

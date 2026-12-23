@@ -4,10 +4,17 @@ import android.content.ContentValues
 import android.content.Context
 import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteDatabaseLockedException
+import android.database.sqlite.SQLiteDiskIOException
 import android.database.sqlite.SQLiteException
+import android.database.sqlite.SQLiteFullException
 import android.database.sqlite.SQLiteOpenHelper
 import android.util.Base64
 import cz.vymak.lampyris.data.settings.TokenCipher
+import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * [LocalStore] in the platform's SQLite. Every record is encrypted on its own ([RecordCipher]) with a random data key,
@@ -27,7 +34,7 @@ internal class SqliteLocalStore(context: Context, private val keys: KeyWrapper =
     private var cipher: RecordCipher? = null
 
     private fun database(): SQLiteDatabase =
-        (helper ?: Helper(appContext).also { helper = it }).writableDatabase
+        (helper ?: Helper(appContext, DATABASE_NAME).also { helper = it }).writableDatabase
 
     override fun hasData(): Boolean {
         if (!appContext.getDatabasePath(DATABASE_NAME).exists()) return false
@@ -71,24 +78,65 @@ internal class SqliteLocalStore(context: Context, private val keys: KeyWrapper =
     }
 
     override fun replaceAll(records: List<StoredRecord>) {
+        // Left by a replacement that was interrupted.
+        appContext.deleteDatabase(REPLACEMENT_NAME)
         val key = RecordCipher.newKey()
         val fresh = RecordCipher(key)
-        val db = database()
-        val wrapped = keys.wrapForReplacement(key, dataIsReadable = cipher != null) { wrappedKey(db) }
+        try {
+            val db = database()
+            write(db, wrapForReplacement(key, db), records, fresh)
+        } catch (e: SQLiteException) {
+            if (!e.saysDamagedFile()) throw e
+            writeBeside(key, records, fresh)
+        }
+        cipher = fresh
+    }
+
+    private fun wrapForReplacement(key: ByteArray, present: SQLiteDatabase?): String =
+        keys.wrapForReplacement(key, dataIsReadable = cipher != null) { present?.let(::wrappedKey) }
+
+    /** Replaces the content of [db] in one transaction. */
+    private fun write(db: SQLiteDatabase, wrappedKey: String, records: List<StoredRecord>, with: RecordCipher) {
         db.beginTransaction()
         try {
             db.delete("records", null, null)
             db.delete("vault", null, null)
             db.insertOrThrow("vault", null, ContentValues().apply {
                 put("id", 1)
-                put("wrapped_key", wrapped)
+                put("wrapped_key", wrappedKey)
             })
-            insert(db, records, fresh)
+            insert(db, records, with)
             db.setTransactionSuccessful()
-        } finally {
-            db.endTransaction()
+        } catch (e: Throwable) { // also when the memory is full: the app goes on
+            // SQLite may have taken the transaction back already, and then this fails too: [e] is the reason.
+            runCatching { db.endTransaction() }
+            throw e
         }
-        cipher = fresh
+        db.endTransaction()
+    }
+
+    /**
+     * The present file is so damaged that nothing can be written into it. The new content goes into a second file, which
+     * takes the place of the damaged one when it is whole. Until then nothing happens to the damaged one, so there is
+     * always a file with data, also when this fails or the app is killed.
+     */
+    private fun writeBeside(key: ByteArray, records: List<StoredRecord>, with: RecordCipher) {
+        // The damaged file may still tell the key of its data: a Keystore key that opens it is not given up.
+        val wrapped = wrapForReplacement(key, runCatching { database() }.getOrNull())
+        try {
+            val second = Helper(appContext, REPLACEMENT_NAME)
+            try {
+                write(second.writableDatabase, wrapped, records, with)
+            } finally {
+                second.close()
+            }
+            helper?.close()
+            helper = null
+            replaceDatabaseFile(appContext.getDatabasePath(DATABASE_NAME), appContext.getDatabasePath(REPLACEMENT_NAME))
+        } catch (e: Throwable) {
+            appContext.deleteDatabase(REPLACEMENT_NAME)
+            throw e
+        }
     }
 
     private fun insert(db: SQLiteDatabase, records: List<StoredRecord>, with: RecordCipher) {
@@ -113,12 +161,13 @@ internal class SqliteLocalStore(context: Context, private val keys: KeyWrapper =
         helper = null
         // The key first: without it whatever stays of the file is unreadable.
         keys.delete()
+        appContext.deleteDatabase(REPLACEMENT_NAME)
         appContext.deleteDatabase(DATABASE_NAME)
         check(!appContext.getDatabasePath(DATABASE_NAME).exists()) { "the database could not be deleted" }
     }
 
-    private class Helper(context: Context) :
-        SQLiteOpenHelper(context, DATABASE_NAME, null, DATABASE_VERSION, KEEP_DAMAGED_FILE) {
+    private class Helper(context: Context, name: String) :
+        SQLiteOpenHelper(context, name, null, DATABASE_VERSION, KEEP_DAMAGED_FILE) {
 
         override fun onCreate(db: SQLiteDatabase) {
             db.execSQL("CREATE TABLE vault (id INTEGER PRIMARY KEY CHECK (id = 1), wrapped_key TEXT NOT NULL)")
@@ -130,12 +179,41 @@ internal class SqliteLocalStore(context: Context, private val keys: KeyWrapper =
 
     private companion object {
         const val DATABASE_NAME = "local_ledger.db"
+
+        /** Only while [writeBeside] works; what an interrupted one leaves is no data. */
+        const val REPLACEMENT_NAME = "local_ledger.new.db"
         const val DATABASE_VERSION = 1
         const val MAX_RECORD_BYTES = 1_500_000
 
         /** Android's default handler DELETES a damaged database. This is the user's only copy: leave it alone. */
         val KEEP_DAMAGED_FILE = DatabaseErrorHandler { }
     }
+}
+
+/**
+ * Whether a failed write may mean that the file itself is damaged. Not only SQLiteDatabaseCorruptException: a damaged first
+ * page can also look like a database without its tables or of another version. A full storage, a file in use and a failing
+ * disk are no reason to give the present file up.
+ */
+internal fun SQLiteException.saysDamagedFile(): Boolean =
+    this !is SQLiteFullException && this !is SQLiteDatabaseLockedException && this !is SQLiteDiskIOException
+
+/**
+ * Puts the finished database file [fresh] in place of [present], in one step: there is a file named [present] at every
+ * moment, the old one or the new one. Both databases must be closed. Throws [IOException] when it is not possible, and
+ * [present] is then still there.
+ */
+internal fun replaceDatabaseFile(present: File, fresh: File) {
+    fun besides(database: File) = listOf("-journal", "-wal", "-shm").map { File(database.path + it) }
+    // Closing a database empties its log. Otherwise a part of the content is only there and would be lost.
+    if (File(fresh.path + "-wal").length() > 0) throw IOException("the new database is not whole")
+    // SQLite would roll what is left of the old database into the new file.
+    for (file in besides(present)) {
+        file.delete()
+        if (file.exists()) throw IOException("${file.name} cannot be deleted")
+    }
+    Files.move(fresh.toPath(), present.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+    besides(fresh).forEach { it.delete() }
 }
 
 /** Wraps the data key with an AES-256/GCM key of the Android Keystore, apart from the one of the server token. */

@@ -115,7 +115,8 @@ internal fun matchSentenceTags(proposed: List<String>, existing: Collection<Stri
  * from the source), the date (the time of day stays), and in the first split the amount (in the own account's
  * currency, else [fallbackCurrency]; an amount in another currency named by the sentence goes into the foreign amount
  * and the amount is left empty), the description (else the counterparty's name), the counterparty
- * (withdrawal destination, deposit source; a picked account of the wrong type is used by name only), the category
+ * (withdrawal destination, deposit source; a picked account of the wrong type is used by name only; for a transfer
+ * between an account and a liability, which becomes one of these two, the liability, see [loanPaymentOf]), the category
  * (only a name from [categories]), the budget (withdrawals only, a name from [budgets]) and the [tags] (already
  * matched to existing ones). Values the sentence does not have leave the form as it was.
  */
@@ -129,7 +130,8 @@ internal fun EditorForm.withParsedSentence(
     fallbackCurrency: Currency?,
 ): EditorForm {
     if (!isFullyEditable) return this
-    val typed = parsedTransactionType(parsed.type)?.let { withType(it) } ?: this
+    val loanPayment = loanPaymentOf(parsed, ownAccounts)
+    val typed = (loanPayment?.first ?: parsedTransactionType(parsed.type))?.let { withType(it) } ?: this
     val type = typed.type
     var asset = typed.asset
     var destination = typed.destination
@@ -143,7 +145,7 @@ internal fun EditorForm.withParsedSentence(
         TransactionType.TRANSFER -> {
             matchOwnAccount(parsed.sourceAccount, ownAccounts)?.let { asset = it }
             matchOwnAccount(parsed.destinationAccount, ownAccounts)?.let { destination = it }
-            // Same account twice, or asset -> liability: the user picks the destination.
+            // Same account twice, or one that no longer goes with the source: the user picks the destination.
             if (!isTransferCompatible(asset, destination)) destination = AccountField()
         }
         else -> Unit
@@ -153,11 +155,13 @@ internal fun EditorForm.withParsedSentence(
     val currency = asset.currency ?: fallbackCurrency
     val amount = parsed.amount?.abs()?.takeIf { it.signum() > 0 }
     // "oběd 20 eur z ČSOB" on a CZK account: the 20 is not a CZK amount. It goes into the foreign amount (for a
-    // transfer only when it is the destination's currency) and the amount stays empty, so saving asks for it.
+    // transfer or a loan only when it is the other account's currency) and the amount stays empty, so saving asks for it.
     val otherCurrency = receiptCurrencyMismatch(parsed.currencyCode, currency?.code)
-    val foreign = sentenceForeignAmount(type, otherCurrency, amount, asset, destination)
     val counterpartyType = receiptCounterpartyType(type)
-    val fitting = if (counterpartyType != null) fittingCounterparty(counterparty, counterpartyType) else null
+    val fitting = loanPayment?.second ?: if (counterpartyType != null) fittingCounterparty(counterparty, counterpartyType) else null
+    val asked = typed.copy(asset = asset, destination = destination)
+        .otherOwnCurrency(first.copy(counterparty = fitting ?: first.counterparty))
+    val foreign = sentenceForeignAmount(type, otherCurrency, amount, asked)
     val description = parsed.description?.trim()?.ifEmpty { null }
         ?: fitting?.text?.trim()?.ifEmpty { null }
         ?: parsed.counterparty?.trim()?.ifEmpty { null }
@@ -190,7 +194,23 @@ internal fun EditorForm.withParsedSentence(
         destination = destination,
         date = parsed.date ?: date,
         splits = listOf(filled) + typed.splits.drop(1),
-    )
+    ).withoutLeftForeignAmounts(this)
+}
+
+/**
+ * "Transferred 12 000 to the mortgage": for the AI a transfer between two accounts of mine, but there is none between an
+ * account and a liability. Paying one off is a withdrawal, borrowing a deposit: the type and the liability, which is the
+ * counterparty then. Null for every other sentence.
+ */
+private fun EditorForm.loanPaymentOf(parsed: ParsedTransaction, ownAccounts: List<AccountField>): Pair<TransactionType, AccountField>? {
+    if ((parsedTransactionType(parsed.type) ?: type) != TransactionType.TRANSFER) return null
+    val source = matchOwnAccount(parsed.sourceAccount, ownAccounts) ?: asset
+    val destination = matchOwnAccount(parsed.destinationAccount, ownAccounts) ?: return null
+    return when {
+        destination.isLiability && !source.isLiability -> TransactionType.WITHDRAWAL to destination
+        source.isLiability && !destination.isLiability -> TransactionType.DEPOSIT to source
+        else -> null
+    }
 }
 
 /** The foreign amount a sentence in another currency fills: the formatted amount, its code and known currency. */
@@ -198,29 +218,21 @@ private class SentenceForeign(val amount: String, val currencyCode: String, val 
 
 /**
  * The foreign amount for a sentence amount in [otherCurrency] (null = the account's currency): withdrawals and
- * deposits take any currency; a transfer only its destination's currency when the accounts differ (Firefly III's
- * foreign amount of a transfer is the destination amount). Null when nothing can be filled.
+ * deposits take any currency; between two accounts of mine only the other one's when they differ ([asked], see
+ * [otherOwnCurrency]; Firefly III's foreign amount of a transfer is the destination amount). Null when nothing can be
+ * filled.
  */
 private fun sentenceForeignAmount(
     type: TransactionType,
     otherCurrency: String?,
     amount: BigDecimal?,
-    asset: AccountField,
-    destination: AccountField,
-): SentenceForeign? {
-    if (otherCurrency == null || amount == null) return null
-    return when (type) {
-        TransactionType.WITHDRAWAL, TransactionType.DEPOSIT ->
-            SentenceForeign(formatAmountPlain(amount, 2), otherCurrency, null)
-        TransactionType.TRANSFER -> {
-            val source = asset.currency ?: return null
-            val target = destination.currency?.takeIf { it.code.equals(otherCurrency, ignoreCase = true) }
-                ?: return null
-            if (target.code.equals(source.code, ignoreCase = true)) return null
-            SentenceForeign(formatAmountPlain(amount, target.decimals), target.code, target)
-        }
-        else -> null
-    }
+    asked: Currency?,
+): SentenceForeign? = when {
+    otherCurrency == null || amount == null -> null
+    asked != null -> SentenceForeign(formatAmountPlain(amount, asked.decimals), asked.code, asked)
+        .takeIf { asked.code.equals(otherCurrency, ignoreCase = true) }
+    type == TransactionType.TRANSFER -> null
+    else -> SentenceForeign(formatAmountPlain(amount, 2), otherCurrency, null)
 }
 
 /** Fields [withParsedSentence] can change; their server errors are dropped after a fill. */

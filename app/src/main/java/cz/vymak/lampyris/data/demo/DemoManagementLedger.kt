@@ -3,6 +3,7 @@ package cz.vymak.lampyris.data.demo
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.repository.withoutTrailingZeros
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.matching.ruleAmountBounds
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountDraft
 import cz.vymak.lampyris.domain.model.AccountRole
@@ -23,6 +24,7 @@ import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.PiggyBankDraft
 import cz.vymak.lampyris.domain.model.RepeatFrequency
+import cz.vymak.lampyris.domain.model.RuleTrigger
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.Tag
@@ -876,7 +878,10 @@ internal fun DemoLedger.createSubscription(draft: SubscriptionDraft, today: Loca
     return toDomain(subscription, today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()), today)
 }
 
-/** A rename also renames it in transactions and rules (bill_* triggers, link_to_bill). */
+/**
+ * A rename also renames it in transactions and rules (bill_* triggers, link_to_bill), and a new price changes the amounts of
+ * its rules ([renewRuleAmounts]).
+ */
 internal fun DemoLedger.updateSubscription(id: String, draft: SubscriptionDraft, today: LocalDate): Subscription {
     val existing = requireSubscription(id)
     val updated = checkSubscription(draft, existing)
@@ -890,8 +895,35 @@ internal fun DemoLedger.updateSubscription(id: String, draft: SubscriptionDraft,
             actionTypes = setOf("link_to_bill"),
         )
     }
+    renewRuleAmounts(existing, updated)
     invalidate()
     return toDomain(updated, today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()), today)
+}
+
+/**
+ * The rules that link payments to [updated] and still want the amounts its editor made of the [old] price want the new one,
+ * or no later payment would belong to the subscription. Amounts the user has changed stay. A server leaves them all, but
+ * its web interface can link a payment by hand.
+ */
+private fun DemoLedger.renewRuleAmounts(old: DemoSubscription, updated: DemoSubscription) {
+    val (oldLower, oldUpper) = ruleAmountBounds(old.amountMin, old.amountMax)
+    val (lower, upper) = ruleAmountBounds(updated.amountMin, updated.amountMax)
+    if (oldLower.compareTo(lower) == 0 && oldUpper.compareTo(upper) == 0) return
+    fun RuleTrigger.wants(type: String, amount: BigDecimal) =
+        this.type == type && !prohibited && value.trim().toBigDecimalOrNull()?.compareTo(amount) == 0
+    for (position in rules.indices) {
+        val rule = rules[position]
+        if (rule.actions.none { it.type == "link_to_bill" && it.value.equals(updated.name, ignoreCase = true) }) continue
+        if (rule.triggers.none { it.wants("amount_more", oldLower) } || rule.triggers.none { it.wants("amount_less", oldUpper) }) continue
+        val triggers = rule.triggers.map {
+            when {
+                it.wants("amount_more", oldLower) -> it.copy(value = lower.toPlainString())
+                it.wants("amount_less", oldUpper) -> it.copy(value = upper.toPlainString())
+                else -> it
+            }
+        }
+        rules[position] = rule.copy(triggers = triggers)
+    }
 }
 
 /** Linked transactions stay (without the link); recurrences lose it. */
@@ -1024,10 +1056,14 @@ internal fun DemoLedger.createPiggyBank(draft: PiggyBankDraft, today: LocalDate)
     return toDomain(piggyBank)
 }
 
+/** A rename also renames it in the rules (update_piggy). */
 internal fun DemoLedger.updatePiggyBank(id: String, draft: PiggyBankDraft, today: LocalDate): PiggyBank {
     val existing = requirePiggyBank(id)
     val updated = checkPiggyBank(draft, existing, today)
     piggyBanks[piggyBanks.indexOfFirst { it.id == id }] = updated
+    if (updated.name != existing.name) {
+        renameInRules(existing.name, updated.name, triggerTypes = emptySet(), actionTypes = setOf("update_piggy"))
+    }
     invalidate()
     return toDomain(updated)
 }

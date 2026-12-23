@@ -2,18 +2,21 @@ package cz.vymak.lampyris.ui.recurrences
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Stable
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
+import cz.vymak.lampyris.domain.matching.isCashAccountName
 import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.domain.recurrence.MAX_SKIP
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.editor.autocompleteCounterparties
 import cz.vymak.lampyris.ui.format.amountInputFilter
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import kotlinx.coroutines.CancellationException
@@ -83,7 +86,7 @@ sealed interface RecurrenceEditorEvent {
  * State holder of [RecurrenceEditorScreen]: loads the recurrence to edit (only one repetition and one transaction are
  * editable in the app), keeps the form, searches accounts/categories/budgets/tags (debounced) and saves through
  * [ManagementRepository.createRecurrence] / [ManagementRepository.updateRecurrence]. The form is never reloaded
- * behind the user's back.
+ * behind the user's back; what was typed survives a process death (see RecurrenceFormSnapshot.kt).
  */
 class RecurrenceEditorViewModel(
     private val repository: FireflyRepository,
@@ -94,9 +97,16 @@ class RecurrenceEditorViewModel(
     private val newType: TransactionType = TransactionType.WITHDRAWAL,
     /** See [RecurrenceEditorUiState.offline]. */
     private val offline: Boolean = false,
+    /** Keeps the typed form across a process death. */
+    private val savedState: SavedStateHandle? = null,
+    /** The data is on a Firefly III server, not in the app's own ledger (the offline mode and the demo). */
+    private val server: Boolean = false,
 ) : ViewModel(), RecurrenceEditorActions {
 
     private val isNew = recurrenceId == null
+
+    /** What was typed before the system stopped the app; an existing recurrence takes it over once it is loaded. */
+    private var pendingRestore: RecurrenceForm? = decodeRecurrenceForm(savedState?.get<String>(FORM_KEY))
 
     /** The form as loaded or initialised; the current form differs from it = unsaved changes. */
     private var baseline: RecurrenceForm? = null
@@ -133,13 +143,16 @@ class RecurrenceEditorViewModel(
         val form = RecurrenceForm(type = newType.takeIf { it in RECURRENCE_TYPES } ?: TransactionType.WITHDRAWAL, firstDate = today().plusDays(1))
         return if (isNew) {
             baseline = form
-            RecurrenceEditorUiState(isNew = true, load = LoadState.Success(Unit), form = form, offline = offline)
+            RecurrenceEditorUiState(isNew = true, load = LoadState.Success(Unit), form = restoredFormOr(form), offline = offline)
         } else {
             RecurrenceEditorUiState(isNew = false, load = LoadState.Loading, form = form, offline = offline)
         }
     }
 
     // ---- Loading ----
+
+    /** The form kept across a process death instead of [loaded] (once); [loaded] stays the baseline. */
+    private fun restoredFormOr(loaded: RecurrenceForm): RecurrenceForm = (pendingRestore ?: loaded).also { pendingRestore = null }
 
     private fun load() {
         val id = recurrenceId ?: return
@@ -168,13 +181,14 @@ class RecurrenceEditorViewModel(
                     destinationId = transaction.destinationId,
                 )
                 baseline = form
+                val shown = restoredFormOr(form)
                 val foreign = transaction.foreignAmount?.takeIf { it.signum() > 0 }?.let { amount ->
                     listOfNotNull(formatAmountPlain(amount), transaction.foreignCurrencyCode).joinToString(" ")
                 }
                 setState {
                     it.copy(
                         load = LoadState.Success(Unit),
-                        form = form,
+                        form = shown,
                         originalCurrency = transaction.currency,
                         originalTitle = recurrence.title,
                         originalNotes = form.notes,
@@ -202,7 +216,7 @@ class RecurrenceEditorViewModel(
             AccountChoice(
                 id = id,
                 name = name ?: id,
-                kind = if (name?.trim() == CASH_ACCOUNT_NAME) AccountKind.CASH else AccountKind.OTHER,
+                kind = if (isCashAccountName(name)) AccountKind.CASH else AccountKind.OTHER,
                 currency = null,
             )
         }
@@ -254,13 +268,37 @@ class RecurrenceEditorViewModel(
 
     private fun setState(transform: (RecurrenceEditorUiState) -> RecurrenceEditorUiState) {
         _state.update { derive(transform(it)) }
+        keepForm()
+    }
+
+    /**
+     * Keeps the typed form for a new process, and nothing once it is stored or being stored. A form with only the type
+     * changed is not dirty but kept too: the account created meanwhile must still fit. Until the recurrence is loaded,
+     * what waits to be restored stays.
+     */
+    private fun keepForm() {
+        val handle = savedState ?: return
+        val state = _state.value
+        if (!state.isLoaded) return
+        if (state.saving || state.form == baseline) {
+            handle.remove<String>(FORM_KEY)
+        } else {
+            handle[FORM_KEY] = state.form.encode()
+        }
     }
 
     private fun amountDecimals(state: RecurrenceEditorUiState): Int = state.amountCurrency?.decimals ?: 2
 
+    /**
+     * Whether other accounts than the stored ones are picked. An instalment of a loan in another currency (set up in the web
+     * interface) stays right with another account of the same currency.
+     */
     private fun accountsChanged(form: RecurrenceForm): Boolean {
         val stored = original ?: return true
-        return form.source?.id != stored.sourceId || form.destination?.id != stored.destinationId
+        if (form.source?.id == stored.sourceId && form.destination?.id == stored.destinationId) return false
+        val before = baseline.takeIf { form.type != TransactionType.TRANSFER } ?: return true
+        return form.source?.currency?.code != before.source?.currency?.code ||
+            form.destination?.currency?.code != before.destination?.currency?.code
     }
 
     /** Recomputes visible errors and the dirty flag. */
@@ -384,9 +422,10 @@ class RecurrenceEditorViewModel(
         val form = _state.value.form
         return when (target) {
             PickerTarget.SOURCE, PickerTarget.DESTINATION -> {
-                val types = accountTypesFor(form.type, target, form.source)
+                val types = form.accountTypesFor(target)
                 val excluded = if (target == PickerTarget.DESTINATION) form.source?.id else null
-                repository.autocompleteAccounts(query, types)
+                // Many payees would leave no room for the liabilities; my own accounts stay one request.
+                repository.autocompleteCounterparties(query, types, server = server && API_ASSET_ACCOUNT !in types)
                     .filter { it.id != excluded }
                     .map { PickerOption(id = it.id, name = it.name, account = it.toChoice(), detail = it.balanceLabel()) }
             }
@@ -404,16 +443,17 @@ class RecurrenceEditorViewModel(
             PickerTarget.SOURCE -> {
                 val account = option?.account ?: return
                 updateForm(RecurrenceField.SOURCE, RecurrenceField.DESTINATION, RecurrenceField.AMOUNT) { form ->
-                    val destination = form.destination?.takeIf { dst ->
-                        dst.id != account.id &&
-                            (form.type != TransactionType.TRANSFER || isTransferCompatible(account, dst))
-                    }
+                    val destination = form.destination?.takeIf { it.id != account.id && form.isPossiblePair(account, it) }
                     form.copy(source = account, destination = destination)
                 }
             }
             PickerTarget.DESTINATION -> {
                 val account = option?.account ?: return
-                updateForm(RecurrenceField.DESTINATION, RecurrenceField.AMOUNT) { it.copy(destination = account) }
+                updateForm(RecurrenceField.SOURCE, RecurrenceField.DESTINATION, RecurrenceField.AMOUNT) { form ->
+                    // Only a deposit can lose its source here: every other destination offered goes with the source.
+                    val source = form.source?.takeIf { form.type != TransactionType.DEPOSIT || form.isPossiblePair(it, account) }
+                    form.copy(source = source, destination = account)
+                }
             }
             PickerTarget.CATEGORY -> updateForm(RecurrenceField.CATEGORY) {
                 it.copy(category = option?.let { o -> NamedChoice(o.id, o.name) })
@@ -426,7 +466,7 @@ class RecurrenceEditorViewModel(
 
     /**
      * The account the user created from the empty picker of [target] is chosen there; the rest of the form stays. One the
-     * picker would not offer is left out.
+     * picker would not offer is left out and the user is told.
      */
     fun onAccountCreated(target: PickerTarget, accountId: String) {
         viewModelScope.launch {
@@ -442,6 +482,8 @@ class RecurrenceEditorViewModel(
             }
             if (account.kind.toAccountType() in _state.value.form.newAccountTypes(target)) {
                 onPick(target, PickerOption(id = account.id, name = account.name, account = account))
+            } else {
+                _events.send(RecurrenceEditorEvent.Message(R.string.editor_new_account_not_fitting))
             }
         }
     }
@@ -642,6 +684,8 @@ class RecurrenceEditorViewModel(
     }
 
     private companion object {
+        /** SavedStateHandle key of the typed form. */
+        const val FORM_KEY = "recurrenceEditorForm"
         const val SEARCH_DEBOUNCE_MS = 250L
         const val MAX_TAG_SUGGESTIONS = 6
     }

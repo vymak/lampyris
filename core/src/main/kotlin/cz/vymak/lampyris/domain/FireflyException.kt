@@ -59,6 +59,12 @@ sealed class FireflyException(message: String, cause: Throwable? = null) : Excep
              */
             DATE_IN_DOUBT,
 
+            /**
+             * A backup is being restored and will replace everything, so a change would be lost, or would end up in the
+             * restored data under an id that means something else there; nothing was changed.
+             */
+            RESTORING,
+
             /** One attachment is missing or damaged; the rest of the data is fine. */
             FILE_UNREADABLE,
 
@@ -86,3 +92,7 @@ val FireflyException.writeOutcomeUnknown: Boolean
         is FireflyException.Server -> code == 0 || code >= 500
         else -> false
     }
+
+/** True when a backup is being restored: any other change is refused too, so a run of many has no reason to go on. */
+val FireflyException.refusedByRestore: Boolean
+    get() = this is FireflyException.LocalData && reason == FireflyException.LocalData.Reason.RESTORING

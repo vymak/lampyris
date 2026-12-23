@@ -52,7 +52,7 @@ import java.time.LocalDate
  *   d <= repeat_until, an active recurrence and nothing created for d yet; otherwise it answers with nothing;
  * - the created transaction is dated NOW, not d; a cron-created one is dated d (at midnight);
  * - the API exposes no "already created" flag for an occurrence, so the app guesses it from the created transactions
- *   and from the dates it triggered itself in this session.
+ *   and from the dates it triggered itself in this session. The app's own ledger knows it (Recurrence.createdOccurrences).
  */
 
 /** Why the server will most likely create nothing for a chosen date (shown as a warning; the user may still send it). */
@@ -72,7 +72,7 @@ internal enum class TriggerDateIssue {
     /** No occurrence of any repetition falls on the date. */
     NOT_SCHEDULED,
 
-    /** A created transaction is dated on it, or it was triggered in this session already. */
+    /** A created transaction is dated on it or was made for it, or it was triggered in this session already. */
     ALREADY_CREATED,
 }
 
@@ -88,7 +88,7 @@ internal fun Recurrence.isScheduledOn(date: LocalDate): Boolean? {
             unknown = true
             continue
         }
-        val last = scheduleDates(rule, repetition.skip, repetition.weekend, firstDate)
+        val last = scheduleDates(rule, repetition.skip, repetition.weekend, firstDate, byCalendar)
             .takeWhile { !it.isAfter(date) }
             .lastOrNull()
         if (last == date) return true
@@ -109,7 +109,7 @@ internal fun Recurrence.triggerablePastOccurrences(today: LocalDate): List<Local
     val result = sortedSetOf<LocalDate>()
     for (repetition in repetitions) {
         val rule = repetition.rule() ?: return null
-        scheduleDates(rule, repetition.skip, repetition.weekend, firstDate)
+        scheduleDates(rule, repetition.skip, repetition.weekend, firstDate, byCalendar)
             .takeWhile { !it.isAfter(end) }
             .filter { latest == null || it.isAfter(latest) }
             .forEach { result += it }
@@ -135,11 +135,10 @@ internal fun Recurrence.defaultTriggerDate(
     triggered: Set<LocalDate>,
 ): LocalDate {
     val past = triggerablePastOccurrences(today) ?: return today
-    past.lastOrNull { it !in createdDates && it !in triggered }?.let { return it }
+    val created = createdDates + createdOccurrences.keys + triggered
+    past.lastOrNull { it !in created }?.let { return it }
     val latest = latestDate
-    return upcomingOccurrences(today)
-        .firstOrNull { (latest == null || it.isAfter(latest)) && it !in createdDates && it !in triggered }
-        ?: today
+    return upcomingOccurrences(today).firstOrNull { (latest == null || it.isAfter(latest)) && it !in created } ?: today
 }
 
 /** The first reason why the server will most likely create nothing for [date], or null when it should create it. */
@@ -156,7 +155,7 @@ internal fun Recurrence.triggerDateIssue(
         latest != null && !date.isAfter(latest) -> TriggerDateIssue.ALREADY_PROCESSED
         until != null && date.isAfter(until) -> TriggerDateIssue.AFTER_END
         isScheduledOn(date) == false -> TriggerDateIssue.NOT_SCHEDULED
-        date in triggered || date in createdDates -> TriggerDateIssue.ALREADY_CREATED
+        date in triggered || date in createdDates || date in createdOccurrences -> TriggerDateIssue.ALREADY_CREATED
         else -> null
     }
 }

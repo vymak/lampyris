@@ -625,8 +625,8 @@ internal fun TagsInput(
 /**
  * Bottom sheet with a search field and matching existing accounts, categories or budgets. [noneLabel] adds a first
  * row that clears the value ("Bez kategorie"); [emptyTitle] and [emptyHint] explain an empty result, whose button leads
- * to a new account when [onCreateAccount] is given. The sheet animates away before [onPick] and [onCreateAccount] are
- * called.
+ * to a new account when [onCreateAccount] is given. The hint and the button are also below accounts of another kind than
+ * the wanted one (loans without a payee). The sheet animates away before [onPick] and [onCreateAccount] are called.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -769,6 +769,32 @@ internal fun RecurrencePickerSheet(
                                 selected = option.id == selectedId,
                                 onClick = { pick(option) },
                             )
+                        }
+                        if (onCreateAccount != null) {
+                            item(key = "newAccount") {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 24.dp, vertical = 16.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    if (emptyHint != null) {
+                                        Text(
+                                            text = emptyHint,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            textAlign = TextAlign.Center,
+                                        )
+                                    }
+                                    NewAccountButton(
+                                        onClick = {
+                                            val target = picker.target
+                                            scope.launch { sheetState.hide() }.invokeOnCompletion { onCreateAccount(target) }
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }

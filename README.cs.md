@@ -229,7 +229,7 @@ ve stejné verzi. Bez Google Play se instaluje přes bezdrátové ladění:
 
 ## Bez serveru
 
-Na první obrazovce zvolte **Používat bez serveru** a hlavní měnu (později ji nejde změnit). Všechno, co je popsané výš,
+Na první obrazovce zvolte **Používat jen v telefonu** a hlavní měnu (později ji nejde změnit). Všechno, co je popsané výš,
 funguje i bez internetu, kromě AI funkcí a výpisů z e-mailu.
 
 - Co server Firefly III dělá sám, udělá aplikace, když v novém dni poprvé čte vaše data, i na pozadí: vytvoří splatné
@@ -248,8 +248,8 @@ funguje i bez internetu, kromě AI funkcí a výpisů z e-mailu.
 1. Ve Firefly III otevřete **Možnosti → Profil → Vzdálený přístup a tokeny** (`/profile/oauth`; ve starších verzích
    záložka OAuth).
 2. V části **Personal Access Tokens** vytvořte nový token, například „Lampyris“, a zkopírujte ho.
-3. V Lampyris zadejte adresu serveru (třeba `http://192.168.0.10:8080`) a vložte token.
-   Aplikace spojení ověří a token uloží zašifrovaný.
+3. V Lampyris zvolte **Připojit k serveru Firefly III**, zadejte adresu serveru (třeba `http://192.168.0.10:8080`)
+   a vložte token. Aplikace spojení ověří a token uloží zašifrovaný.
 
 Server za bránou, která pouští aplikace podle HTTP hlaviček (service token Cloudflare Access: `CF-Access-Client-Id`
 a `CF-Access-Client-Secret`), je potřebuje při připojení v sekci **Pokročilé: vlastní hlavičky**, nebo později

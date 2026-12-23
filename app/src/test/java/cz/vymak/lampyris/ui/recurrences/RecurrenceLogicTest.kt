@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.recurrences
 
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RecurrenceRepetition
@@ -9,6 +10,7 @@ import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.domain.recurrence.RepetitionRule
 import cz.vymak.lampyris.domain.recurrence.parseRepetitionRule
+import cz.vymak.lampyris.ui.common.LoadState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -52,6 +54,33 @@ class RecurrenceLogicTest {
         assertEquals(
             dates("2027-03-30", "2027-04-30", "2027-05-30"),
             previewOccurrences(RepetitionRule.Monthly(30), 0, keep, d("2027-01-31"), today),
+        )
+    }
+
+    @Test
+    fun theOwnLedgerGoesByTheCalendar() {
+        val fifth = RepetitionRule.Monthly(5)
+        assertEquals(d("2027-10-05"), previewOccurrences(fifth, 0, keep, d("2027-08-31"), today).first(), "a server")
+        assertEquals(
+            dates("2027-09-05", "2027-10-05", "2027-11-05"),
+            previewOccurrences(fifth, 0, keep, d("2027-08-31"), today, byCalendar = true),
+        )
+        assertEquals(
+            dates("2027-09-05", "2027-11-05", "2028-01-05"),
+            previewOccurrences(fifth, 1, keep, d("2027-08-31"), today, byCalendar = true),
+        )
+        assertEquals(d("2027-10-05"), lastOccurrence(fifth, 0, keep, d("2027-08-31"), 2, byCalendar = true))
+        // 29 February comes back in every leap year.
+        val leapDay = RepetitionRule.Yearly(MonthDay.of(2, 29))
+        val firstYears = dates("2028-02-29", "2029-03-01", "2030-03-01", "2031-03-01")
+        assertEquals(
+            firstYears + d("2032-03-01"),
+            previewOccurrences(leapDay, 0, keep, d("2028-01-01"), today, limit = 5),
+            "a server",
+        )
+        assertEquals(
+            firstYears + d("2032-02-29"),
+            previewOccurrences(leapDay, 0, keep, d("2028-01-01"), today, limit = 5, byCalendar = true),
         )
     }
 
@@ -392,8 +421,15 @@ class RecurrenceLogicTest {
 
     @Test
     fun offersAccountTypesByDirection() {
-        assertEquals(listOf("Expense account", "Cash account"), accountTypesFor(TransactionType.WITHDRAWAL, PickerTarget.DESTINATION, checking))
-        assertEquals(listOf("Revenue account", "Cash account"), accountTypesFor(TransactionType.DEPOSIT, PickerTarget.SOURCE, null))
+        val liabilities = listOf("Loan", "Debt", "Mortgage")
+        assertEquals(
+            listOf("Expense account", "Cash account") + liabilities,
+            accountTypesFor(TransactionType.WITHDRAWAL, PickerTarget.DESTINATION, checking),
+        )
+        assertEquals(
+            listOf("Revenue account", "Cash account") + liabilities,
+            accountTypesFor(TransactionType.DEPOSIT, PickerTarget.SOURCE, null),
+        )
         assertEquals(listOf("Asset account"), accountTypesFor(TransactionType.TRANSFER, PickerTarget.DESTINATION, checking))
         assertEquals(
             listOf("Loan", "Debt", "Mortgage"),
@@ -403,5 +439,59 @@ class RecurrenceLogicTest {
                 AccountChoice("3", "Půjčka", AccountKind.LIABILITY, czk, "loan"),
             ),
         )
+    }
+
+    private val loan = AccountChoice("3", "Půjčka", AccountKind.LIABILITY, czk, "loan")
+
+    @Test
+    fun betweenTwoLiabilitiesThereAreOnlyTransfers() {
+        assertEquals(listOf("Expense account", "Cash account"), accountTypesFor(TransactionType.WITHDRAWAL, PickerTarget.DESTINATION, loan))
+        assertEquals(listOf("Revenue account", "Cash account"), accountTypesFor(TransactionType.DEPOSIT, PickerTarget.SOURCE, loan))
+        val instalment = validForm().copy(destination = loan)
+        val other = AccountChoice("4", "Hypotéka", AccountKind.LIABILITY, czk, "mortgage")
+        assertTrue(instalment.isPossiblePair(checking, loan))
+        assertFalse(instalment.isPossiblePair(other, loan))
+        assertTrue(instalment.copy(type = TransactionType.TRANSFER).isPossiblePair(other, loan))
+        // The payee stays the first one: it is preselected in the editor of a new account.
+        assertEquals(listOf(AccountType.EXPENSE, AccountType.LIABILITY), instalment.newAccountTypes(PickerTarget.DESTINATION))
+    }
+
+    @Test
+    fun anInstalmentNeedsOneCurrency() {
+        val instalment = validForm().copy(destination = loan)
+        assertTrue(instalment.validate(true, today, 2, accountsChanged = true).isEmpty())
+        val euros = instalment.copy(destination = loan.copy(currency = eur))
+        assertTrue(euros.validate(true, today, 2, accountsChanged = true).containsKey(RecurrenceField.DESTINATION))
+        assertTrue(euros.validate(false, today, 2, accountsChanged = false).isEmpty(), "a stored one stays")
+        // A payee is in no currency of its own.
+        assertTrue(validForm().copy(destination = landlord.copy(currency = eur)).validate(true, today, 2, accountsChanged = true).isEmpty())
+    }
+
+    @Test
+    fun aLoanAloneIsNoPayee() {
+        fun picker(vararg found: AccountChoice) = RecurrenceEditorUiState(
+            isNew = true, load = LoadState.Success(Unit), form = validForm().copy(destination = null),
+            picker = PickerState(PickerTarget.DESTINATION, results = LoadState.Success(found.map { PickerOption(it.id, it.name, it) })),
+        ).emptyAccounts()
+        assertEquals(EmptyAccounts.NO_COUNTERPARTY, picker())
+        assertEquals(EmptyAccounts.NO_COUNTERPARTY, picker(loan))
+        assertNull(picker(landlord, loan))
+    }
+
+    @Test
+    fun theFormSurvivesAProcessDeath() {
+        val form = validForm().copy(
+            type = TransactionType.DEPOSIT, source = loan, destination = checking, category = NamedChoice("2", "Půjčky"), budget = null,
+            tags = listOf("dluh"), tagInput = "ban", repetitionType = RepetitionType.NDOM, weekday = DayOfWeek.SUNDAY, dayOfMonth = 31,
+            nthWeek = 5, nthWeekday = DayOfWeek.FRIDAY, yearlyDate = MonthDay.of(2, 29), momentFollowsFirstDate = false,
+            descriptionFollowsTitle = false, skip = 2, weekend = WeekendHandling.NEXT_MONDAY, endMode = RecurrenceEndMode.UNTIL_DATE,
+            repeatUntil = d("2028-01-15"), repetitionCount = "7", applyRules = false, active = false, notes = "první\ndruhý",
+        )
+        assertEquals(form, decodeRecurrenceForm(form.encode()))
+        assertEquals(validForm(), decodeRecurrenceForm(validForm().encode()))
+        assertNull(decodeRecurrenceForm(null))
+        assertNull(decodeRecurrenceForm("{not json"))
+        assertNull(decodeRecurrenceForm(form.encode().replace("DEPOSIT", "UNKNOWN")))
+        assertNull(decodeRecurrenceForm(form.encode().replace("2028-01-15", "15.1.2028")))
     }
 }

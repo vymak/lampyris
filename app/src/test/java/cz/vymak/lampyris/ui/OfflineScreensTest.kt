@@ -452,7 +452,7 @@ class OfflineScreensTest {
         vm.onOpenPicker(PickerTarget.DESTINATION)
         waitFor("the payees") { vm.state.value.picker?.results is LoadState.Success }
         assertEquals(EmptyAccounts.NO_COUNTERPARTY, vm.state.value.emptyAccounts())
-        assertEquals(listOf(AccountType.EXPENSE), vm.state.value.form.newAccountTypes(PickerTarget.DESTINATION))
+        assertEquals(listOf(AccountType.EXPENSE, AccountType.LIABILITY), vm.state.value.form.newAccountTypes(PickerTarget.DESTINATION))
         vm.onPickerDismiss()
         vm.onAccountCreated(PickerTarget.DESTINATION, account("Pronajímatel", AccountType.EXPENSE, opening = null).id)
         waitFor("the payee") { vm.state.value.form.destination?.name == "Pronajímatel" }

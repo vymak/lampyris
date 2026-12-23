@@ -292,7 +292,8 @@ private fun AccountSuggestionRow(
 
 /**
  * "Komu" (withdrawal: expense account) or "Od koho" (deposit: revenue account) with autocomplete. Free text is
- * allowed: the server uses an existing account of that exact name or creates a new one.
+ * allowed: the server uses an existing account of that exact name or creates a new one. A picked loan, debt or mortgage
+ * (an instalment, or money borrowed) says so under its name.
  */
 @Composable
 internal fun CounterpartyField(
@@ -307,6 +308,7 @@ internal fun CounterpartyField(
 ) {
     val deposit = type == TransactionType.DEPOSIT
     val icon = if (deposit) Icons.Rounded.Work else Icons.Rounded.Storefront
+    val liability = liabilityLabel(field.type)
     AutocompleteField(
         value = field.text,
         onValueChange = onValueChange,
@@ -315,14 +317,14 @@ internal fun CounterpartyField(
         onSuggestionPick = onSuggestionPick,
         onFocusChange = onFocusChange,
         modifier = modifier,
-        leadingIcon = icon,
+        leadingIcon = if (liability != null) counterpartyIcon(field.type) else icon,
         suggestionIcon = icon,
         placeholder = stringResource(if (deposit) R.string.editor_payer_placeholder else R.string.editor_payee_placeholder),
         error = error,
         supportingText = if (field.id == null && field.text.isNotBlank()) {
             stringResource(R.string.editor_counterparty_new)
         } else {
-            null
+            liability
         },
     )
 }

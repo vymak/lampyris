@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModelStore
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.local.BackupException
 import cz.vymak.lampyris.data.local.LocalBackupStatus
+import cz.vymak.lampyris.domain.FireflyException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -37,6 +38,13 @@ class LocalDataViewModelTest {
 
         /** A backup or restore waits for it, like for a slow storage. */
         var gate: CompletableDeferred<Unit>? = null
+
+        /** Opening a file waits for it. */
+        var opening: CompletableDeferred<Unit>? = null
+
+        /** What a restore that was given up still calls. */
+        var late: (Float) -> Unit = {}
+        var error: Error? = null
         override suspend fun hasData() = data
         override suspend fun check() {
             if (unreadable.value) throw IOException()
@@ -52,12 +60,19 @@ class LocalDataViewModelTest {
             return missing
         }
         override suspend fun discardEmpty(uri: String) { calls += "discarded $uri" }
-        override suspend fun isBackup(uri: String) = uri != "photo"
-        override suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit) {
+        override suspend fun isBackup(uri: String): Boolean {
+            opening?.await()
+            return uri != "photo"
+        }
+        override suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit, onReplacing: () -> Unit) {
+            late = onProgress
+            error?.let { throw it }
             if (uri == "damaged") throw BackupException(BackupException.Reason.DAMAGED)
             if (password != "right") throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED)
             onProgress(0.4f)
             gate?.await()
+            onReplacing()
+            during()
             unreadable.value = false
             calls += "restored $uri"
         }
@@ -188,6 +203,18 @@ class LocalDataViewModelTest {
         assertEquals(R.string.local_message_restored, open().state.value.message?.text)
     }
 
+    /** The restore closes the Settings it was started from; the notice at the root of the app says how it ended. */
+    @Test
+    fun `a screen closed by the restore does not take the message with it`() {
+        viewModel.restoreFrom("file")
+        viewModel.restore("right")
+        viewModel.messageSeen(checkNotNull(viewModel.state.value.message))
+        leave()
+        assertEquals(R.string.local_message_restored, work.state.value.message?.text)
+        work.messageShown()
+        assertNull(open().state.value.message)
+    }
+
     /** Its view model stays with the activity: the user may be back after deleting everything. */
     @Test
     fun `the first screen does not say later that a backup was restored`() {
@@ -218,6 +245,77 @@ class LocalDataViewModelTest {
         viewModel.restore("right")
         assertNull(viewModel.state.value.dialog)
         assertEquals(listOf("restored file"), actions.calls)
+    }
+
+    @Test
+    fun `a restore can be cancelled while its file is read, and nothing changes`() {
+        actions.gate = CompletableDeferred()
+        viewModel.restoreFrom("file")
+        assertFalse(viewModel.state.value.cancellable)
+        viewModel.restore("right")
+        assertTrue(viewModel.state.value.cancellable)
+        viewModel.cancel()
+        val ended = LocalWorkState(message = LocalMessage(R.string.local_message_cancelled))
+        assertEquals(ended, work.state.value)
+        assertFalse(viewModel.state.value.busy)
+        // The read that was given up is still there.
+        actions.late(0.8f)
+        actions.gate?.complete(Unit)
+        assertEquals(ended, work.state.value)
+        assertTrue(actions.calls.isEmpty())
+        viewModel.cancel() // nothing runs
+        assertEquals(ended, work.state.value)
+        // And it says nothing into the next one.
+        actions.gate = CompletableDeferred()
+        val late = actions.late
+        viewModel.restoreFrom("file")
+        viewModel.restore("right")
+        late(0.9f)
+        assertEquals(40, viewModel.state.value.progress)
+        actions.gate?.complete(Unit)
+        assertEquals(listOf("restored file"), actions.calls)
+    }
+
+    @Test
+    fun `opening a file that hangs can be cancelled too`() {
+        actions.opening = CompletableDeferred()
+        viewModel.restoreFrom("file")
+        assertTrue(viewModel.state.value.cancellable)
+        viewModel.cancel()
+        assertEquals(R.string.local_message_cancelled, viewModel.state.value.message?.text)
+        actions.opening?.complete(Unit)
+        assertNull(viewModel.state.value.dialog)
+    }
+
+    @Test
+    fun `a restore that already replaces the data cannot be cancelled`() {
+        viewModel.restoreFrom("file")
+        actions.during = {
+            assertFalse(work.state.value.cancellable)
+            viewModel.cancel()
+        }
+        viewModel.restore("right")
+        assertEquals(listOf("restored file"), actions.calls)
+        assertEquals(R.string.local_message_restored, viewModel.state.value.message?.text)
+        // Nor can a backup.
+        actions.during = {}
+        actions.gate = CompletableDeferred()
+        viewModel.backupPasswordEntered("password")
+        viewModel.backupTo("place")
+        assertFalse(viewModel.state.value.cancellable)
+        viewModel.cancel()
+        actions.gate?.complete(Unit)
+        assertEquals("backed up place", actions.calls.last())
+    }
+
+    @Test
+    fun `a backup too large for the memory is not restored, and the app goes on`() {
+        actions.error = OutOfMemoryError()
+        viewModel.restoreFrom("file")
+        viewModel.restore("right")
+        val error = viewModel.state.value.message?.error as FireflyException.LocalData
+        assertEquals(FireflyException.LocalData.Reason.NOT_SAVED, error.reason)
+        assertFalse(viewModel.state.value.busy)
     }
 
     @Test

@@ -474,6 +474,22 @@ class ReceiptsViewModelTest {
     }
 
     @Test
+    fun `a backup being restored ends the saving, and the rest stays selected`() = runTest {
+        val vm = viewModel()
+        vm.onShared(shared("a.jpg", "b.jpg"))
+        vm.onEdit(1, edit(merchant = "Prvni"))
+        vm.onEdit(2, edit(merchant = "Druhy", amount = "50"))
+        advanceUntilIdle()
+        server.createError = FireflyException.LocalData(FireflyException.LocalData.Reason.RESTORING)
+        vm.save()
+        advanceUntilIdle()
+
+        assertEquals(1, server.created.size, "the second one was not even tried")
+        assertEquals(listOf(1L, 2L), vm.state.value.selectedRows.map { it.key })
+        assertEquals(SaveSummary(created = 0, attached = 0, failed = 1), vm.state.value.summary)
+    }
+
+    @Test
     fun `saving waits for the stored transactions, also after a failed load`() = runTest {
         server.listError = FireflyException.Network(IOException())
         val vm = filled()

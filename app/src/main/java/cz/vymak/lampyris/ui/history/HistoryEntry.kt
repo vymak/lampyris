@@ -1,9 +1,9 @@
 package cz.vymak.lampyris.ui.history
 
+import cz.vymak.lampyris.domain.matching.isCashAccountName
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
-import cz.vymak.lampyris.ui.insights.FIREFLY_CASH_ACCOUNT_NAME
 import cz.vymak.lampyris.ui.insights.sameAs
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -39,9 +39,8 @@ data class HistoryEntry(
     /** The user's own account of the payment (of a transfer the one the money left). */
     val ownAccountId: String? get() = if (type == TransactionType.DEPOSIT) destinationId else sourceId
 
-    /** A party with a name of its own: not Firefly III's internal cash account. */
-    val hasParty: Boolean
-        get() = !partyName.isNullOrBlank() && !partyName.equals(FIREFLY_CASH_ACCOUNT_NAME, ignoreCase = true)
+    /** A party with a name of its own: not the cash account. */
+    val hasParty: Boolean get() = !partyName.isNullOrBlank() && !isCashAccountName(partyName)
 }
 
 /** The splits of [groups], oldest first. */

@@ -297,7 +297,7 @@ private fun buildMonthlyTotals(active: List<RecurrenceItem>, primaryCurrency: Cu
 /**
  * The next [limit] occurrences after [today] of a schedule being edited, respecting the end date and (for a new
  * recurrence, where nothing was created yet) the number of repetitions. An approximation: the server computes the
- * real dates after saving.
+ * real dates after saving. [byCalendar]: the app's own ledger will (see [Recurrence.byCalendar]).
  */
 internal fun previewOccurrences(
     rule: RepetitionRule,
@@ -308,8 +308,9 @@ internal fun previewOccurrences(
     repeatUntil: LocalDate? = null,
     maxRepetitions: Int? = null,
     limit: Int = 3,
+    byCalendar: Boolean = false,
 ): List<LocalDate> {
-    var dates = scheduleDates(rule, skip, weekend, firstDate)
+    var dates = scheduleDates(rule, skip, weekend, firstDate, byCalendar)
     if (repeatUntil != null) dates = dates.takeWhile { !it.isAfter(repeatUntil) }
     if (maxRepetitions != null) dates = dates.take(maxRepetitions.coerceAtLeast(0))
     return dates.filter { it.isAfter(today) }.take(limit).toList()
@@ -322,7 +323,8 @@ internal fun lastOccurrence(
     weekend: WeekendHandling,
     firstDate: LocalDate,
     count: Int,
-): LocalDate? = scheduleDates(rule, skip, weekend, firstDate).take(count.coerceAtLeast(0)).lastOrNull()
+    byCalendar: Boolean = false,
+): LocalDate? = scheduleDates(rule, skip, weekend, firstDate, byCalendar).take(count.coerceAtLeast(0)).lastOrNull()
 
 // ---- Server field errors ----
 

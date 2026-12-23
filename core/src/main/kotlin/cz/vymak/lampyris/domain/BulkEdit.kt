@@ -164,7 +164,8 @@ private fun cleanTags(tags: List<String>): List<String> = tags.mapNotNull { it.c
 
 /**
  * Runs [work] for every distinct id, at most [BulkOptions.concurrency] at once. A single group never ends the run:
- * its failure becomes a [BulkStatus.FAILED] result. The results keep the order of [ids].
+ * its failure becomes a [BulkStatus.FAILED] result, unless a backup is being restored, which would refuse all the others
+ * too ([refusedByRestore]). The results keep the order of [ids].
  *
  * [onMayHaveChanged] is called once, at the end, when the run may have changed data: something was done, a write
  * failed in a way it may have been stored anyway, or the calling coroutine was cancelled while groups were running.
@@ -181,7 +182,7 @@ suspend fun runBulk(
     var next = 0
     var finished = 0
     var interrupted = false
-    var disconnected = false
+    var hopeless = false
     try {
         coroutineScope {
             repeat(minOf(options.concurrency.coerceAtLeast(1), unique.size)) {
@@ -190,7 +191,7 @@ suspend fun runBulk(
                         val index = lock.withLock { next++ }
                         if (index >= unique.size) break
                         val id = unique[index]
-                        results[index] = if (disconnected || options.isStopped()) {
+                        results[index] = if (hopeless || options.isStopped()) {
                             BulkItemResult(id, BulkStatus.CANCELLED)
                         } else {
                             try {
@@ -204,8 +205,9 @@ suspend fun runBulk(
                         }
                         val error = results[index]?.error
                         if (options.stopWhenDisconnected && (error is FireflyException.Network || error is FireflyException.Unauthorized)) {
-                            disconnected = true
+                            hopeless = true
                         }
+                        if (error?.refusedByRestore == true) hopeless = true
                         lock.withLock { options.onProgress(++finished, unique.size) }
                     }
                 }

@@ -354,6 +354,17 @@ data class Recurrence(
     val notes: String?,
     val repetitions: List<RecurrenceRepetition>,
     val transactions: List<RecurrenceTransaction>,
+    /**
+     * The app's own ledger (offline mode and demo) makes its transactions, by the calendar. A server leaves out the first
+     * month after some first dates, and whatever the app computes for it must do the same (see scheduleDates).
+     */
+    val byCalendar: Boolean = false,
+    /**
+     * All occurrences that have their transaction, with the day it is dated on: one made early is paid although its date is
+     * still ahead. Their number counts towards [nrOfRepetitions]. Only the app's own ledger knows them, the API has nothing
+     * like it.
+     */
+    val createdOccurrences: Map<LocalDate, LocalDate> = emptyMap(),
 ) {
     /** Next future occurrence over all repetitions, or null. */
     val nextOccurrence: LocalDate? get() = repetitions.flatMap { it.occurrences }.minOrNull()

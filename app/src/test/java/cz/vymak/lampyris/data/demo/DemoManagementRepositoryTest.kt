@@ -1058,7 +1058,7 @@ class DemoManagementRepositoryTest {
             val rule = checkNotNull(parseRepetitionRule(type, moment))
             for (first in firstDates) {
                 val listed = DemoSchedule.nextOccurrences(repetition, first, today, repeatUntil = null, remaining = Int.MAX_VALUE)
-                val shown = previewOccurrences(rule, skip, weekend, first, today, limit = if (type == RepetitionType.DAILY) 9 else 5)
+                val shown = previewOccurrences(rule, skip, weekend, first, today, limit = if (type == RepetitionType.DAILY) 9 else 5, byCalendar = true)
                 assertEquals(shown, listed, "$type $moment every ${skip + 1} $weekend from $first")
             }
         }

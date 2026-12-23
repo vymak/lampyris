@@ -2,8 +2,8 @@
 <!-- Offline mode without a server, its backup and restore (prefix local_). -->
 <resources>
     <string name="local_title">Data jen v telefonu</string>
-    <string name="local_start">Používat bez serveru</string>
-    <string name="local_start_supporting">Všechno zůstane zašifrované v tomto telefonu: účty, transakce, rozpočty, pokladničky, pravidelné platby i pravidla. Nepotřebujete server ani registraci.</string>
+    <string name="local_start">Používat jen v telefonu</string>
+    <string name="local_start_supporting">Bez serveru a bez registrace. Účty, rozpočty, pokladničky, pravidelné platby i pravidla zůstanou zašifrované v tomto telefonu.</string>
     <string name="local_restore">Obnovit ze zálohy</string>
     <string name="local_currency_title">Hlavní měna</string>
     <string name="local_currency_text">V této měně budou součty a grafy. Později ji nejde změnit.</string>
@@ -19,7 +19,7 @@
     <string name="local_delete_supporting">Ukončí režim bez serveru.</string>
     <string name="local_unreadable">Data nejde přečíst</string>
     <string name="local_backup_password_title">Heslo zálohy</string>
-    <string name="local_backup_password_text">Tímto heslem se soubor zašifruje. Bez něj zálohu nikdo neobnoví, ani autor Lampyrisu. Uložte si ho jinam než do tohoto telefonu.\n\nV záloze jsou všechna data i s přílohami a také šablony, hranice nízkého zůstatku, výchozí účet, plánovaný příjem a vaše volby ve statistikách. Nejsou v ní ostatní nastavení aplikace (vzhled, zámek, oznámení), klíč k AI ani poštovní schránka s hesly; v novém telefonu je nastavte znovu.</string>
+    <string name="local_backup_password_text">Bez tohoto hesla zálohu nikdo neobnoví, ani autor Lampyrisu. Uložte si ho jinam než do tohoto telefonu.\n\nV záloze jsou všechna data i s přílohami, šablony, hranice nízkého zůstatku, výchozí účet, plánovaný příjem a vaše volby ve statistikách. Nejsou v ní ostatní nastavení (vzhled, zámek, oznámení), klíč k AI ani poštovní schránka.</string>
     <string name="local_backup_password_lost">Telefon mezitím Lampyris ukončil, proto je potřeba heslo ještě jednou. Vybrané místo zůstává.</string>
     <string name="local_password">Heslo</string>
     <string name="local_password_again">Heslo znovu</string>
@@ -30,7 +30,7 @@
     <string name="local_choose_place">Vybrat, kam uložit</string>
     <string name="local_restore_title">Obnovení zálohy</string>
     <string name="local_restore_text">Zadejte heslo, se kterým záloha vznikla.</string>
-    <string name="local_restore_replaces">Záloha nahradí všechna data, která jsou teď v telefonu, včetně šablon a hranic nízkého zůstatku. Nejde to vrátit.</string>
+    <string name="local_restore_replaces">Záloha nahradí všechna data Lampyrisu v telefonu včetně šablon a hranic nízkého zůstatku a nejde to vrátit. Po dokončení se otevřené obrazovky zavřou.</string>
     <string name="local_restore_confirm">Obnovit</string>
     <string name="local_delete_title">Smazat všechna data?</string>
     <string name="local_delete_text">Všechna vaše data v Lampyrisu se nenávratně smažou: účty, transakce, rozpočty, pokladničky, pravidelné platby, pravidla, přílohy i šablony. Vrátit je půjde jen ze záložního souboru. Odebere se i schránka pro výpisy z e-mailu.</string>
@@ -40,7 +40,10 @@
     <string name="local_message_backed_up">Záloha je uložená.</string>
     <string name="local_message_backup_failed">Záloha se nepodařila a soubor na zvoleném místě není použitelný. Zálohujte znovu, případně jinam.</string>
     <string name="local_progress">Hotovo %1$s. Nechte aplikaci otevřenou až do konce.</string>
+    <string name="local_reading">Čte se soubor se zálohou…</string>
+    <string name="local_message_cancelled">Obnova byla zrušena. Nic se nezměnilo.</string>
     <string name="local_message_restored">Záloha je obnovená.</string>
+    <string name="local_restored_text">Lampyris teď ukazuje data ze zálohy.</string>
     <string name="local_message_wrong_password">Heslo nesouhlasí, nebo je soubor poškozený. Nic se nezměnilo.</string>
     <string name="local_message_damaged">Soubor je poškozený nebo neúplný, obnovit ho nejde. Nic se nezměnilo.</string>
     <string name="local_message_not_a_backup">Tohle není záloha z Lampyrisu.</string>
@@ -51,6 +54,7 @@
     <string name="local_error_not_saved">Změnu se nepodařilo uložit do telefonu, proto se neprovedla. Zkontrolujte volné místo.</string>
     <string name="local_error_key_failed">Telefonu se nepodařilo vytvořit klíč, který chrání vaše data. Nic se nezměnilo. Restartujte telefon a zkuste to znovu.</string>
     <string name="local_error_date_in_doubt">Nejdřív vyřešte, jestli je v telefonu správné datum (Více, nahoře). Nic se nezměnilo.</string>
+    <string name="local_error_restoring">Právě se obnovuje záloha, proto se změna neuložila. Ukládat změny půjde znovu, až obnova skončí.</string>
     <string name="local_error_file_unreadable">Tato příloha v telefonu chybí nebo je poškozená. Ostatní data jsou v pořádku.</string>
     <string name="local_error_not_available">Bez serveru tato funkce není k dispozici.</string>
     <string name="local_error_deleted_by_rule">Tuto transakci hned po uložení smazalo jedno z vašich pravidel.</string>

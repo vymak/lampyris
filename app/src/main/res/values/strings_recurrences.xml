@@ -218,7 +218,7 @@
     <string name="recur_error_account_required">Select an account.</string>
     <string name="recur_error_same_account">The source and destination accounts must be different.</string>
     <string name="recur_error_transfer_mismatch">A transfer is only possible between two asset accounts or between two liabilities.</string>
-    <string name="recur_error_currency_mismatch">The accounts have different currencies. Such a transfer can only be set up in the Firefly III web interface.</string>
+    <string name="recur_error_currency_mismatch">The accounts have different currencies. Such a recurring transaction can only be set up in the Firefly III web interface.</string>
     <string name="recur_error_first_date_future">For a new recurring transaction, the first date must be in the future.</string>
     <string name="recur_error_until_required">Select an end date.</string>
     <string name="recur_error_until_before_first">The end date can\'t be earlier than the first date.</string>

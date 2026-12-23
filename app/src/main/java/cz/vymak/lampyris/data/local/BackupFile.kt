@@ -2,10 +2,12 @@ package cz.vymak.lampyris.data.local
 
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
+import kotlinx.serialization.json.encodeToStream
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.IOException
@@ -59,6 +61,7 @@ class BackupException(val reason: Reason, cause: Throwable? = null) : Exception(
  *
  * Version 1 (only read): the same header, then IV (12) and one AES-256/GCM message with the records as compressed JSON.
  */
+@OptIn(ExperimentalSerializationApi::class)
 internal object BackupFile {
 
     const val MIN_PASSWORD_LENGTH = 8
@@ -135,7 +138,7 @@ internal object BackupFile {
         val zip = ZipOutputStream(sealing)
         zip.putNextEntry(ZipEntry(RECORDS_ENTRY))
         val content = Content(records.map { Entry(it.kind, it.id, it.json) }, missing.sorted(), app)
-        zip.write(json.encodeToString(content).toByteArray(Charsets.UTF_8))
+        json.encodeToStream(content, zip)
         zip.closeEntry()
         // Encrypted content cannot be compressed.
         zip.setLevel(Deflater.NO_COMPRESSION)
@@ -220,7 +223,7 @@ internal object BackupFile {
     private suspend fun readArchive(opened: InputStream, reader: Reader): Summary {
         val zip = ZipInputStream(opened)
         if (zip.nextEntry?.name != RECORDS_ENTRY) throw damaged()
-        val content = json.decodeFromString<Content>(String(zip.readAtMost(MAX_RECORDS_BYTES), Charsets.UTF_8))
+        val content = json.decodeFromStream<Content>(zip)
         reader.records(content.records.map { StoredRecord(it.kind, it.id, it.data) })
         while (true) {
             val name = (zip.nextEntry ?: break).name.removePrefix(FILES_PREFIX)

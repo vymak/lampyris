@@ -30,6 +30,12 @@ internal class LocalFiles(private val directory: File) {
     /** Written, but their record is not stored yet: not to be cleaned up. Guarded by this. */
     private val fresh = HashSet<String>()
 
+    /**
+     * The same for the files of a backup, by the restore that writes them ([putSealed]). Each has its own: one that was given
+     * up while its file hung may still end while the next one writes files of the same names. Guarded by this.
+     */
+    private val restored = HashMap<Any, HashSet<String>>()
+
     /** Stores a sealed copy of [source]. Call [settle] once its record is stored, or could not be. */
     suspend fun store(source: File): SealedFile {
         val key = RecordCipher.newKey()
@@ -93,11 +99,17 @@ internal class LocalFiles(private val directory: File) {
         fresh -= names.toSet()
     }
 
-    /** Puts back a file from a backup, still sealed. Needs a [settle] like [store]. */
-    suspend fun putSealed(name: String, content: InputStream) {
+    /** Like [settle] for all files of [restore]; again when it has put more since. */
+    @Synchronized
+    fun settleRestore(restore: Any) {
+        restored.remove(restore)
+    }
+
+    /** Puts back a file from a backup, still sealed. Needs a [settleRestore] of [restore], which may be any object. */
+    suspend fun putSealed(name: String, content: InputStream, restore: Any) {
         val target = fileOf(name)
         synchronized(this) {
-            fresh += name
+            restored.getOrPut(restore) { HashSet() } += name
             doomed -= name // deleted while a backup runs, and now back
         }
         writeAtomically(target) { out ->
@@ -115,7 +127,8 @@ internal class LocalFiles(private val directory: File) {
     @Synchronized
     fun retain(names: Set<String>) {
         val (files, parts) = directory.listFiles().orEmpty().partition { isName(it.name) }
-        delete(files.map { it.name }.filter { it !in names && it !in fresh })
+        val awaited = restored.values.flatten().toSet() + fresh
+        delete(files.map { it.name }.filter { it !in names && it !in awaited })
         // A write in progress has a part of its own; one of an interrupted write is old.
         val old = System.currentTimeMillis() - 60 * 60 * 1000L
         parts.filter { it.lastModified() < old }.forEach { it.delete() }

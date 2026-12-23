@@ -9,3 +9,9 @@ import androidx.compose.runtime.staticCompositionLocalOf
  * behaves like a server.
  */
 val LocalOfflineData = staticCompositionLocalOf { false }
+
+/**
+ * True when the app's own ledger makes the recurring transactions, so in the demo as well. Their dates go by the calendar
+ * then, see [cz.vymak.lampyris.domain.model.Recurrence.byCalendar].
+ */
+val LocalOwnLedger = staticCompositionLocalOf { false }

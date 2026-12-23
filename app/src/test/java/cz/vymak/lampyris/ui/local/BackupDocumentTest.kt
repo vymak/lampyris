@@ -2,7 +2,13 @@ package cz.vymak.lampyris.ui.local
 
 import cz.vymak.lampyris.data.local.LocalBackup
 import cz.vymak.lampyris.data.local.TestPhone
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertArrayEquals
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -14,9 +20,12 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FilterInputStream
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
 
 /** A backup counts only when the file at the chosen place could really be restored. */
 class BackupDocumentTest {
@@ -31,7 +40,21 @@ class BackupDocumentTest {
         var opens = true
         var deletable = true
 
-        override fun openForReading(): InputStream = (content ?: throw IOException("gone")).inputStream()
+        /** Its app does not answer until then. */
+        var answers: CountDownLatch? = null
+        val closed = CountDownLatch(1)
+        var givenUp = false
+
+        override fun openForReading(): InputStream {
+            answers?.await()
+            return object : FilterInputStream((content ?: throw IOException("gone")).inputStream()) {
+                override fun close() = closed.countDown()
+            }
+        }
+
+        override fun giveUp() {
+            givenUp = true
+        }
 
         override fun openForWriting(): OutputStream {
             if (!opens) throw IOException("read only")
@@ -99,6 +122,54 @@ class BackupDocumentTest {
         assertEquals(before, phone.repository.backupStatus.value)
         assertNull(before?.lastBackup)
         assertEquals(1, before?.changes)
+    }
+
+    /** Too many records for the memory: a message, not a crash. */
+    @Test
+    fun `a backup that does not fit into the memory fails like any other`() = runBlocking<Unit> {
+        fun save(document: Document) = assertThrows(BackupFailedException::class.java) {
+            runBlocking {
+                document.writeBackup(
+                    onProgress = {},
+                    write = { out, _ ->
+                        out.write(1)
+                        throw OutOfMemoryError()
+                    },
+                    check = {},
+                )
+            }
+        }
+        val new = Document(ByteArray(0))
+        assertFalse(save(new).fileLeft)
+        assertNull(new.content)
+        assertTrue(save(Document(ByteArray(10))).fileLeft)
+    }
+
+    @Test
+    fun `a document is given with its size and closed`() = runBlocking<Unit> {
+        val document = Document(ByteArray(100) { it.toByte() })
+        val progress = ArrayList<Float>()
+        document.reading({ progress += it }) { input, size ->
+            assertEquals(100L, size)
+            assertArrayEquals(document.content, input.readBytes())
+        }
+        assertEquals(1f, progress.last())
+        assertTrue(document.closed.await(10, TimeUnit.SECONDS))
+        assertFalse(document.givenUp)
+        assertThrows(IOException::class.java) { runBlocking { Document(null).reading { _, _ -> } } }
+    }
+
+    @Test
+    fun `nobody waits for a document whose app does not answer, and it is closed when it does`() = runBlocking<Unit> {
+        val answers = CountDownLatch(1)
+        val document = Document(ByteArray(100)).apply { this.answers = answers }
+        val job = CoroutineScope(Dispatchers.IO).launch { document.reading { _, _ -> throw AssertionError("cancelled") } }
+        delay(50)
+        withTimeout(10_000) { job.cancelAndJoin() }
+        assertTrue(document.givenUp)
+        assertEquals(1, document.closed.count)
+        answers.countDown()
+        assertTrue(document.closed.await(10, TimeUnit.SECONDS))
     }
 
     @Test

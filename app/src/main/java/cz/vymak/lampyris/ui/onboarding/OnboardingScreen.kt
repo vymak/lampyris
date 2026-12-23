@@ -1,6 +1,8 @@
 package cz.vymak.lampyris.ui.onboarding
 
 import android.content.res.Configuration
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.animateFloatAsState
@@ -8,10 +10,15 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -32,6 +39,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
@@ -51,13 +59,12 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -65,6 +72,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -103,6 +111,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.settings.ServerUrl
@@ -110,6 +119,7 @@ import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.ui.components.BannerTone
+import cz.vymak.lampyris.ui.components.ChoiceCard
 import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.CustomHeadersEditor
 import cz.vymak.lampyris.ui.components.InfoBanner
@@ -131,8 +141,9 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
- * First start: the user connects a Firefly III server (URL + Personal Access Token, tested before saving) or tries
- * the demo. [onConnected] is called once the server connection or demo mode has been saved.
+ * First start: the user chooses how to use the app. The two ways are cards of the same weight: a Firefly III server, which
+ * opens the form for it (URL + Personal Access Token, tested before saving), or only this phone. The demo is below them.
+ * [onConnected] is called once the server connection or demo mode has been saved.
  *
  * On Android 17+ a server in the local network (192.168.x.x, *.local, a name that resolves to a LAN address, ...)
  * needs the ACCESS_LOCAL_NETWORK permission: "Připojit" asks for it before testing the connection, and a denial is
@@ -146,6 +157,7 @@ fun OnboardingScreen(onConnected: () -> Unit) {
         OnboardingViewModel(
             connectionTester = container.connectionTester,
             settingsRepository = container.settingsRepository,
+            savedState = createSavedStateHandle(),
             needsLocalNetworkPermission = { baseUrl -> needsLocalNetworkPermissionResolved(appContext, baseUrl) },
         )
     }
@@ -190,6 +202,8 @@ fun OnboardingScreen(onConnected: () -> Unit) {
     OnboardingContent(
         state = state,
         blocked = restoring.running,
+        onChooseServer = unlessRestoring(viewModel::chooseServer),
+        onBack = viewModel::backToChoice,
         onUrlChange = viewModel::onUrlChange,
         onTokenChange = viewModel::onTokenChange,
         onTokenPasted = viewModel::onTokenPasted,
@@ -232,10 +246,12 @@ internal class OnboardingHeaderActions(
 /** Kind of the http:// warning under the URL field. */
 private enum class CleartextWarning { Local, Public }
 
-/** Stateless onboarding form (previewable). */
+/** Stateless first screen (previewable): the choice, or the form of the server. */
 @Composable
 internal fun OnboardingContent(
     state: OnboardingUiState,
+    onChooseServer: () -> Unit,
+    onBack: () -> Unit,
     onUrlChange: (String) -> Unit,
     onTokenChange: (String) -> Unit,
     onTokenPasted: (String) -> Unit,
@@ -252,12 +268,6 @@ internal fun OnboardingContent(
     blocked: Boolean = false,
     localStart: @Composable () -> Unit = {},
 ) {
-    val snackbarHostState = remember { SnackbarHostState() }
-    val scrollState = rememberScrollState()
-    val scope = rememberCoroutineScope()
-    val helpRequester = remember { BringIntoViewRequester() }
-    var helpExpanded by rememberSaveable { mutableStateOf(false) }
-
     val normalizedUrl = state.normalizedUrl
     val warning = when {
         normalizedUrl == null || !ServerUrl.isCleartext(normalizedUrl) -> null
@@ -289,114 +299,235 @@ internal fun OnboardingContent(
         )
     }
 
-    Scaffold(
+    BackHandler(enabled = state.step == OnboardingStep.SERVER, onBack = onBack)
+    AnimatedContent(
+        targetState = state.step,
         modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { innerPadding ->
+        transitionSpec = {
+            val direction = if (targetState == OnboardingStep.SERVER) 1 else -1
+            (fadeIn() + slideInHorizontally { direction * it / 8 }) togetherWith (fadeOut() + slideOutHorizontally { -direction * it / 8 })
+        },
+        label = "onboardingStep",
+    ) { step ->
+        when (step) {
+            OnboardingStep.CHOICE -> ChoiceStep(
+                state = state,
+                enabled = !state.busy && !blocked,
+                onChooseServer = onChooseServer,
+                onStartDemo = onStartDemo,
+                onDismissError = onDismissError,
+                localStart = localStart,
+            )
+            OnboardingStep.SERVER -> ServerStep(
+                state = state,
+                normalizedUrl = normalizedUrl,
+                warning = warning,
+                enabled = !state.busy && !blocked,
+                onBack = onBack,
+                onUrlChange = onUrlChange,
+                onTokenChange = onTokenChange,
+                onTokenPasted = onTokenPasted,
+                onConnect = connect,
+                onDismissError = onDismissError,
+                localNetwork = localNetwork,
+                onOpenAppSettings = onOpenAppSettings,
+                onConnectAnyway = onConnectAnyway,
+                onDismissLocalNetwork = onDismissLocalNetwork,
+                headerActions = headerActions,
+            )
+        }
+    }
+}
+
+/** The scrolling column of one step, as wide as is comfortable to read. */
+@Composable
+private fun StepColumn(innerPadding: PaddingValues, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(innerPadding)
+            .consumeWindowInsets(innerPadding)
+            .imePadding()
+            .verticalScroll(rememberScrollState()),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .imePadding()
-                .verticalScroll(scrollState),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Column(
+                .widthIn(max = 560.dp)
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun ChoiceStep(
+    state: OnboardingUiState,
+    enabled: Boolean,
+    onChooseServer: () -> Unit,
+    onStartDemo: () -> Unit,
+    onDismissError: () -> Unit,
+    localStart: @Composable () -> Unit,
+) {
+    Scaffold { innerPadding ->
+        StepColumn(innerPadding) {
+            Hero()
+
+            Text(
+                text = stringResource(R.string.onboarding_choice_title),
+                style = MaterialTheme.typography.titleLarge,
+                textAlign = TextAlign.Center,
                 modifier = Modifier
-                    .widthIn(max = 560.dp)
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Hero()
+                    .semantics { heading() },
+            )
 
-                ConnectionForm(
-                    state = state,
-                    normalizedUrl = normalizedUrl,
-                    warning = warning,
-                    onUrlChange = onUrlChange,
-                    onTokenChange = onTokenChange,
-                    onTokenPasted = onTokenPasted,
-                    onConnect = connect,
-                    snackbarHostState = snackbarHostState,
-                    headerActions = headerActions,
+            ChoiceCard(
+                icon = Icons.Rounded.Dns,
+                title = stringResource(R.string.onboarding_server),
+                text = stringResource(R.string.onboarding_server_supporting),
+                onClick = onChooseServer,
+                enabled = enabled,
+            )
+
+            localStart()
+
+            Text(
+                text = stringResource(R.string.onboarding_choice_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            // Only the demo can fail here; a connection fails in its form.
+            val error = state.error
+            if (error != null) {
+                ConnectionErrorCard(
+                    error = error,
+                    onShowHelp = onChooseServer,
+                    onDismiss = onDismissError,
+                    localNetworkHint = false,
+                    permanentlyDenied = false,
+                    onAllowLocalNetwork = {},
+                    onOpenAppSettings = {},
                 )
+            }
 
-                TokenHelpCard(
-                    expanded = helpExpanded,
-                    onToggle = { helpExpanded = !helpExpanded },
-                    tokenPageUrl = normalizedUrl?.let { "$it/profile/oauth" },
-                    modifier = Modifier.bringIntoViewRequester(helpRequester),
-                )
-
-                val lastError = rememberLastNonNull(state.error)
-                AnimatedVisibility(
-                    visible = state.error != null,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    if (lastError != null) {
-                        ConnectionErrorCard(
-                            error = lastError,
-                            onShowHelp = {
-                                helpExpanded = true
-                                scope.launch {
-                                    delay(HELP_EXPAND_DELAY_MS)
-                                    helpRequester.bringIntoView()
-                                }
-                            },
-                            onDismiss = onDismissError,
-                            localNetworkHint = localNetwork.permissionMissingForUrl &&
-                                lastError is FireflyException.Network,
-                            permanentlyDenied = localNetwork.permanentlyDenied,
-                            onAllowLocalNetwork = connect,
-                            onOpenAppSettings = onOpenAppSettings,
-                        )
-                    }
-                }
-
-                AnimatedVisibility(
-                    visible = state.localNetworkDenied,
-                    enter = fadeIn() + expandVertically(),
-                    exit = fadeOut() + shrinkVertically(),
-                ) {
-                    // "Povolit" simply connects again: the connection asks for the permission first.
-                    LocalNetworkPermissionCard(
-                        host = LocalNetworkAddresses.hostOf(normalizedUrl),
-                        permanentlyDenied = localNetwork.permanentlyDenied,
-                        onAllow = connect,
-                        onOpenSettings = onOpenAppSettings,
-                        onConnectAnyway = onConnectAnyway,
-                        onDismiss = onDismissLocalNetwork,
-                    )
-                }
-
-                ConnectButton(
-                    connecting = state.connecting,
-                    enabled = !state.busy && !blocked,
-                    onClick = connect,
-                )
-
-                OrDivider()
-
-                localStart()
-
-                DemoButton(
-                    loading = state.enablingDemo,
-                    enabled = !state.busy && !blocked,
-                    onClick = onStartDemo,
-                )
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth()) {
+                DemoButton(loading = state.enablingDemo, enabled = enabled, onClick = onStartDemo)
                 Text(
                     text = stringResource(R.string.onboarding_demo_supporting),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
                 )
             }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ServerStep(
+    state: OnboardingUiState,
+    normalizedUrl: String?,
+    warning: CleartextWarning?,
+    enabled: Boolean,
+    onBack: () -> Unit,
+    onUrlChange: (String) -> Unit,
+    onTokenChange: (String) -> Unit,
+    onTokenPasted: (String) -> Unit,
+    onConnect: () -> Unit,
+    onDismissError: () -> Unit,
+    localNetwork: OnboardingLocalNetwork,
+    onOpenAppSettings: () -> Unit,
+    onConnectAnyway: () -> Unit,
+    onDismissLocalNetwork: () -> Unit,
+    headerActions: OnboardingHeaderActions,
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val helpRequester = remember { BringIntoViewRequester() }
+    var helpExpanded by rememberSaveable { mutableStateOf(false) }
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.onboarding_form_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack, enabled = !state.finished) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back))
+                    }
+                },
+            )
+        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+    ) { innerPadding ->
+        StepColumn(innerPadding) {
+            ConnectionForm(
+                state = state,
+                normalizedUrl = normalizedUrl,
+                warning = warning,
+                onUrlChange = onUrlChange,
+                onTokenChange = onTokenChange,
+                onTokenPasted = onTokenPasted,
+                onConnect = onConnect,
+                snackbarHostState = snackbarHostState,
+                headerActions = headerActions,
+            )
+
+            TokenHelpCard(
+                expanded = helpExpanded,
+                onToggle = { helpExpanded = !helpExpanded },
+                tokenPageUrl = normalizedUrl?.let { "$it/profile/oauth" },
+                modifier = Modifier.bringIntoViewRequester(helpRequester),
+            )
+
+            val lastError = rememberLastNonNull(state.error)
+            AnimatedVisibility(
+                visible = state.error != null,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                if (lastError != null) {
+                    ConnectionErrorCard(
+                        error = lastError,
+                        onShowHelp = {
+                            helpExpanded = true
+                            scope.launch {
+                                delay(HELP_EXPAND_DELAY_MS)
+                                helpRequester.bringIntoView()
+                            }
+                        },
+                        onDismiss = onDismissError,
+                        localNetworkHint = localNetwork.permissionMissingForUrl && lastError is FireflyException.Network,
+                        permanentlyDenied = localNetwork.permanentlyDenied,
+                        onAllowLocalNetwork = onConnect,
+                        onOpenAppSettings = onOpenAppSettings,
+                    )
+                }
+            }
+
+            AnimatedVisibility(
+                visible = state.localNetworkDenied,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically(),
+            ) {
+                // "Povolit" simply connects again: the connection asks for the permission first.
+                LocalNetworkPermissionCard(
+                    host = LocalNetworkAddresses.hostOf(normalizedUrl),
+                    permanentlyDenied = localNetwork.permanentlyDenied,
+                    onAllow = onConnect,
+                    onOpenSettings = onOpenAppSettings,
+                    onConnectAnyway = onConnectAnyway,
+                    onDismiss = onDismissLocalNetwork,
+                )
+            }
+
+            ConnectButton(connecting = state.connecting, enabled = enabled, onClick = onConnect)
         }
     }
 }
@@ -409,7 +540,7 @@ private fun Hero() {
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        AppLogo(size = 96.dp)
+        AppLogo(size = 72.dp)
         Text(
             text = stringResource(R.string.app_name),
             style = MaterialTheme.typography.displaySmall,
@@ -483,18 +614,11 @@ private fun ConnectionForm(
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(
-                    text = stringResource(R.string.onboarding_form_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    modifier = Modifier.semantics { heading() },
-                )
-                Text(
-                    text = stringResource(R.string.onboarding_form_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
+            Text(
+                text = stringResource(R.string.onboarding_form_subtitle),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
 
             val urlSupporting: String? = when {
                 state.showUrlError -> stringResource(R.string.onboarding_url_invalid)
@@ -901,31 +1025,11 @@ private fun ConnectButton(connecting: Boolean, enabled: Boolean, onClick: () -> 
 }
 
 @Composable
-private fun OrDivider() {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        HorizontalDivider(modifier = Modifier.weight(1f))
-        Text(
-            text = stringResource(R.string.onboarding_or),
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(horizontal = 16.dp),
-        )
-        HorizontalDivider(modifier = Modifier.weight(1f))
-    }
-}
-
-@Composable
 private fun DemoButton(loading: Boolean, enabled: Boolean, onClick: () -> Unit) {
-    OutlinedButton(
+    TextButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 56.dp),
-        contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
+        contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
     ) {
         if (loading) {
             CircularProgressIndicator(
@@ -959,12 +1063,36 @@ private class LastValueHolder<T : Any> {
 
 // ---- Previews ----
 
+@Preview(name = "Onboarding choice", showBackground = true, heightDp = 900)
+@Composable
+private fun OnboardingChoicePreview() {
+    LampyrisTheme(dynamicColor = false) {
+        OnboardingContent(
+            state = OnboardingUiState(),
+            onChooseServer = {},
+            onBack = {},
+            onUrlChange = {},
+            onTokenChange = {},
+            onTokenPasted = {},
+            onConnect = {},
+            onStartDemo = {},
+            onDismissError = {},
+            localNetwork = OnboardingLocalNetwork(),
+            onOpenAppSettings = {},
+            onConnectAnyway = {},
+            onDismissLocalNetwork = {},
+        )
+    }
+}
+
 @Preview(name = "Onboarding", showBackground = true, heightDp = 1100)
 @Composable
 private fun OnboardingPreview() {
     LampyrisTheme(dynamicColor = false) {
         OnboardingContent(
-            state = OnboardingUiState(url = "http://192.168.0.10:8080"),
+            state = OnboardingUiState(step = OnboardingStep.SERVER, url = "http://192.168.0.10:8080"),
+            onChooseServer = {},
+            onBack = {},
             onUrlChange = {},
             onTokenChange = {},
             onTokenPasted = {},
@@ -990,11 +1118,14 @@ private fun OnboardingErrorPreview() {
     LampyrisTheme(dynamicColor = false) {
         OnboardingContent(
             state = OnboardingUiState(
+                step = OnboardingStep.SERVER,
                 url = "http://firefly.example.cz",
                 token = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9",
                 submitted = true,
                 error = FireflyException.NotFireflyApi(302),
             ),
+            onChooseServer = {},
+            onBack = {},
             onUrlChange = {},
             onTokenChange = {},
             onTokenPasted = {},
@@ -1015,11 +1146,14 @@ private fun OnboardingLocalNetworkPreview() {
     LampyrisTheme(dynamicColor = false) {
         OnboardingContent(
             state = OnboardingUiState(
+                step = OnboardingStep.SERVER,
                 url = "http://192.168.0.107:30105",
                 token = "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9",
                 submitted = true,
                 localNetworkDenied = true,
             ),
+            onChooseServer = {},
+            onBack = {},
             onUrlChange = {},
             onTokenChange = {},
             onTokenPasted = {},

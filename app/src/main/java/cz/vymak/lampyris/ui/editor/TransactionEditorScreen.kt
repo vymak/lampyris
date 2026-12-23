@@ -116,6 +116,8 @@ import cz.vymak.lampyris.files.OpenAttachmentDocument
 import cz.vymak.lampyris.ui.accounts.NewAccount
 import cz.vymak.lampyris.ui.accounts.NewAccountEffect
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.LocalOfflineData
+import cz.vymak.lampyris.ui.common.LocalOwnLedger
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.ErrorState
@@ -144,7 +146,7 @@ import java.time.LocalTime
  * Full-screen editor for a new transaction ([transactionId] and [duplicateOf] null), an existing one
  * ([transactionId]) or a copy of an existing one ([duplicateOf]). [initialType] is a [TransactionType] name for a
  * new transaction (withdrawal by default); [initialAccountId] preselects its own account (or, for an expense or
- * revenue account, the counterparty). Unsaved changes are confirmed before [onClose]; [onSaved] gets the id of the
+ * revenue account and a debt I owe, the counterparty). Unsaved changes are confirmed before [onClose]; [onSaved] gets the id of the
  * stored transaction group. [autoStart] (an [EditorAutoStart] name, from a launcher shortcut) starts the receipt
  * camera or dictation once the form is ready; without the AI set up a message says so. [shared] is content another
  * app shared with Lampyris: with the AI set up an image is read as a receipt and a text goes into "Zadat větou" (sent
@@ -157,7 +159,7 @@ import java.time.LocalTime
 fun TransactionEditorScreen(
     transactionId: String?,      // null = new
     initialType: String?,        // TransactionType name for a new one, e.g. "DEPOSIT"; null = WITHDRAWAL
-    initialAccountId: String?,   // preselected asset account
+    initialAccountId: String?,   // preselected own account; a payee, a payer or a debt I owe: the counterparty
     duplicateOf: String?,        // copy this transaction into a new one
     onClose: () -> Unit,
     onSaved: (transactionId: String) -> Unit,
@@ -168,6 +170,8 @@ fun TransactionEditorScreen(
     newAccount: NewAccount = NewAccount(),
 ) {
     val container = LocalAppContainer.current
+    val offline = LocalOfflineData.current
+    val ownLedger = LocalOwnLedger.current
     val viewModel: TransactionEditorViewModel = viewModel(
         key = listOf("transactionEditor", transactionId, duplicateOf, initialType, initialAccountId).joinToString(":"),
     ) {
@@ -183,6 +187,8 @@ fun TransactionEditorScreen(
             duplicateOf = duplicateOf,
             templates = container.templates,
             savedState = createSavedStateHandle(),
+            offline = offline,
+            server = !ownLedger,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -1209,7 +1215,10 @@ private fun SplitCard(
     }
 }
 
-/** Category, budget (withdrawals), tags, notes, foreign amount and the subscription link of one split. */
+/**
+ * Category, budget (withdrawals), tags, notes, foreign amount and the subscription link of one split: next to the
+ * budget where it can be chosen ([EditorUiState.linksSubscriptions]), else a chip that removes a stored one.
+ */
 @Composable
 private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: TransactionEditorActions) {
     val form = state.form
@@ -1234,6 +1243,15 @@ private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: Transa
             onOpen = actions::onBudgetMenuOpen,
             error = state.error(EditorField.BUDGET, split.key).text(),
         )
+        // Without a single subscription there is nothing to choose.
+        if (state.linksSubscriptions && (state.subscriptions.isNotEmpty() || split.subscriptionId != null)) {
+            SubscriptionField(
+                subscriptionId = split.subscriptionId,
+                subscriptionName = split.subscriptionName,
+                subscriptions = state.subscriptions,
+                onSelect = { actions.onSubscriptionChange(split.key, it) },
+            )
+        }
     }
     TagsField(
         tags = split.tags,
@@ -1261,19 +1279,24 @@ private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: Transa
         maxLines = 8,
         keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     )
-    val foreignRequired = form.foreignRequired
+    val otherCurrency = form.otherOwnCurrency(split).takeIf { form.counterpartyProblem(split, state.server) == null }
     ForeignAmountSection(
         amount = split.foreignAmount,
         currencyCode = split.foreignCurrencyCode,
         onAmountChange = { actions.onForeignAmountChange(split.key, it) },
         onCurrencyChange = { actions.onForeignCurrencyChange(split.key, it) },
         onAmountFocusChange = { actions.onFieldFocus(FieldKey(EditorField.FOREIGN_AMOUNT, split.key), it) },
-        required = foreignRequired,
-        lockedCurrency = if (foreignRequired) form.destination.currency else null,
+        required = otherCurrency != null,
+        lockedCurrency = otherCurrency,
+        requiredHint = if (form.type == TransactionType.TRANSFER) {
+            R.string.editor_foreign_transfer_hint
+        } else {
+            R.string.editor_foreign_liability_hint
+        },
         amountError = state.error(EditorField.FOREIGN_AMOUNT, split.key).text(),
         currencyError = state.error(EditorField.FOREIGN_CURRENCY, split.key).text(),
     )
-    if (form.type == TransactionType.WITHDRAWAL && split.subscriptionId != null) {
+    if (form.type == TransactionType.WITHDRAWAL && split.subscriptionId != null && !state.linksSubscriptions) {
         InputChip(
             selected = true,
             onClick = { actions.onSubscriptionUnlink(split.key) },
@@ -1331,6 +1354,7 @@ private object PreviewEditorActions : TransactionEditorActions {
     override fun onForeignAmountChange(splitKey: Long, text: String) = Unit
     override fun onForeignCurrencyChange(splitKey: Long, text: String) = Unit
     override fun onSubscriptionUnlink(splitKey: Long) = Unit
+    override fun onSubscriptionChange(splitKey: Long, subscription: Suggestion?) = Unit
     override fun onAddSplit() = Unit
     override fun onRemoveSplit(splitKey: Long) = Unit
     override fun onFieldFocus(key: FieldKey, focused: Boolean) = Unit

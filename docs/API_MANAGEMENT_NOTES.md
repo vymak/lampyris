@@ -1147,7 +1147,7 @@ Partial for scalar fields:
 
 | Field | Effect |
 |---|---|
-| `name` | rename (null or `""` gives 422) |
+| `name` | rename (null or `""` gives 422). Fires `PiggyBankNameIsChanged`: `UpdatesRulesForChangedPiggyBankName` writes the new name into every rule action `update_piggy` that has the old one (v6.7.15 and v6.7.23) |
 | `target_amount` | value, or null meaning 0 (no target). If the saved amount is then greater than target (target ≠ 0), the excess is removed from the accounts automatically [MPB removeAmountFromAll]. The app asks for a confirmation first (`PiggyBankDraft.moneyRemovalConfirmed`), the same for unlinking an account that holds money. |
 | `target_date` | null **clears** it |
 | `start_date` | null sets start_date to NULL, so **never send null**. A piggy bank stored without one stays so: the key is left out. |

@@ -114,6 +114,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
@@ -140,6 +141,7 @@ import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountSmall
 import java.time.LocalDate
 import kotlinx.coroutines.flow.filterIsInstance
+import kotlinx.coroutines.flow.first
 
 /**
  * All transactions: search (Firefly III search syntax, debounced), type filter chips, an optional period, day
@@ -156,7 +158,13 @@ fun TransactionsScreen(
     onBack: (() -> Unit)? = null,
 ) {
     val container = LocalAppContainer.current
-    val viewModel: TransactionsViewModel = viewModel { TransactionsViewModel(container.repository, initialQuery) }
+    val viewModel: TransactionsViewModel = viewModel {
+        TransactionsViewModel(
+            repository = container.repository,
+            initialQuery = initialQuery,
+            pagesBySplits = { container.settingsRepository.settings.first().connectionMode == ConnectionMode.SERVER },
+        )
+    }
     val exportViewModel: TransactionExportViewModel = viewModel {
         TransactionExportViewModel(
             extras = container.extras,

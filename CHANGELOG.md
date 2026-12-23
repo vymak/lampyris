@@ -4,7 +4,7 @@
 
 ### New
 
-- **Lampyris without a server:** "Use without a server" on the first screen keeps all your data only in the phone,
+- **Lampyris without a server:** "Use only on this phone" on the first screen keeps all your data only in the phone,
   encrypted with a key from the Android Keystore: accounts and transactions, budgets, piggy banks, subscriptions, rules,
   recurring transactions, attachments and links between transactions. Everything works as with a server; only the AI
   and the statements from e-mail need the internet. What a server does by itself (due recurring transactions, limits of
@@ -15,7 +15,9 @@
 - **Backup of the data in the phone** (Settings): a file encrypted with your password, which can be restored on another
   phone. It has all the data with the attachments, and also templates, low balance limits, the default account, the
   planned income and your choices in the statistics. Lampyris shows when the last backup was made and warns when it is
-  missing or old.
+  missing or old. A restore can be cancelled, and it also works when the data in the phone is damaged.
+- **Instalments:** a loan, a debt or a mortgage can be chosen as what an expense pays off, also in recurring transactions,
+  and as the source of an income. "New transaction" on the detail of a debt you owe prepares an instalment.
 
 ### Changes
 
@@ -23,16 +25,23 @@
   the server where it makes no difference, and About → Privacy says where your data is with a server and without one.
 - **Empty screens** of the overview, the payment monitor and the year in review say what is missing when there is no data
   yet.
+- **First screen:** it asks first how you want to use Lampyris, with a Firefly III server or only on this phone. The form
+  for the server opens after that, and going back stops a connection that takes too long.
 - **Demo:** it behaves more like a server. Rules run on new and edited transactions, and the search knows the same
   operators as Firefly III. The way out of it is now called "Start with your own data", because it leads also to the use
   without a server.
-- **Bulk edits from a search** change only the parts of split transactions the search has found, and before deleting the
-  app says when a row is only a part and the whole transaction will go.
+- **Bulk edits from a search** change only the parts of split transactions the search has found, with a server also those
+  the list has not loaded yet. Before deleting, the app says that split transactions go whole.
 - **Connecting without encryption:** the "Connect" button now also asks before it sends the token to an `http://` address
   outside the home network. Until now only confirming on the keyboard asked; the button showed just the warning under the
   address.
 - **More:** the card with the server or the state of your data is visible right after opening; it used to hide above the
   list.
+- **Balance outlook:** a recurring transaction with a limited number of repetitions that was paused goes on with the dates
+  the server lists.
+- **Statement import:** rules of a switched-off group no longer suggest anything, and a payment once saved without a payee
+  no longer turns a shop into cash.
+- **Recurring transactions and piggy banks:** what you have typed stays when Android stops the app in the background.
 - **Statements from e-mail:** when there are only e-mails that were processed already, the app says how to import such a
   statement again.
 

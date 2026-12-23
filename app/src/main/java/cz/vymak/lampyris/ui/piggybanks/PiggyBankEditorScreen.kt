@@ -89,6 +89,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
@@ -146,6 +147,7 @@ fun PiggyBankEditorScreen(
             management = container.management,
             repository = container.repository,
             piggyBankId = piggyBankId,
+            savedState = createSavedStateHandle(),
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()

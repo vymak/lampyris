@@ -61,6 +61,7 @@ import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.RecentSearchRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.TemplateRepository
+import cz.vymak.lampyris.ui.OpenShells
 import cz.vymak.lampyris.ui.history.TransactionHistoryStore
 import cz.vymak.lampyris.ui.local.LocalDataWork
 import cz.vymak.lampyris.ui.search.SearchCache
@@ -80,6 +81,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,6 +99,12 @@ import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
+
+/**
+ * After a restored backup: longer than the root takes to replace the shell it shows, and enough for what an ended screen may
+ * still finish (a receipt that was just being saved).
+ */
+private const val SCREENS_CLOSE_MILLIS = 1_000L
 
 /** Manual dependency container, created once in [cz.vymak.lampyris.LampyrisApp]. */
 class AppContainer(context: Context) {
@@ -308,10 +316,16 @@ class AppContainer(context: Context) {
 
     /** Deletes the offline mode's data for good (the user has confirmed it) and returns to onboarding. */
     suspend fun deleteLocalData() = withContext(NonCancellable) {
-        // First, so that a failure is reported while the app still shows the mode it belongs to.
-        localRepository.deleteAll()
-        leaveDataSource()
+        // Not under the end of a restore, which switches to the mode this leaves.
+        localRestoreMutex.withLock {
+            // First, so that a failure is reported while the app still shows the mode it belongs to.
+            localRepository.deleteAll()
+            leaveDataSource()
+        }
     }
+
+    /** The open screens of every activity, for the end of a restore. */
+    internal val openShells = OpenShells()
 
     /** Backup, restore and deletion of the offline data: one at a time, whatever screen started it. */
     internal val localDataWork: LocalDataWork = LocalDataWork(backgroundScope)
@@ -339,15 +353,21 @@ class AppContainer(context: Context) {
     }
 
     /**
-     * Replaces the offline data with a backup and switches to the offline mode. A failure changes nothing. [size]: of
-     * the file, when it is known.
+     * Replaces the offline data with a backup and switches to the offline mode with a fresh shell. A failure changes
+     * nothing, and so does a cancellation until [onReplacing] is called ([LocalFireflyRepository.restore]). [size]: of the
+     * file, when it is known.
      */
-    suspend fun restoreLocal(file: InputStream, password: String, size: Long?) {
-        localRepository.restore(file, password, size)
+    suspend fun restoreLocal(
+        file: InputStream,
+        password: String,
+        size: Long?,
+        onReplacing: () -> Unit,
+    ) = localRepository.whileRestoring {
+        localRepository.restore(file, password, size, onReplacing)
         withContext(NonCancellable) {
-            settingsRepository.enableLocal()
             // The data is restored whatever happens here; what fails is tried again, see startBackgroundWork.
             runCatching { finishLocalRestore() }
+            settingsRepository.enableLocal() // it is already, unless that has failed
         }
     }
 
@@ -356,25 +376,38 @@ class AppContainer(context: Context) {
     /**
      * After a restore, once the restored ledger is stored: replaces what the app keeps about the offline data with what
      * the backup says, and drops everything else that belonged to the replaced data (its ids mean other objects now):
-     * opened attachments, notifications in the shade, the search and history caches, the widget's figures. Does nothing
-     * when no restore waits for it.
+     * the open screens, opened attachments, notifications in the shade, the search and history caches, the widget's
+     * figures. Does nothing when no restore waits for it.
      */
     private suspend fun finishLocalRestore() = withContext(NonCancellable) {
         localRestoreMutex.withLock {
             val documents = localRepository.restoredAppData.value ?: return@withLock
-            notificationSink.cancelAll()
-            withContext(Dispatchers.IO) { MediaFiles.clearCache(appContext) }
-            if (searchCacheLazy.isInitialized()) searchCache.drop()
-            if (historyLazy.isInitialized()) history.drop()
-            // The statements imported since the backup are gone with the replaced data: on a mail server that keeps no
-            // marks, their e-mails are offered again.
-            runCatching { mailImport.forgetProcessed() }
-            val gone = localAppData.replace(documents)
-            TemplateShortcuts.disable(appContext, gone)
-            TemplateShortcuts.enable(appContext, templates.templates.first(), AppSettings.LOCAL_SOURCE_KEY)
-            localRepository.restoredAppDataTaken()
-            runCatching { widgets.clearSnapshot() }
-            runCatching { widgets.refresh() }
+            localRepository.whileRestoring {
+                try {
+                    // The new screens must not load from them.
+                    if (searchCacheLazy.isInitialized()) searchCache.drop()
+                    if (historyLazy.isInitialized()) history.drop()
+                    // Before anything that can fail: every screen opened over the replaced data goes (see AppRoot), or an
+                    // editor would save into another object that has its id now.
+                    settingsRepository.localDataReplaced()
+                    // Also in the background, where the shell stays until the user returns: an import would go on in there.
+                    openShells.endOlderThan(settingsRepository.settings.first().localDataGeneration)
+                    notificationSink.cancelAll()
+                    withContext(Dispatchers.IO) { MediaFiles.clearCache(appContext) }
+                    // The statements imported since the backup are gone with the replaced data: on a mail server that keeps
+                    // no marks, their e-mails are offered again.
+                    runCatching { mailImport.forgetProcessed() }
+                    val gone = localAppData.replace(documents)
+                    TemplateShortcuts.disable(appContext, gone)
+                    TemplateShortcuts.enable(appContext, templates.templates.first(), AppSettings.LOCAL_SOURCE_KEY)
+                    localRepository.restoredAppDataTaken()
+                    runCatching { widgets.clearSnapshot() }
+                    runCatching { widgets.refresh() }
+                } finally {
+                    // A fixed time, so that it always ends: the root may stay in the background for hours, or there is none.
+                    delay(SCREENS_CLOSE_MILLIS)
+                }
+            }
         }
     }
 

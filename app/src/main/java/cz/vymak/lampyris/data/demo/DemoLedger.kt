@@ -1110,7 +1110,8 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             billsPaid = moneyList(billsPaid),
             billsUnpaid = moneyList(billsUnpaid),
             leftToSpend = leftToSpend(start),
-            netWorth = moneyList(netWorth),
+            // Always in the primary currency too, also as a zero: the dashboard and the year overview are built around it.
+            netWorth = moneyList(netWorth + (primary to (netWorth[primary] ?: BigDecimal.ZERO))),
         )
     }
 
@@ -1136,13 +1137,15 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         this[currency] = (this[currency] ?: BigDecimal.ZERO) + amount
     }
 
-    /** The primary currency always, other currencies when their amount is not zero. */
+    /**
+     * The primary currency first, then the others whose amount is not zero. Like from a server, a zero stands for the
+     * primary one only when there is nothing at all: next to amounts in other currencies it would be shown instead of them.
+     */
     private fun moneyList(values: Map<Currency, BigDecimal>): List<Money> {
-        val result = mutableListOf(Money((values[primary] ?: BigDecimal.ZERO).money(), primary))
-        for ((currency, amount) in values) {
-            if (currency.code != primary.code && amount.signum() != 0) result += Money(amount.money(), currency)
-        }
-        return result
+        val others = values.filter { (currency, amount) -> currency.code != primary.code && amount.signum() != 0 }
+            .map { (currency, amount) -> Money(amount.money(), currency) }
+        val own = values.entries.firstOrNull { it.key.code == primary.code }?.value
+        return if (own == null && others.isNotEmpty()) others else listOf(Money((own ?: BigDecimal.ZERO).money(), primary)) + others
     }
 
     /** Positive amounts per currency, only non-zero entries. */
@@ -1453,6 +1456,9 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             }
         // Like the server: with a payment in the range only what is expected after the last one.
         val lastPaid = paidDates.maxOfOrNull { it.date }
+        val payDates = subscription.payDates(start, end).filter { lastPaid == null || it.isAfter(lastPaid) }
+        // Of what lies outside the range only payments made until today: one entered ahead says nothing about the next one.
+        val lastSettled = matched.map { it.split.date.toLocalDate() }.filter { inRange(it, start, end) || !it.isAfter(today) }.maxOrNull()
         val group = findObjectGroup(subscription.groupId)
         return Subscription(
             id = subscription.id,
@@ -1465,9 +1471,9 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             repeatFrequency = subscription.repeatFrequency,
             skip = subscription.skip,
             active = subscription.active,
-            payDates = subscription.payDates(start, end).filter { lastPaid == null || it.isAfter(lastPaid) },
+            payDates = payDates,
             paidDates = paidDates,
-            nextExpectedMatch = subscription.nextExpectedMatch(today, matched.map { it.split.date.toLocalDate() }),
+            nextExpectedMatch = subscription.nextExpectedMatch(payDates, lastSettled, today),
             notes = subscription.notes,
             groupTitle = group?.title,
             groupId = group?.id,

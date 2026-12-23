@@ -3,6 +3,7 @@ package cz.vymak.lampyris.data.ai
 import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.RuleCandidate
 import cz.vymak.lampyris.domain.ai.RuleSuggestion
+import cz.vymak.lampyris.domain.matching.isCashAccountName
 import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
@@ -241,7 +242,8 @@ internal class RuleBatch(transactions: List<RuleCandidate>) {
             val description = candidate.description.trim()
             val counterparty = candidate.counterparty?.trim()
                 ?.takeIf { it.isNotEmpty() && type != TransactionTextRequests.TYPE_TRANSFER }
-                ?.takeUnless { it.lowercase(Locale.ROOT) in CASH_ACCOUNT_NAMES }
+                // Cash is never a useful rule target.
+                ?.takeUnless(::isCashAccountName)
             if (description.isEmpty() && counterparty == null) return@mapNotNull null
             Triple(candidate, type, description to counterparty)
         }
@@ -254,8 +256,6 @@ internal class RuleBatch(transactions: List<RuleCandidate>) {
         /** Sent descriptions and counterparties are cut to this length. */
         const val MAX_SENT_TEXT = 120
         private val TYPES = TransactionTextRequests.TYPES
-        /** Firefly III's cash account (manual cash withdrawals): never a useful rule target. */
-        private val CASH_ACCOUNT_NAMES = setOf("cash account", "(cash)")
     }
 }
 

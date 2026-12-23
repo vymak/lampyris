@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.editor
 
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.templates.TemplateCodec
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Suggestion
@@ -48,6 +49,22 @@ class TemplateLogicTest {
 
     private fun emptyForm(type: TransactionType = TransactionType.WITHDRAWAL) =
         newEditorForm(type, LocalDate.of(2026, 12, 12), LocalTime.of(9, 30), 1)
+
+    // ---- Instalments ----
+
+    @Test
+    fun `a template of an instalment keeps its loan, which next to another one is an error`() {
+        val mortgage = AccountField(text = "Hypotéka", id = "8", type = "Mortgage", currency = czk)
+        val filled = emptyForm().withTemplate(ResolvedTemplate(template(), asset = checking, other = mortgage), czk)
+        assertEquals(mortgage, filled.splits.single().counterparty)
+        assertEquals("8", filled.toDraft(OffsetDateTime.of(2026, 12, 12, 9, 30, 0, 0, ZoneOffset.UTC), czk).splits.single().destinationId)
+        // Its own account is gone and the form has another loan there.
+        val loan = AccountField(text = "Půjčka", id = "9", type = "Loan", currency = czk)
+        val next = emptyForm().copy(asset = loan).withTemplate(ResolvedTemplate(template(), other = mortgage, missing = true), czk)
+        assertEquals(loan, next.asset)
+        assertEquals(mortgage, next.splits.single().counterparty, "not dropped silently")
+        assertEquals(R.string.editor_error_liability_pair, next.validate(czk)[FieldKey(EditorField.COUNTERPARTY, 1)]?.res)
+    }
 
     // ---- TransactionTemplate.of ----
 

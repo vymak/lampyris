@@ -17,12 +17,14 @@ import cz.vymak.lampyris.domain.model.LiabilityDirection
 import cz.vymak.lampyris.domain.model.LiabilityType
 import cz.vymak.lampyris.domain.model.PiggyBankDraft
 import cz.vymak.lampyris.domain.model.RecurrenceDraft
+import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.RuleAction
 import cz.vymak.lampyris.domain.model.RuleDraft
 import cz.vymak.lampyris.domain.model.RuleGroupDraft
 import cz.vymak.lampyris.domain.model.RuleTrigger
 import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
@@ -33,6 +35,7 @@ import cz.vymak.lampyris.statements.ImportContext
 import cz.vymak.lampyris.statements.ImportPlan
 import cz.vymak.lampyris.statements.StatementRow
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.dashboard.summaryData
 import cz.vymak.lampyris.ui.reconcile.balanceAt
 import cz.vymak.lampyris.ui.reconcile.reconcileRows
 import cz.vymak.lampyris.ui.reconcile.reconcileSums
@@ -685,6 +688,35 @@ class LocalAccountsTest {
         for (account in repository.accounts(AccountListType.ALL).filter { it.type == AccountType.CASH || it.name == "Práce" }) {
             assertEquals("CZK", account.currency.code, account.name)
         }
+    }
+
+    @Test
+    fun `a month only in another currency is not shown as zero`() = runBlocking<Unit> {
+        repository.create("CZK")
+        val euros = account("Eura", currency = "EUR")
+        pay(euros, "120")
+        management.createSubscription(
+            SubscriptionDraft(
+                name = "Hudba", amountMin = money("12"), amountMax = money("12"), date = day("2026-12-28"),
+                repeatFrequency = RepeatFrequency.MONTHLY, currencyCode = "EUR",
+            ),
+        )
+        suspend fun december() = repository.summary(day("2026-12-01"), day("2026-12-31"))
+        val data = summaryData(december(), repository.primaryCurrency())
+        assertEquals("EUR", data.spent?.currency?.code)
+        assertMoney("120", data.spent?.amount)
+        assertEquals("EUR", data.unpaidBills?.currency?.code)
+        assertMoney("12", data.unpaidBills?.amount)
+        assertEquals("CZK", data.earned?.currency?.code, "nothing at all is a zero in the main currency")
+        assertEquals(listOf("CZK", "EUR"), data.netWorth.map { it.currency.code })
+
+        // A sum that comes out at zero is there, unlike a currency nobody has used.
+        val crowns = account("Koruny")
+        pay(crowns, "100")
+        save(TransactionType.DEPOSIT, split("100", today).copy(sourceName = "Práce", destinationId = crowns.id))
+        assertEquals(listOf("CZK", "EUR"), december().balance.map { it.currency.code })
+        assertMoney("0", december().balance.first().amount)
+        assertMoney("100", summaryData(december(), repository.primaryCurrency()).spent?.amount)
     }
 
     @Test

@@ -409,6 +409,18 @@ class LocalRuleActionsTest {
         phone.repository.piggyBanks().single { it.name == name }.currentAmount.stripTrailingZeros().toPlainString()
 
     @Test
+    fun `a renamed piggy bank goes on saving`() = offline {
+        val id = piggy(savings).id
+        rule(RuleAction("update_piggy", "Dovolená"))
+        save(TransactionType.TRANSFER, split("400", from = bank, to = savings))
+        phone.management.updatePiggyBank(id, phone.management.piggyBankDraft(id).copy(name = "Dovolená 2027"))
+        phone.restart()
+        assertEquals("Dovolená 2027", phone.management.rules().single().actions.single().value)
+        save(TransactionType.TRANSFER, split("100", from = bank, to = savings))
+        assertEquals("500", inPiggy("Dovolená 2027"))
+    }
+
+    @Test
     fun `money that comes is put aside, money that leaves is taken out`() = offline {
         piggy(savings)
         rule(RuleAction("update_piggy", "dovolená"))

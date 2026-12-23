@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.onboarding
 
+import androidx.lifecycle.SavedStateHandle
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionTester
 import cz.vymak.lampyris.domain.HttpHeader
@@ -8,6 +9,7 @@ import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.ServerInfo
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -30,9 +32,13 @@ private class FakeConnectionTester : ConnectionTester {
     val testedHeaders = mutableListOf<List<HttpHeader>>()
     var error: Exception? = null
 
+    /** The server answers only once this completes. */
+    var answer: CompletableDeferred<Unit>? = null
+
     override suspend fun test(baseUrl: String, token: String, headers: List<HttpHeader>): ServerInfo {
         tested += baseUrl
         testedHeaders += headers
+        answer?.await()
         error?.let { throw it }
         return ServerInfo(version = "6.7.15", apiVersion = "6.7.15", userEmail = null, primaryCurrency = null)
     }
@@ -70,7 +76,7 @@ class OnboardingViewModelTest {
     private var permissionNeeded = false
     private val checkedUrls = mutableListOf<String>()
 
-    private fun viewModel() = OnboardingViewModel(tester, settings) { url ->
+    private fun viewModel() = OnboardingViewModel(tester, settings, SavedStateHandle()) { url ->
         checkedUrls += url
         permissionNeeded
     }.apply {
@@ -214,7 +220,7 @@ class OnboardingViewModelTest {
 
     @Test
     fun `a failing permission check does not block the connection`() {
-        val vm = OnboardingViewModel(tester, settings) { error("lookup failed") }.apply {
+        val vm = OnboardingViewModel(tester, settings, SavedStateHandle()) { error("lookup failed") }.apply {
             onUrlChange("https://firefly.example.cz")
             onTokenChange("token")
         }
@@ -222,5 +228,72 @@ class OnboardingViewModelTest {
 
         assertEquals(listOf("https://firefly.example.cz"), tester.tested)
         assertTrue(vm.state.value.navigateNext)
+    }
+
+    // ---- The choice and the form ----
+
+    @Test
+    fun `the first screen begins with the choice and the form opens on request`() {
+        val vm = OnboardingViewModel(tester, settings, SavedStateHandle())
+        assertEquals(OnboardingStep.CHOICE, vm.state.value.step)
+        vm.chooseServer()
+        assertEquals(OnboardingStep.SERVER, vm.state.value.step)
+    }
+
+    @Test
+    fun `going back gives up a connection that waits for the server and keeps what was typed`() {
+        val vm = viewModel()
+        vm.chooseServer()
+        tester.answer = CompletableDeferred()
+        vm.connect()
+        assertTrue(vm.state.value.connecting)
+
+        vm.backToChoice()
+        assertEquals(OnboardingStep.CHOICE, vm.state.value.step)
+        assertFalse(vm.state.value.busy)
+        // The answer comes too late: the user may be starting without a server by now.
+        tester.answer?.complete(Unit)
+        assertEquals(emptyList<String>(), settings.saved)
+        assertFalse(vm.state.value.finished)
+
+        vm.chooseServer()
+        assertEquals("http://192.168.0.107:30105" to "token", vm.state.value.url to vm.state.value.token)
+        tester.answer = null
+        vm.connect()
+        assertEquals(listOf("http://192.168.0.107:30105"), settings.saved)
+    }
+
+    @Test
+    fun `an error and a question of the form do not follow to the choice`() {
+        val vm = viewModel()
+        vm.chooseServer()
+        tester.error = FireflyException.Unauthorized()
+        vm.connect()
+        assertInstanceOf(FireflyException.Unauthorized::class.java, vm.state.value.error)
+        vm.backToChoice()
+        assertEquals(null, vm.state.value.error)
+        assertFalse(vm.state.value.submitted)
+
+        permissionNeeded = true
+        vm.chooseServer()
+        vm.connect()
+        vm.backToChoice()
+        vm.onLocalNetworkPermissionResult(granted = true)
+        assertEquals(1, tester.tested.size)
+    }
+
+    @Test
+    fun `the form is there again after Android has stopped the app, the choice after signing out`() {
+        val saved = SavedStateHandle()
+        OnboardingViewModel(tester, settings, saved).chooseServer()
+        val vm = OnboardingViewModel(tester, settings, saved)
+        assertEquals(OnboardingStep.SERVER, vm.state.value.step)
+
+        vm.onUrlChange("https://firefly.example.com")
+        vm.onTokenChange("token")
+        vm.connect()
+        vm.onScreenDisposed()
+        assertEquals(OnboardingUiState(), vm.state.value)
+        assertEquals(OnboardingStep.CHOICE, OnboardingViewModel(tester, settings, saved).state.value.step)
     }
 }

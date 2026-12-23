@@ -63,7 +63,7 @@ internal fun EditorForm.withTemplate(resolved: ResolvedTemplate, primaryCurrency
         asset = asset,
         destination = if (transfer) resolved.other ?: typed.destination else AccountField(),
         splits = listOf(filled),
-    )
+    ).withoutLeftForeignAmounts(this)
 }
 
 /** Fields [withTemplate] can change; their server errors are dropped after it. */

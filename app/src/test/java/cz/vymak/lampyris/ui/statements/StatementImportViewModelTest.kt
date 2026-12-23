@@ -23,6 +23,7 @@ import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.Rule
+import cz.vymak.lampyris.domain.model.RuleGroup
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
@@ -115,6 +116,7 @@ private class FakeFirefly : FireflyRepository by unsupported<FireflyRepository>(
 
 private object NoRules : ManagementRepository by unsupported<ManagementRepository>() {
     override suspend fun rules(): List<Rule> = emptyList()
+    override suspend fun ruleGroups(): List<RuleGroup> = emptyList()
 }
 
 private class FakeAi : AiRepository by unsupported<AiRepository>() {
@@ -279,6 +281,18 @@ class StatementImportViewModelTest {
         assertEquals(ImportSummary(null, ok = 2, failed = 1), vm.state.value.summary)
         assertEquals(listOf("0"), vm.state.value.selected().map { it.second.key })
         assertEquals(setOf("0"), vm.file.rowErrors.keys)
+    }
+
+    @Test
+    fun `a backup being restored refuses the other rows without trying them`() = runTest {
+        firefly.onWrite = { throw FireflyException.LocalData(FireflyException.LocalData.Reason.RESTORING) }
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        vm.import(null)
+        assertEquals(1, firefly.drafts.size)
+        assertEquals(ImportSummary(null, ok = 0, failed = 3), vm.state.value.summary)
+        assertEquals(setOf("0", "1", "2"), vm.file.rowErrors.keys)
+        assertEquals(3, vm.state.value.selected().size)
     }
 
     @Test

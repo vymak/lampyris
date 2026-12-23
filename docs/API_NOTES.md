@@ -760,7 +760,7 @@ More validator behaviour:
 
 This applies when both accounts are Asset or Liability and their currencies differ (e.g. a CZK → EUR transfer):
 - `foreign_amount` (> 0) plus `foreign_currency_*` equal to the **destination** currency are required.
-- `amount` is in the source currency.
+- `amount` is in the source currency. So a deposit from a EUR loan to a CZK account takes only EUR as the amount and CZK as the foreign one; the other way round gives 422 (tried on v6.7.23).
 - Missing foreign data gives 422 `transactions.N.foreign_amount` (`require_foreign_currency`).
 - A wrong foreign currency gives 422 (`require_foreign_dest`, or `require_foreign_src` for deposits).
 - For a normal withdrawal to an Expense account the foreign data is optional. Example: paying EUR from a CZK account means `amount` is CZK, `foreign_amount` is EUR and `foreign_currency_code` is `"EUR"`.
@@ -1596,7 +1596,7 @@ Related reads:
 | Date | `date_on` (`on`), `date_before` (`before`), `date_after` (`after`) |
 | Account | `account_id`, `source_account_id`, `destination_account_id`, `account_is`, `account_contains`, `source_account_is`, `destination_account_is`, `account_nr_*`, `account_is_cash:true` |
 | Category, budget, tag, subscription | `category_is` / `_contains`, `budget_is`, `tag_is` (`tag`), `subscription_is` (alias of `bill_is`), `has_any_category:true`, `has_no_category:true`, `has_any_budget`, `has_any_tag`, `has_attachments`, `has_no_attachments` (reliable since v6.7.23) |
-| Text | `description_contains`, `description_is`, `notes_contain`, `external_id_is`, `internal_reference_is`, `id`, `journal_id` |
+| Text | `description_contains`, `description_is`, `notes_contain`, `external_id_is`, `internal_reference_is`, `id` (transaction groups) and `journal_id` (splits), both also as a list `id:12,15` [code OperatorQuerySearch v6.7.23] |
 
 **Date semantics:**
 - `date_before` / `date_after` are **inclusive** (`<= D 23:59:59`, `>= D 00:00:00`) [code TimeCollection::setBefore/setAfter].

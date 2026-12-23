@@ -23,10 +23,14 @@ import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.domain.recurrence.parseRepetitionRule
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.ui.history.entriesOf
+import cz.vymak.lampyris.ui.recurrences.TriggerDateIssue
 import cz.vymak.lampyris.ui.recurrences.defaultTriggerDate
 import cz.vymak.lampyris.ui.recurrences.isScheduledOn
 import cz.vymak.lampyris.ui.recurrences.previewOccurrences
 import cz.vymak.lampyris.ui.recurrences.toDraft
+import cz.vymak.lampyris.ui.recurrences.triggerDateIssue
+import cz.vymak.lampyris.ui.regular.regularPayments
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.math.BigDecimal
@@ -317,7 +321,7 @@ class LocalRecurrencesTest {
         for ((type, moment, first) in cases) for (skip in listOf(0, 1, 2)) for (weekend in WeekendHandling.entries) {
             val recurrence = recurrence(first, moment, type, "$type $moment $skip $weekend", weekend, skip)
             val rule = checkNotNull(parseRepetitionRule(type, moment))
-            val preview = previewOccurrences(rule, skip, weekend, day(first), day("2026-12-20"), repeatUntil = day("2027-06-01"), limit = 500)
+            val preview = previewOccurrences(rule, skip, weekend, day(first), day("2026-12-20"), repeatUntil = day("2027-06-01"), limit = 500, byCalendar = true)
             assertEquals(preview.take(3), recurrence.repetitions.single().occurrences.filter { it <= day("2027-06-01") }.take(3), recurrence.title)
             made += recurrence to preview
         }
@@ -344,6 +348,103 @@ class LocalRecurrencesTest {
             assertEquals(1, management.triggerRecurrence(recurrence.id, date).size, "${recurrence.title}: $date")
         }
         assertTrue(offered > 300, "$offered")
+    }
+
+    /** A server begins in October: Carbon adds a month to 31 August with overflow. */
+    @Test
+    fun `a day earlier in the month than the first date does not lose the next month`() = offline {
+        at("2027-08-30")
+        val rent = recurrence("2027-08-31", moment = "5")
+        assertEquals(day("2027-09-05"), rent.nextOccurrence)
+        assertEquals(true, rent.isScheduledOn(day("2027-09-05")))
+        openOn("2027-10-06")
+        assertEquals(days("2027-09-05", "2027-10-05"), made(rent))
+    }
+
+    /** The due dates the balance outlook has for [recurrence] as of [asOf]. */
+    private suspend fun outlook(recurrence: Recurrence, asOf: String, until: String): List<LocalDate> =
+        regularPayments(entriesOf(repository.transactions(1).items), emptyList(), management.recurrences(), day(asOf), day(until))
+            .payments.single { it.id == recurrence.id }.dates.map { it.date }
+
+    @Test
+    fun `a payment made early is no longer ahead`() = offline {
+        val rent = recurrence("2026-12-28")
+        val twice = recurrence("2026-12-29", title = "Dvakrát") { it.copy(nrOfRepetitions = 2) }
+        management.triggerRecurrence(rent.id, day("2026-12-28")).single()
+        management.triggerRecurrence(twice.id, day("2026-12-29")).single()
+        restart()
+        val stored = management.recurrence(rent.id)
+        assertEquals(day("2027-01-28"), stored.nextOccurrence)
+        assertEquals(days("2027-01-29"), management.recurrence(twice.id).repetitions.single().occurrences, "one of the two is left")
+        assertEquals(day("2027-01-28"), stored.defaultTriggerDate(day("2026-12-20"), emptySet(), emptySet()))
+        assertEquals(TriggerDateIssue.ALREADY_CREATED, stored.triggerDateIssue(day("2026-12-28"), emptySet(), emptySet()))
+        assertEquals(days("2027-01-28"), outlook(rent, "2026-12-20", "2027-01-31"))
+        // The look back: what was made since then was still ahead on an earlier day.
+        openOn("2027-01-28")
+        assertEquals(days("2027-01-28"), outlook(rent, "2027-01-10", "2027-01-31"))
+    }
+
+    @Test
+    fun `the outlook knows all payments that are left after a pause`() = offline {
+        val loan = recurrence("2026-12-28") { it.copy(nrOfRepetitions = 6) }
+        openOn("2026-12-29")
+        management.setRecurrenceActive(loan.id, false)
+        openOn("2027-03-01")
+        management.setRecurrenceActive(loan.id, true)
+        openOn("2027-05-01")
+        assertEquals(days("2027-05-28", "2027-06-28", "2027-07-28"), outlook(loan, "2027-05-01", "2027-07-30"))
+        assertEquals(days("2026-12-28", "2027-03-28", "2027-04-28"), made(loan))
+    }
+
+    @Test
+    fun `the outlook has every payment that is left of a weekly and a daily recurrence`() = offline {
+        val lunch = recurrence("2026-12-23", "3", RepetitionType.WEEKLY, "Oběd") { it.copy(nrOfRepetitions = 26) }
+        val bread = recurrence("2027-02-15", "", RepetitionType.DAILY, "Pečivo") { it.copy(nrOfRepetitions = 30) }
+        openOn("2027-02-24")
+        assertEquals(listOf(10, 10), listOf(made(lunch).size, made(bread).size))
+        listOf(lunch, bread).forEach { management.setRecurrenceActive(it.id, false) }
+        openOn("2027-06-16")
+        listOf(lunch, bread).forEach { management.setRecurrenceActive(it.id, true) }
+        // 90 days have twelve of the sixteen Wednesdays that are left.
+        val wednesdays = (0..15L).map { day("2027-06-23").plusWeeks(it) }
+        assertEquals(wednesdays.take(12), outlook(lunch, "2027-06-16", "2027-09-14"))
+        assertEquals(wednesdays, outlook(lunch, "2027-06-16", "2027-12-31"))
+        assertEquals((1..20L).map { day("2027-06-16").plusDays(it) }, outlook(bread, "2027-06-16", "2027-09-14"))
+        openOn("2027-12-31")
+        assertEquals(wednesdays, made(lunch).drop(10), "and the ledger makes the same")
+        assertEquals(day("2027-07-06"), made(bread).last())
+    }
+
+    @Test
+    fun `a later first date does not add to the payments that are left`() = offline {
+        val lunch = recurrence("2026-12-23", "3", RepetitionType.WEEKLY, "Oběd") { it.copy(nrOfRepetitions = 12) }
+        openOn("2027-02-24")
+        val moved = edit(lunch) { it.copy(firstDate = day("2027-03-31")) }
+        assertEquals(10, moved.createdOccurrences.size, "also those from before the first date")
+        assertEquals(days("2027-03-31", "2027-04-07"), moved.repetitions.single().occurrences)
+        assertEquals(days("2027-03-31", "2027-04-07"), outlook(lunch, "2027-02-24", "2027-05-25"))
+        openOn("2027-12-31")
+        assertEquals(days("2027-03-31", "2027-04-07"), made(lunch).drop(10))
+    }
+
+    @Test
+    fun `a payment made early and dated to a later day is ahead once`() = offline {
+        val rent = recurrence("2026-12-28")
+        val early = management.triggerRecurrence(rent.id, day("2027-01-28")).single()
+        val split = early.first
+        repository.updateTransaction(
+            early.id,
+            TransactionDraft(
+                type = early.type,
+                splits = listOf(
+                    SplitDraft(
+                        journalId = split.journalId, date = OffsetDateTime.parse("2027-01-15T08:00+01:00"), amount = split.amount,
+                        description = split.description, sourceId = split.sourceId, destinationId = split.destinationId,
+                    ),
+                ),
+            ),
+        )
+        assertEquals(days("2026-12-28", "2027-01-15", "2027-02-28"), outlook(rent, "2026-12-20", "2027-03-01"))
     }
 
     // ---- Data, backups and failures ----
@@ -704,6 +805,48 @@ class LocalRecurrencesTest {
         assertEquals(days("2026-12-15", "2026-12-22", "2026-12-29"), december().payDates)
         assertEquals("-1200", unpaid(), "the sum counts every payment, like the server")
         assertEquals(5, repository.subscriptions(day("2027-01-01"), day("2027-02-04")).single().payDates.size, "none is paid there")
+    }
+
+    /** What FireflyRepository.subscriptions promises, as a server says it. */
+    @Test
+    fun `the next payment of a subscription is the first of the period, else the first from today`() = offline {
+        suspend fun create(name: String, date: String, frequency: RepeatFrequency, change: (SubscriptionDraft) -> SubscriptionDraft = { it }) =
+            management.createSubscription(
+                change(
+                    SubscriptionDraft(
+                        name = name, amountMin = BigDecimal("300"), amountMax = BigDecimal("300"), date = day(date), repeatFrequency = frequency,
+                    ),
+                ),
+            )
+        suspend fun next(name: String, month: String): LocalDate? {
+            val start = day("$month-01")
+            return repository.subscriptions(start, start.plusMonths(1).minusDays(1)).single { it.name == name }.nextExpectedMatch
+        }
+        create("Doména", "2025-12-24", RepeatFrequency.YEARLY)
+        create("Lekce", "2026-12-01", RepeatFrequency.WEEKLY)
+        create("Skončené", "2026-01-10", RepeatFrequency.MONTHLY) { it.copy(endDate = day("2026-12-15")) }
+        create("Vypnuté", "2026-12-01", RepeatFrequency.MONTHLY) { it.copy(active = false) }
+        val gym = create("Posilovna", "2026-12-20", RepeatFrequency.MONTHLY)
+        assertEquals(day("2025-12-24"), next("Doména", "2025-12"))
+        for (month in listOf("2026-11", "2026-12", "2027-01")) assertEquals(day("2026-12-24"), next("Doména", month), month)
+        assertEquals(day("2026-12-01"), next("Lekce", "2026-12"), "also when it is over")
+        assertEquals(day("2026-12-22"), next("Lekce", "2026-11"))
+        assertEquals(day("2026-12-10"), next("Skončené", "2026-12"))
+        assertNull(next("Skončené", "2027-01"))
+        assertNull(next("Vypnuté", "2026-12"))
+        assertEquals(day("2026-12-20"), next("Posilovna", "2026-11"))
+        repository.createTransaction(
+            TransactionDraft(
+                type = TransactionType.WITHDRAWAL,
+                splits = listOf(
+                    SplitDraft(
+                        date = OffsetDateTime.now(clock), amount = BigDecimal("300"), description = "Permanentka", sourceId = bank.id,
+                        destinationName = "Posilovna", subscriptionId = gym.id,
+                    ),
+                ),
+            ),
+        )
+        for (month in listOf("2026-11", "2026-12")) assertEquals(day("2027-01-20"), next("Posilovna", month), "$month, paid today")
     }
 
     // ---- Speed ----

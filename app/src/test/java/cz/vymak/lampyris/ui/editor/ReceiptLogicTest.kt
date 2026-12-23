@@ -301,6 +301,15 @@ class ReceiptLogicTest {
     }
 
     @Test
+    fun `the amount in the currency of a loan goes when the receipt names a payee`() {
+        val euroLoan = AccountField(text = "Půjčka", id = "9", type = "Loan", currency = Currency(id = "2", code = "EUR", symbol = "€", decimals = 2))
+        val instalment = form(splits = listOf(SplitForm(key = 1, amount = "1000", counterparty = euroLoan, foreignAmount = "40")))
+        val filled = instalment.withReceipt(scan(total = null), albertAccount, 2).splits.single()
+        assertEquals(Triple(albertAccount, "1000", ""), Triple(filled.counterparty, filled.amount, filled.foreignAmount))
+        assertEquals("40", instalment.withReceipt(scan(merchant = null, total = null), null, 2).splits.single().foreignAmount)
+    }
+
+    @Test
     fun `withReceipt keeps the same form instance values when nothing applies`() {
         val base = form(type = TransactionType.TRANSFER)
         val nothing = scan(merchant = null, date = null, total = null, description = null, category = null, notes = null)

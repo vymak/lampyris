@@ -55,6 +55,8 @@ import java.time.Clock
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -757,6 +759,67 @@ class RemoteFireflyRepositoryTest {
         val result = repository.updateTransactions(listOf("6"), BulkChange.SetCategory("X"))
         assertEquals(listOf("6" to BulkStatus.UNCHANGED), result.outcomes())
         assertEquals(0, changes())
+    }
+
+    /** A server that slowly creates every one of [names] a PUT brings and that is not there yet, as Firefly III does. */
+    private class NameCreator(private vararg val names: String) {
+        val created = ConcurrentHashMap<String, Int>()
+        private val known = ConcurrentHashMap.newKeySet<String>()
+
+        /** Two requests have to be there at once after the names exist; the first waits for the second. */
+        private val together = CountDownLatch(2)
+        val wentInParallel: Boolean get() = together.count == 0L
+
+        fun put(body: String) {
+            val missing = names.filter { "\"$it\"" in body && it !in known }
+            Thread.sleep(50)
+            missing.forEach { created.merge(it, 1, Int::plus) }
+            known += missing
+            if (missing.isEmpty()) {
+                together.countDown()
+                together.await(5, TimeUnit.SECONDS)
+            }
+        }
+    }
+
+    @Test
+    fun `a new category is created only once and then the others go in parallel`() = runTest {
+        val categories = NameCreator("Garden")
+        route { request ->
+            val id = request.endpoint().substringAfterLast('/')
+            when {
+                request.method == "GET" -> json(groupJson(id, "${id}1" to ""))
+                // A refused request has created nothing, so the next one goes alone too.
+                id == "1" -> fixture("error_422_firefly.json", 422)
+                else -> json(groupJson(id, "${id}1" to "")).also { categories.put(request.body.readUtf8()) }
+            }
+        }
+        val progress = mutableListOf<Int>()
+        val result = repository().updateTransactions(
+            (1..7).map { "$it" },
+            BulkChange.SetCategory("Garden"),
+            BulkOptions(onProgress = { finished, _ -> progress += finished }),
+        )
+        assertEquals((1..7).map { "$it" to if (it == 1) "Validation" else BulkStatus.DONE }, result.outcomes())
+        assertEquals(mapOf("Garden" to 1), categories.created.toMap())
+        assertTrue(categories.wentInParallel)
+        assertEquals((1..7).toList(), progress)
+    }
+
+    @Test
+    fun `every new tag is created only once, also when the first transactions lack only some of them`() = runTest {
+        val tags = NameCreator("trip", "sea")
+        route { request ->
+            val id = request.endpoint().substringAfterLast('/')
+            // The first ones have the tag in another spelling and get only the other one.
+            val stored = if (id.toInt() <= 2) "\"tags\":[\"TRIP\"]" else "\"tags\":[\"cash\"]"
+            if (request.method == "PUT") tags.put(request.body.readUtf8())
+            json(groupJson(id, "${id}1" to stored))
+        }
+        val result = repository().updateTransactions((1..7).map { "$it" }, BulkChange.AddTags(listOf(" trip ", "sea")))
+        assertEquals(7, result.count(BulkStatus.DONE))
+        assertEquals(mapOf("trip" to 1, "sea" to 1), tags.created.toMap())
+        assertTrue(tags.wentInParallel)
     }
 
     @Test

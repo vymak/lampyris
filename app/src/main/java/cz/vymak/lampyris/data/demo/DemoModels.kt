@@ -283,28 +283,17 @@ internal fun DemoSubscription.payDates(start: LocalDate, end: LocalDate): List<L
     if (end.isBefore(start)) emptyList() else occurrencesUntil(end).filter { !it.isBefore(start) }
 
 /**
- * The next payment to expect on [today]: the latest due payment if no transaction was matched since it was due,
- * otherwise the first payment after today. Null for inactive or ended subscriptions.
+ * The next payment to expect, as FireflyRepository.subscriptions promises it for a period: the first of the dates still
+ * expected in it ([inPeriod]), also when it is over, else the first one from [today] on. [lastPaid] is the last payment
+ * already made: what is expected until then is settled. Null for an inactive subscription and when nothing comes before
+ * its end.
  */
-internal fun DemoSubscription.nextExpectedMatch(today: LocalDate, matchedDates: List<LocalDate>): LocalDate? {
+internal fun DemoSubscription.nextExpectedMatch(inPeriod: List<LocalDate>, lastPaid: LocalDate?, today: LocalDate): LocalDate? {
     if (!active) return null
-    val last = endDate
-    var latestDue: LocalDate? = null
-    var upcoming: LocalDate? = null
-    var index = 0
-    while (index < MAX_OCCURRENCES) {
-        val occurrence = occurrence(index)
-        if (last != null && occurrence.isAfter(last)) break
-        if (occurrence.isAfter(today)) {
-            upcoming = occurrence
-            break
-        }
-        latestDue = occurrence
-        index++
-    }
-    val due = latestDue
-    if (due != null && matchedDates.none { !it.isBefore(due) && !it.isAfter(today) }) return due
-    return upcoming
+    inPeriod.firstOrNull()?.let { return it }
+    val from = if (lastPaid == null || lastPaid.isBefore(today)) today else lastPaid.plusDays(1)
+    val next = (0 until MAX_OCCURRENCES).asSequence().map { occurrence(it) }.firstOrNull { !it.isBefore(from) }
+    return next?.takeIf { endDate?.isBefore(it) != true }
 }
 
 /** One chart bucket, inclusive dates. */

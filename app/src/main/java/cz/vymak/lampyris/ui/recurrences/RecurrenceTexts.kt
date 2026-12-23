@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.matching.isCashAccountName
 import cz.vymak.lampyris.domain.model.RecurrenceRepetition
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
@@ -157,13 +158,10 @@ internal fun endConditionText(repeatUntil: LocalDate?, nrOfRepetitions: Int?): S
     else -> stringResource(R.string.recur_end_forever)
 }
 
-/** Account name for display; Firefly III's cash account "(cash)" becomes "Hotovost". */
+/** Account name for display; the cash account ([isCashAccountName]) becomes "Hotovost". */
 @Composable
 internal fun accountDisplayName(name: String?): String = when {
     name.isNullOrBlank() -> stringResource(R.string.common_unknown)
-    name.trim() == CASH_ACCOUNT_NAME -> stringResource(R.string.common_account_type_cash)
+    isCashAccountName(name) -> stringResource(R.string.common_account_type_cash)
     else -> name
 }
-
-/** Name of Firefly III's built-in cash account. */
-internal const val CASH_ACCOUNT_NAME = "(cash)"

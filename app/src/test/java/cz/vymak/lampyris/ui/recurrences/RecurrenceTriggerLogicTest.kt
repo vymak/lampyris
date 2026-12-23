@@ -171,4 +171,22 @@ class RecurrenceTriggerLogicTest {
         assertEquals(listOf(d("2026-11-30")), weekly.triggerablePastOccurrences(today))
         assertNull(recurrence(moment = "x").isScheduledOn(d("2026-12-05")))
     }
+
+    @Test
+    fun aPaymentMadeEarlyIsNotOfferedAgain() {
+        // Only the app's own ledger tells for which date a transaction of today was made.
+        val early = recurrence(latest = d("2026-12-05")).copy(createdOccurrences = mapOf(d("2027-01-05") to today))
+        assertEquals(d("2027-02-05"), early.defaultTriggerDate(today, setOf(today), emptySet()))
+        assertEquals(TriggerDateIssue.ALREADY_CREATED, early.triggerDateIssue(d("2027-01-05"), setOf(today), emptySet()))
+        assertNull(early.triggerDateIssue(d("2027-02-05"), setOf(today), emptySet()))
+    }
+
+    @Test
+    fun theOwnLedgerHasTheMonthAServerLeavesOut() {
+        val server = recurrence(latest = null, firstDate = d("2026-10-31"))
+        val ledger = server.copy(byCalendar = true)
+        assertEquals(listOf(false, true), listOf(server, ledger).map { it.isScheduledOn(d("2026-11-05")) })
+        assertEquals(listOf(d("2026-12-05")), server.triggerablePastOccurrences(today))
+        assertEquals(listOf(d("2026-11-05"), d("2026-12-05")), ledger.triggerablePastOccurrences(today))
+    }
 }

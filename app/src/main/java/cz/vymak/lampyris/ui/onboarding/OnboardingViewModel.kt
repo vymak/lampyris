@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.onboarding
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.data.settings.CustomHeaders
@@ -8,17 +9,32 @@ import cz.vymak.lampyris.domain.ConnectionTester
 import cz.vymak.lampyris.domain.HttpHeader
 import cz.vymak.lampyris.domain.SettingsRepository
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** The two parts of the first screen. */
+enum class OnboardingStep {
+    /** How to use the app: with a server, only in the phone, or the demo. */
+    CHOICE,
+
+    /** The form that connects a server. */
+    SERVER,
+}
 
 /**
  * State of the onboarding form. The token lives only in memory (never in saved state, never logged: [toString] is
  * redacted).
  */
 data class OnboardingUiState(
+    val step: OnboardingStep = OnboardingStep.CHOICE,
     val url: String = "",
     val token: String = "",
     /** Set after the first "Připojit" press; from then on invalid fields show their errors. */
@@ -56,7 +72,7 @@ data class OnboardingUiState(
     val showTokenError: Boolean get() = submitted && sanitizeToken(token).isEmpty()
 
     override fun toString(): String =
-        "OnboardingUiState(url=$url, token=<${if (token.isEmpty()) "empty" else "redacted"}>, submitted=$submitted, " +
+        "OnboardingUiState(step=$step, url=$url, token=<${if (token.isEmpty()) "empty" else "redacted"}>, submitted=$submitted, " +
             "connecting=$connecting, enablingDemo=$enablingDemo, error=${error?.javaClass?.simpleName}, " +
             "finished=$finished, awaitingLocalNetworkPermission=$awaitingLocalNetworkPermission, " +
             "localNetworkDenied=$localNetworkDenied, headers=${headers.size})"
@@ -69,11 +85,42 @@ data class OnboardingUiState(
 class OnboardingViewModel(
     private val connectionTester: ConnectionTester,
     private val settingsRepository: SettingsRepository,
+    /** Keeps only the step: people leave the app to copy the token, and Android may stop it meanwhile. */
+    private val savedState: SavedStateHandle,
     private val needsLocalNetworkPermission: suspend (baseUrl: String) -> Boolean = { false },
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(OnboardingUiState())
+    private val _state = MutableStateFlow(
+        OnboardingUiState(step = if (savedState.get<Boolean>(SERVER_STEP) == true) OnboardingStep.SERVER else OnboardingStep.CHOICE),
+    )
     val state: StateFlow<OnboardingUiState> = _state.asStateFlow()
+
+    /** The connection being tested, for [backToChoice]. */
+    private var connection: Job? = null
+
+    fun chooseServer() {
+        if (_state.value.busy) return
+        savedState[SERVER_STEP] = true
+        _state.update { it.copy(step = OnboardingStep.SERVER, error = null) }
+    }
+
+    /** From the form back to the choice. A connection still being tested is given up; what was typed stays. */
+    fun backToChoice() {
+        if (_state.value.finished) return
+        connection?.cancel()
+        savedState[SERVER_STEP] = false
+        _state.update {
+            it.copy(
+                step = OnboardingStep.CHOICE,
+                submitted = false,
+                connecting = false,
+                error = null,
+                requestLocalNetworkPermission = false,
+                awaitingLocalNetworkPermission = false,
+                localNetworkDenied = false,
+            )
+        }
+    }
 
     fun onUrlChange(value: String) {
         _state.update { it.copy(url = value, error = null, localNetworkDenied = false) }
@@ -136,7 +183,7 @@ class OnboardingViewModel(
             return
         }
         _state.update { it.copy(submitted = true, connecting = true, error = null, localNetworkDenied = false) }
-        viewModelScope.launch {
+        connection = viewModelScope.launch {
             val askFirst = checkLocalNetwork && try {
                 needsLocalNetworkPermission(baseUrl)
             } catch (e: CancellationException) {
@@ -178,7 +225,7 @@ class OnboardingViewModel(
             return
         }
         _state.update { it.copy(requestLocalNetworkPermission = false, awaitingLocalNetworkPermission = false) }
-        viewModelScope.launch { testAndSave(baseUrl, token) }
+        connection = viewModelScope.launch { testAndSave(baseUrl, token) }
     }
 
     /** Hides the local network explanation (closed by the user, or the permission was granted in the settings). */
@@ -194,6 +241,7 @@ class OnboardingViewModel(
         try {
             val headers = CustomHeaders.clean(_state.value.headers)
             connectionTester.test(baseUrl, token, headers)
+            currentCoroutineContext().ensureActive()
             if (declinedLocalNetwork) {
                 try {
                     settingsRepository.setLocalNetworkDeclinedFor(baseUrl)
@@ -203,10 +251,12 @@ class OnboardingViewModel(
                     // Only spares the dialog; the connection itself works.
                 }
             }
-            // The headers first: saving the credentials switches the app to the server, which then needs them.
-            settingsRepository.saveHeaders(headers)
-            settingsRepository.saveCredentials(baseUrl, token)
-            _state.update { it.copy(connecting = false, finished = true, navigateNext = true) }
+            withContext(NonCancellable) { // all of it or, after backToChoice, nothing
+                // The headers first: saving the credentials switches the app to the server, which then needs them.
+                settingsRepository.saveHeaders(headers)
+                settingsRepository.saveCredentials(baseUrl, token)
+                _state.update { it.copy(connecting = false, finished = true, navigateNext = true) }
+            }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -241,7 +291,13 @@ class OnboardingViewModel(
      * sign-in, and the token should not linger in memory.
      */
     fun onScreenDisposed() {
-        if (_state.value.finished) _state.value = OnboardingUiState()
+        if (!_state.value.finished) return
+        savedState[SERVER_STEP] = false
+        _state.value = OnboardingUiState()
+    }
+
+    private companion object {
+        const val SERVER_STEP = "server_step"
     }
 }
 

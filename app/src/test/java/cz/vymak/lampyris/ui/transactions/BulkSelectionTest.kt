@@ -33,6 +33,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import java.lang.reflect.Proxy
 import java.time.LocalDate
 
@@ -49,6 +50,21 @@ private class FakeRepository : FireflyRepository by unsupportedRepository {
     val updates = mutableListOf<BulkChange>()
     var gate: CompletableDeferred<Unit>? = null
     var setupError: Exception? = null
+
+    /** What a search finds as a server lists it: a row is one split, and a page ends after two of them. */
+    var found: List<TransactionGroup> = emptyList()
+    var searchError: Exception? = null
+
+    /** Searches for the rest of cut groups, with their page. */
+    val rests = mutableListOf<String>()
+
+    override suspend fun searchTransactions(query: String, page: Int): Page<TransactionGroup> {
+        val ids = Regex("^id:([0-9,]+) ").find(query)?.groupValues?.get(1)?.split(',')
+        if (ids != null) rests += "$query/$page"
+        searchError?.let { throw it }
+        val rows = found.filter { ids == null || it.id in ids }
+        return rows.chunked(2).let { Page(it.getOrElse(page - 1) { emptyList() }, page, it.size, rows.size) }
+    }
 
     override suspend fun transactions(page: Int, type: TransactionListType, start: LocalDate?, end: LocalDate?) =
         groups.chunked(2).let { Page(it.getOrElse(page - 1) { emptyList() }, page, it.size, groups.size) }
@@ -199,6 +215,100 @@ class BulkSelectionTest {
         assertEquals(2, vm.summary().failed)
         assertInstanceOf(FireflyException.NotConfigured::class.java, vm.summary().problems.first().error)
         assertEquals(listOf("1", "2"), vm.selectedIds())
+    }
+
+    // ---- Split transactions in a search that is not loaded to its end ----
+
+    private fun part(id: String, journalId: String, tag: String, day: String = "2026-12-10", title: String? = "Albert") =
+        testGroup(id, testSplit(journalId, date = "${day}T10:00:00+01:00", tags = listOf(tag)), title = title)
+
+    /** The page ends in the middle of 9, whose parts are not next to each other; 7 has a single split. */
+    private fun search(pagesBySplits: Boolean = true): TransactionsViewModel {
+        repository.found = listOf(
+            part("7", "j7", "a", day = "2026-12-11", title = null), part("9", "j1", "a"),
+            part("8", "j3", "c"), part("9", "j2", "b"), part("9", "j4", "a"),
+        )
+        return TransactionsViewModel(repository, initialQuery = "Albert", pagesBySplits = { pagesBySplits })
+    }
+
+    private fun TransactionsViewModel.setCategory(name: String) {
+        openBulkEdit(BulkKind.CATEGORY)
+        bulkEditor.onCategoryChange(name)
+        bulkEditor.run()
+    }
+
+    @Test
+    fun `a receipt cut by the end of a search page changes in all its matching parts`() {
+        val vm = search()
+        vm.toggleSelectAll()
+        assertEquals(listOf("7", "9"), vm.selectedIds())
+        vm.setCategory("Auto")
+        assertEquals(listOf<BulkChange>(BulkChange.SetCategory("Auto", setOf("j7", "j1", "j2", "j4"))), repository.updates)
+        assertEquals(listOf("id:9 Albert/1", "id:9 Albert/2"), repository.rests)
+        assertEquals(2, vm.summary().done)
+    }
+
+    /** Nothing keeps one date for all parts: the web interface edits each split separately. */
+    @Test
+    fun `a part with an older date changes too, also when the loaded one is not at the end of the page`() {
+        repository.found = listOf(part("9", "j1", "a", day = "2026-12-20"), part("8", "j3", "c"), part("9", "j2", "b", day = "2026-11-01"))
+        val vm = TransactionsViewModel(repository, initialQuery = "Albert")
+        vm.toggleSelection("9")
+        vm.setCategory("Auto")
+        assertEquals(listOf<BulkChange>(BulkChange.SetCategory("Auto", setOf("j1", "j2"))), repository.updates)
+        assertEquals(1, vm.summary().done)
+    }
+
+    @Test
+    fun `when the rest of a cut receipt cannot be read nothing changes and nothing passes as done`() {
+        val vm = search()
+        vm.toggleSelectAll()
+        repository.searchError = FireflyException.Network(IOException("down"))
+        vm.setCategory("Auto")
+        assertEquals(emptyList<BulkChange>(), repository.updates)
+        assertEquals(listOf(0, 2), vm.summary().let { listOf(it.done, it.failed) })
+        assertEquals(listOf("7", "9"), vm.selectedIds())
+
+        repository.searchError = null
+        vm.bulkEditor.dismiss()
+        vm.setCategory("Auto")
+        assertEquals(setOf("j7", "j1", "j2", "j4"), repository.updates.single().journalIds)
+    }
+
+    @Test
+    fun `tags to remove are offered also from the parts that are not loaded`() {
+        val vm = search()
+        vm.toggleSelectAll()
+        vm.openBulkEdit(BulkKind.REMOVE_TAGS)
+        assertEquals(listOf("a", "b"), vm.dialog?.presentTags)
+        vm.bulkEditor.onRemovedTagToggle("b")
+        vm.bulkEditor.run()
+        assertEquals(listOf<BulkChange>(BulkChange.RemoveTags(listOf("b"), setOf("j7", "j1", "j2", "j4"))), repository.updates)
+        assertEquals(2, repository.rests.size, "read once")
+    }
+
+    @Test
+    fun `nothing more is read when no selected transaction can be cut`() {
+        val newer = search()
+        newer.toggleSelection("7")
+        newer.setCategory("Auto")
+        val offline = search(pagesBySplits = false)
+        offline.toggleSelectAll()
+        offline.setCategory("Auto")
+        val all = search()
+        repeat(2) { all.loadMore() }
+        all.toggleSelectAll()
+        all.setCategory("Auto")
+        val deleted = search()
+        deleted.toggleSelectAll()
+        deleted.openBulkEdit(BulkKind.DELETE)
+        deleted.bulkEditor.run()
+        assertEquals(emptyList<String>(), repository.rests)
+        assertEquals(
+            listOf(setOf("j7"), setOf("j7", "j1"), setOf("j7", "j1", "j2", "j3", "j4")),
+            repository.updates.map { it.journalIds },
+        )
+        assertEquals(2, deleted.summary().done)
     }
 
     // ---- The chosen value ----

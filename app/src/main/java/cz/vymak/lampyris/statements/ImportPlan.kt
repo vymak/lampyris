@@ -27,6 +27,7 @@ data class ImportContext(
     val existing: List<TransactionGroup>,
     /** Earlier transactions (any account) for the suggestions. */
     val history: List<TransactionGroup>,
+    /** Of the active rule groups only, in the order they run in. */
     val rules: List<Rule>,
     /** Every active budget (rules name budgets; the review offers them). */
     val budgets: List<Suggestion>,
@@ -272,7 +273,7 @@ internal object ImportPlan {
             val past = if (type == TransactionType.TRANSFER) {
                 null
             } else {
-                history.lookup(type, listOf(row.counterpartyName, row.description))
+                history.lookup(type, row.counterpartyName, row.description)
             }
             val category = rule?.categoryName ?: past?.categoryName.orEmpty()
             val budgetId = (rule?.budgetId ?: past?.budgetId)?.takeIf { type == TransactionType.WITHDRAWAL }

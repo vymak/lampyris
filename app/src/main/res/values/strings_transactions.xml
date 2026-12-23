@@ -157,7 +157,7 @@
     <string name="tx_bulk_one_by_one">The transactions are changed one by one, without running rules. You can stop the run; changes already saved stay.</string>
     <string name="tx_bulk_delete_title">Delete the selected transactions (%1$d)?</string>
     <string name="tx_bulk_delete_text">The selected transactions will be deleted permanently, split ones with all their splits and attachments. Account balances are recalculated. This cannot be undone.</string>
-    <string name="tx_bulk_delete_parts">Some selected rows are only parts of split transactions. The whole transactions will be deleted, also the parts that are not listed here.</string>
+    <string name="tx_bulk_delete_parts">Split transactions are deleted whole, including any parts that are not listed here.</string>
     <string name="tx_bulk_delete_one_by_one">The transactions are deleted one by one. You can stop the run, but transactions already deleted do not come back.</string>
     <string name="tx_bulk_progress">Processed %1$d of %2$d</string>
     <string name="tx_bulk_stop">Stop</string>

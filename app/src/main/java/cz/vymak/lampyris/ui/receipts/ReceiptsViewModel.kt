@@ -18,6 +18,7 @@ import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.mergePage
+import cz.vymak.lampyris.domain.refusedByRestore
 import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.files.FileTooLargeException
 import cz.vymak.lampyris.files.MediaFiles
@@ -645,6 +646,9 @@ internal class ReceiptsViewModel(
                         match != null -> attached++
                         else -> created++
                     }
+                    // A backup is being restored: the others would be refused too. They stay selected.
+                    val error = (row(key)?.saveError as? SaveError.Failure)?.error as? FireflyException
+                    if (error?.refusedByRestore == true) break
                 }
             } finally {
                 unfinishedSaves.clear()

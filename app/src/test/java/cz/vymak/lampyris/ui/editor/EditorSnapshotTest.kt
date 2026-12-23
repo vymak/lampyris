@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.editor
 
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.common.LoadState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
@@ -64,6 +65,19 @@ class EditorSnapshotTest {
     fun `a form without time and with a blank account restores as such`() {
         val form = form().copy(time = null, asset = AccountField(), destination = AccountField(text = "Spoření"))
         assertEquals(form, decodeEditorSnapshot(editorSnapshotOf(form, emptyList(), attachReceipt = true).encode())!!.form.toForm())
+    }
+
+    @Test
+    fun `a changed type alone is kept, an untouched or a saved form is not`() {
+        val baseline = form()
+        val state = EditorUiState(mode = EditorMode.NEW, load = LoadState.Success(Unit), form = baseline)
+        assertNull(state.inputToKeep(baseline))
+        val transfer = baseline.copy(type = TransactionType.TRANSFER)
+        val changed = state.copy(form = transfer)
+        assertEquals(transfer, changed.inputToKeep(baseline)?.form?.toForm())
+        assertNull(changed.copy(saving = true).inputToKeep(baseline))
+        val file = PendingAttachment(id = 1, file = File("faktura.pdf"), name = "faktura.pdf", mime = "application/pdf", size = 3)
+        assertEquals(1, state.copy(pendingAttachments = listOf(file)).inputToKeep(baseline)?.attachments?.size)
     }
 
     @Test

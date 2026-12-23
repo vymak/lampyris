@@ -62,10 +62,15 @@ data class BulkEditState(
     val removedTags: List<String> = emptyList(),
     /** The [groups] come from a search and have only the splits it has found; only these change. */
     val partsOnly: Boolean = false,
+    /**
+     * Reads those of the [groups] that may lack splits the search finds too, because it is not loaded to its end. Null when
+     * no group can be cut, or once they were read ([completed]).
+     */
+    val readCut: (suspend () -> List<TransactionGroup>)? = null,
 ) {
     /**
-     * Some of the groups are only parts of split transactions, as a search lists them. A part keeps the title of its
-     * transaction; one entered as a single split has none.
+     * Some of the groups may be only parts of split transactions, as a search lists them. A part keeps the title of its
+     * transaction, but so does one the search has found whole; one entered as a single split has none.
      */
     val hasParts: Boolean by lazy { partsOnly && groups.any { !it.title.isNullOrBlank() } }
 
@@ -88,19 +93,6 @@ data class BulkEditState(
             else -> false
         }
 
-    /** A category or tag the server may have to create: several requests at once could each create their own. */
-    private val mayCreateName: Boolean
-        get() {
-            val names = when (val change = change) {
-                is BulkChange.SetCategory -> listOfNotNull(change.categoryName)
-                is BulkChange.AddTags -> change.tags
-                else -> emptyList()
-            }
-            return names.any { name -> suggestions.orEmpty().none { it.name == name } }
-        }
-
-    val concurrency: Int get() = if (mayCreateName) 1 else BulkOptions.DEFAULT_CONCURRENCY
-
     /** The change to apply; null while nothing is chosen (or for a delete). */
     val change: BulkChange?
         get() = when (kind) {
@@ -110,6 +102,16 @@ data class BulkEditState(
             BulkKind.REMOVE_TAGS -> removedTags.takeIf { it.isNotEmpty() }?.let { BulkChange.RemoveTags(it, journalIds) }
             BulkKind.DELETE -> null
         }
+
+    /**
+     * This state with the cut groups read again. Throws when that fails: a change of the parts that happen to be loaded
+     * must not pass as done.
+     */
+    suspend fun completed(): BulkEditState {
+        val read = readCut ?: return this
+        val whole = read().associateBy { it.id }
+        return copy(groups = groups.map { whole[it.id] ?: it }, readCut = null)
+    }
 
     /** [tags] plus [added], which take the spelling of existing tags that differ only in case. */
     fun withTags(added: List<String>): List<String> = mergeTags(tags, added.map(::existingOrTyped))
@@ -197,11 +199,24 @@ internal class BulkEditController(
 
     private var stopRequested = AtomicBoolean(false)
 
-    /** [partsOnly]: the [groups] may have only some of their splits (from a search), and only these are to change. */
-    fun open(kind: BulkKind, groups: List<TransactionGroup>, partsOnly: Boolean = false) {
+    /**
+     * [partsOnly]: the [groups] may have only some of their splits (from a search), and only these are to change.
+     * [readCut]: see [BulkEditState.readCut].
+     */
+    fun open(
+        kind: BulkKind,
+        groups: List<TransactionGroup>,
+        partsOnly: Boolean = false,
+        readCut: (suspend () -> List<TransactionGroup>)? = null,
+    ) {
         if (groups.isEmpty() || _state.value != null) return
-        _state.value = BulkEditState(kind, groups, partsOnly = partsOnly)
-        if (kind == BulkKind.DELETE || kind == BulkKind.REMOVE_TAGS) return
+        val opened = BulkEditState(kind, groups, partsOnly = partsOnly, readCut = readCut)
+        _state.value = opened
+        if (kind == BulkKind.DELETE) return
+        if (kind == BulkKind.REMOVE_TAGS) {
+            if (readCut != null) scope.launch { completeTags(opened) }
+            return
+        }
         scope.launch {
             val loaded = try {
                 when (kind) {
@@ -218,6 +233,19 @@ internal class BulkEditController(
             }
             _state.update { if (it?.kind == kind) it.copy(suggestions = loaded) else it }
         }
+    }
+
+    /** Offers also the tags of the splits that are not loaded yet. */
+    private suspend fun completeTags(opened: BulkEditState) {
+        val whole = try {
+            opened.completed()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The run reads them again and reports the failure.
+            return
+        }
+        input { if (it.readCut === opened.readCut) it.copy(groups = whole.groups, readCut = null) else it }
     }
 
     fun onCategoryChange(text: String) = input { it.copy(categoryText = text) }
@@ -256,14 +284,12 @@ internal class BulkEditController(
     fun run() {
         val current = _state.value ?: return
         if (current.phase != BulkPhase.Input) return
-        val change = current.change
-        if (change == null && current.kind != BulkKind.DELETE) return
+        if (current.change == null && current.kind != BulkKind.DELETE) return
         val ids = current.groups.map { it.id }
         val stopped = AtomicBoolean(false)
         stopRequested = stopped
         _state.value = current.copy(phase = BulkPhase.Running(finished = 0, total = ids.size))
         val options = BulkOptions(
-            concurrency = current.concurrency,
             isStopped = stopped::get,
             onProgress = { finished, total ->
                 _state.update { state ->
@@ -274,11 +300,17 @@ internal class BulkEditController(
         )
         scope.launch {
             val result = try {
-                if (change == null) repository.deleteTransactions(ids, options) else repository.updateTransactions(ids, change, options)
+                if (current.kind == BulkKind.DELETE) {
+                    // Always whole transactions, so it does not matter which parts are loaded.
+                    repository.deleteTransactions(ids, options)
+                } else {
+                    repository.updateTransactions(ids, checkNotNull(current.completed().change), options)
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // The repositories report per group; this is a failure before any group ran (e.g. no connection set up).
+                // The repositories report per group; this is a failure before any group ran (e.g. no connection set up, or
+                // the cut groups could not be read).
                 val error = e as? FireflyException ?: FireflyException.Server(0, e.message ?: e.toString())
                 BulkResult(ids.map { BulkItemResult(it, BulkStatus.FAILED, error = error) })
             }

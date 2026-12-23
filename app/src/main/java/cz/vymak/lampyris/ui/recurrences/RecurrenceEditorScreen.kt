@@ -85,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
@@ -96,6 +97,7 @@ import cz.vymak.lampyris.ui.accounts.NewAccount
 import cz.vymak.lampyris.ui.accounts.NewAccountEffect
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.LocalOfflineData
+import cz.vymak.lampyris.ui.common.LocalOwnLedger
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.EmptyState
 import cz.vymak.lampyris.ui.components.ErrorState
@@ -132,6 +134,7 @@ fun RecurrenceEditorScreen(
 ) {
     val container = LocalAppContainer.current
     val offline = LocalOfflineData.current
+    val ownLedger = LocalOwnLedger.current
     val viewModel: RecurrenceEditorViewModel = viewModel(key = "recurrence-editor-${recurrenceId ?: "new"}") {
         RecurrenceEditorViewModel(
             repository = container.repository,
@@ -139,6 +142,8 @@ fun RecurrenceEditorScreen(
             recurrenceId = recurrenceId,
             newType = newType,
             offline = offline,
+            savedState = createSavedStateHandle(),
+            server = !ownLedger,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -725,7 +730,8 @@ private fun SchedulePreview(form: RecurrenceForm, isNew: Boolean, today: LocalDa
     val rule = form.rule
     val count = if (form.endMode == RecurrenceEndMode.COUNT) form.parsedCount else null
     val until = if (form.endMode == RecurrenceEndMode.UNTIL_DATE) form.repeatUntil else null
-    val dates = remember(rule, form.skip, form.weekend, form.firstDate, until, count, isNew, today) {
+    val byCalendar = LocalOwnLedger.current
+    val dates = remember(rule, form.skip, form.weekend, form.firstDate, until, count, isNew, today, byCalendar) {
         previewOccurrences(
             rule = rule,
             skip = form.skip,
@@ -735,10 +741,11 @@ private fun SchedulePreview(form: RecurrenceForm, isNew: Boolean, today: LocalDa
             repeatUntil = until,
             // Only a new recurrence has created nothing yet; the server counts existing transactions too (G23).
             maxRepetitions = if (isNew) count else null,
+            byCalendar = byCalendar,
         )
     }
-    val last = remember(rule, form.skip, form.weekend, form.firstDate, count, isNew) {
-        if (isNew && count != null) lastOccurrence(rule, form.skip, form.weekend, form.firstDate, count) else null
+    val last = remember(rule, form.skip, form.weekend, form.firstDate, count, isNew, byCalendar) {
+        if (isNew && count != null) lastOccurrence(rule, form.skip, form.weekend, form.firstDate, count, byCalendar) else null
     }
     SchedulePreviewCard(
         scheduleText = repetitionText(rule, form.skip),

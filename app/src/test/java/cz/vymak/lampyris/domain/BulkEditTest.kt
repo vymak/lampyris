@@ -157,6 +157,19 @@ class BulkEditTest {
         assertEquals(listOf(BulkStatus.DONE, BulkStatus.CANCELLED, BulkStatus.CANCELLED), result.items.map { it.status })
     }
 
+    /** It would refuse them all, and after it the ids mean other transactions. */
+    @Test
+    fun `a backup being restored ends the run`() = runTest {
+        val tried = mutableListOf<String>()
+        val result = runBulk(listOf("1", "2", "3"), BulkOptions(concurrency = 1)) { id ->
+            tried += id
+            if (id == "2") throw FireflyException.LocalData(FireflyException.LocalData.Reason.RESTORING)
+            BulkItemResult(id, BulkStatus.DONE)
+        }
+        assertEquals(listOf("1", "2"), tried)
+        assertEquals(listOf(BulkStatus.DONE, BulkStatus.FAILED, BulkStatus.CANCELLED), result.items.map { it.status })
+    }
+
     @Test
     fun `reports once that data may have changed`() = runTest {
         suspend fun notifications(vararg results: BulkItemResult): Int {

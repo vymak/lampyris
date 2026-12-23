@@ -21,6 +21,7 @@ import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.LiabilityDirection
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionTemplate
@@ -94,6 +95,8 @@ interface TransactionEditorActions {
     fun onForeignAmountChange(splitKey: Long, text: String)
     fun onForeignCurrencyChange(splitKey: Long, text: String)
     fun onSubscriptionUnlink(splitKey: Long)
+    /** Only with [EditorUiState.linksSubscriptions]; null = none. */
+    fun onSubscriptionChange(splitKey: Long, subscription: Suggestion?)
     fun onAddSplit()
     fun onRemoveSplit(splitKey: Long)
     /** A text field gained or lost focus; drives autocomplete and "touched" errors. */
@@ -149,6 +152,10 @@ class TransactionEditorViewModel(
     private val templates: TemplateRepository? = null,
     /** Keeps the typed form and the pending files across a process death (see EditorSnapshot.kt). */
     private val savedState: SavedStateHandle? = null,
+    /** The offline mode, see [EditorUiState.linksSubscriptions]. */
+    private val offline: Boolean = false,
+    /** See [EditorUiState.server]. */
+    private val server: Boolean = false,
 ) : ViewModel(), TransactionEditorActions {
 
     private val mode: EditorMode = when {
@@ -197,6 +204,7 @@ class TransactionEditorViewModel(
     private var loadJob: Job? = null
     private var pickerJob: Job? = null
     private var budgetsJob: Job? = null
+    private var subscriptionsJob: Job? = null
     private var scanJob: Job? = null
 
     /** Identifies the running scan; a cancelled or replaced scan must not touch the state any more. */
@@ -268,9 +276,13 @@ class TransactionEditorViewModel(
             }
         }
         loadBudgets()
+        loadSubscriptions()
         observeSuggestionQueries()
         viewModelScope.launch {
-            repository.changes.collect { loadBudgets() }
+            repository.changes.collect {
+                loadBudgets()
+                loadSubscriptions()
+            }
         }
         load()
     }
@@ -284,10 +296,12 @@ class TransactionEditorViewModel(
                 mode = mode,
                 load = LoadState.Success(Unit),
                 form = form,
+                linksSubscriptions = offline,
+                server = server,
                 focusRequest = form.splits.first().key,
             )
         } else {
-            EditorUiState(mode = mode, load = LoadState.Loading, form = form)
+            EditorUiState(mode = mode, load = LoadState.Loading, form = form, linksSubscriptions = offline, server = server)
         }
     }
 
@@ -331,8 +345,7 @@ class TransactionEditorViewModel(
         val state = _state.value
         // Not loaded yet: keep what is still waiting to be restored. Saving: the editor closes, nothing to keep.
         if (!state.isLoaded) return pendingRestore?.encode()
-        if (!state.dirty || state.saving) return null
-        return editorSnapshotOf(state.form, state.pendingAttachments, state.attachReceipt).encode()
+        return state.inputToKeep(baseline)?.encode()
     }
 
     private suspend fun loadExisting() {
@@ -392,36 +405,31 @@ class TransactionEditorViewModel(
 
     /**
      * New transaction: the account from navigation (or the default account from settings) becomes the own account;
-     * an expense or revenue account becomes the counterparty instead. Applied to the baseline as well, so it does
-     * not count as an unsaved change, and only to fields the user has not filled meanwhile.
+     * an expense or revenue account becomes the counterparty instead, and so does a debt I owe: what is entered from its
+     * detail is an instalment, paid from the default account. Applied to the baseline as well, so it does not count as
+     * an unsaved change, and only to fields the user has not filled meanwhile.
      */
     private suspend fun preselectAccount() {
-        val defaultAccountId = if (initialAccountId != null) {
-            null
+        val account = if (initialAccountId != null) {
+            accountOrNull(initialAccountId) ?: return
         } else {
-            try {
-                settingsRepository.settings.first().defaultAccountId
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+            // An inactive default account is not offered by the pickers either; an explicit one is respected.
+            defaultAccount()?.takeIf { it.active } ?: return
         }
-        val accountId = initialAccountId ?: defaultAccountId ?: return
-        val account = try {
-            repository.account(accountId)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return
-        }
-        // An inactive default account is not offered by the pickers either; an explicit one is respected.
-        if (initialAccountId == null && !account.active) return
         val field = account.toAccountField()
+        val owed = initialAccountId != null && !typeWasRequested && account.type == AccountType.LIABILITY &&
+            LiabilityDirection.fromApi(account.liabilityDirection) == LiabilityDirection.DEBIT
+        val payer = if (owed) defaultAccount()?.takeIf { it.active && it.type == AccountType.ASSET }?.toAccountField() else null
         val preset: (EditorForm) -> EditorForm = { form ->
             when (account.type) {
-                AccountType.ASSET, AccountType.LIABILITY ->
-                    if (form.asset.isBlank) form.copy(asset = field) else form
+                AccountType.ASSET, AccountType.LIABILITY -> when {
+                    owed && form.type == TransactionType.WITHDRAWAL && !form.asset.isLiability -> {
+                        val instalment = form.withFirstCounterparty(field)
+                        if (payer != null && form.asset.isBlank) instalment.copy(asset = payer) else instalment
+                    }
+                    form.asset.isBlank -> form.copy(asset = field)
+                    else -> form
+                }
                 AccountType.EXPENSE ->
                     if (form.type == TransactionType.WITHDRAWAL) form.withFirstCounterparty(field) else form
                 AccountType.REVENUE -> when {
@@ -435,6 +443,22 @@ class TransactionEditorViewModel(
         }
         baseline = baseline?.let(preset)
         setState { it.copy(form = preset(it.form)) }
+    }
+
+    private suspend fun defaultAccount(): Account? = try {
+        settingsRepository.settings.first().defaultAccountId?.let { repository.account(it) }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+
+    private suspend fun accountOrNull(id: String): Account? = try {
+        repository.account(id)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
     }
 
     private fun EditorForm.withFirstCounterparty(field: AccountField): EditorForm {
@@ -457,6 +481,23 @@ class TransactionEditorViewModel(
         }
     }
 
+    /** The subscriptions a withdrawal can be linked to; only with [EditorUiState.linksSubscriptions]. */
+    private fun loadSubscriptions() {
+        if (!offline) return
+        subscriptionsJob?.cancel()
+        subscriptionsJob = viewModelScope.launch {
+            try {
+                val today = LocalDate.now()
+                val subscriptions = repository.subscriptions(today, today).filter { it.active }.map { Suggestion(it.id, it.name) }
+                setState { it.copy(subscriptions = subscriptions) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // The field then keeps a stored link, which can only be removed.
+            }
+        }
+    }
+
     override fun onRetryLoad() = load()
 
     override fun onBudgetMenuOpen() {
@@ -471,7 +512,7 @@ class TransactionEditorViewModel(
     }
 
     private fun derive(state: EditorUiState): EditorUiState {
-        val local = state.form.validate(state.assetCurrency)
+        val local = state.form.validate(state.assetCurrency, server)
         val visible = LinkedHashMap<FieldKey, FieldError>()
         for ((key, error) in local) {
             if (error.eager || key in state.touched) visible[key] = FieldError.Local(error.res)
@@ -622,18 +663,20 @@ class TransactionEditorViewModel(
     }
 
     override fun onCounterpartyChange(splitKey: Long, text: String) {
-        updateSplit(splitKey, FieldKey(EditorField.COUNTERPARTY, splitKey)) {
-            it.copy(counterparty = it.counterparty.withText(text))
-        }
+        updateCounterparty(splitKey) { it.withText(text) }
         query(SuggestionTarget(SuggestionKind.COUNTERPARTY, splitKey), text)
     }
 
     override fun onCounterpartyPick(splitKey: Long, item: SuggestionItem) {
         clearSuggestions()
-        updateSplit(splitKey, FieldKey(EditorField.COUNTERPARTY, splitKey)) {
-            it.copy(counterparty = item.toAccountField())
-        }
+        updateCounterparty(splitKey) { item.toAccountField() }
     }
+
+    private fun updateCounterparty(splitKey: Long, transform: (AccountField) -> AccountField) =
+        updateForm(FieldKey(EditorField.COUNTERPARTY, splitKey)) { form ->
+            form.copy(splits = form.splits.map { if (it.key == splitKey) it.copy(counterparty = transform(it.counterparty)) else it })
+                .withoutLeftForeignAmounts(form)
+        }
 
     override fun onCategoryChange(splitKey: Long, text: String) {
         updateSplit(splitKey, FieldKey(EditorField.CATEGORY, splitKey)) { it.copy(category = text) }
@@ -710,7 +753,10 @@ class TransactionEditorViewModel(
     }
 
     override fun onSubscriptionUnlink(splitKey: Long) =
-        updateSplit(splitKey) { it.copy(subscriptionId = null, subscriptionName = null) }
+        onSubscriptionChange(splitKey, null)
+
+    override fun onSubscriptionChange(splitKey: Long, subscription: Suggestion?) =
+        updateSplit(splitKey) { it.copy(subscriptionId = subscription?.id, subscriptionName = subscription?.name) }
 
     override fun onAddSplit() {
         val state = _state.value
@@ -830,19 +876,23 @@ class TransactionEditorViewModel(
                     .filter { suggestion -> split.tags.none { it.equals(suggestion.name, ignoreCase = true) } }
                     .map { SuggestionItem(it.id, it.name) }
             SuggestionKind.COUNTERPARTY -> {
-                val types = when (_state.value.form.type) {
-                    TransactionType.WITHDRAWAL -> listOf(API_TYPE_EXPENSE)
-                    TransactionType.DEPOSIT -> listOf(API_TYPE_REVENUE)
-                    else -> return emptyList()
-                }
-                repository.autocompleteAccounts(text, types).map {
+                val form = _state.value.form
+                val types = form.counterpartyTypes()
+                if (types.isEmpty()) return emptyList()
+                val found = repository.autocompleteCounterparties(text, types, server).map {
                     SuggestionItem(id = it.id, name = it.name, accountType = it.type, currency = it.currency)
-                }.also { found -> found.forEach { item -> item.id?.let { knownCounterparties[it] = item } } }
+                }
+                found.forEach { item -> item.id?.let { knownCounterparties[it] = item } }
+                val fitting = found.filter { form.counterpartyProblem(split.copy(counterparty = it.toAccountField()), server) == null }
+                counterpartyRows(fitting, MAX_SUGGESTIONS)
             }
         }
         // Nothing to suggest when the only hit is exactly what is typed already. Case matters: the server looks
         // names up exactly (case-sensitive on PostgreSQL), so "Rohlik.cz" must stay visible for a typed "rohlik.cz".
-        if (items.size == 1 && items.first().name == text) return emptyList()
+        // So must a typed name of a loan: only the picked row says that the money goes there and not to a payee.
+        val only = items.singleOrNull()
+        val unpicked = only != null && isLiabilityType(only.accountType) && only.id != split.counterparty.id
+        if (only?.name == text && !unpicked) return emptyList()
         return items.take(MAX_SUGGESTIONS)
     }
 
@@ -910,7 +960,7 @@ class TransactionEditorViewModel(
 
     /**
      * The account the user created from the empty picker of [target] becomes the chosen one; the rest of the form stays
-     * as it was. One the picker would not offer is left out: the account exists, but not for this field.
+     * as it was. One the picker would not offer is left out and the user is told: it exists, but not for this field.
      */
     fun onAccountCreated(target: PickerTarget, accountId: String) {
         viewModelScope.launch {
@@ -925,7 +975,11 @@ class TransactionEditorViewModel(
                 _events.send(EditorEvent.Failure(e))
                 return@launch
             }
-            if (field.type in _state.value.form.accountTypesFor(target)) chooseAccount(target, field)
+            if (field.type in _state.value.form.accountTypesFor(target)) {
+                chooseAccount(target, field)
+            } else {
+                _events.send(EditorEvent.Message(R.string.editor_new_account_not_fitting, long = true))
+            }
         }
     }
 
@@ -944,7 +998,7 @@ class TransactionEditorViewModel(
                     form.copy(asset = field, destination = destination)
                 }
                 PickerTarget.DESTINATION -> form.copy(destination = field)
-            }
+            }.withoutLeftForeignAmounts(form)
             val cleared = if (target == PickerTarget.ASSET) EditorField.ASSET else EditorField.DESTINATION
             state.copy(
                 form = newForm,
@@ -985,7 +1039,7 @@ class TransactionEditorViewModel(
                 if (split.tagInput.isBlank()) split else split.copy(tags = mergeTags(split.tags, parseTagInput(split.tagInput)), tagInput = "")
             },
         ).withExistingNames(knownCounterparties.values, knownCategories, knownTags)
-        val local = form.validate(state.assetCurrency)
+        val local = form.validate(state.assetCurrency, server)
         if (local.isNotEmpty()) {
             setState { it.copy(form = form, touched = it.touched + local.keys) }
             _events.trySend(EditorEvent.Message(R.string.editor_fix_errors))

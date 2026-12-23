@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.editor
 
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.DonutLarge
 import androidx.compose.material.icons.rounded.ErrorOutline
+import androidx.compose.material.icons.rounded.EventRepeat
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Keyboard
@@ -94,13 +96,17 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.components.AmountOperatorKeys
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.SingleDatePickerDialog
+import cz.vymak.lampyris.ui.components.accountIcon
+import cz.vymak.lampyris.ui.components.accountTypeLabel
 import cz.vymak.lampyris.ui.components.calculatorDecimals
+import cz.vymak.lampyris.ui.components.liabilityTypeLabel
 import cz.vymak.lampyris.ui.components.rememberAmountFieldState
 import cz.vymak.lampyris.ui.format.NBSP
 import cz.vymak.lampyris.ui.format.amountExpressionPreview
@@ -391,7 +397,8 @@ internal fun SplitAmountField(
 
 /**
  * An outlined text field with an autocomplete dropdown under it. [suggestions] are already filtered for this field
- * (empty = no dropdown); the menu does not take focus, so typing continues while it is open.
+ * (empty = no dropdown); the menu does not take focus, so typing continues while it is open. A loan, debt or mortgage
+ * says so under its name and by its own icon instead of [suggestionIcon]: a payee may have the same name.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -453,18 +460,43 @@ internal fun AutocompleteField(
             onDismissRequest = { dismissed = true },
         ) {
             suggestions.forEach { item ->
+                val liability = liabilityLabel(item.accountType)
+                val icon = if (liability != null) counterpartyIcon(item.accountType) else suggestionIcon
                 DropdownMenuItem(
-                    text = { Text(text = item.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    text = {
+                        Column {
+                            Text(text = item.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            if (liability != null) {
+                                Text(
+                                    text = liability,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    },
                     onClick = {
                         dismissed = true
                         onSuggestionPick(item)
                     },
-                    leadingIcon = suggestionIcon?.let { { Icon(imageVector = it, contentDescription = null) } },
+                    leadingIcon = icon?.let { { Icon(imageVector = it, contentDescription = null) } },
                     contentPadding = ExposedDropdownMenuDefaults.ItemContentPadding,
                 )
             }
         }
     }
+}
+
+/** "Loan", "Debt" or "Mortgage" for an account of such an API type, null for the others. */
+@Composable
+internal fun liabilityLabel(apiType: String?): String? {
+    val (kind, liabilityType) = accountKindOf(apiType)
+    return if (kind == AccountType.LIABILITY) liabilityTypeLabel(liabilityType) ?: accountTypeLabel(kind) else null
+}
+
+internal fun counterpartyIcon(apiType: String?): ImageVector {
+    val (kind, liabilityType) = accountKindOf(apiType)
+    return accountIcon(kind, null, liabilityType)
 }
 
 /**
@@ -617,10 +649,9 @@ internal fun TagsField(
     }
 }
 
-// ---- Budget ----
+// ---- Budget and subscription ----
 
 /** Dropdown of active budgets plus "Bez rozpočtu" (withdrawals only). */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun BudgetField(
     budgetId: String?,
@@ -630,19 +661,64 @@ internal fun BudgetField(
     onOpen: () -> Unit,
     modifier: Modifier = Modifier,
     error: String? = null,
+) = ChoiceField(
+    selectedId = budgetId,
+    selectedName = budgetName,
+    choices = budgets,
+    label = stringResource(R.string.common_budget),
+    noneLabel = stringResource(R.string.common_no_budget),
+    icon = Icons.Rounded.DonutLarge,
+    onSelect = onSelect,
+    onOpen = onOpen,
+    modifier = modifier,
+    error = error,
+)
+
+/** Dropdown of active subscriptions plus "none", for a withdrawal of the offline mode. */
+@Composable
+internal fun SubscriptionField(
+    subscriptionId: String?,
+    subscriptionName: String?,
+    subscriptions: List<Suggestion>,
+    onSelect: (Suggestion?) -> Unit,
+    modifier: Modifier = Modifier,
+) = ChoiceField(
+    selectedId = subscriptionId,
+    selectedName = subscriptionName,
+    choices = subscriptions,
+    label = stringResource(R.string.editor_subscription),
+    noneLabel = stringResource(R.string.editor_no_subscription),
+    icon = Icons.Rounded.EventRepeat,
+    onSelect = onSelect,
+    modifier = modifier,
+)
+
+/** A dropdown of the active [choices] and a first row without any. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChoiceField(
+    selectedId: String?,
+    selectedName: String?,
+    choices: List<Suggestion>,
+    label: String,
+    noneLabel: String,
+    icon: ImageVector,
+    onSelect: (Suggestion?) -> Unit,
+    modifier: Modifier = Modifier,
+    onOpen: () -> Unit = {},
+    error: String? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
-    val noBudget = stringResource(R.string.common_no_budget)
-    val options = remember(budgets, budgetId, budgetName) {
-        val active = budgets.filter { it.id != null }
-        // A budget that is no longer active stays selectable while it is the current value.
-        if (budgetId != null && active.none { it.id == budgetId }) {
-            listOf(Suggestion(budgetId, budgetName ?: budgetId)) + active
+    val options = remember(choices, selectedId, selectedName) {
+        val active = choices.filter { it.id != null }
+        // One that is no longer active stays selectable while it is the current value.
+        if (selectedId != null && active.none { it.id == selectedId }) {
+            listOf(Suggestion(selectedId, selectedName ?: selectedId)) + active
         } else {
             active
         }
     }
-    val selectedName = if (budgetId == null) noBudget else options.firstOrNull { it.id == budgetId }?.name ?: noBudget
+    val shownName = if (selectedId == null) noneLabel else options.firstOrNull { it.id == selectedId }?.name ?: noneLabel
     ExposedDropdownMenuBox(
         expanded = expanded,
         onExpandedChange = {
@@ -652,7 +728,7 @@ internal fun BudgetField(
         modifier = modifier,
     ) {
         OutlinedTextField(
-            value = selectedName,
+            value = shownName,
             onValueChange = {},
             modifier = Modifier
                 .fillMaxWidth()
@@ -660,8 +736,8 @@ internal fun BudgetField(
                 .focusProperties { canFocus = false },
             readOnly = true,
             singleLine = true,
-            label = { Text(stringResource(R.string.common_budget)) },
-            leadingIcon = { Icon(imageVector = Icons.Rounded.DonutLarge, contentDescription = null) },
+            label = { Text(label) },
+            leadingIcon = { Icon(imageVector = icon, contentDescription = null) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             isError = error != null,
             supportingText = error?.let { { Text(it) } },
@@ -670,20 +746,20 @@ internal fun BudgetField(
             expanded = expanded,
             onDismissRequest = { expanded = false },
         ) {
-            BudgetMenuItem(
-                name = noBudget,
-                selected = budgetId == null,
+            ChoiceMenuItem(
+                name = noneLabel,
+                selected = selectedId == null,
                 onClick = {
                     onSelect(null)
                     expanded = false
                 },
             )
-            options.forEach { budget ->
-                BudgetMenuItem(
-                    name = budget.name,
-                    selected = budget.id == budgetId,
+            options.forEach { choice ->
+                ChoiceMenuItem(
+                    name = choice.name,
+                    selected = choice.id == selectedId,
                     onClick = {
-                        onSelect(budget)
+                        onSelect(choice)
                         expanded = false
                     },
                 )
@@ -694,7 +770,7 @@ internal fun BudgetField(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun BudgetMenuItem(name: String, selected: Boolean, onClick: () -> Unit) {
+private fun ChoiceMenuItem(name: String, selected: Boolean, onClick: () -> Unit) {
     DropdownMenuItem(
         text = { Text(text = name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
         onClick = onClick,
@@ -710,8 +786,8 @@ private fun BudgetMenuItem(name: String, selected: Boolean, onClick: () -> Unit)
 // ---- Foreign currency ----
 
 /**
- * "Cizí měna": an expandable foreign amount + currency code. For a transfer between accounts in different
- * currencies it is always open and the currency is fixed to the destination account's.
+ * "Cizí měna": an expandable foreign amount + currency code. Between two accounts of my own in different currencies it
+ * is always open, the currency is fixed to the other account's ([lockedCurrency]) and [requiredHint] says why.
  */
 @Composable
 internal fun ForeignAmountSection(
@@ -722,6 +798,7 @@ internal fun ForeignAmountSection(
     onAmountFocusChange: (Boolean) -> Unit,
     required: Boolean,
     lockedCurrency: Currency?,
+    @StringRes requiredHint: Int,
     modifier: Modifier = Modifier,
     amountError: String? = null,
     currencyError: String? = null,
@@ -767,7 +844,7 @@ internal fun ForeignAmountSection(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (required && lockedCurrency != null) {
                     InfoBanner(
-                        text = stringResource(R.string.editor_foreign_transfer_hint, lockedCurrency.code),
+                        text = stringResource(requiredHint, lockedCurrency.code),
                         icon = Icons.Rounded.CurrencyExchange,
                     )
                 }

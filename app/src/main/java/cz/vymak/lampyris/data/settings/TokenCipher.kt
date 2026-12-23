@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.settings
 
+import android.os.Build
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.Base64
@@ -28,8 +29,13 @@ interface TextCipher {
 /**
  * Encrypts the Personal Access Token with an AES-256/GCM key that never leaves the Android Keystore.
  * The stored form is Base64(IV || ciphertext+tag).
+ *
+ * @param strictLookup a key that cannot be looked up is not taken for a missing one: [encrypt] then fails instead of making
+ *   a new key, which would make everything sealed with the present one unreadable. For a key that protects several texts,
+ *   whose user recovers by itself from a key that stays broken ([isKeyBroken]). Only Android 12 and newer can tell the two
+ *   apart.
  */
-class TokenCipher(private val keyAlias: String = KEY_ALIAS) : TextCipher {
+class TokenCipher(private val keyAlias: String = KEY_ALIAS, private val strictLookup: Boolean = false) : TextCipher {
 
     override fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
@@ -72,7 +78,7 @@ class TokenCipher(private val keyAlias: String = KEY_ALIAS) : TextCipher {
     private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
     private fun existingKey(): SecretKey? =
-        (keyStore().getEntry(keyAlias, null) as? KeyStore.SecretKeyEntry)?.secretKey
+        keyStore().secretKey(keyAlias, strict = strictLookup && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S)
 
     private fun getOrCreateKey(): SecretKey = existingKey() ?: KeyGenerator
         .getInstance(KeyProperties.KEY_ALGORITHM_AES, ANDROID_KEYSTORE)
@@ -96,3 +102,10 @@ class TokenCipher(private val keyAlias: String = KEY_ALIAS) : TextCipher {
         const val PROBE = "probe"
     }
 }
+
+/**
+ * The key [alias], null when there is none. When the lookup itself fails, KeyStore.getEntry of the Android Keystore says
+ * the same as for a missing key; with [strict] such a failure is thrown instead.
+ */
+internal fun KeyStore.secretKey(alias: String, strict: Boolean): SecretKey? =
+    if (strict) getKey(alias, null) as? SecretKey else (getEntry(alias, null) as? KeyStore.SecretKeyEntry)?.secretKey

@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import cz.vymak.lampyris.domain.AccentColor
@@ -89,6 +90,13 @@ class DataStoreSettingsRepository(
 
     override suspend fun enableLocal() {
         dataStore.edit { it[MODE] = ConnectionMode.LOCAL.name }
+    }
+
+    override suspend fun localDataReplaced() {
+        dataStore.edit {
+            it[MODE] = ConnectionMode.LOCAL.name
+            it[LOCAL_DATA_GENERATION] = (it[LOCAL_DATA_GENERATION] ?: 0) + 1
+        }
     }
 
     override suspend fun signOut() {
@@ -184,6 +192,7 @@ class DataStoreSettingsRepository(
         wearAmountsWithLock = this[WEAR_AMOUNTS_WITH_LOCK] ?: false,
         localNetworkDeclinedFor = this[LOCAL_NETWORK_DECLINED],
         plannedIncome = plannedIncome?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 },
+        localDataGeneration = this[LOCAL_DATA_GENERATION] ?: 0,
     )
 
     private companion object {
@@ -202,5 +211,8 @@ class DataStoreSettingsRepository(
         val WEAR_SYNC = booleanPreferencesKey("wear_sync")
         val WEAR_AMOUNTS_WITH_LOCK = booleanPreferencesKey("wear_amounts_with_lock")
         val LOCAL_NETWORK_DECLINED = stringPreferencesKey("local_network_declined_for")
+
+        /** Stays also after [signOut]: it must never come back to a value a saved screen may still have. */
+        val LOCAL_DATA_GENERATION = intPreferencesKey("local_data_generation")
     }
 }

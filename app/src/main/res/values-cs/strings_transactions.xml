@@ -161,7 +161,7 @@
     <string name="tx_bulk_one_by_one">Transakce se upraví jedna po druhé a pravidla se při tom nespouštějí. Průběh můžete zastavit; už uložené změny zůstanou.</string>
     <string name="tx_bulk_delete_title">Smazat vybrané transakce (%1$d)?</string>
     <string name="tx_bulk_delete_text">Vybrané transakce se trvale smažou, rozdělené i se všemi částmi a přílohami. Zůstatky účtů se přepočítají. Tuto akci nelze vrátit zpět.</string>
-    <string name="tx_bulk_delete_parts">Některé vybrané řádky jsou jen částí rozdělené transakce. Smaže se celá transakce, i s částmi, které v seznamu nejsou.</string>
+    <string name="tx_bulk_delete_parts">Rozdělené transakce se smažou celé, i s případnými částmi, které v seznamu nejsou.</string>
     <string name="tx_bulk_delete_one_by_one">Transakce se mažou jedna po druhé. Průběh můžete zastavit, už smazané transakce se ale nevrátí.</string>
     <string name="tx_bulk_progress">Zpracováno %1$d z %2$d</string>
     <string name="tx_bulk_stop">Zastavit</string>

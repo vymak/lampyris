@@ -2,6 +2,14 @@
 <!-- Onboarding (prefix onboarding_). -->
 <resources>
     <string name="onboarding_tagline">Your finances in your pocket</string>
+
+    <!-- The choice: a server or only the phone (the card of the phone is local_start) -->
+    <string name="onboarding_choice_title">How do you want to use Lampyris?</string>
+    <string name="onboarding_choice_note">Data can\'t be moved between the two.</string>
+    <string name="onboarding_server">Connect to a Firefly III server</string>
+    <string name="onboarding_server_supporting">Your data is on your server and Lampyris works with it. You need the server address and an access token.</string>
+
+    <!-- The form of the server -->
     <string name="onboarding_form_title">Connect to your server</string>
     <string name="onboarding_form_subtitle">Enter the address of your Firefly III server and an access token.</string>
 
@@ -29,9 +37,8 @@
     <!-- Actions -->
     <string name="onboarding_connect">Connect</string>
     <string name="onboarding_connecting">Connecting…</string>
-    <string name="onboarding_or">or</string>
     <string name="onboarding_demo">Try the demo</string>
-    <string name="onboarding_demo_supporting">Explore the app with sample data, no server needed.</string>
+    <string name="onboarding_demo_supporting">Explore the app with sample data.</string>
 
     <!-- Help -->
     <string name="onboarding_help_title">How to get a token</string>

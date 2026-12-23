@@ -22,6 +22,7 @@
     <string name="editor_no_accounts">Žádný účet neodpovídá hledání.</string>
     <string name="editor_no_accounts_yet">Zatím nemáte žádný aktivní účet. Nejdřív si ho založte.</string>
     <string name="editor_no_other_account">K převodu potřebujete další účet.</string>
+    <string name="editor_new_account_not_fitting">Účet je uložený, ale v tomto poli ho použít nelze.</string>
     <string name="editor_selected">Vybráno</string>
     <string name="editor_account_balance">Zůstatek %1$s</string>
     <string name="editor_swap_accounts">Prohodit účty</string>
@@ -35,10 +36,13 @@
     <string name="editor_details">Podrobnosti</string>
     <string name="editor_foreign_currency">Cizí měna</string>
     <string name="editor_foreign_transfer_hint">Účty mají různé měny. Zadejte částku, která přijde na cílový účet (v %1$s).</string>
+    <string name="editor_foreign_liability_hint">Účty mají různé měny. Zadejte i částku v měně závazku (%1$s).</string>
     <string name="editor_no_time">Bez času</string>
     <string name="editor_pick_time">Vyberte čas</string>
     <string name="editor_time_input_mode">Zadat čas z klávesnice</string>
     <string name="editor_time_dial_mode">Vybrat čas na ciferníku</string>
+    <string name="editor_subscription">Pravidelná platba</string>
+    <string name="editor_no_subscription">Bez pravidelné platby</string>
     <string name="editor_subscription_linked">Pravidelná platba: %1$s</string>
     <string name="editor_unlink_subscription">Zrušit propojení s pravidelnou platbou</string>
     <string name="editor_limited_type">Typ „%1$s“ lze v aplikaci upravit jen částečně: typ transakce a účty zůstanou beze změny.</string>
@@ -69,6 +73,9 @@
     <string name="editor_error_same_account">Zdrojový a cílový účet musí být různé</string>
     <string name="editor_error_group_title_required">Zadejte název skupiny</string>
     <string name="editor_error_foreign_amount_required">Zadejte částku v měně cílového účtu</string>
+    <string name="editor_error_foreign_amount_liability">Zadejte částku v měně závazku</string>
+    <string name="editor_error_liability_pair">Mezi dvěma závazky je možný jen převod</string>
+    <string name="editor_error_liability_currency">Příjem ze závazku v jiné měně lze zadat jen ve webovém rozhraní Firefly III</string>
     <string name="editor_error_currency_required">Zadejte kód měny</string>
 
     <!-- Receipt scanning (AI) -->

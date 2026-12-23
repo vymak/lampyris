@@ -74,6 +74,21 @@ private fun DemoLedger.createdOccurrences(id: String): List<LocalDate> {
 }
 
 /**
+ * The same for the screens and for all recurrences at once: the occurrences that have a transaction, with the day it is
+ * dated on now, by the id of the recurrence.
+ */
+internal fun DemoLedger.createdByRecurrence(): Map<String, Map<LocalDate, LocalDate>> {
+    val created = HashMap<String, HashMap<LocalDate, LocalDate>>()
+    if (recurrenceOfGroup.isEmpty()) return created
+    for (group in groups) {
+        val id = recurrenceOfGroup[group.id] ?: continue
+        val dated = group.first.date.toLocalDate()
+        created.getOrPut(id) { HashMap() }[triggeredOccurrences[group.id] ?: dated] = dated
+    }
+    return created
+}
+
+/**
  * Creates the transaction of recurrence [id]'s occurrence on [date], dated now, when [canTriggerRecurrence] allows it;
  * returns the created group, or an empty list when nothing was created (or a rule has deleted it).
  */

@@ -4,8 +4,12 @@ import androidx.compose.runtime.Immutable
 import cz.vymak.lampyris.domain.matching.sameParty
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Recurrence
+import cz.vymak.lampyris.domain.model.RecurrenceRepetition
+import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.model.WeekendHandling
+import cz.vymak.lampyris.domain.recurrence.RepetitionRule
 import cz.vymak.lampyris.domain.recurrence.scheduleDates
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.history.HistoryEntry
@@ -116,7 +120,7 @@ private const val SETTLING_DAYS = 45L
 
 /**
  * The regular payments as of [asOf] with their due dates up to [until]. [entries] is the history sorted by date; entries
- * after [asOf] are not looked at.
+ * after [asOf] are not looked at. [today]: the day the [recurrences] were read, later than [asOf] for a look back.
  */
 internal fun regularPayments(
     entries: List<HistoryEntry>,
@@ -124,6 +128,7 @@ internal fun regularPayments(
     recurrences: List<Recurrence>,
     asOf: LocalDate,
     until: LocalDate,
+    today: LocalDate = asOf,
 ): RegularPayments {
     val known = entries.filter { !it.date.isAfter(asOf) }
     val bySubscription = known
@@ -133,7 +138,7 @@ internal fun regularPayments(
     val linked = running.flatMapTo(HashSet()) { recurrence -> recurrence.transactions.mapNotNull { it.subscriptionId } }
     val series = findSeries(known, asOf)
     val found = series.filter { one -> one.active && !one.belongsTo(subscriptions) && running.none { it.pays(one.last) } }
-    val payments = running.mapNotNull { it.toRegular(asOf, until) } +
+    val payments = running.mapNotNull { it.toRegular(asOf, until, today) } +
         subscriptions.filter { it.isRunning(asOf) && it.id !in linked }
             .mapNotNull { it.toRegular(bySubscription[it.id].orEmpty(), asOf, until) } +
         found.map { it.toRegular(asOf, until) }
@@ -158,7 +163,7 @@ private fun Recurrence.pays(entry: HistoryEntry): Boolean = type == entry.type &
     }
 }
 
-private fun Recurrence.toRegular(asOf: LocalDate, until: LocalDate): RegularPayment? {
+private fun Recurrence.toRegular(asOf: LocalDate, until: LocalDate, today: LocalDate): RegularPayment? {
     val transaction = transactions.first()
     val total = amount()
     val currency = total.currency ?: return null
@@ -166,18 +171,12 @@ private fun Recurrence.toRegular(asOf: LocalDate, until: LocalDate): RegularPaym
     val perMonth = rules.fold(BigDecimal.ZERO) { sum, (rule, repetition) ->
         sum + (rule?.occurrencesPerMonth(repetition.skip, repetition.weekend) ?: BigDecimal.ZERO)
     }
-    val end = repeatUntil?.let { minOf(it, until) } ?: until
-    val dates = if (rules.any { it.first == null }) {
+    val known = rules.mapNotNull { (rule, repetition) -> rule?.let { it to repetition } }
+    val dates = if (known.size < rules.size) {
         // A rule this app does not know: the server lists at least the next few dates.
-        upcomingOccurrences(asOf).filter { !it.isAfter(end) }
+        upcomingOccurrences(asOf).filter { !it.isAfter(until) }
     } else {
-        rules.flatMap { (rule, repetition) ->
-            scheduleDates(checkNotNull(rule), repetition.skip, repetition.weekend, firstDate)
-                .take(nrOfRepetitions?.takeIf { it > 0 } ?: Int.MAX_VALUE)
-                .takeWhile { !it.isAfter(end) }
-                .filter { it.isAfter(asOf) }
-                .toList()
-        }.distinct().sorted()
+        dueDates(known, asOf, until, today)
     }
     val income = type == TransactionType.DEPOSIT
     val single = transactions.size == 1
@@ -197,6 +196,42 @@ private fun Recurrence.toRegular(asOf: LocalDate, until: LocalDate): RegularPaym
         foreignAmount = transaction.foreignAmount.takeIf { single },
         foreignCurrency = transaction.foreignCurrencyCode?.takeIf { single }?.let { Currency(id = "", code = it, symbol = it) },
     )
+}
+
+/**
+ * The due dates after [asOf] up to [until]. A limited number of repetitions counts the transactions that exist, not the
+ * dates from the first one: a pause, a deleted payment and a moved first date make them differ.
+ *
+ * The app's own ledger knows the transactions. An occurrence that has one is due on the day this one is dated on: made
+ * early it may be paid by now, entered for a later day or, for the look back, still ahead. What the schedule has up to
+ * [today] is history; after it only as many dates come as there are transactions left.
+ *
+ * A server does not say how many it has made, so its dates are counted from the first one. What it lists itself comes on
+ * top: it has cut that list to the number left, and it goes on after a pause.
+ */
+private fun Recurrence.dueDates(
+    rules: List<Pair<RepetitionRule, RecurrenceRepetition>>,
+    asOf: LocalDate,
+    until: LocalDate,
+    today: LocalDate,
+): List<LocalDate> {
+    val end = repeatUntil?.let { minOf(it, until) } ?: until
+    val limit = nrOfRepetitions?.takeIf { it > 0 } ?: Int.MAX_VALUE
+    fun dates(rule: RepetitionRule, repetition: RecurrenceRepetition) =
+        scheduleDates(rule, repetition.skip, repetition.weekend, firstDate, byCalendar).takeWhile { !it.isAfter(end) }
+    if (!byCalendar) {
+        val listed = upcomingOccurrences(asOf).toSet()
+        return rules.flatMap { (rule, repetition) ->
+            dates(rule, repetition).filterIndexed { index, date -> index < limit || date in listed }.filter { it.isAfter(asOf) }.toList()
+        }.distinct().sorted()
+    }
+    val made = createdOccurrences.values.filter { !it.isAfter(until) }
+    val open = rules.flatMap { (rule, repetition) ->
+        dates(rule, repetition).filter { it.isAfter(asOf) && it !in createdOccurrences }.toList()
+    }.distinct().sorted()
+    val (past, coming) = open.partition { !it.isAfter(today) }
+    val left = if (limit == Int.MAX_VALUE) limit else (limit - createdOccurrences.size).coerceAtLeast(0)
+    return (made + past + coming.take(left)).filter { it.isAfter(asOf) }.sorted()
 }
 
 private fun Subscription.toRegular(payments: List<HistoryEntry>, asOf: LocalDate, until: LocalDate): RegularPayment? {

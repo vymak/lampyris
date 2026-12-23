@@ -119,6 +119,17 @@ internal fun editorSnapshotOf(form: EditorForm, attachments: List<PendingAttachm
         attachReceipt = attachReceipt,
     )
 
+/**
+ * The input worth keeping for a new process; null when nothing differs from [baseline], or it is being stored. A form with
+ * only the type changed is not [EditorUiState.dirty] but kept too: the account created meanwhile must still fit.
+ */
+internal fun EditorUiState.inputToKeep(baseline: EditorForm?): EditorSnapshot? =
+    if (saving || (form == baseline && pendingAttachments.isEmpty())) {
+        null
+    } else {
+        editorSnapshotOf(form, pendingAttachments, attachReceipt)
+    }
+
 internal fun EditorForm.toSnapshot() = FormSnapshot(
     type = type.name,
     groupTitle = groupTitle,
@@ -179,9 +190,9 @@ private fun AccountSnapshot.toField() = AccountField(
     balance = balance?.toBigDecimalOrNull(),
 )
 
-private fun Currency.toSnapshot() = CurrencySnapshot(id = id, code = code, symbol = symbol, decimals = decimals, name = name)
+internal fun Currency.toSnapshot() = CurrencySnapshot(id = id, code = code, symbol = symbol, decimals = decimals, name = name)
 
-private fun CurrencySnapshot.toCurrency() = Currency(id = id, code = code, symbol = symbol, decimals = decimals, name = name)
+internal fun CurrencySnapshot.toCurrency() = Currency(id = id, code = code, symbol = symbol, decimals = decimals, name = name)
 
 private fun SplitForm.toSnapshot() = SplitSnapshot(
     key = key,

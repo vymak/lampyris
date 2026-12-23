@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.piggybanks
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.R
@@ -44,13 +45,16 @@ internal interface PiggyBankEditorActions {
 
 /**
  * Create, edit and delete one piggy bank ([piggyBankId] null = new). Money is not moved here (that stays on the list
- * screen); unlinking an account that holds money or lowering the target below the saved amount is confirmed first.
+ * screen); unlinking an account that holds money or lowering the target below the saved amount is confirmed first. What
+ * was typed survives a process death (see PiggyBankFormSnapshot.kt).
  */
 class PiggyBankEditorViewModel(
     private val management: ManagementRepository,
     private val repository: FireflyRepository,
     private val piggyBankId: String?,
     private val today: () -> LocalDate = { LocalDate.now() },
+    /** Keeps the typed form across a process death. */
+    private val savedState: SavedStateHandle? = null,
 ) : ViewModel(), PiggyBankEditorActions {
 
     private val _state = MutableStateFlow(
@@ -68,6 +72,9 @@ class PiggyBankEditorViewModel(
     private var showAllErrors = false
     private var serverErrors: Map<PiggyField, PiggyFieldError> = emptyMap()
     private var loadJob: Job? = null
+
+    /** What was typed before the system stopped the app; taken over once the form is loaded. */
+    private var pendingRestore: PiggyBankForm? = decodePiggyBankForm(savedState?.get<String>(FORM_KEY))
 
     init {
         load()
@@ -97,9 +104,20 @@ class PiggyBankEditorViewModel(
             .map { it.toOption(saved = null) }
         // With a single account there is nothing to choose.
         val form = PiggyBankForm(startDate = today(), accountIds = if (options.size == 1) listOf(options.first().id) else emptyList())
+        val shown = restoredFormOr(form, options)
         _state.update {
-            it.copy(load = LoadState.Success(Unit), form = form, initialForm = form, accounts = options).withErrors()
+            it.copy(load = LoadState.Success(Unit), form = shown, initialForm = form, accounts = options).withErrors()
         }
+    }
+
+    /**
+     * The form kept across a process death instead of [loaded] (once), without accounts that are gone; [loaded] stays the
+     * initial form, so the restored input counts as unsaved changes.
+     */
+    private fun restoredFormOr(loaded: PiggyBankForm, accounts: List<PiggyAccountOption>): PiggyBankForm {
+        val restored = pendingRestore ?: return loaded
+        pendingRestore = null
+        return restored.copy(accountIds = restored.accountIds.filter { id -> accounts.any { it.id == id } })
     }
 
     private suspend fun loadExisting(id: String) = coroutineScope {
@@ -121,10 +139,11 @@ class PiggyBankEditorViewModel(
             notes = draft.notes.orEmpty(),
             group = draft.groupTitle.orEmpty(),
         )
+        val shown = restoredFormOr(form, options)
         _state.update {
             it.copy(
                 load = LoadState.Success(Unit),
-                form = form,
+                form = shown,
                 initialForm = form,
                 accounts = options,
                 storedCurrency = piggy.currency,
@@ -169,6 +188,16 @@ class PiggyBankEditorViewModel(
         _state.update { state ->
             if (!state.isLoaded || state.busy) state else state.copy(form = transform(state.form)).withErrors()
         }
+        keepForm()
+    }
+
+    /** Keeps the typed form for a new process, and nothing once it is stored or being stored. */
+    private fun keepForm() {
+        val handle = savedState ?: return
+        val state = _state.value
+        // Until the form is loaded, what waits to be restored stays.
+        if (!state.isLoaded) return
+        if (state.saving || !state.dirty) handle.remove<String>(FORM_KEY) else handle[FORM_KEY] = state.form.encode()
     }
 
     override fun onNameChange(text: String) = updateForm(PiggyField.NAME) { it.copy(name = text) }
@@ -184,7 +213,10 @@ class PiggyBankEditorViewModel(
         }
     }
 
-    /** The account the user created because there was none to link: it is offered and linked, the form stays. */
+    /**
+     * The account the user created because there was none to link: it is offered and linked, the form stays. One that
+     * cannot be linked is left out and the user is told.
+     */
     fun onAccountCreated(accountId: String) {
         viewModelScope.launch {
             loadJob?.join()
@@ -197,7 +229,10 @@ class PiggyBankEditorViewModel(
                 return@launch
             }
             // Only what buildOptions would offer.
-            if (account.type != AccountType.ASSET || !account.active) return@launch
+            if (account.type != AccountType.ASSET || !account.active) {
+                _events.send(PiggyBankEditorEvent.Message(R.string.editor_new_account_not_fitting))
+                return@launch
+            }
             val option = account.toOption(saved = null)
             _state.update { state ->
                 if (state.accounts.any { it.id == accountId }) state else state.copy(accounts = state.accounts + option)
@@ -290,6 +325,7 @@ class PiggyBankEditorViewModel(
         )
         serverErrors = emptyMap()
         _state.update { it.copy(saving = true).withErrors() }
+        keepForm()
         viewModelScope.launch {
             try {
                 val saved = if (piggyBankId == null) {
@@ -305,6 +341,7 @@ class PiggyBankEditorViewModel(
                 handleValidation(e)
             } catch (e: Exception) {
                 _state.update { it.copy(saving = false) }
+                keepForm()
                 _events.send(PiggyBankEditorEvent.Failure(e))
             }
         }
@@ -325,6 +362,7 @@ class PiggyBankEditorViewModel(
         serverErrors = mapped
         showAllErrors = true
         _state.update { it.copy(saving = false).withErrors() }
+        keepForm()
         when {
             unmapped.isNotEmpty() -> _events.send(
                 PiggyBankEditorEvent.Failure(FireflyException.Validation(e.message.orEmpty(), unmapped)),
@@ -353,6 +391,11 @@ class PiggyBankEditorViewModel(
                 _events.send(PiggyBankEditorEvent.Failure(e))
             }
         }
+    }
+
+    private companion object {
+        /** SavedStateHandle key of the typed form. */
+        const val FORM_KEY = "piggyBankEditorForm"
     }
 }
 

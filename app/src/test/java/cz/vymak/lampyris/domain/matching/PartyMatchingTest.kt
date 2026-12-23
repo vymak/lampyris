@@ -29,4 +29,10 @@ class PartyMatchingTest {
         assertFalse(sameParty("", ""))
         assertFalse(sameParty(null, "Albert"))
     }
+
+    @Test
+    fun theCashAccountIsKnownByTheNamesOfTheServerAndOfBothLanguages() {
+        listOf("Cash account", "cash ACCOUNT", "(cash)", "(hotovost)", " (Hotovost) ").forEach { assertTrue(isCashAccountName(it), it) }
+        listOf(null, "", "Cash", "Hotovost", "Cash account 2").forEach { assertFalse(isCashAccountName(it), "$it") }
+    }
 }

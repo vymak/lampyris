@@ -62,6 +62,11 @@ data class AppSettings(
     val localNetworkDeclinedFor: String? = null,
     /** Monthly income the budget planning counts with, in the primary currency; null = the average of the last months. */
     val plannedIncome: BigDecimal? = null,
+    /**
+     * Raised whenever a restored backup has replaced the offline data ([SettingsRepository.localDataReplaced]). Its ids
+     * begin at 1 again, so a screen opened with another generation shows and changes other objects than it thinks.
+     */
+    val localDataGeneration: Int = 0,
 ) {
     /**
      * Identifies the data source: the server URL, [DEMO_SOURCE_KEY] for demo data, [LOCAL_SOURCE_KEY] for the offline
@@ -130,6 +135,12 @@ interface SettingsRepository {
 
     /** Switches to the offline mode; its data must exist already. A no-op where it is not stored (test doubles). */
     suspend fun enableLocal() {}
+
+    /**
+     * A restored backup has replaced the offline data: switches to the offline mode like [enableLocal] and raises
+     * [AppSettings.localDataGeneration], both in one step. A no-op where it is not stored (test doubles).
+     */
+    suspend fun localDataReplaced() {}
 
     /** Forgets the server and the token and returns to onboarding (mode NONE). Other preferences stay. */
     suspend fun signOut()

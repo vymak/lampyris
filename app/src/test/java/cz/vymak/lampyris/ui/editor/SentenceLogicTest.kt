@@ -282,18 +282,46 @@ class SentenceLogicTest {
     }
 
     @Test
-    fun `a transfer to the same account or from an asset to a liability leaves the destination empty`() {
+    fun `a transfer to the same account leaves the destination empty`() {
         val same = form().apply(parsed(type = "transfer", source = "KB+", destination = "KB+"))
         assertEquals(card, same.asset)
         assertTrue(same.destination.isBlank)
-
-        val toLoan = form().apply(parsed(type = "transfer", source = "KB+", destination = "Hypotéka"))
-        assertTrue(toLoan.destination.isBlank)
 
         // Only the destination named: the account already in the form stays the source.
         val onlyTarget = form(asset = checking).apply(parsed(type = "transfer", destination = "Peněženka"))
         assertEquals(checking, onlyTarget.asset)
         assertEquals(wallet, onlyTarget.destination)
+    }
+
+    @Test
+    fun `a transfer between an account and a liability is a payment to it or money from it`() {
+        val sentence = parsed(type = "transfer", amount = "12000", description = null, source = "KB+", destination = "Hypotéka", budget = "Jídlo")
+        for (type in listOf(TransactionType.WITHDRAWAL, TransactionType.TRANSFER)) {
+            val paid = form(type = type, asset = checking).apply(sentence)
+            assertEquals(Triple(TransactionType.WITHDRAWAL, card, loan), Triple(paid.type, paid.asset, paid.splits.single().counterparty))
+            assertTrue(paid.destination.isBlank)
+            assertEquals("Hypotéka" to "11", paid.splits.single().let { it.description to it.budgetId })
+            assertTrue(paid.validate(czk).isEmpty())
+        }
+        val borrowed = form(asset = checking).apply(parsed(type = "transfer", source = "Hypotéka", destination = "KB+"))
+        assertEquals(Triple(TransactionType.DEPOSIT, card, loan), Triple(borrowed.type, borrowed.asset, borrowed.splits.single().counterparty))
+
+        // Only the loan named: it is paid from the account in the form, or from the one the user picks.
+        val named = parsed(type = "transfer", destination = "Hypotéka")
+        assertEquals(checking to loan, form(asset = checking).apply(named).let { it.asset to it.splits.single().counterparty })
+        assertEquals(AccountField() to loan, form().apply(named).let { it.asset to it.splits.single().counterparty })
+    }
+
+    @Test
+    fun `an amount in the loan's currency is its foreign amount, one in a third currency is left out`() {
+        val euroLoan = AccountField(text = "Půjčka", id = "6", type = "Loan", currency = eur)
+        fun paid(currency: String) = form(asset = checking).withParsedSentence(
+            parsed(type = "transfer", amount = "40", currency = currency, destination = "Půjčka"),
+            ownAccounts + euroLoan, null, categories, budgets, emptyList(), czk,
+        ).splits.single()
+        assertEquals(Triple("", "40", "EUR"), paid("EUR").let { Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode) })
+        assertEquals(Triple("", "", ""), paid("USD").let { Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode) })
+        assertEquals(Triple("40", "", ""), paid("CZK").let { Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode) })
     }
 
     @Test

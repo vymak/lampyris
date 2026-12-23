@@ -14,7 +14,9 @@ import java.time.temporal.TemporalAdjusters
  * transactions on them, so nobody sees one date and gets the payment on another.
  *
  * It mirrors Firefly III's CalculateRangeOccurrences and FiltersWeekends (v6.7.15) with their peculiarities, because with
- * a server these make the transactions. Only the server's end after ten yearly occurrences is left out.
+ * a server these make the transactions. Only the server's end after ten yearly occurrences is left out. Carbon
+ * adds months and years with overflow, so there a schedule on every 5th from 31 August begins in October and one on 29
+ * February stays on 1 March for good. The app's own ledger has nobody to agree with and goes by the calendar.
  */
 
 /** The server accepts skip 0..31. */
@@ -85,7 +87,12 @@ private fun nthWeekdayOf(month: YearMonth, week: Int, dayOfWeek: DayOfWeek): Loc
     month.atDay(1).with(TemporalAdjusters.nextOrSame(dayOfWeek)).plusWeeks(week - 1L)
 
 /** Raw dates of the rule from [start], every [skipMod]-th period counted from the first, before weekend handling. */
-private fun rawOccurrences(rule: RepetitionRule, skipMod: Int, start: LocalDate): Sequence<LocalDate> = when (rule) {
+private fun rawOccurrences(
+    rule: RepetitionRule,
+    skipMod: Int,
+    start: LocalDate,
+    byCalendar: Boolean,
+): Sequence<LocalDate> = when (rule) {
     RepetitionRule.Daily -> generateSequence(start) { it.plusDays(skipMod.toLong()) }
     is RepetitionRule.Weekly -> {
         var first = start
@@ -94,7 +101,11 @@ private fun rawOccurrences(rule: RepetitionRule, skipMod: Int, start: LocalDate)
         generateSequence(first) { it.plusWeeks(skipMod.toLong()) }
     }
     is RepetitionRule.Monthly -> sequence {
-        var cursor = if (start.dayOfMonth > rule.dayOfMonth) start.carbonPlusMonth() else start
+        var cursor = when {
+            start.dayOfMonth <= rule.dayOfMonth -> start
+            byCalendar -> start.withDayOfMonth(1).plusMonths(1)
+            else -> start.carbonPlusMonth()
+        }
         var attempts = 0
         while (true) {
             cursor = cursor.withDayOfMonth(minOf(rule.dayOfMonth, cursor.lengthOfMonth()))
@@ -115,13 +126,16 @@ private fun rawOccurrences(rule: RepetitionRule, skipMod: Int, start: LocalDate)
     is RepetitionRule.Yearly -> sequence {
         val month = rule.monthDay.monthValue
         val day = rule.monthDay.dayOfMonth
+        // The server goes on from the date before, so 29 February stays 1 March after the first common year.
+        fun yearAfter(date: LocalDate) =
+            if (byCalendar) carbonDate(date.year + 1, month, day) else carbonDate(date.year + 1, date.monthValue, date.dayOfMonth)
         var date = carbonDate(start.year, month, day)
-        if (start.isAfter(date)) date = carbonDate(date.year + 1, date.monthValue, date.dayOfMonth)
+        if (start.isAfter(date)) date = yearAfter(date)
         var attempts = 0
         while (true) {
             if (attempts % skipMod == 0) yield(date)
             attempts++
-            date = carbonDate(date.year + 1, date.monthValue, date.dayOfMonth)
+            date = yearAfter(date)
         }
     }
 }
@@ -138,16 +152,20 @@ private fun applyWeekend(date: LocalDate, weekend: WeekendHandling): LocalDate? 
     }
 }
 
-/** Every occurrence of the schedule from [firstDate] on, after weekend handling, ascending and distinct. */
+/**
+ * Every occurrence of the schedule from [firstDate] on, after weekend handling, ascending and distinct. [byCalendar]: as
+ * the app's own ledger makes them, else as a server does (see [cz.vymak.lampyris.domain.model.Recurrence.byCalendar]).
+ */
 internal fun scheduleDates(
     rule: RepetitionRule,
     skip: Int,
     weekend: WeekendHandling,
     firstDate: LocalDate,
+    byCalendar: Boolean,
 ): Sequence<LocalDate> = sequence {
     val skipMod = skip.coerceIn(0, MAX_SKIP) + 1
     var last: LocalDate? = null
-    for (raw in rawOccurrences(rule, skipMod, firstDate).take(MAX_STEPS)) {
+    for (raw in rawOccurrences(rule, skipMod, firstDate, byCalendar).take(MAX_STEPS)) {
         val date = applyWeekend(raw, weekend) ?: continue
         if (date.isBefore(firstDate) || (last != null && !date.isAfter(last))) continue
         last = date

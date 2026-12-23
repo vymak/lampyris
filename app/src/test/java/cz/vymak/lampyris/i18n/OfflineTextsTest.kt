@@ -75,7 +75,7 @@ class OfflineTextsTest {
             "about_subtitle", "about_description", "about_unofficial_text", "about_firefly_link", "about_open_firefly_web",
             "about_privacy_server_text", "about_privacy_token_text", "about_privacy_notifications_text",
             "about_privacy_widget_text", "about_privacy_watch_text", "about_privacy_mail_text",
-            "local_start", "local_start_supporting", "local_delete_supporting", "local_error_not_available",
+            "local_start_supporting", "local_delete_supporting", "local_error_not_available",
             // The mail server or Google's.
             "imap_preset_custom", "imap_remove_text", "imap_error_tls", "ai_text_consent_text",
             // Only in the demo.
@@ -97,7 +97,7 @@ class OfflineTextsTest {
             // Another text is chosen by the mode, or the hint is left out.
             "notif_check_info", "budgets_editor_auto_cron_note", "export_hint", "search_no_results_text",
             "subs_editor_delete_text", "subs_editor_date_locked", "subs_editor_dates_permanent",
-            "recur_error_currency_mismatch", "recur_notes_flatten_hint",
+            "recur_error_currency_mismatch", "recur_notes_flatten_hint", "editor_error_liability_currency",
             // What the app cannot create itself: several repetitions or splits, a foreign amount, other frequencies.
             "recur_web_only_title", "recur_web_only", "recur_foreign_kept", "demo_recurrence_complex", "subs_editor_unsupported_frequency",
             // The offline ledger always has an account for corrections.

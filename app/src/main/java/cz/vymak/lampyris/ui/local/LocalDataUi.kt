@@ -19,6 +19,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
@@ -60,10 +62,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -74,11 +76,13 @@ import cz.vymak.lampyris.data.local.LocalCurrencies
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.i18n.AppLanguage
 import cz.vymak.lampyris.ui.components.BannerTone
+import cz.vymak.lampyris.ui.components.ChoiceCard
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatPercent
 import cz.vymak.lampyris.ui.settings.SettingsItem
+import kotlinx.coroutines.delay
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
@@ -89,6 +93,9 @@ private val BACKUP_DUE_AFTER: Duration = Duration.ofDays(30)
 
 /** A backup made this much later than now was made with a wrong clock: how old it is cannot be known. */
 private val BACKUP_FROM_FUTURE: Duration = Duration.ofDays(1)
+
+/** A file that takes longer to open is told about; one in the phone is there at once. */
+private const val SLOW_FILE_MILLIS = 700L
 
 /** There are changes and no backup of the last 30 days. */
 internal fun LocalBackupStatus.isDue(now: Instant = Instant.now()): Boolean {
@@ -107,7 +114,8 @@ internal fun localBackupText(status: LocalBackupStatus): String {
 }
 
 /**
- * Onboarding: start without a server, or from a backup. Switching the mode replaces onboarding by itself. What runs is in
+ * Onboarding: the card to use the app only in the phone, or to start from a backup. Switching the mode replaces
+ * onboarding by itself. What runs is in
  * [cz.vymak.lampyris.di.AppContainer.localDataWork]; the rest of the screen must be disabled meanwhile.
  */
 @Composable
@@ -123,36 +131,34 @@ internal fun LocalStartSection(enabled: Boolean) {
     }
     val pickBackup = rememberBackupPicker(viewModel)
     val active = enabled && !state.busy
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ChoiceCard(
+        icon = Icons.Rounded.PhoneAndroid,
+        title = stringResource(R.string.local_start),
+        text = stringResource(R.string.local_start_supporting),
+        onClick = viewModel::startClicked,
+        enabled = active,
+        busy = state.busy,
     ) {
-        FilledTonalButton(
-            onClick = viewModel::startClicked,
-            enabled = active,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 56.dp),
+        Column(
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (state.busy) {
-                CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp)
-            } else {
-                Icon(Icons.Rounded.PhoneAndroid, contentDescription = null, modifier = Modifier.size(20.dp))
+            LocalProgress(state, onCancel = viewModel::cancel, Modifier.padding(top = 8.dp))
+            LocalMessageBanner(state.message, Modifier.padding(top = 8.dp), onSeen = viewModel::messageSeen)
+            TextButton(
+                onClick = pickBackup,
+                enabled = active,
+                contentPadding = ButtonDefaults.TextButtonWithIconContentPadding,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.SettingsBackupRestore,
+                    contentDescription = null,
+                    modifier = Modifier.size(ButtonDefaults.IconSize),
+                )
+                Spacer(Modifier.width(ButtonDefaults.IconSpacing))
+                Text(stringResource(R.string.local_restore))
             }
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.local_start))
         }
-        Text(
-            text = stringResource(R.string.local_start_supporting),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        LocalProgress(state)
-        LocalMessageBanner(state.message, onSeen = viewModel::messageSeen)
-        TextButton(onClick = pickBackup, enabled = active) { Text(stringResource(R.string.local_restore)) }
     }
     LocalDialogs(state, status = null, viewModel)
 }
@@ -206,7 +212,7 @@ internal fun LocalDataSection(onDeleted: () -> Unit) {
             null
         },
     )
-    LocalProgress(state, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+    LocalProgress(state, onCancel = viewModel::cancel, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
     SettingsItem(
         title = stringResource(R.string.local_restore),
         icon = Icons.Rounded.SettingsBackupRestore,
@@ -258,34 +264,79 @@ internal fun KeepScreenOnWhileWorking() {
     }
 }
 
-/** How far a long backup or restore is. */
+/**
+ * Says that a backup was restored. The screen that has started it cannot: a restore closes every open screen, because their
+ * ids mean other objects now. At the root of the app, never above the lock screen.
+ */
 @Composable
-private fun LocalProgress(state: LocalDataUiState, modifier: Modifier = Modifier) {
-    val progress = state.progress ?: return
-    val text = stringResource(R.string.local_progress, formatPercent(progress.toDouble()))
+internal fun RestoredNotice() {
+    val work = LocalAppContainer.current.localDataWork
+    val state by work.state.collectAsStateWithLifecycle()
+    if (state.message?.text != R.string.local_message_restored) return
+    AlertDialog(
+        onDismissRequest = work::messageShown,
+        icon = { Icon(Icons.Rounded.SettingsBackupRestore, contentDescription = null) },
+        title = { Text(stringResource(R.string.local_message_restored)) },
+        text = { Text(stringResource(R.string.local_restored_text)) },
+        confirmButton = { TextButton(onClick = work::messageShown) { Text(stringResource(R.string.common_ok)) } },
+    )
+}
+
+/** How far a long backup or restore is, and the way out of a restore that waits for a slow or dead cloud drive. */
+@Composable
+private fun LocalProgress(state: LocalDataUiState, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    val progress = state.progress
+    var slow by remember { mutableStateOf(false) }
+    LaunchedEffect(state.cancellable) {
+        slow = false
+        if (state.cancellable) {
+            delay(SLOW_FILE_MILLIS)
+            slow = true
+        }
+    }
+    // Without a progress the file is only being opened, or its app does not say how long it is.
+    if (progress == null && !(state.cancellable && slow)) return
+    val bar = Modifier
+        .fillMaxWidth()
+        .clearAndSetSemantics {}
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        LinearProgressIndicator(
-            progress = { progress / 100f },
-            modifier = Modifier
-                .fillMaxWidth()
-                .clearAndSetSemantics {},
-        )
-        Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        if (progress != null) LinearProgressIndicator(progress = { progress / 100f }, modifier = bar) else LinearProgressIndicator(bar)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                text = if (progress != null) {
+                    stringResource(R.string.local_progress, formatPercent(progress.toDouble()))
+                } else {
+                    stringResource(R.string.local_reading)
+                },
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (state.cancellable) TextButton(onClick = onCancel) { Text(stringResource(R.string.common_cancel)) }
+        }
     }
 }
+
+@Composable
+private fun messageText(message: LocalMessage): String? =
+    message.text?.let { stringResource(it) } ?: message.error?.let { errorMessage(it) }
 
 @Composable
 private fun LocalMessageBanner(message: LocalMessage?, modifier: Modifier = Modifier, onSeen: (LocalMessage) -> Unit) {
     if (message == null) return
     LaunchedEffect(message) { onSeen(message) }
-    val main = message.text?.let { stringResource(it) } ?: message.error?.let { errorMessage(it) } ?: return
+    val main = messageText(message) ?: return
     val missing = message.missingAttachments
     val text = if (missing == 0) main else main + " " + pluralStringResource(R.plurals.local_message_backup_missing, missing, missing)
     val good = missing == 0 &&
         (message.text == R.string.local_message_backed_up || message.text == R.string.local_message_restored)
     InfoBanner(
         text = text,
-        tone = if (good) BannerTone.Success else BannerTone.Warning,
+        tone = when {
+            good -> BannerTone.Success
+            message.text == R.string.local_message_cancelled -> BannerTone.Info
+            else -> BannerTone.Warning
+        },
         modifier = modifier.semantics { liveRegion = LiveRegionMode.Polite },
     )
 }
@@ -297,8 +348,8 @@ private fun LocalDialogs(state: LocalDataUiState, status: LocalBackupStatus?, vi
         LocalDialog.Currency -> CurrencyDialog(onConfirm = viewModel::start, onDismiss = viewModel::dismissDialog)
         is LocalDialog.BackupPassword -> PasswordDialog(
             title = stringResource(R.string.local_backup_password_title),
-            text = stringResource(R.string.local_backup_password_text),
-            warning = if (dialog.placeChosen) stringResource(R.string.local_backup_password_lost) else null,
+            // Read before the place was chosen: what the password is for need not be told again.
+            text = stringResource(if (dialog.placeChosen) R.string.local_backup_password_lost else R.string.local_backup_password_text),
             confirm = stringResource(if (dialog.placeChosen) R.string.local_backup else R.string.local_choose_place),
             isNew = true,
             onConfirm = viewModel::backupPasswordEntered,
@@ -368,7 +419,11 @@ private fun CurrencyDialog(onConfirm: (String) -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** [isNew]: a password for a new backup, typed twice; else the one a backup was made with. Never kept in saved state. */
+/**
+ * [isNew]: a password for a new backup, typed twice; else the one a backup was made with. Never kept in saved state. It is
+ * kept low, because the keyboard takes half of the screen: [message], why the last password did not work, takes no box of
+ * its own and goes with the first letter of the next one.
+ */
 @Composable
 private fun PasswordDialog(
     title: String,
@@ -386,6 +441,10 @@ private fun PasswordDialog(
     var visible by remember { mutableStateOf(false) }
     val longEnough = password.length >= BackupFile.MIN_PASSWORD_LENGTH
     val valid = if (isNew) longEnough && password == repeated else password.isNotEmpty()
+    // The buttons may be under the keyboard.
+    val onDone = { (valid && longEnough).also { if (it) onConfirm(password) } }
+    if (message != null) LaunchedEffect(message) { onMessageSeen(message) }
+    val failure = message?.let { messageText(it) }?.takeIf { password.isEmpty() }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text(title) },
@@ -393,18 +452,19 @@ private fun PasswordDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text)
                 if (warning != null) InfoBanner(text = warning, tone = BannerTone.Warning)
-                LocalMessageBanner(message, onSeen = onMessageSeen)
                 PasswordField(
                     value = password,
                     onValueChange = { password = it },
                     label = stringResource(R.string.local_password),
                     visible = visible,
                     onToggleVisible = { visible = !visible },
-                    supporting = if (isNew && !longEnough) {
-                        stringResource(R.string.local_password_short, BackupFile.MIN_PASSWORD_LENGTH)
-                    } else {
-                        null
+                    supporting = when {
+                        failure != null -> failure
+                        isNew && !longEnough -> stringResource(R.string.local_password_short, BackupFile.MIN_PASSWORD_LENGTH)
+                        else -> null
                     },
+                    onDone = onDone.takeIf { !isNew },
+                    isError = failure != null,
                 )
                 if (isNew) {
                     val differs = repeated.isNotEmpty() && repeated != password
@@ -415,6 +475,7 @@ private fun PasswordDialog(
                         visible = visible,
                         onToggleVisible = { visible = !visible },
                         supporting = if (differs) stringResource(R.string.local_password_differs) else null,
+                        onDone = onDone,
                         isError = differs,
                     )
                 }
@@ -425,6 +486,7 @@ private fun PasswordDialog(
     )
 }
 
+/** [onDone]: for the keyboard's key that ends the typing, false when it only closes the keyboard; null: another field follows. */
 @Composable
 private fun PasswordField(
     value: String,
@@ -433,6 +495,7 @@ private fun PasswordField(
     visible: Boolean,
     onToggleVisible: () -> Unit,
     supporting: String?,
+    onDone: (() -> Boolean)?,
     isError: Boolean = false,
 ) {
     OutlinedTextField(
@@ -442,9 +505,16 @@ private fun PasswordField(
         label = { Text(label) },
         singleLine = true,
         isError = isError,
-        supportingText = supporting?.let { { Text(it) } },
+        supportingText = supporting?.let {
+            { Text(it, modifier = if (isError) Modifier.semantics { liveRegion = LiveRegionMode.Polite } else Modifier) }
+        },
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+        keyboardOptions = KeyboardOptions(
+            keyboardType = KeyboardType.Password,
+            autoCorrectEnabled = false,
+            imeAction = if (onDone == null) ImeAction.Next else ImeAction.Done,
+        ),
+        keyboardActions = KeyboardActions(onDone = { if (onDone?.invoke() != true) defaultKeyboardAction(ImeAction.Done) }),
         trailingIcon = {
             IconButton(onClick = onToggleVisible) {
                 Icon(

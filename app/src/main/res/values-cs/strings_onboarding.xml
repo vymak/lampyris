@@ -2,6 +2,14 @@
 <!-- Onboarding (prefix onboarding_). -->
 <resources>
     <string name="onboarding_tagline">Vaše finance v kapse</string>
+
+    <!-- The choice: a server or only the phone (the card of the phone is local_start) -->
+    <string name="onboarding_choice_title">Jak chcete Lampyris používat?</string>
+    <string name="onboarding_choice_note">Data mezi oběma způsoby převést nejde.</string>
+    <string name="onboarding_server">Připojit k serveru Firefly III</string>
+    <string name="onboarding_server_supporting">Data jsou na vašem serveru a Lampyris s nimi pracuje. Potřebujete adresu serveru a přístupový token.</string>
+
+    <!-- The form of the server -->
     <string name="onboarding_form_title">Připojení k serveru</string>
     <string name="onboarding_form_subtitle">Zadejte adresu svého serveru Firefly III a přístupový token.</string>
 
@@ -29,9 +37,8 @@
     <!-- Actions -->
     <string name="onboarding_connect">Připojit</string>
     <string name="onboarding_connecting">Připojování…</string>
-    <string name="onboarding_or">nebo</string>
     <string name="onboarding_demo">Vyzkoušet demo</string>
-    <string name="onboarding_demo_supporting">Prohlédněte si aplikaci na ukázkových datech, bez serveru.</string>
+    <string name="onboarding_demo_supporting">Prohlédněte si aplikaci na ukázkových datech.</string>
 
     <!-- Help -->
     <string name="onboarding_help_title">Jak získat token</string>

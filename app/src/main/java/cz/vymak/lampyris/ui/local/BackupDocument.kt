@@ -3,10 +3,17 @@ package cz.vymak.lampyris.ui.local
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import android.os.CancellationSignal
+import android.os.OperationCanceledException
 import android.provider.DocumentsContract
 import android.provider.OpenableColumns
 import cz.vymak.lampyris.data.local.LocalBackup
+import cz.vymak.lampyris.data.local.abandonable
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import java.io.FileNotFoundException
 import java.io.FilterInputStream
 import java.io.FilterOutputStream
@@ -16,6 +23,7 @@ import java.io.OutputStream
 import java.security.DigestInputStream
 import java.security.DigestOutputStream
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicReference
 
 /** The file a backup is written to or read from: a document of another app. Every failure is an [IOException]. */
 internal interface BackupDocument {
@@ -29,6 +37,9 @@ internal interface BackupDocument {
 
     /** False when it could not be deleted. */
     fun delete(): Boolean
+
+    /** Nobody waits for the calls that still run: asks its app to end them. Does not wait for that. */
+    fun giveUp() {}
 }
 
 /** A backup was not made. [fileLeft]: something that is no usable backup may lie at the chosen place. */
@@ -39,6 +50,33 @@ private fun BackupDocument.isEmpty(): Boolean = try {
     openForReading().use { it.read() } < 0
 } catch (_: IOException) {
     false
+}
+
+/**
+ * Gives [use] the content of this document and its size. A cancelled caller does not wait for the document's app, which may be
+ * a cloud drive without a connection; [use] must not wait either ([abandonable]). [onProgress] gets the read part, 0 to 1.
+ */
+internal suspend fun <T> BackupDocument.reading(
+    onProgress: (Float) -> Unit = {},
+    use: suspend (input: InputStream, size: Long?) -> T,
+): T {
+    val opened = AtomicReference<InputStream?>()
+    try {
+        val size = abandonable {
+            val size = size()
+            val input = openForReading()
+            opened.set(input)
+            if (!isActive) input.close() // opened too late
+            size
+        }
+        return use(ProgressInputStream(checkNotNull(opened.get()).buffered(), size, onProgress), size)
+    } catch (e: CancellationException) {
+        giveUp()
+        throw e
+    } finally {
+        // It may wait for the other app too. It also ends a read that still hangs, when the system lets it.
+        opened.get()?.let { input -> CoroutineScope(Dispatchers.IO).launch { runCatching { input.close() } } }
+    }
 }
 
 /** The user chose this place, but no backup will be written there: the file the system has made for it goes. */
@@ -76,9 +114,10 @@ internal suspend fun BackupDocument.writeBackup(
         }
         if (!written.digest().contentEquals(stored.digest())) throw IOException("the written file differs")
         return backup
-    } catch (e: Exception) {
+    } catch (e: Throwable) {
         val deleted = wasEmpty && delete()
-        if (e is CancellationException) throw e
+        // Data too large for the phone's memory is a failure like any other.
+        if (e is CancellationException || (e !is Exception && e !is OutOfMemoryError)) throw e
         // What could not even be opened is as it was.
         throw BackupFailedException(fileLeft = opened && !deleted, e)
     }
@@ -88,9 +127,10 @@ internal suspend fun BackupDocument.writeBackup(
 internal class ProviderDocument(context: Context, uri: String) : BackupDocument {
     private val resolver: ContentResolver = context.contentResolver
     private val uri: Uri = Uri.parse(uri)
+    private val signal = CancellationSignal()
 
     override fun openForReading(): InputStream {
-        val input = io { resolver.openInputStream(uri) ?: throw FileNotFoundException() }
+        val input = io { resolver.openAssetFileDescriptor(uri, "r", signal)?.createInputStream() ?: throw FileNotFoundException() }
         return object : FilterInputStream(input) {
             override fun read(): Int = io { super.read() }
             override fun read(b: ByteArray, off: Int, len: Int): Int = io { super.read(b, off, len) }
@@ -110,7 +150,7 @@ internal class ProviderDocument(context: Context, uri: String) : BackupDocument 
     }
 
     override fun size(): Long? = try {
-        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+        resolver.query(uri, arrayOf(OpenableColumns.SIZE), null, null, null, signal)?.use { cursor ->
             if (cursor.moveToFirst() && !cursor.isNull(0)) cursor.getLong(0).takeIf { it > 0 } else null
         }
     } catch (_: Exception) {
@@ -123,6 +163,8 @@ internal class ProviderDocument(context: Context, uri: String) : BackupDocument 
         false
     }
 
+    override fun giveUp() = signal.cancel()
+
     private inline fun <T> io(block: () -> T): T = try {
         block()
     } catch (e: SecurityException) {
@@ -132,6 +174,8 @@ internal class ProviderDocument(context: Context, uri: String) : BackupDocument 
     } catch (e: IllegalStateException) {
         throw IOException(e)
     } catch (e: UnsupportedOperationException) {
+        throw IOException(e)
+    } catch (e: OperationCanceledException) {
         throw IOException(e)
     }
 }

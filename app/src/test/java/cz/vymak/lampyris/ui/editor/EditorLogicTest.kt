@@ -515,6 +515,137 @@ class EditorLogicTest {
         assertNull(form(splits = listOf(SplitForm(key = 1, amount = "1", description = "x"))).toDraft(this.stored, czk).splits.single().destinationName)
     }
 
+    // ---- Loans, debts and mortgages as the counterparty ----
+
+    private val mortgage = AccountField(text = "Hypotéka", id = "8", type = "Mortgage", currency = czk)
+    private val euroLoan = AccountField(text = "Půjčka", id = "9", type = "Loan", currency = eur)
+
+    private fun paid(to: AccountField, type: TransactionType = TransactionType.WITHDRAWAL, own: AccountField = checking, foreign: String = "") = form(
+        type = type,
+        asset = own,
+        splits = listOf(SplitForm(key = 1, amount = "450", description = "Splátka", counterparty = to, foreignAmount = foreign)),
+    )
+
+    @Test
+    fun liabilitiesAreOfferedAsCounterpartiesOfAssets() {
+        assertEquals(listOf(API_TYPE_EXPENSE) + API_LIABILITY_TYPES, form().counterpartyTypes())
+        assertEquals(listOf(API_TYPE_EXPENSE) + API_LIABILITY_TYPES, form(asset = AccountField()).counterpartyTypes(), "no own account yet")
+        assertEquals(listOf(API_TYPE_REVENUE) + API_LIABILITY_TYPES, form(type = TransactionType.DEPOSIT).counterpartyTypes())
+        assertEquals(listOf(API_TYPE_EXPENSE), form(asset = mortgage).counterpartyTypes())
+        assertEquals(listOf(API_TYPE_REVENUE), form(type = TransactionType.DEPOSIT, asset = mortgage).counterpartyTypes())
+        assertTrue(form(type = TransactionType.TRANSFER).counterpartyTypes().isEmpty())
+    }
+
+    @Test
+    fun aFewRowsAreKeptForLiabilities() {
+        val payees = (1..10).map { SuggestionItem("$it", "Obchod $it", API_TYPE_EXPENSE) }
+        val loans = (21..25).map { SuggestionItem("$it", "Půjčka $it", "Loan") }
+        assertEquals((payees.take(5) + loans.take(3)).map { it.id }, counterpartyRows(loans + payees, 8).map { it.id })
+        assertEquals(payees.take(8), counterpartyRows(payees, 8))
+        assertEquals(loans.take(3), counterpartyRows(loans, 8))
+    }
+
+    @Test
+    fun aPickedLiabilityIsSentByItsId() {
+        val instalment = paid(mortgage)
+        assertTrue(instalment.validate(czk).isEmpty())
+        assertEquals("8", instalment.toDraft(stored, czk).splits.single().destinationId)
+        val borrowed = paid(mortgage, TransactionType.DEPOSIT)
+        assertEquals("8" to "1", borrowed.toDraft(stored, czk).splits.single().let { it.sourceId to it.destinationId })
+        // A payee of the same name does not take its place.
+        val known = listOf(SuggestionItem("20", "Hypotéka", API_TYPE_EXPENSE))
+        assertEquals(mortgage, instalment.withExistingNames(known, emptyList(), emptyList()).splits.single().counterparty)
+    }
+
+    @Test
+    fun aStoredInstalmentKeepsItsLoan() {
+        val group = TransactionGroup(
+            "7", null, listOf(split("5", TransactionType.WITHDRAWAL, "450", "Splátka", "1", "Běžný účet", API_TYPE_ASSET, "8", "Hypotéka", "Mortgage")),
+        )
+        for (edit in listOf(true, false)) {
+            val form = group.toEditorForm(keepJournalIds = edit, date = date, time = null, nextKey = keys())
+            assertTrue(form.validate(czk).isEmpty())
+            assertEquals("8", form.toDraft(stored, czk).splits.single().destinationId)
+        }
+    }
+
+    @Test
+    fun aLiabilityStaysWhenTheDirectionChangesAndNextToAnotherOneIsAnError() {
+        assertEquals(mortgage, paid(mortgage).withType(TransactionType.DEPOSIT).splits.single().counterparty)
+        assertTrue(paid(mortgage).withType(TransactionType.TRANSFER).splits.single().counterparty.isBlank)
+
+        for (type in listOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT)) {
+            assertEquals(
+                mapOf(FieldKey(EditorField.COUNTERPARTY, 1) to LocalError(R.string.editor_error_liability_pair, eager = true)),
+                paid(mortgage, type, own = euroLoan).validate(eur),
+            )
+        }
+        assertTrue(paid(AccountField(text = "Albert", id = "20", type = API_TYPE_EXPENSE), own = mortgage).validate(czk).isEmpty())
+        val transfer = form(type = TransactionType.TRANSFER, asset = mortgage, destination = mortgage.copy(id = "10"))
+        assertTrue(transfer.validate(czk).isEmpty())
+    }
+
+    @Test
+    fun aServerTakesNoDepositFromALoanInAnotherCurrency() {
+        val borrowed = paid(euroLoan, TransactionType.DEPOSIT, foreign = "18,40")
+        assertTrue(borrowed.validate(czk).isEmpty(), "the app's own ledger does")
+        assertEquals(
+            LocalError(R.string.editor_error_liability_currency, eager = true),
+            borrowed.validate(czk, server = true)[FieldKey(EditorField.COUNTERPARTY, 1)],
+        )
+        val withoutForeign = paid(euroLoan, TransactionType.DEPOSIT).validate(czk, server = true)
+        assertEquals(setOf(FieldKey(EditorField.COUNTERPARTY, 1)), withoutForeign.keys, "the loan's currency is not asked for")
+
+        assertTrue(paid(euroLoan, foreign = "18,40").validate(czk, server = true).isEmpty(), "paying it off works")
+        assertTrue(paid(mortgage, TransactionType.DEPOSIT).validate(czk, server = true).isEmpty(), "one currency")
+        assertTrue(paid(euroLoan, TransactionType.DEPOSIT, own = euroAccount).validate(eur, server = true).isEmpty(), "one currency")
+        assertTrue(paid(AccountField(text = "Půjčka"), TransactionType.DEPOSIT).validate(czk, server = true).isEmpty(), "a typed name")
+        // Stored on the server: nothing is known of the loan's currency, it is sent as it came.
+        assertTrue(paid(euroLoan.copy(currency = null), TransactionType.DEPOSIT).validate(czk, server = true).isEmpty())
+    }
+
+    @Test
+    fun aForeignAmountNobodyAsksForAnyMoreIsCleared() {
+        val euros = paid(euroLoan, foreign = "40")
+        fun EditorForm.left() = withoutLeftForeignAmounts(euros).splits.single().let { it.foreignAmount to it.foreignCurrencyCode }
+        val dollars = euroLoan.copy(id = "10", currency = Currency(id = "3", code = "USD", symbol = "$", decimals = 2))
+        assertEquals("" to "", euros.copy(asset = euroAccount).left(), "the own account is in the loan's currency")
+        assertEquals("" to "", paid(AccountField(text = "Albert"), foreign = "40").left(), "no loan")
+        assertEquals("" to "", paid(dollars, foreign = "40").left(), "another currency")
+        assertEquals("40" to "", euros.copy(asset = savings).left(), "still asked for")
+        // Filled in by the same change, or typed with its currency before.
+        assertEquals("41" to "", paid(AccountField(text = "Albert"), foreign = "41").left())
+        val abroad = paid(AccountField(text = "Shop"), foreign = "40").let { form -> form.copy(splits = form.splits.map { it.copy(foreignCurrencyCode = "EUR") }) }
+        assertEquals(abroad, abroad.withoutLeftForeignAmounts(abroad.copy(asset = savings)))
+        // The arriving amount of a transfer goes with the destination, too.
+        val transfer = paid(AccountField(), TransactionType.TRANSFER, foreign = "40").copy(destination = euroAccount)
+        assertEquals("", transfer.copy(destination = savings).withoutLeftForeignAmounts(transfer).splits.single().foreignAmount)
+    }
+
+    @Test
+    fun onlyATransferHasADestinationToChoose() {
+        assertEquals(listOf(API_TYPE_ASSET), form(type = TransactionType.TRANSFER).accountTypesFor(PickerTarget.DESTINATION))
+        assertTrue(form().accountTypesFor(PickerTarget.DESTINATION).isEmpty())
+        assertTrue(form(type = TransactionType.DEPOSIT).accountTypesFor(PickerTarget.DESTINATION).isEmpty())
+    }
+
+    @Test
+    fun aLoanInAnotherCurrencyNeedsItsAmountToo() {
+        for (type in listOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT)) {
+            assertEquals(
+                R.string.editor_error_foreign_amount_liability,
+                paid(euroLoan, type).validate(czk).getValue(FieldKey(EditorField.FOREIGN_AMOUNT, 1)).res,
+            )
+            val complete = paid(euroLoan, type, foreign = "18,40")
+            assertTrue(complete.validate(czk).isEmpty(), "the currency is known")
+            val sent = complete.toDraft(stored, czk).splits.single()
+            assertEquals("EUR" to "18.40", sent.foreignCurrencyCode to sent.foreignAmount?.toPlainString())
+        }
+        assertNull(paid(mortgage).otherOwnCurrency(paid(mortgage).splits.single()))
+        // A payee's currency says nothing.
+        assertTrue(paid(AccountField(text = "Shop", id = "20", type = API_TYPE_EXPENSE, currency = eur)).validate(czk).isEmpty())
+    }
+
     // ---- Server errors ----
 
     @Test

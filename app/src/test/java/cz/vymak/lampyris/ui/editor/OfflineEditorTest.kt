@@ -1,0 +1,438 @@
+package cz.vymak.lampyris.ui.editor
+
+import android.net.Uri
+import cz.vymak.lampyris.R
+import cz.vymak.lampyris.data.local.TestPhone
+import cz.vymak.lampyris.domain.AppSettings
+import cz.vymak.lampyris.domain.ConnectionMode
+import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.TemplateRepository
+import cz.vymak.lampyris.domain.ai.AiRepository
+import cz.vymak.lampyris.domain.ai.AiSettings
+import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountDraft
+import cz.vymak.lampyris.domain.model.AccountSuggestion
+import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.LiabilityDirection
+import cz.vymak.lampyris.domain.model.LiabilityType
+import cz.vymak.lampyris.domain.model.RepeatFrequency
+import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.domain.model.SubscriptionDraft
+import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionTemplate
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.files.CachedFile
+import cz.vymak.lampyris.ui.history.unsupported
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import java.math.BigDecimal
+import java.time.LocalDate
+
+/**
+ * What the transaction editor has to do by itself when there is no web interface beside it: pay off a loan and link a
+ * payment to its subscription.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class OfflineEditorTest {
+
+    @TempDir
+    lateinit var directory: File
+
+    private val phone by lazy { TestPhone(directory) }
+    private val appSettings = MutableStateFlow(AppSettings(connectionMode = ConnectionMode.LOCAL))
+    private val templateList = MutableStateFlow<List<TransactionTemplate>>(emptyList())
+
+    private val settings = object : SettingsRepository by unsupported<SettingsRepository>() {
+        override val settings: Flow<AppSettings> = appSettings
+    }
+    private val ai = object : AiRepository by unsupported<AiRepository>() {
+        override val settings: Flow<AiSettings> = MutableStateFlow(AiSettings())
+    }
+    private val templates = object : TemplateRepository by unsupported<TemplateRepository>() {
+        override val templates: Flow<List<TransactionTemplate>> = templateList
+    }
+
+    private object NoFiles : EditorFiles {
+        override fun uriFor(file: File): Uri = throw UnsupportedOperationException()
+        override suspend fun downscaledJpeg(source: Uri, maxEdge: Int): File = throw UnsupportedOperationException()
+        override suspend fun copyToCache(uri: Uri): CachedFile = throw UnsupportedOperationException()
+        override fun cleanCache(keep: Set<File>) = Unit
+        override val attachmentMimeTypes = arrayOf("application/pdf")
+    }
+
+    @BeforeEach
+    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
+
+    @AfterEach
+    fun tearDown() = Dispatchers.resetMain()
+
+    /** The data is read and written on other threads, the editor lives on the test's one. */
+    private fun TestScope.waitFor(what: String, condition: () -> Boolean) {
+        val end = System.nanoTime() + 20_000_000_000L
+        advanceUntilIdle()
+        while (!condition()) {
+            check(System.nanoTime() < end) { "still waiting for: $what" }
+            Thread.sleep(2)
+            advanceUntilIdle()
+        }
+    }
+
+    private fun TestScope.collected(vm: TransactionEditorViewModel): Channel<EditorEvent> {
+        val received = Channel<EditorEvent>(Channel.UNLIMITED)
+        CoroutineScope(StandardTestDispatcher(testScheduler)).launch { vm.events.collect { received.send(it) } }
+        return received
+    }
+
+    private fun TestScope.next(events: Channel<EditorEvent>): EditorEvent {
+        var event: EditorEvent? = null
+        waitFor("an event") { events.tryReceive().getOrNull()?.also { event = it } != null }
+        return event!!
+    }
+
+    private fun editor(
+        id: String? = null,
+        type: TransactionType? = null,
+        account: String? = null,
+        duplicateOf: String? = null,
+        offline: Boolean = true,
+        server: FireflyRepository? = null,
+    ) = TransactionEditorViewModel(
+        repository = server ?: phone.repository, settingsRepository = settings, ai = ai, attachments = phone.attachments, files = NoFiles,
+        transactionId = id, initialType = type?.name, initialAccountId = account, duplicateOf = duplicateOf, templates = templates,
+        offline = offline && server == null, server = server != null,
+    )
+
+    /**
+     * Searches accounts like a server: sorted by type in the order they are asked for, cut after [limit]. It refuses to
+     * search accounts of the type [broken].
+     */
+    private fun server(limit: Int = 20, broken: String? = null) = object : FireflyRepository by phone.repository {
+        override suspend fun autocompleteAccounts(query: String, types: List<String>): List<AccountSuggestion> {
+            if (types.any { it == broken }) throw FireflyException.Server(500, "broken")
+            return types.flatMap { phone.repository.autocompleteAccounts(query, listOf(it)) }.take(limit)
+        }
+    }
+
+    /** What the field of the payee or payer offers for [text]. */
+    private fun TestScope.offered(vm: TransactionEditorViewModel, text: String): List<String?> {
+        vm.onFieldFocus(FieldKey(EditorField.COUNTERPARTY, vm.split.key), focused = false)
+        vm.onCounterpartyChange(vm.split.key, text)
+        waitFor("the suggestions") { vm.state.value.suggestions != null }
+        return vm.state.value.suggestions!!.items.map { it.id }
+    }
+
+    private fun suggestion(account: Account, type: String) = AccountSuggestion(account.id, account.name, null, type, account.currency)
+
+    private val TransactionEditorViewModel.form get() = state.value.form
+    private val TransactionEditorViewModel.split get() = form.splits.single()
+
+    /** Fills in what is still missing and saves on the phone's day; gives the stored transaction after a restart. */
+    private fun TestScope.saved(vm: TransactionEditorViewModel, amount: String, description: String): String {
+        val events = collected(vm)
+        vm.onDateChange(phone.today)
+        vm.onAmountChange(vm.split.key, amount)
+        vm.onDescriptionChange(vm.split.key, description)
+        vm.onSave()
+        val event = next(events)
+        assertTrue(event is EditorEvent.Saved, "$event ${vm.state.value.errors}")
+        phone.restart()
+        return (event as EditorEvent.Saved).transactionId
+    }
+
+    private suspend fun liability(
+        name: String,
+        type: LiabilityType = LiabilityType.MORTGAGE,
+        direction: LiabilityDirection = LiabilityDirection.DEBIT,
+        currency: String? = null,
+    ): Account = phone.management.createAccount(
+        AccountDraft(
+            name = name, type = AccountType.LIABILITY, liabilityType = type, liabilityDirection = direction, currencyCode = currency,
+            openingBalance = BigDecimal("100000"), openingBalanceDate = LocalDate.of(2026, 1, 1),
+        ),
+    )
+
+    private suspend fun payee(name: String): Account = phone.management.createAccount(AccountDraft(name = name, type = AccountType.EXPENSE))
+
+    // ---- Loans, debts and mortgages ----
+
+    @Test
+    fun `an instalment is offered its loan and pays it off`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka", opening = "50000")
+        val mortgage = liability("Hypotéka")
+        payee("Hypotéka")
+        val owed = phone.repository.account(mortgage.id).balance
+
+        val vm = editor()
+        vm.onAccountCreated(PickerTarget.ASSET, bank.id)
+        waitFor("the own account") { vm.form.asset.id == bank.id }
+        vm.onCounterpartyChange(vm.split.key, "Hyp")
+        waitFor("the suggestions") { vm.state.value.suggestionsFor(SuggestionKind.COUNTERPARTY, vm.split.key).isNotEmpty() }
+        val offered = vm.state.value.suggestionsFor(SuggestionKind.COUNTERPARTY, vm.split.key)
+        assertEquals(listOf(API_TYPE_EXPENSE, "Mortgage"), offered.map { it.accountType })
+        vm.onCounterpartyPick(vm.split.key, offered.last())
+        val id = saved(vm, "1000", "Splátka")
+
+        assertEquals(mortgage.id, phone.repository.transaction(id).first.destinationId)
+        assertEquals(0, BigDecimal("1000").compareTo(phone.repository.account(mortgage.id).balance - owed))
+
+        // Editing and copying it stay with the loan.
+        val edit = editor(id = id)
+        waitFor("the stored instalment") { edit.state.value.isLoaded }
+        assertEquals(mortgage.id to "Mortgage", edit.split.counterparty.let { it.id to it.type })
+        assertEquals(id, saved(edit, "1200", "Splátka 12"))
+        val copy = editor(duplicateOf = id)
+        waitFor("the copy") { copy.state.value.isLoaded }
+        val copyId = saved(copy, "1200", "Splátka 1")
+        for (stored in listOf(id, copyId)) assertEquals(mortgage.id, phone.repository.transaction(stored).first.destinationId)
+        assertEquals(0, BigDecimal("2400").compareTo(phone.repository.account(mortgage.id).balance - owed))
+
+        // A template made from it, too.
+        val instalment: TransactionGroup = phone.repository.transaction(id)
+        templateList.value = listOf(TransactionTemplate.of(instalment, "Splátka", "t")!!)
+        val filled = editor()
+        waitFor("the templates") { filled.state.value.templates.isNotEmpty() }
+        filled.onTemplatePick("t")
+        waitFor("the filled form") { filled.form.asset.id == bank.id && !filled.state.value.applyingTemplate }
+        assertEquals(mortgage.id, filled.split.counterparty.id)
+    }
+
+    @Test
+    fun `the typed name of a loan is still offered`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val mortgage = liability("Hypotéka")
+        val vm = editor(account = bank.id)
+        waitFor("the own account") { vm.form.asset.id == bank.id }
+        vm.onCounterpartyChange(vm.split.key, "Hypotéka")
+        waitFor("the suggestion") { vm.state.value.suggestions != null }
+        val only = vm.state.value.suggestionsFor(SuggestionKind.COUNTERPARTY, vm.split.key).single()
+        assertEquals(mortgage.id, only.id)
+        // Once picked there is nothing more to choose.
+        vm.onCounterpartyPick(vm.split.key, only)
+        vm.onFieldFocus(FieldKey(EditorField.COUNTERPARTY, vm.split.key), focused = true)
+        waitFor("the answer") { vm.state.value.suggestions != null }
+        assertTrue(vm.state.value.suggestions!!.items.isEmpty())
+    }
+
+    @Test
+    fun `an own account changed to a loan does not pay another one`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val mortgage = liability("Hypotéka")
+        val loan = liability("Půjčka", LiabilityType.LOAN)
+        val vm = editor()
+        waitFor("the start") { vm.state.value.primaryCurrency != null }
+        vm.onAmountChange(vm.split.key, "1000")
+        vm.onDescriptionChange(vm.split.key, "Splátka")
+        vm.onCounterpartyPick(vm.split.key, SuggestionItem(mortgage.id, mortgage.name, "Mortgage", mortgage.currency))
+        vm.onAccountPick(PickerTarget.ASSET, suggestion(loan, "Loan"))
+        assertEquals(loan.id to mortgage.id, vm.form.asset.id to vm.split.counterparty.id, "the mortgage is not dropped silently")
+        assertEquals(
+            FieldError.Local(R.string.editor_error_liability_pair),
+            vm.state.value.error(EditorField.COUNTERPARTY, vm.split.key),
+        )
+        assertFalse(vm.state.value.canSave)
+        vm.onAccountPick(PickerTarget.ASSET, suggestion(bank, API_TYPE_ASSET))
+        assertTrue(vm.state.value.canSave)
+        vm.onAccountPick(PickerTarget.ASSET, suggestion(loan, "Loan"))
+        vm.onCounterpartyChange(vm.split.key, "")
+        waitFor("the answer") { vm.state.value.suggestions != null }
+        assertTrue(vm.state.value.suggestions!!.items.isEmpty())
+    }
+
+    @Test
+    fun `money from a loan in another currency is offered offline but not with a server`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val euros = phone.account("Eura", currency = "EUR")
+        val loan = liability("Půjčka", LiabilityType.LOAN)
+        val euroLoan = liability("Půjčka v eurech", LiabilityType.LOAN, currency = "EUR")
+        fun offeredTo(type: TransactionType, server: FireflyRepository?): Set<String?> {
+            val vm = editor(type = type, account = bank.id, server = server)
+            waitFor("the own account") { vm.form.asset.id == bank.id }
+            return offered(vm, "Půjč").toSet()
+        }
+        assertEquals(setOf<String?>(loan.id, euroLoan.id), offeredTo(TransactionType.DEPOSIT, server = null))
+        assertEquals(setOf<String?>(loan.id), offeredTo(TransactionType.DEPOSIT, server()))
+        assertEquals(setOf<String?>(loan.id, euroLoan.id), offeredTo(TransactionType.WITHDRAWAL, server()))
+
+        // Picked next to an account in its currency, which is then changed.
+        val vm = editor(type = TransactionType.DEPOSIT, account = euros.id, server = server())
+        waitFor("the own account") { vm.form.asset.id == euros.id }
+        vm.onCounterpartyPick(vm.split.key, SuggestionItem(euroLoan.id, euroLoan.name, "Loan", euroLoan.currency))
+        assertNull(vm.state.value.error(EditorField.COUNTERPARTY, vm.split.key))
+        vm.onAccountPick(PickerTarget.ASSET, suggestion(bank, API_TYPE_ASSET))
+        assertEquals(euroLoan.id, vm.split.counterparty.id)
+        assertEquals(
+            FieldError.Local(R.string.editor_error_liability_currency),
+            vm.state.value.error(EditorField.COUNTERPARTY, vm.split.key),
+        )
+    }
+
+    @Test
+    fun `the amount asked for by a loan in another currency does not stay behind`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val euros = phone.account("Eura", currency = "EUR")
+        val euroLoan = liability("Půjčka", LiabilityType.LOAN, currency = "EUR")
+        fun TransactionEditorViewModel.payLoan() {
+            onCounterpartyPick(split.key, SuggestionItem(euroLoan.id, euroLoan.name, "Loan", euroLoan.currency))
+            onForeignAmountChange(split.key, "40")
+        }
+        val vm = editor(account = bank.id)
+        waitFor("the own account") { vm.form.asset.id == bank.id }
+        vm.onAmountChange(vm.split.key, "1000")
+        vm.onDescriptionChange(vm.split.key, "Splátka")
+        vm.payLoan()
+        assertTrue(vm.state.value.canSave)
+        vm.onAccountPick(PickerTarget.ASSET, suggestion(euros, API_TYPE_ASSET))
+        assertEquals("" to true, vm.split.foreignAmount to vm.state.value.canSave)
+
+        vm.onAccountPick(PickerTarget.ASSET, suggestion(bank, API_TYPE_ASSET))
+        vm.payLoan()
+        vm.onCounterpartyPick(vm.split.key, SuggestionItem("99", "Obchod", API_TYPE_EXPENSE))
+        assertEquals("" to true, vm.split.foreignAmount to vm.state.value.canSave)
+        vm.payLoan()
+        vm.onCounterpartyChange(vm.split.key, "Kavárna")
+        assertEquals("" to true, vm.split.foreignAmount to vm.state.value.canSave)
+    }
+
+    @Test
+    fun `many payees of a server do not hide the loans`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val payees = (1..4).map { payee("Obchod $it").id }
+        val mortgage = liability("Hypotéka")
+        fun offeredBy(server: FireflyRepository): List<String?> {
+            val vm = editor(account = bank.id, server = server)
+            waitFor("the own account") { vm.form.asset.id == bank.id }
+            return offered(vm, "")
+        }
+        assertEquals(payees.take(3) + mortgage.id, offeredBy(server(limit = 3)))
+        // One request that fails does not hide what the other one has found.
+        assertEquals(listOf<String?>(mortgage.id), offeredBy(server(broken = API_TYPE_EXPENSE)))
+        assertEquals(payees, offeredBy(server(broken = "Loan")))
+    }
+
+    @Test
+    fun `a new transaction from the detail of a debt I owe is an instalment`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val mortgage = liability("Hypotéka")
+        val lent = liability("Půjčka Petrovi", LiabilityType.DEBT, LiabilityDirection.CREDIT)
+        val withoutDefault = editor(account = mortgage.id)
+        waitFor("the debt") { !withoutDefault.split.counterparty.isBlank }
+        assertTrue(withoutDefault.form.asset.isBlank, "the debt pays nothing")
+
+        appSettings.value = appSettings.value.copy(defaultAccountId = bank.id)
+        val vm = editor(account = mortgage.id)
+        waitFor("the debt") { !vm.split.counterparty.isBlank }
+        assertEquals(TransactionType.WITHDRAWAL, vm.form.type)
+        assertEquals(bank.id to mortgage.id, vm.form.asset.id to vm.split.counterparty.id)
+        assertFalse(vm.state.value.dirty)
+
+        // What somebody owes me, and a type that was asked for, stay as they were.
+        val other = editor(account = lent.id)
+        waitFor("the loan I gave") { !other.form.asset.isBlank }
+        assertEquals(lent.id, other.form.asset.id)
+        val deposit = editor(type = TransactionType.DEPOSIT, account = mortgage.id)
+        waitFor("the own account") { !deposit.form.asset.isBlank }
+        assertEquals(mortgage.id, deposit.form.asset.id)
+    }
+
+    @Test
+    fun `an account that does not fit the field is not dropped silently`() = runTest {
+        phone.repository.create("CZK")
+        val vm = editor()
+        val events = collected(vm)
+        vm.onAccountCreated(PickerTarget.ASSET, payee("Restaurace").id)
+        assertEquals(R.string.editor_new_account_not_fitting, (next(events) as EditorEvent.Message).res)
+        assertTrue(vm.form.asset.isBlank)
+        // The destination of a transfer that has become an expense meanwhile: this form does not show it.
+        vm.onAccountCreated(PickerTarget.DESTINATION, phone.account("Spoření").id)
+        assertEquals(R.string.editor_new_account_not_fitting, (next(events) as EditorEvent.Message).res)
+        assertTrue(vm.form.destination.isBlank)
+    }
+
+    // ---- Subscriptions ----
+
+    private suspend fun subscription(name: String, active: Boolean = true): Subscription = phone.management.createSubscription(
+        SubscriptionDraft(
+            name = name, amountMin = BigDecimal("199"), amountMax = BigDecimal("199"), date = LocalDate.of(2026, 12, 5),
+            repeatFrequency = RepeatFrequency.MONTHLY, active = active,
+        ),
+    )
+
+    private suspend fun paidInDecember(id: String): List<String?> =
+        phone.repository.subscriptions(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31)).single { it.id == id }
+            .paidDates.map { it.transactionGroupId }
+
+    @Test
+    fun `a payment is linked to its subscription by hand`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val netflix = subscription("Netflix")
+        subscription("Zrušené", active = false)
+
+        val vm = editor(account = bank.id)
+        waitFor("the subscriptions") { vm.state.value.subscriptions.isNotEmpty() && !vm.form.asset.isBlank }
+        assertTrue(vm.state.value.linksSubscriptions)
+        assertEquals(listOf(Suggestion(netflix.id, "Netflix")), vm.state.value.subscriptions)
+        vm.onSubscriptionChange(vm.split.key, vm.state.value.subscriptions.single())
+        val id = saved(vm, "239", "Netflix prosinec")
+        assertEquals(listOf<String?>(id), paidInDecember(netflix.id))
+
+        // Taken off again, and put on a stored payment.
+        val off = editor(id = id)
+        waitFor("the payment") { off.state.value.isLoaded }
+        assertEquals("Netflix", off.split.subscriptionName)
+        off.onSubscriptionChange(off.split.key, null)
+        saved(off, "239", "Netflix prosinec")
+        assertTrue(paidInDecember(netflix.id).isEmpty())
+        val on = editor(id = id)
+        waitFor("the payment") { on.state.value.isLoaded }
+        on.onSubscriptionChange(on.split.key, Suggestion(netflix.id, "Netflix"))
+        saved(on, "239", "Netflix prosinec")
+        assertEquals(listOf<String?>(id), paidInDecember(netflix.id))
+    }
+
+    @Test
+    fun `with a server and in the demo no subscriptions are offered`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        subscription("Netflix")
+        val vm = editor(account = bank.id, offline = false)
+        waitFor("the account") { !vm.form.asset.isBlank }
+        repeat(50) {
+            advanceUntilIdle()
+            Thread.sleep(2)
+        }
+        assertFalse(vm.state.value.linksSubscriptions)
+        assertTrue(vm.state.value.subscriptions.isEmpty())
+        assertNull(vm.split.subscriptionId)
+    }
+}

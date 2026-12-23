@@ -268,6 +268,39 @@ class ImportPlanTest {
     }
 
     @Test
+    fun `payments saved without a payee do not turn a shop into the cash account`() {
+        val history = listOf("Cash account", "(cash)", "(hotovost)").mapIndexed { i, cash ->
+            stored("c$i", W, "2026-10-0${i + 1}", "300", party = cash, description = "Lidl", category = "Potraviny", budgetId = "7")
+        } + stored("d", TransactionType.DEPOSIT, "2026-10-05", "500", party = "(hotovost)", description = "Bazar", category = "Prodej")
+        val rows = plan(
+            statementRow(0, "2026-12-02", "-459.9", description = "Platba kartou", party = "LIDL PRAHA 4"),
+            statementRow(1, "2026-12-02", "500", description = "Bazar na Letné"),
+            statementRow(2, "2026-12-02", "-100", description = "Hotovost"),
+            history = history,
+        )
+        assertEquals(listOf("LIDL PRAHA 4", "Bazar na Letné", "Hotovost"), rows.map { it.counterparty })
+        // Their category and budget are as good as any.
+        assertEquals(listOf("Potraviny" to "7", "Prodej" to null, "" to null), rows.map { it.categoryName to it.budget?.id })
+        // One payment with a real payee says more than all of them.
+        val named = plan(
+            statementRow(0, "2026-12-02", "-459.9", party = "LIDL PRAHA 4"),
+            history = history + stored("n", W, "2026-10-09", "300", party = "Lidl"),
+        ).single()
+        assertEquals("Lidl", named.counterparty)
+    }
+
+    @Test
+    fun `a withdrawal from a cash machine stays on the cash account it was booked to before`() {
+        val history = listOf(stored("c", W, "2026-11-05", "2000", party = "Cash account", description = "Výběr z bankomatu"))
+        val (same, shop) = plan(
+            statementRow(0, "2026-12-05", "-3000", description = "Výběr z bankomatu"),
+            statementRow(1, "2026-12-06", "-3000", description = "Výběr z bankomatu", party = "Euronet"),
+            history = history,
+        )
+        assertEquals("Cash account" to "Euronet", same.counterparty to shop.counterparty)
+    }
+
+    @Test
     fun `rules the server runs on store come first, those that cannot be evaluated are skipped`() {
         fun rule(moment: RuleTriggerMoment, triggers: List<RuleTrigger>, vararg actions: RuleAction) = Rule(
             id = "r", groupId = "1", groupTitle = null, title = "r", description = null, order = 0, active = true,
@@ -293,6 +326,30 @@ class ImportPlanTest {
         )
         assertEquals(listOf("Nákup online", household, SuggestedBy.RULE), listOf(big.categoryName, big.budget, big.suggestedBy))
         assertEquals("", small.categoryName)
+    }
+
+    @Test
+    fun `the suggestion is what the rules leave on the stored transaction`() {
+        fun rule(group: String, trigger: RuleTrigger, vararg actions: RuleAction, stop: Boolean = false) = Rule(
+            id = "r", groupId = group, groupTitle = null, title = "r", description = null, order = 0, active = true,
+            strict = true, stopProcessing = stop, moment = RuleTriggerMoment.STORE, triggers = listOf(trigger), actions = actions.toList(),
+        )
+        fun suggested(vararg rules: Rule) =
+            plan(statementRow(0, "2026-12-02", "-500", description = "Albert"), rules = rules.toList()).single()
+                .let { it.categoryName to it.budget?.name }
+        val shop = RuleTrigger("description_contains", "albert")
+        val food = arrayOf(RuleAction("set_category", "Jídlo"), RuleAction("set_budget", "domácnost"))
+        // The limit itself counts, and the later rule wins.
+        val large = rule("1", RuleTrigger("amount_more", "500"), RuleAction("set_category", "Velké"))
+        assertEquals("Velké" to "Domácnost", suggested(rule("1", shop, *food), large))
+        assertEquals("Velké" to null, suggested(rule("1", RuleTrigger("amount_less", "500.00"), RuleAction("set_category", "Velké"))))
+        // A rule that stops ends its own group only.
+        assertEquals("Jídlo" to "Domácnost", suggested(rule("1", shop, *food, stop = true), large))
+        assertEquals("Velké" to "Domácnost", suggested(rule("1", shop, *food, stop = true), large.copy(groupId = "2")))
+        // Actions that do nothing leave the earlier values.
+        val nothing = rule("1", shop, RuleAction("set_category", " "), RuleAction("set_budget", "Neznámý"))
+        assertEquals("Jídlo" to "Domácnost", suggested(rule("1", shop, *food), nothing))
+        assertEquals("" to null, suggested(rule("1", shop, *food), rule("1", shop, RuleAction("clear_category", ""), RuleAction("clear_budget", ""))))
     }
 
     @Test

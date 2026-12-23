@@ -172,7 +172,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
 @Composable fun TransactionEditorScreen(
     transactionId: String?,      // null = new
     initialType: String?,        // TransactionType name for a new one, e.g. "DEPOSIT"; null = WITHDRAWAL
-    initialAccountId: String?,   // preselected asset account
+    initialAccountId: String?,   // preselected own account; a payee, a payer or a debt I owe: the counterparty
     duplicateOf: String?,        // copy this transaction into a new one
     onClose: () -> Unit,
     onSaved: (transactionId: String) -> Unit,
@@ -270,7 +270,7 @@ phones, navigation rail when the window is wide). The shell shows the bottom bar
   handed to another app when its type or file name says app package, web page or script
   (`MediaFiles.isViewableAttachment`, a deny list: both come from the server).
 
-## Offline mode (`ConnectionMode.LOCAL`, "Use without a server")
+## Offline mode (`ConnectionMode.LOCAL`, "Use only on this phone")
 
 The user's own data kept only in the phone. `LocalFireflyRepository` holds the whole `DemoLedger` in memory while the app
 runs and stores every write before reporting it as done.
@@ -284,8 +284,9 @@ runs and stores every write before reporting it as done.
   When it fails, the write throws `FireflyException.LocalData(NOT_SAVED)` and the ledger is read again.
 - **Never lose data silently:** unreadable data gives `LocalData(UNREADABLE)` and is neither deleted nor replaced (the
   database has its own error handler, because Android's default one deletes a damaged file). `AppContainer.signOut` refuses
-  this mode; only `deleteLocalData`, after a confirmation in Settings, ends it. "Use without a server" goes on with data
-  that is still there.
+  this mode; only `deleteLocalData`, after a confirmation in Settings, ends it. "Use only on this phone" goes on with data
+  that is still there. A backup can be restored over a damaged file too: when nothing can be written into it,
+  `SqliteLocalStore` writes a second file and renames it over the damaged one, so there is a file with data at every moment.
 - **Attachments** (`LocalAttachmentRepository`, `LocalFiles`, `SealedStreams`): one encrypted file each in
   `filesDir/local_attachments`, under a random name and with a key of its own that lies only in the attachment's record.
   Written before the record, deleted after it; what a crash leaves is swept after the next successful opening. The
@@ -295,19 +296,37 @@ runs and stores every write before reporting it as done.
   password (PBKDF2-HMAC-SHA256, 600 000 iterations), inside a ZIP with the records, the app part and the attachments. When
   the first chunk opens, the password is right, so anything later is `DAMAGED` and the password is not asked again.
   `writeBackup` (`ui/local/BackupDocument.kt`) reads the written file back like a restore would before it counts; a
-  failed one is deleted, unless there was a file before. The time of the last one and the number of writes since are
-  stored with the data (`backupStatus`).
+  failed one is deleted, unless there was a file before, also when the records do not fit into the memory. The time of the
+  last one and the number of writes since are stored with the data (`backupStatus`).
 - **App part** (`LocalAppData`): templates, choices of the statistics, low balance limits, default account and planned
   income live in the app's own stores, but their ids mean something only with this ledger (ids start at 1 in each). They
   go into the backup and a restore always replaces them, also with nothing (version 1). They are stored in the same
   transaction as the restored ledger and wait there (`restoredAppData`) until `AppContainer.finishLocalRestore` has taken
   them over, so a killed app finishes it at the next start. Shown notifications, recent searches and opened attachments
   are dropped.
+- **While a backup is being restored** (`LocalFireflyRepository.whileRestoring`, from the opening of the file until
+  `finishLocalRestore` ends) `commit` refuses every change with `LocalData(RESTORING)`: it would be reported as saved and
+  then replaced. A run of many (bulk edit, statement import, receipts) ends at the first refusal (`refusedByRestore`).
+  Reading goes on. Templates, limits and the other app data can still be entered and are replaced. After the replacement the
+  old ids mean other objects, so every open screen goes: `finishLocalRestore` raises `AppSettings.localDataGeneration` first
+  of all, it is a part of `RootGate.Connected` and of its stable key, and the shell starts anew, also when a saved state
+  comes back after a process death. The root does that with its next frame, and in the background there is none, so
+  `OpenShells.endOlderThan` clears the ViewModels of the older generation at once on the main thread, in every activity (a
+  share opens a second one in the task of the other app). The refusal ends a fixed second after that; without any activity,
+  also when the end of a restore is repeated at the start of the app, there is just nothing to clear. `RestoredNotice` at
+  the root says that the backup is restored.
+- **Cancelling a restore:** the file may lie on a slow or dead cloud drive, so everything before the replacement can be
+  cancelled (`LocalDataWork.cancel`). Calls into the other app cannot be interrupted, so they run in `abandonable`: the
+  restore ends without waiting for them, the changes are accepted again, and only what comes after that call may change
+  something. `RunningWork.finishing` decides once between the cancellation and the replacement. An abandoned read closes its
+  file and removes what it has written since; `LocalFiles` keeps the files of every restore apart, because the next one may
+  write the same names.
 - **Texts beside the database** (`PrivateTexts`, `data/settings`): the documents of these small stores (templates, choices,
   limits, recent searches, the widget's figures) and the planned income are sealed with a Keystore key of their own
   (alias `lampyris_local_texts`) whenever they hold something about the offline data. The key is made and replaced only
   under one lock and only when it is surely broken (`TextCipher.isKeyBroken`); while the Keystore does not answer, a write
-  fails with an IOException instead of replacing what cannot be read. Without it they stay plain, so
+  fails with an IOException instead of replacing what cannot be read. From Android 12 on a failed lookup of the key is told
+  from a missing key (`TokenCipher.strictLookup`, only for this key). Without offline data they stay plain, so
   nothing changes with a server. What an older version stored in plain is sealed when the store is first read.
 - **One action at a time** (`LocalDataWork`, in `AppContainer`): starting, backup, restore and deletion run apart from the
   screens. Leaving Settings stops nothing, another screen shows the same progress, and a result nobody has seen waits.
@@ -317,7 +336,8 @@ runs and stores every write before reporting it as done.
   and the decimals are the app's own (they must not depend on the phone's Android version), offered are the current
   currencies with at most two decimals. A foreign amount may also be in one with three (dinars) or in a former one; stored
   data with any three-letter code can be read. Payees, payers and the cash account are always in the main currency and are
-  created only by `DemoLedger.counterparty`.
+  created only by `DemoLedger.counterparty`. The cash account keeps the name it was created with, "(hotovost)" or "(cash)"
+  (a server's is "Cash account"); whatever must not take cash for a shop asks `isCashAccountName` (`domain/matching`).
 - **Opening balances** (`LedgerOpeningBalances.kt`) are transactions of the type `OPENING_BALANCE` against a hidden account
   of the type `INITIAL_BALANCE`, like on the server, and nothing else holds a dated opening balance. Only the seeded demo
   accounts have an amount without a transaction (`DemoAccount.openingBalance`, before all history).
@@ -337,7 +357,10 @@ runs and stores every write before reporting it as done.
   is stored (`DemoLedger.triggeredOccurrences`), so none comes twice, also after its transaction was moved or a backup
   restored. Whatever makes such a transaction goes through `storeOccurrence`, which also runs the rules on it. The dates
   come from `scheduleDates` (`domain/recurrence`), the only schedule of the app: the editor's preview, the outlook and
-  "Create now" show the same ones. A refused occurrence is skipped alone.
+  "Create now" show the same ones. With a server it repeats the server's month overflow (every 5th from 31 August begins
+  in October); the ledger goes by the calendar, also in the demo, and says so by `Recurrence.byCalendar` (the editor reads
+  `LocalOwnLedger`). `Recurrence.createdOccurrences` has the occurrences that are done: one made early is neither listed as
+  coming nor subtracted again by the outlook. A refused occurrence is skipped alone.
 - **Rules** (also in the demo): `LedgerRuleRuns.kt` runs them by themselves on every transaction `createTransaction` and
   `updateTransaction` save with `applyRules` (typed in, imported, from a receipt) and on those of recurrences; bulk edits,
   corrections of a reconciliation and what a rule changes start none. The order is the server's: split by split, group by
@@ -348,7 +371,11 @@ runs and stores every write before reporting it as done.
   about something a transaction does not have, or whose value cannot be read, matches neither plain nor negated. Actions
   are in `LedgerRuleActions.kt`: own accounts get only amounts in their own currency (`isSound`), so where the server
   would book the same number in another currency nothing happens. `DemoLedger.piggyEvents` remembers which transaction has
-  already changed which piggy bank. Subscriptions are paid only through the rule their editor offers (`link_to_bill`).
+  already changed which piggy bank. Subscriptions are paid through the rule their editor offers (`link_to_bill`) or, offline,
+  by hand in the transaction editor (`EditorUiState.linksSubscriptions`; with a server its web interface does that), so
+  when the amounts of a subscription change, the ledger changes those of the rule too, unless the user has edited them
+  (`renewRuleAmounts`); a server does not. Renames change the rules as on the server (accounts, categories, budgets,
+  subscriptions, piggy banks, but not tags).
 - **Budgets** (`LedgerAutoLimits.kt`, also in the demo): every limit is stored. That of an automatic budget is made once,
   when its period begins (`createDueLimits`, in `runDaily` after the transactions of the recurrences), and nothing later
   changes it; `DemoBudget.autoFrom` is the first period not settled yet. A coming month has no limit unless the user
@@ -379,7 +406,8 @@ runs and stores every write before reporting it as done.
   and `replaceGroup` do), whatever deletes one goes through `removeGroups`. Unknown times match no condition.
 - **Functions:** the same as with a server; the screens hide nothing. The few places where a limit or an advice comes from
   the server itself (its API cannot remove a saved end date of a subscription) read `LocalOfflineData` (`ui/common`),
-  which is true only in this mode. A recurrence's switch "Apply rules", which the server ignores, is honoured here
+  which is true only in this mode. So does the transaction editor for the only field it has just here: the subscription of
+  a withdrawal. A recurrence's switch "Apply rules", which the server ignores, is honoured here
   (`Recurrence.triggerConfirmText`). Leaving the mode deletes the only copy of the data, so the quick search offers neither
   "Start with your own data" nor "Sign out" (`searchActions`).
 - **Texts:** a text is either true in every mode, without naming a server, or it has a `local_` one beside it and the
@@ -462,11 +490,21 @@ Routes for all of them are in `ui/navigation/Routes.kt` (AccountEditorRoute, Tag
 ObjectGroupsRoute, ObjectGroupDetailRoute, BudgetEditorRoute, SubscriptionEditorRoute, PiggyBankEditorRoute, RulesRoute,
 RuleEditorRoute, RuleTestRoute, RecurrencesRoute, RecurrenceDetailRoute, RecurrenceEditorRoute).
 
+Loans, debts and mortgages are counterparties too, as on the server: paying one off is a withdrawal, borrowing a deposit
+(never between two of them, that is a transfer). `EditorForm.counterpartyTypes` and `accountTypesFor` of the recurrences
+offer them next to an asset account, in the transaction editor named as such and always sent by their id. In another
+currency than the own account a transaction needs the foreign amount in theirs (`otherOwnCurrency`), a recurring one is
+refused. A server takes a deposit from such a liability only the other way round (API_NOTES 3.4), so there it is not
+offered. A pair that stops fitting after a change of the account or the type stays with an error under the counterparty
+(`counterpartyProblem`). A server is asked for the liabilities in a request of their own (`autocompleteCounterparties`):
+its answer has 20 rows and the payees come first.
+
 Navigation semantics in `AppNavHost`: editor routes rise like a sheet over the screen below. `onSaved` pops the editor;
 for a NEW account, budget or recurrence it then opens its detail (AccountDetailRoute, BudgetDetailRoute,
 RecurrenceDetailRoute). A screen that cannot go on without an account gets a `NewAccount` (`ui/accounts`): its `open`
 shows the account editor above the screen (`AccountEditorRoute.forScreenBelow`; `allowedTypes`: only the types the field
-can use are offered, the first one is preselected), saving returns with the id of the new account, and `NewAccountEffect` hands it over once; the screen keeps its form meanwhile. `onDeleted` pops the editor together with the deleted object's detail screen right below it,
+can use are offered, the first one is preselected), saving returns with the id of the new account, and `NewAccountEffect` hands it over once; the screen keeps its form meanwhile, also over a process death (`SavedStateHandle`),
+and says so when the account does not fit the field. `onDeleted` pops the editor together with the deleted object's detail screen right below it,
 so the user lands on the list. Detail screens that delete by themselves (category, tag, object group, recurrence) pop
 only themselves.
 
@@ -879,7 +917,9 @@ no control characters in values, reserved: Authorization, Host, Accept, Content-
 Connection, Cookie and other hop-by-hop headers; `Proxy-Authorization` is allowed). `ApiClientFactory.createClient`
 adds them before its own headers and redacts them in the debug log; every remote repository and
 `ConnectionTester.test(baseUrl, token, headers)` pass them. Gemini builds its own client and never gets them.
-Onboarding: "Pokročilé: vlastní hlavičky" under the token (`CustomHeadersEditor`, values hidden), a hint on
+Onboarding has two steps (`OnboardingStep`): the choice, with a card of the same weight (`ChoiceCard`) for a server and for
+only this phone and the demo below them, and the form of the server, from which going back gives up a running connection
+test. In the form: "Pokročilé: vlastní hlavičky" under the token (`CustomHeadersEditor`, values hidden), a hint on
 `NotFireflyApi`. Settings → Vlastní hlavičky (`CustomHeadersSheet` + `CustomHeadersViewModel`) tests the stored server
 and token with the new headers before saving.
 
@@ -975,7 +1015,8 @@ store something in common, the formats must not diverge: `external_id` of import
   (±3, the closest pairs first), near matches only flagged; transfers by own account numbers (`AccountNumbers`);
   a row in another currency than the account, and a
   transfer between currencies, needs the missing amount from the user (`missingCurrency`, `enteredAmount`);
-  suggestions from store rules (`RuleHints`) and history (`HistoryIndex`). `ImportData` loads the context and writes one
+  suggestions from the store rules of active groups (`RuleHints`: what they leave on the stored transaction, so the last
+  match wins) and history (`HistoryIndex`). `ImportData` loads the context and writes one
   transaction at a time.
 - `StatementImportViewModel` does not reload on `changes` (its own writes would reset the review). A write whose answer
   got lost (`writeOutcomeUnknown`) is looked up among the transactions that were not there before, never repeated blindly: an uncertain row is unticked and looked up again
@@ -998,7 +1039,11 @@ another counterparty or 3 to 7 days later: only offered). Several shared files a
 
 **Bulk edits** (`core/.../BulkEdit.kt`, `ui/transactions/BulkEdit*.kt`): `FireflyRepository.updateTransactions` /
 `deleteTransactions`, one request per group (the API has no fitting bulk call), the full group loaded first, rules not
-run, `changes` emitted once at the end.
+run, `changes` emitted once at the end. Requests go in parallel, except that a category or tag is first written by a single
+one (`RemoteFireflyRepository.NewNames`): several at once would each create their own. From a search only the splits it has
+found change (`BulkChange.journalIds`). A server pages by splits, so until the end of the search is loaded, the selected
+split transactions are first read again by their ids together with the search (`TransactionsViewModel.readWhole`); when
+that fails, nothing changes and the run says so.
 
 **Reconciliation** (`ReconcileRoute`, `ui/reconcile`): `ReconcileLogic` (pure) has the sum, the hint and the correction. A
 tick means only "this is on the statement", also for a transaction reconciled before; `difference` belongs to this

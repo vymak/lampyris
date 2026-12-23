@@ -8,6 +8,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.data.local.BackupException
 import cz.vymak.lampyris.data.local.BackupFile
 import cz.vymak.lampyris.data.local.LocalBackupStatus
+import cz.vymak.lampyris.data.local.abandonable
 import cz.vymak.lampyris.di.AppContainer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -42,14 +43,17 @@ internal interface LocalDataActions {
      */
     suspend fun backUp(uri: String, password: String, onProgress: (Float) -> Unit): Int
 
-    /** Whether the file is a Lampyris backup. Throws [IOException]. */
+    /** Whether the file is a Lampyris backup. Throws [IOException]; a cancellation ends it at once. */
     suspend fun isBackup(uri: String): Boolean
 
     /** Deletes the document at [uri] when it is empty: the system creates it before anything is written. Never throws. */
     suspend fun discardEmpty(uri: String)
 
-    /** Throws [BackupException], [IOException] or FireflyException.LocalData; then nothing has changed. */
-    suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit)
+    /**
+     * Throws [BackupException], [IOException] or FireflyException.LocalData; then nothing has changed. A cancellation ends it
+     * at once, also with nothing changed, until [onReplacing] is called; that one may throw instead.
+     */
+    suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit, onReplacing: () -> Unit)
     suspend fun deleteAll()
 }
 
@@ -80,19 +84,21 @@ internal class ContainerLocalDataActions(private val container: AppContainer) : 
     }
 
     override suspend fun isBackup(uri: String): Boolean =
-        withContext(Dispatchers.IO) { ProviderDocument(context, uri).openForReading().use { BackupFile.isBackup(it) } }
+        ProviderDocument(context, uri).reading { input, _ -> abandonable { BackupFile.isBackup(input) } }
 
     override suspend fun discardEmpty(uri: String) {
         withContext(Dispatchers.IO) { ProviderDocument(context, uri).discardEmpty() }
     }
 
-    override suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
-        val document = ProviderDocument(context, uri)
-        val size = document.size()
-        ProgressInputStream(document.openForReading().buffered(), size, onProgress).use { input ->
-            container.restoreLocal(input, password, size)
+    override suspend fun restore(uri: String, password: String, onProgress: (Float) -> Unit, onReplacing: () -> Unit) =
+        withContext(Dispatchers.IO) {
+            // Also while the file is opened: a cloud drive may download all of it first.
+            local.whileRestoring {
+                ProviderDocument(context, uri).reading(onProgress) { input, size ->
+                    container.restoreLocal(input, password, size, onReplacing)
+                }
+            }
         }
-    }
 }
 
 internal sealed interface LocalDialog {
@@ -121,6 +127,8 @@ internal data class LocalDataUiState(
     val busy: Boolean = false,
     /** Percent done of a backup or restore that takes a while, else null. */
     val progress: Int? = null,
+    /** What runs can still be cancelled ([LocalDataViewModel.cancel]). */
+    val cancellable: Boolean = false,
     val dialog: LocalDialog? = null,
     val message: LocalMessage? = null,
     /** The data exists but cannot be read. */
@@ -136,8 +144,7 @@ internal data class LocalDataUiState(
  * which outlives this screen; here are only its dialogs. Passwords stay in memory only: after a process death they are
  * asked for again.
  *
- * @param onFirstScreen a successful restore says nothing: the app opens with the data, and the message would wait for the
- *   next time somebody sees this screen.
+ * @param onFirstScreen a successful restore says nothing: the app opens with the data. In Settings [RestoredNotice] says it.
  */
 internal class LocalDataViewModel(
     private val actions: LocalDataActions,
@@ -162,7 +169,9 @@ internal class LocalDataViewModel(
     init {
         viewModelScope.launch {
             work.state.collect { now ->
-                _state.update { it.copy(busy = now.running, progress = now.progress, message = now.message) }
+                _state.update {
+                    it.copy(busy = now.running, progress = now.progress, cancellable = now.cancellable, message = now.message)
+                }
             }
         }
         viewModelScope.launch { actions.unreadable.collect { now -> _state.update { it.copy(unreadable = now) } } }
@@ -181,7 +190,7 @@ internal class LocalDataViewModel(
         }
     }
 
-    /** "Use without a server": asks for the currency, or goes on with data that is in the phone already. */
+    /** "Use only on this phone": asks for the currency, or goes on with data that is in the phone already. */
     fun startClicked() = work.run {
         if (actions.hasData()) actions.resume() else show(LocalDialog.Currency)
         null
@@ -217,18 +226,20 @@ internal class LocalDataViewModel(
             show(LocalDialog.BackupPassword(placeChosen = true))
             return
         }
-        work.run { onProgress ->
-            LocalMessage(R.string.local_message_backed_up, missingAttachments = actions.backUp(uri, password, onProgress))
+        work.run { running ->
+            LocalMessage(R.string.local_message_backed_up, missingAttachments = actions.backUp(uri, password, running::progress))
         }
     }
 
     /** A file to restore was chosen (null = cancelled). */
     fun restoreFrom(uri: String?) {
         if (uri == null) return
-        work.run {
+        work.run(cancellable = true) { running ->
             if (!actions.isBackup(uri)) throw BackupException(BackupException.Reason.NOT_A_BACKUP)
+            val replaces = actions.hasData()
+            running.finishing()
             restoreFile = uri
-            show(LocalDialog.RestorePassword(replaces = actions.hasData()))
+            show(LocalDialog.RestorePassword(replaces))
             null
         }
     }
@@ -236,13 +247,15 @@ internal class LocalDataViewModel(
     fun restore(password: String) {
         val file = restoreFile ?: return
         show(null)
-        work.run { onProgress ->
+        work.run(cancellable = true) { running ->
             try {
-                actions.restore(file, password, onProgress)
+                actions.restore(file, password, running::progress, running::finishing)
             } catch (e: BackupException) {
                 // Most likely a typo: ask again without choosing the file again. Another password cannot help the rest.
                 if (e.reason == BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED) {
-                    show(LocalDialog.RestorePassword(replaces = actions.hasData()))
+                    val replaces = actions.hasData()
+                    running.finishing()
+                    show(LocalDialog.RestorePassword(replaces))
                 } else {
                     restoreFile = null
                 }
@@ -252,6 +265,9 @@ internal class LocalDataViewModel(
             if (onFirstScreen) null else LocalMessage(R.string.local_message_restored)
         }
     }
+
+    /** Ends a restore whose file is still being read. */
+    fun cancel() = work.cancel()
 
     fun deleteClicked() = show(LocalDialog.Delete)
 
@@ -272,9 +288,12 @@ internal class LocalDataViewModel(
         show(null)
     }
 
-    /** [message] is on the screen. A result that arrives while the section is scrolled away or in the background is not. */
+    /**
+     * [message] is on the screen. A result that arrives while the section is scrolled away or in the background is not. A
+     * restored backup closes this screen, so that message stays until [RestoredNotice] has told it.
+     */
     fun messageSeen(message: LocalMessage) {
-        seen = message
+        if (message.text != R.string.local_message_restored) seen = message
     }
 
     /** The first screen has gone, but its view model stays with the activity: the next visit begins without old news. */

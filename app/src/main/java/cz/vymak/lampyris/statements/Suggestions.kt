@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.statements
 
+import cz.vymak.lampyris.domain.matching.isCashAccountName
 import cz.vymak.lampyris.domain.matching.sameParty
 import cz.vymak.lampyris.domain.matching.simplifyParty
 import cz.vymak.lampyris.domain.model.Rule
@@ -33,6 +34,9 @@ internal class HistoryIndex(groups: List<TransactionGroup>) {
         val budgets = LinkedHashMap<String, Int>()
         val parties = LinkedHashMap<String, Int>()
 
+        /** The name of the cash account, when a payment without a payee is among them. */
+        var cash: String? = null
+
         fun add(other: Tally) {
             other.categories.forEach { (name, count) -> categories.bump(name, count) }
             other.budgets.forEach { (id, count) -> budgets.bump(id, count) }
@@ -45,32 +49,40 @@ internal class HistoryIndex(groups: List<TransactionGroup>) {
     init {
         val byType = HashMap<TransactionType, LinkedHashMap<String, Tally>>()
         for (split in groups.flatMap { it.splits }) {
-            val party = when (split.type) {
+            val name = when (split.type) {
                 TransactionType.WITHDRAWAL -> split.destinationName
                 TransactionType.DEPOSIT -> split.sourceName
                 else -> continue
             }
+            // Entered without a payee: that says nothing about a shop, see [lookup].
+            val party = name.takeUnless(::isCashAccountName)
             for (text in setOf(simplifyParty(party), simplifyParty(split.description))) {
                 if (text.isEmpty()) continue
                 val tally = byType.getOrPut(split.type) { LinkedHashMap() }.getOrPut(text) { Tally() }
                 tally.categories.bump(split.categoryName)
                 tally.budgets.bump(split.budgetId)
                 tally.parties.bump(party.orNullIfBlank())
+                if (party == null) tally.cash = name.orNullIfBlank()
             }
         }
         tallies = byType
     }
 
-    /** The hint for a row of [type] whose counterparty or description is one of [texts] (first text first). */
-    fun lookup(type: TransactionType, texts: List<String?>): Hint? {
+    /**
+     * The hint for a row of [type] whose [counterparty] or else [description] is known. The cash account is one only for a
+     * row without a counterparty and with the very same description, like a withdrawal from a cash machine: a payment that
+     * somebody has once entered without a payee must not turn a shop into cash.
+     */
+    fun lookup(type: TransactionType, counterparty: String?, description: String?): Hint? {
         val known = tallies[type] ?: return null
-        for (text in texts) {
+        for (text in listOf(counterparty, description)) {
             val query = simplifyParty(text)
             if (query.isEmpty()) continue
             val found = known[query]?.let(::listOf) ?: known.filterKeys { sameParty(it, query) }.values
             if (found.isEmpty()) continue
             val sum = Tally().apply { found.forEach(::add) }
-            return Hint(sum.categories.top(), sum.budgets.top(), sum.parties.top())
+            val cash = if (counterparty.isNullOrBlank()) known[query]?.cash else null
+            return Hint(sum.categories.top(), sum.budgets.top(), sum.parties.top() ?: cash)
         }
         return null
     }
@@ -118,8 +130,9 @@ internal object RuleHints {
         val limit = value.trim().replace(',', '.').toBigDecimalOrNull() ?: return null
         val order = subject.amount.compareTo(limit)
         return when (type) {
-            "amount_less" -> order < 0
-            "amount_more" -> order > 0
+            // The limit itself counts, as for the rules that run on the stored transaction.
+            "amount_less" -> order <= 0
+            "amount_more" -> order >= 0
             "amount_exactly", "amount_is" -> order == 0
             else -> null
         }
@@ -135,26 +148,29 @@ internal object RuleHints {
     }
 
     /**
-     * Category and budget that the first matching rules set (a matching rule with stop_processing ends the search).
-     * Rules name budgets; [budgets] give their ids. Null when no rule says anything.
+     * Category and budget that [rules] (those of active groups only, in the order they run in) leave on the transaction: a
+     * later rule replaces what an earlier one has set, unless its action does nothing (no category name, an unknown
+     * budget), and stop_processing ends only the rule's own group. Rules name budgets; [budgets] give their ids. Null when
+     * no rule says anything.
      */
     fun of(rules: List<Rule>, budgets: List<Suggestion>, subject: RuleSubject): Hint? {
         var category: String? = null
         var budget: String? = null
+        val stoppedGroups = HashSet<String>()
         for (rule in rules) {
-            if (!rule.active || rule.moment != RuleTriggerMoment.STORE || !matches(rule, subject)) continue
+            if (!rule.active || rule.moment != RuleTriggerMoment.STORE || rule.groupId in stoppedGroups) continue
+            if (!matches(rule, subject)) continue
             for (action in rule.actions.filter { it.active }) {
                 val value = action.value.trim()
                 when (action.type) {
-                    "set_category" -> if (category == null) category = value
-                    "clear_category" -> if (category == null) category = ""
-                    "set_budget" -> if (budget == null) {
-                        budget = budgets.firstOrNull { it.name.lowercase(Locale.ROOT) == value.lowercase(Locale.ROOT) }?.id
-                    }
-                    "clear_budget" -> if (budget == null) budget = ""
+                    "set_category" -> if (value.isNotEmpty()) category = value
+                    "clear_category" -> category = ""
+                    "set_budget" ->
+                        budgets.firstOrNull { it.name.lowercase(Locale.ROOT) == value.lowercase(Locale.ROOT) }?.id?.let { budget = it }
+                    "clear_budget" -> budget = ""
                 }
             }
-            if (rule.stopProcessing) break
+            if (rule.stopProcessing) stoppedGroups += rule.groupId
         }
         if (category == null && budget == null) return null
         return Hint(categoryName = category.orNullIfBlank(), budgetId = budget.orNullIfBlank())

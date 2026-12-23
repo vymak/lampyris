@@ -19,6 +19,7 @@ import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.refusedByRestore
 import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.statements.AccountNumbers
@@ -27,6 +28,7 @@ import cz.vymak.lampyris.statements.DuplicateReason
 import cz.vymak.lampyris.statements.ImportData
 import cz.vymak.lampyris.statements.ImportPlan
 import cz.vymak.lampyris.statements.ImportRow
+import cz.vymak.lampyris.statements.RowResult
 import cz.vymak.lampyris.statements.StatementException
 import cz.vymak.lampyris.statements.StatementParser
 import cz.vymak.lampyris.statements.mail.AiCardMail
@@ -446,10 +448,13 @@ class StatementImportViewModel internal constructor(
                 }
             }
             val unknown = mutableListOf<Pair<String, ImportRow>>()
+            /** A backup is being restored: the rows that are left would get the same answer. */
+            var refused: RowResult? = null
             chosen.forEachIndexed { i, (file, row) ->
                 val account = start.account(file.accountId) ?: return@forEachIndexed
                 if (RowId(file.key, row.key) in blocked || isImported(file.key, row.key)) return@forEachIndexed
-                val result = data.write(row, account)
+                val result = refused ?: data.write(row, account)
+                if (result.error?.refusedByRestore == true) refused = result
                 val group = result.group
                 if (group != null) {
                     updateFile(file.key) { it.imported(row.key, Duplicate(group, DuplicateReason.IMPORTED)) }

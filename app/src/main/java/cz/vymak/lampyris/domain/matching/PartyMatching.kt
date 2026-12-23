@@ -42,3 +42,13 @@ fun sameParty(a: String?, b: String?): Boolean {
     val (short, long) = if (x.length <= y.length) x to y else y to x
     return short.length >= MIN_CONTAINED_LENGTH && " $long ".contains(" $short ")
 }
+
+/** Names of the cash account, in lower case; see [isCashAccountName]. */
+private val CASH_ACCOUNT_NAMES = setOf("cash account", "(cash)", "(hotovost)")
+
+/**
+ * Whether [name] is the one account that stands for cash, where payments without a payee or payer end up: "Cash account" on
+ * a server (never translated), "(cash)" or "(hotovost)" offline. There it keeps the name from the day it was created, so both
+ * count in every UI language. It is no shop and no payer.
+ */
+fun isCashAccountName(name: String?): Boolean = name != null && name.trim().lowercase(Locale.ROOT) in CASH_ACCOUNT_NAMES

@@ -389,6 +389,7 @@ internal fun outlook(source: OutlookSource, scope: OutlookScope, horizon: Int, a
         recurrences = source.recurrences,
         asOf = asOf,
         until = asOf.plusDays(horizon.toLong()),
+        today = history.today,
     )
     val weeks = irregularWeeks(entries, history.from, asOf, scope, regular) ?: return null
     val usual = usualSpending(weeks.spending, weeks.income)
