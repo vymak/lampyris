@@ -25,9 +25,9 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.files.CachedFile
+import cz.vymak.lampyris.ui.TestScreens
 import cz.vymak.lampyris.ui.history.unsupported
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -36,16 +36,13 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.math.BigDecimal
@@ -57,6 +54,10 @@ import java.time.LocalDate
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OfflineEditorTest {
+
+    @JvmField
+    @RegisterExtension
+    val screens = TestScreens()
 
     @TempDir
     lateinit var directory: File
@@ -82,12 +83,6 @@ class OfflineEditorTest {
         override fun cleanCache(keep: Set<File>) = Unit
         override val attachmentMimeTypes = arrayOf("application/pdf")
     }
-
-    @BeforeEach
-    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
-
-    @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
 
     /** The data is read and written on other threads, the editor lives on the test's one. */
     private fun TestScope.waitFor(what: String, condition: () -> Boolean) {
@@ -119,11 +114,11 @@ class OfflineEditorTest {
         duplicateOf: String? = null,
         offline: Boolean = true,
         server: FireflyRepository? = null,
-    ) = TransactionEditorViewModel(
+    ) = screens.open(TransactionEditorViewModel(
         repository = server ?: phone.repository, settingsRepository = settings, ai = ai, attachments = phone.attachments, files = NoFiles,
         transactionId = id, initialType = type?.name, initialAccountId = account, duplicateOf = duplicateOf, templates = templates,
         offline = offline && server == null, server = server != null,
-    )
+    ))
 
     /**
      * Searches accounts like a server: sorted by type in the order they are asked for, cut after [limit]. It refuses to

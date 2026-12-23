@@ -14,6 +14,7 @@ import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.files.CachedFile
+import cz.vymak.lampyris.ui.TestScreens
 import cz.vymak.lampyris.ui.accounts.AccountEditorEvent
 import cz.vymak.lampyris.ui.accounts.AccountEditorViewModel
 import cz.vymak.lampyris.ui.common.LoadState
@@ -22,7 +23,6 @@ import cz.vymak.lampyris.ui.editor.TransactionEditorViewModel
 import cz.vymak.lampyris.ui.editor.emptyPicker
 import cz.vymak.lampyris.ui.piggybanks.PiggyBankEditorViewModel
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -31,13 +31,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.lang.reflect.Proxy
@@ -52,6 +50,11 @@ import cz.vymak.lampyris.ui.editor.PickerTarget as EditorTarget
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class NewAccountTypeTest {
+
+    @JvmField
+    @RegisterExtension
+    val screens = TestScreens()
+
     private val zone = ZoneId.of("Europe/Prague")
     private val clock = Clock.fixed(Instant.now(), zone)
 
@@ -77,13 +80,9 @@ class NewAccountTypeTest {
 
     @BeforeEach
     fun setUp() {
-        Dispatchers.setMain(StandardTestDispatcher())
         repository = LocalFireflyRepository(MemoryStore(), LocalFiles(File(directory, "files")), clock)
         management = LocalManagementRepository(repository)
     }
-
-    @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
 
     private fun TestScope.waitFor(what: String, condition: () -> Boolean) {
         val end = System.nanoTime() + 5_000_000_000L
@@ -97,7 +96,7 @@ class NewAccountTypeTest {
 
     /** What AccountEditorScreen does for AccountEditorRoute(type = ASSET, forScreenBelow = true). */
     private fun TestScope.createdInTheAccountEditor(name: String, picked: AccountType): String {
-        val editor = AccountEditorViewModel(management, repository, accountId = null, initialType = AccountType.ASSET.name)
+        val editor = screens.open(AccountEditorViewModel(management, repository, accountId = null, initialType = AccountType.ASSET.name))
         val events = Channel<AccountEditorEvent>(Channel.UNLIMITED)
         CoroutineScope(StandardTestDispatcher(testScheduler)).launch { editor.events.collect { events.send(it) } }
         editor.onNameChange(name)
@@ -111,10 +110,10 @@ class NewAccountTypeTest {
     @Test
     fun expenseAccountAsTheSourceOfAnExpense() = runTest {
         repository.create("CZK")
-        val vm = TransactionEditorViewModel(
+        val vm = screens.open(TransactionEditorViewModel(
             repository = repository, settingsRepository = settings, ai = ai, attachments = none<AttachmentRepository>(), files = NoFiles,
             transactionId = null, initialType = TransactionType.WITHDRAWAL.name, initialAccountId = null, duplicateOf = null,
-        )
+        ))
         val key = vm.state.value.form.splits.single().key
         vm.onAmountChange(key, "249")
         vm.onDescriptionChange(key, "Oběd")
@@ -132,7 +131,7 @@ class NewAccountTypeTest {
     @Test
     fun expenseAccountInAPiggyBank() = runTest {
         repository.create("CZK")
-        val vm = PiggyBankEditorViewModel(management, repository, piggyBankId = null)
+        val vm = screens.open(PiggyBankEditorViewModel(management, repository, piggyBankId = null))
         waitFor("the form") { vm.state.value.isLoaded }
         vm.onNameChange("Dovolená")
         vm.onHasTargetChange(false)

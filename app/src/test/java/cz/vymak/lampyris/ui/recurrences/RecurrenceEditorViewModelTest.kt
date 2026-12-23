@@ -15,26 +15,23 @@ import cz.vymak.lampyris.domain.model.LiabilityType
 import cz.vymak.lampyris.domain.model.RecurrenceDraft
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.TestScreens
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.dataOrNull
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.math.BigDecimal
@@ -44,17 +41,15 @@ import java.time.LocalDate
 @OptIn(ExperimentalCoroutinesApi::class)
 class RecurrenceEditorViewModelTest {
 
+    @JvmField
+    @RegisterExtension
+    val screens = TestScreens()
+
     @TempDir
     lateinit var directory: File
 
     private val phone by lazy { TestPhone(directory) }
     private var saved = SavedStateHandle()
-
-    @BeforeEach
-    fun setUp() = Dispatchers.setMain(StandardTestDispatcher())
-
-    @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
 
     /** The data is read and written on other threads, the editor lives on the test's one. */
     private fun TestScope.waitFor(what: String, condition: () -> Boolean) {
@@ -88,10 +83,10 @@ class RecurrenceEditorViewModelTest {
         server: FireflyRepository? = null,
         management: ManagementRepository = phone.management,
     ): RecurrenceEditorViewModel {
-        val vm = RecurrenceEditorViewModel(
+        val vm = screens.open(RecurrenceEditorViewModel(
             server ?: phone.repository, management, recurrenceId = id, today = { phone.today }, offline = server == null,
             savedState = saved, server = server != null,
-        )
+        ))
         waitFor("the editor") { vm.state.value.isLoaded && vm.state.value.primaryCurrency != null }
         return vm
     }

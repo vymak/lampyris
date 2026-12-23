@@ -57,7 +57,6 @@ import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorEvent
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorViewModel
 import cz.vymak.lampyris.ui.year.YearViewModel
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
@@ -69,16 +68,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceUntilIdle
-import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.setMain
-import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.RegisterExtension
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.lang.reflect.Proxy
@@ -95,6 +92,10 @@ import java.time.ZoneId
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 class OfflineScreensTest {
+
+    @JvmField
+    @RegisterExtension
+    val screens = TestScreens()
 
     private val zone = ZoneId.of("Europe/Prague")
     private val clock = Clock.fixed(Instant.parse("2026-12-20T10:00:00Z"), zone)
@@ -113,12 +114,8 @@ class OfflineScreensTest {
 
     @BeforeEach
     fun setUp() {
-        Dispatchers.setMain(StandardTestDispatcher())
         restart()
     }
-
-    @AfterEach
-    fun tearDown() = Dispatchers.resetMain()
 
     private fun restart() {
         repository = LocalFireflyRepository(store, LocalFiles(File(directory, "files")), clock)
@@ -214,14 +211,14 @@ class OfflineScreensTest {
 
     // ---- Receipts ----
 
-    private fun receipts(files: AttachmentRepository = attachments) = ReceiptsViewModel(
+    private fun receipts(files: AttachmentRepository = attachments) = screens.open(ReceiptsViewModel(
         repository = repository,
         attachments = files,
         ai = ai,
         files = PlainReceiptFiles,
         defaultAccountId = { null },
         now = { LocalDateTime.of(2026, 12, 20, 12, 0) },
-    )
+    ))
 
     private fun receipt(account: String, merchant: String, amount: String) = ReceiptEdit(
         date = today, amount = amount, foreignAmount = "", merchant = merchant, merchantId = null, description = "",
@@ -332,7 +329,7 @@ class OfflineScreensTest {
 
     // ---- The transaction editor ----
 
-    private fun editor(type: TransactionType = TransactionType.WITHDRAWAL) = TransactionEditorViewModel(
+    private fun editor(type: TransactionType = TransactionType.WITHDRAWAL) = screens.open(TransactionEditorViewModel(
         repository = repository,
         settingsRepository = settings,
         ai = ai,
@@ -342,7 +339,7 @@ class OfflineScreensTest {
         initialType = type.name,
         initialAccountId = null,
         duplicateOf = null,
-    )
+    ))
 
     private fun TransactionEditorViewModel.search(scope: TestScope, query: String): EmptyPicker? {
         onAccountPickerQueryChange(query)
@@ -436,7 +433,7 @@ class OfflineScreensTest {
     @Test
     fun `a recurring payment gets its account and its payee without losing the form`() = runTest {
         repository.create("CZK")
-        val vm = RecurrenceEditorViewModel(repository, management, recurrenceId = null, today = { today })
+        val vm = screens.open(RecurrenceEditorViewModel(repository, management, recurrenceId = null, today = { today }))
         val events = collected(vm.events)
         vm.onTitleChange("Nájem")
         vm.onAmountChange("12000")
@@ -469,7 +466,7 @@ class OfflineScreensTest {
     @Test
     fun `a piggy bank is linked to the account created for it`() = runTest {
         repository.create("CZK")
-        val vm = PiggyBankEditorViewModel(management, repository, piggyBankId = null, today = { today })
+        val vm = screens.open(PiggyBankEditorViewModel(management, repository, piggyBankId = null, today = { today }))
         val events = collected(vm.events)
         waitFor("the form") { vm.state.value.isLoaded }
         assertTrue(vm.state.value.accounts.isEmpty())
@@ -490,14 +487,14 @@ class OfflineScreensTest {
 
     // ---- Subscriptions ----
 
-    private fun subscriptionEditor(id: String, datesRemovable: Boolean) = SubscriptionEditorViewModel(
+    private fun subscriptionEditor(id: String, datesRemovable: Boolean) = screens.open(SubscriptionEditorViewModel(
         management = management,
         repository = repository,
         subscriptionId = id,
         ruleTexts = MatchingRuleTexts("%1\$s", "", "Pravidla", ""),
         today = { today },
         datesRemovable = datesRemovable,
-    )
+    ))
 
     @Test
     fun `a saved end or renewal date can be removed again`() = runTest {
@@ -550,10 +547,10 @@ class OfflineScreensTest {
         repository.create("CZK")
         val bank = account("Banka")
         val scope = CoroutineScope(StandardTestDispatcher(testScheduler))
-        fun year() = YearViewModel(
+        fun year() = screens.open(YearViewModel(
             repository, DemoExtrasRepository(repository), TransactionHistoryStore(repository, scope, today = { today }), SavedStateHandle(),
             directory, drawPicture = { _, _ -> }, today = { today },
-        )
+        ))
         val vm = year()
         waitFor("the year") { vm.state.value.content is LoadState.Success }
         // The account and its opening balance are no transactions of the user.
