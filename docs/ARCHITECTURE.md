@@ -591,7 +591,7 @@ promo codes.
   Store, a refund) locks Plus only after `GRACE_MILLIS`, 3 days, and the Plus screen says so meanwhile. At most one day counts between two
   answers, so a clock that jumps does not lock an owner out.
 - `PurchaseSignature` checks the signature of a purchase with the app's public key from Play Console (`PLAY_PUBLIC_KEY`).
-  It is empty for now, which means unchecked.
+  It is Google's key for this app, not the one that signs the app. A purchase with another signature does not open Plus.
 - `CopySource` (Google Play, elsewhere, no Play Store) only chooses the words when Google Play does not sell to this copy.
   Whether an ordinary account can buy in the APK from GitHub (same key) is not verified; a license tester can in any copy
   with the applicationId `cz.vymak.lampyris`.

@@ -1,11 +1,16 @@
 package cz.vymak.lampyris.billing
 
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
+import java.security.MessageDigest
 import java.security.Signature
+import java.security.interfaces.RSAPublicKey
+import java.security.spec.X509EncodedKeySpec
 import java.util.Base64
 
 class PurchaseSignatureTest {
@@ -34,12 +39,15 @@ class PurchaseSignatureTest {
     }
 
     @Test
-    fun `without a key nothing is checked, and a key in the app can be read`() {
-        assertTrue(PurchaseSignature.isGenuine("", json, ""))
-        // Guards against a typo: a broken key would lock every buyer out.
-        if (PLAY_PUBLIC_KEY.isNotEmpty()) {
-            val key = java.security.spec.X509EncodedKeySpec(Base64.getDecoder().decode(PLAY_PUBLIC_KEY))
-            java.security.KeyFactory.getInstance("RSA").generatePublic(key)
-        }
+    fun `without a key nothing is checked`() = assertTrue(PurchaseSignature.isGenuine("", json, ""))
+
+    /** One changed character is still a readable key and would lock every buyer out. */
+    @Test
+    fun `the key in the app is the one from Play Console and refuses what it did not sign`() {
+        val key = KeyFactory.getInstance("RSA").generatePublic(X509EncodedKeySpec(Base64.getDecoder().decode(PLAY_PUBLIC_KEY)))
+        assertEquals(2048, (key as RSAPublicKey).modulus.bitLength())
+        val fingerprint = MessageDigest.getInstance("SHA-256").digest(PLAY_PUBLIC_KEY.toByteArray()).joinToString("") { "%02x".format(it) }
+        assertEquals("31818ef0c43e3eb80fb9dfde2eafec98f8d457744786e1d124af2e9eb0a1e4a5", fingerprint)
+        assertFalse(PurchaseSignature.isGenuine(PLAY_PUBLIC_KEY, json, keys.sign(json)))
     }
 }

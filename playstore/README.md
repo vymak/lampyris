@@ -170,9 +170,9 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
    změnami zůstaly snímky hodinek (cs, en), typ zařízení Wear OS a jeho vyhrazený kanál: odešlou se s 0.20.0.
 1. **Web a zásady ochrany soukromí** (`/lampyris-web-content-check`): u šesti funkcí uvést, co je v Plus, a v zásadách
    nákup přes Google Play. Připravené 2026-12-23 (image `2026.12.23.2`); musí být nasazené před odesláním ke kontrole.
-2. **Veřejný klíč:** Zpeněžení pomocí Play → Nastavení zpeněžení → Licencování. Vložit do `PLAY_PUBLIC_KEY`
-   (`billing/PurchaseSignature.kt`) ještě před zkouškou nákupu. Chybný klíč by zamkl všechny kupující, proto se bez zkoušky
-   nevydává. Prázdný znamená, že se podpis nákupu nekontroluje; s prázdným vydávat jen vědomě.
+2. **Veřejný klíč** (hotovo 2026-12-23): ze Zpeněžení pomocí Play → Nastavení zpeněžení → Licencování je v `PLAY_PUBLIC_KEY`
+   (`billing/PurchaseSignature.kt`). Podle něj aplikace pozná, že nákup potvrdil Google Play; s klíčem, kterým se podepisuje
+   aplikace, nesouvisí. Chybný klíč by zamkl všechny kupující, proto se bez zkoušky nákupu nevydává.
 3. **Zkouška nákupu v interním testování** (build s `-Plampyris.play`, licenční tester). Bez ní se nevydává, nákup testovací
    kartou ještě nikdy neproběhl. Play nepřijme dvakrát stejný versionCode: před každým dalším nahráním zvyš `versionCode`
    v `app/build.gradle.kts` o 2.
