@@ -48,8 +48,8 @@ purchase, adds the details of six functions to the AI features.
   the earlier months of the spending calendar. Without it you see: 7 days of the balance outlook; what your regular
   payments cost, which of them did not come and how many changed their price or are missing among your subscriptions;
   how many months your emergency fund lasts; the summary of the year with the picture; the last 3 months by categories
-  in the monthly comparison; this month in the spending calendar. The monthly comparison and the spending calendar were
-  free in the version from Google Play, the others in 0.14.0 from GitHub.
+  in the monthly comparison; this month in the spending calendar. All six were free as a whole in 0.14.0 from GitHub; on
+  Google Play, where the version before this one is 0.9.1, only the spending calendar was.
 - **Payment monitor:** it no longer says a payment did not come when it came at a new price and only was not linked to
   its subscription, or when you have not entered or imported the last days yet. Two contracts at one company no longer
   mix. Prices in a foreign currency are compared in that currency, so a moving exchange rate is no new price. An amount

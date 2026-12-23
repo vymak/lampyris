@@ -1,5 +1,7 @@
-• Nově i bez serveru: data jen v telefonu, zašifrovaná
-• Výhled zůstatku, hlídač plateb, finanční rezerva a rok v číslech
-• Lampyris Plus: jednorázový nákup, který přidá podrobnosti těchto funkcí. Kdo koupil AI funkce, Plus už má
-• Změna: Měsíční srovnání a Kalendář výdajů byly zdarma celé. Zdarma zůstávají 3 měsíce podle kategorií a tento měsíc, zbytek je v Plus
-• Splátky půjček a hypoték; pravidla a hledání v demu jako na serveru
+Novinky od verze 0.9.1:
+• Nově i bez serveru: data jen v telefonu, zašifrovaná, se zálohou
+• Import výpisů z banky i z e-mailu, odsouhlasení účtu, hromadné účtenky
+• Plánování rozpočtů, měsíční srovnání, rychlé hledání
+• Výhled zůstatku, hlídač plateb, finanční rezerva, rok v číslech
+• Lampyris Plus: jednorázový nákup přidá podrobnosti některých funkcí. Kdo koupil AI funkce, Plus už má
+• Změna: Kalendář výdajů je zdarma jen pro tento měsíc, dřívější měsíce jsou v Plus

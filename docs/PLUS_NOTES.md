@@ -9,9 +9,10 @@ Lampyris Plus.
 - One-time purchase, no subscription, no ads. The product id stays `ai_features` (an id can never be reused); only its
   name, description and price change in Play Console. Whoever bought the AI features owns Plus.
 - The price always comes from Google Play. It is 249 Kč (decided 2026-12-23).
-- What is free on Google Play today stays free, including the cash flow and the statement import. Two exceptions, decided
-  by the owner on 2026-12-23: the monthly comparison and the spending calendar keep only a free part. People who have the
-  app from Google Play lose something they had, so the release notes have to say it plainly.
+- What was free stays free, including the cash flow and the statement import. Two exceptions, decided by the owner on
+  2026-12-23: the monthly comparison and the spending calendar keep only a free part. Google Play goes from 0.9.1 straight
+  to 0.20.0 (0.13.0 was taken back from the review on the same day), so people there lose only the earlier months of the
+  calendar; those with 0.13.0 or 0.14.0 from GitHub lose more. The release notes say it plainly.
 
 | Feature | Free | Plus |
 |---|---|---|

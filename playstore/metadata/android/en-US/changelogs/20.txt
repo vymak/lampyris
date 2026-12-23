@@ -1,5 +1,7 @@
-• Now also without a server: data only on your phone, encrypted
-• Balance outlook, payment monitor, emergency fund and year in review
-• Lampyris Plus: a one-time purchase that adds the details of these functions. If you bought the AI features, you have it
-• Changed: the monthly comparison and the spending calendar were free as a whole. 3 months by categories and this month stay free, the rest is in Plus
-• Installments of loans and mortgages; rules and search in the demo work as on a server
+New since 0.9.1:
+• Now also without a server: data only on your phone, encrypted, with a backup
+• Import of bank statements, also from e-mail, reconciliation, receipts in bulk
+• Budget planning, monthly comparison, quick search
+• Balance outlook, payment monitor, emergency fund, year in review
+• Lampyris Plus: a one-time purchase adds the details of some features. If you bought the AI features, you have it
+• Changed: the spending calendar is free for this month only, earlier months are in Plus

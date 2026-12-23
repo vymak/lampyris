@@ -11,7 +11,7 @@ projdi znovu.
 | `ic_launcher_playstore_512.png`, `feature_graphic_1024x500.png`, `splash_icon_1080.png` | zdrojová grafika z design bundlu (z ní čte i web lampyris.app, `tools/Images.java`) |
 | `metadata/android/<locale>/` | listing pro `en-US` (výchozí jazyk) a `cs-CZ` ve struktuře `fastlane supply` |
 | `…/title.txt`, `short_description.txt`, `full_description.txt` | název (max. 30 znaků), krátký popis (80) a plný popis (4000) |
-| `…/changelogs/<versionCode na Play>.txt` | poznámky k vydání (max. 500 znaků); `default.txt` patřil k prvnímu vydání, `20.txt` je připravený k prvnímu vydání s Plus |
+| `…/changelogs/<versionCode na Play>.txt` | poznámky k vydání (max. 500 znaků); `default.txt` patřil k prvnímu vydání, `20.txt` je připravený k prvnímu vydání s Plus, `16.txt` (0.13.0) se nevydal |
 | `…/images/icon.png` | ikona 512 × 512, 32bitové PNG (Play chce alfa kanál; ikona je plná, rohy maskuje Play) |
 | `…/images/featureGraphic.png` | 1024 × 500, 24bitové PNG bez alfy, slogan v jazyce listingu |
 | `…/images/phoneScreenshots/1–8.png` | 1080 × 1920 (9 : 16, podmínka pro doporučování v Play), popisek nad snímkem v rámečku telefonu |
@@ -45,9 +45,9 @@ vypnutá.
 
 ## Postup v Play Console
 
-Stav k 2026-12-14: aplikace je založená, podpisový klíč je vlastní, verze 11 (0.9.1) je v interním testování,
-produkční vydání téže verze (jen telefon) čeká od 2026-12-14 na kontrolu Googlu a produkt `ai_features` je aktivní. Play
-Console je v češtině, proto jsou názvy v menu níže česky.
+Stav k 2026-12-23: veřejná verze je 11 (0.9.1, jen telefon), produkt `ai_features` je aktivní a prodává jen AI. Verze 0.13.0
+(telefon 16, hodinky 1000016) čekala od 2026-12-22 na kontrolu; rozhodnuto ji stáhnout a poslat rovnou 0.20.0 (bod 5, krok 0).
+Čísla 16 a 1000016 už použít nejde. Play Console je v češtině, proto jsou názvy v menu níže česky.
 
 ### 1. Účet a testování
 
@@ -162,8 +162,13 @@ návrh v `docs/PLUS_NOTES.md`). Do verze 0.14.0 odemykal stejný produkt jen AI 
 **Postup vydání verze s Plus.** Pořadí je důležité: dokud je na Play starší verze, produkt prodává jen AI, a dokud web
 a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
 
+0. **Stáhnout 0.13.0 z kontroly** (rozhodnuto 2026-12-23): vydala by zdarma celé Měsíční srovnání, které 0.20.0 zase zčásti
+   zamkne. Přehled publikování → odebrat změny, které jsou v kontrole. Potom u vydání telefonu 16 i hodinek 1000016 Zahodit
+   vydání; dokud tam jsou, nové vydání nejde vytvořit
+   ([answer/9859348](https://support.google.com/googleplay/android-developer/answer/9859348)). Google může i odebrané změny
+   ještě zkontrolovat ([answer/9859654](https://support.google.com/googleplay/android-developer/answer/9859654)).
 1. **Web a zásady ochrany soukromí** (`/lampyris-web-content-check`): u šesti funkcí uvést, co je v Plus, a v zásadách
-   nákup přes Google Play. Web dnes tyto funkce popisuje jako bezplatné. Musí být venku před odesláním ke kontrole.
+   nákup přes Google Play. Připravené 2026-12-23 (image `2026.12.23.2`); musí být nasazené před odesláním ke kontrole.
 2. **Veřejný klíč:** Zpeněžení pomocí Play → Nastavení zpeněžení → Licencování. Vložit do `PLAY_PUBLIC_KEY`
    (`billing/PurchaseSignature.kt`) ještě před zkouškou nákupu. Chybný klíč by zamkl všechny kupující, proto se bez zkoušky
    nevydává. Prázdný znamená, že se podpis nákupu nekontroluje; s prázdným vydávat jen vědomě.
@@ -183,8 +188,8 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
 4. **Snížený poplatek:** dokončit registraci (bod 1 níže) a zapsat sem datum. Zatím: neověřeno.
 5. **Pokyny pro recenzenty** (bod 7): nový text a nový promo kód, protože kód je jednorázový.
 6. **Řízené publikování zapnout** (Přehled publikování). Odeslat ke kontrole telefon i hodinky (`-Plampyris.play`), nový záznam
-   v obchodě v obou jazycích a novinky k vydání (`changelogs/20.txt`). Novinky musí říct, že Měsíční srovnání a Kalendář výdajů mají bez Plus jen
-   část (na Play byly celé zdarma). Verzi 0.14.0 na Play nevydávat: další čtyři funkce by tam byly nejdřív zdarma.
+   v obchodě v obou jazycích a novinky k vydání (`changelogs/20.txt`, od verze 0.9.1). Novinky musí říct, že Kalendář výdajů má bez Plus jen tento
+   měsíc (v 0.9.1 byl celý zdarma). Verze 0.13.0 ani 0.14.0 na Play nevydávat: další funkce by tam byly nejdřív zdarma.
 7. **Po schválení v jednom sezení:** klepnout na Publikovat a hned změnit produkt `ai_features`:
    - **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, fund goal, year and earlier months in
      detail, AI features with your own Google AI Studio key.“ / „Delší výhled zůstatku, podrobnosti plateb, cíl rezervy, rok
