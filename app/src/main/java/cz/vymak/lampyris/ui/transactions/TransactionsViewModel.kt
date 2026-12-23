@@ -166,7 +166,11 @@ class TransactionsViewModel(
 
     fun clearSelection() = _state.update { it.copy(selection = emptySet()) }
 
-    fun openBulkEdit(kind: BulkKind) = bulkEditor.open(kind, _state.value.selectedGroups)
+    /**
+     * Not in the plain list: a server pages by splits, so at the end of what is loaded a transaction may lack some only
+     * because they have not come yet, and there the change is meant for all of them.
+     */
+    fun openBulkEdit(kind: BulkKind) = _state.value.let { bulkEditor.open(kind, it.selectedGroups, partsOnly = it.isSearch) }
 
     fun refresh() = reload(ReloadKind.Refresh)
 

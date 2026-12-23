@@ -16,6 +16,12 @@ interface TextCipher {
     /** Returns null when the data cannot be decrypted (key deleted or invalidated, corrupted data). */
     fun decrypt(stored: String): String?
 
+    /**
+     * True only when it is certain that the key itself is lost and not that the Keystore fails for a moment: it works with
+     * another key and not with this one.
+     */
+    fun isKeyBroken(): Boolean
+
     fun deleteKey()
 }
 
@@ -47,6 +53,18 @@ class TokenCipher(private val keyAlias: String = KEY_ALIAS) : TextCipher {
         null
     }
 
+    override fun isKeyBroken(): Boolean {
+        if (runCatching { encrypt(PROBE) }.isSuccess) return false
+        val other = TokenCipher("$keyAlias.test")
+        return try {
+            other.decrypt(other.encrypt(PROBE)) == PROBE
+        } catch (e: Exception) {
+            false
+        } finally {
+            other.deleteKey()
+        }
+    }
+
     override fun deleteKey() {
         runCatching { keyStore().deleteEntry(keyAlias) }
     }
@@ -75,5 +93,6 @@ class TokenCipher(private val keyAlias: String = KEY_ALIAS) : TextCipher {
         const val TRANSFORMATION = "AES/GCM/NoPadding"
         const val IV_LENGTH = 12
         const val TAG_BITS = 128
+        const val PROBE = "probe"
     }
 }

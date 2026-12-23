@@ -15,6 +15,7 @@
     <string name="search_theme">Přepnout motiv</string>
     <string name="search_theme_to_light">Na světlý</string>
     <string name="search_theme_to_dark">Na tmavý</string>
+    <string name="search_connect_keyword">Připojit</string>
     <string name="search_sign_out">Odhlásit…</string>
 
     <!-- Za popisem neaktivního účtu, platby, pravidla nebo pokladničky -->

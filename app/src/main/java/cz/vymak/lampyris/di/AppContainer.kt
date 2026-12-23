@@ -378,30 +378,43 @@ class AppContainer(context: Context) {
         }
     }
 
+    /**
+     * Forgets the present data source and what it left on the device. A server is forgotten first: with it the user is
+     * signed out, whatever fails after. The offline mode is left last: its data is gone by now, and an app killed in the
+     * middle repeats the clean-up at the next start ([startBackgroundWork]), or the templates and limits of the deleted
+     * data would come back with the next one.
+     */
     private suspend fun leaveDataSource() {
         val sourceKey = runCatching { settingsRepository.settings.first().dataSourceKey }.getOrNull()
-        settingsRepository.signOut()
+        val offline = sourceKey == AppSettings.LOCAL_SOURCE_KEY
+        if (!offline) settingsRepository.signOut()
         withContext(NonCancellable) {
-            withContext(Dispatchers.IO) { MediaFiles.clearCache(appContext) }
-            runCatching { widgets.clearSnapshot() }
+            forget(sourceKey)
+            if (offline) settingsRepository.signOut()
             runCatching { widgets.redraw() }
-            if (sourceKey != null) runCatching { notifications.removeSource(sourceKey) }
-            if (searchCacheLazy.isInitialized()) searchCache.drop()
-            if (historyLazy.isInitialized()) history.drop()
-            if (sourceKey != null) runCatching { recentSearches.removeSource(sourceKey) }
-            if (sourceKey != null) runCatching { insightPreferences.removeSource(sourceKey) }
-            if (sourceKey != null) {
-                runCatching { templates.removeSource(sourceKey) }.getOrNull()
-                    ?.let { ids -> TemplateShortcuts.disable(appContext, ids) }
-            }
-            // Last of the stores: what one of them could not forget is unreadable now. Nothing else is sealed with it.
-            if (sourceKey == AppSettings.LOCAL_SOURCE_KEY) PrivateTexts.shared.forget()
-            // The mailbox belongs to this server's data: its passwords must not stay behind.
-            runCatching { mailImport.clear() }
             notificationSink.cancelAll()
             // The watch says that the phone is not set up, instead of the old figures.
             runCatching { wearSync.publish() }
         }
+    }
+
+    /** Can be repeated. */
+    private suspend fun forget(sourceKey: String?) {
+        withContext(Dispatchers.IO) { MediaFiles.clearCache(appContext) }
+        runCatching { widgets.clearSnapshot() }
+        if (searchCacheLazy.isInitialized()) searchCache.drop()
+        if (historyLazy.isInitialized()) history.drop()
+        if (sourceKey != null) {
+            runCatching { notifications.removeSource(sourceKey) }
+            runCatching { recentSearches.removeSource(sourceKey) }
+            runCatching { insightPreferences.removeSource(sourceKey) }
+            runCatching { templates.removeSource(sourceKey) }.getOrNull()
+                ?.let { ids -> TemplateShortcuts.disable(appContext, ids) }
+        }
+        // Last of the stores: what one of them could not forget is unreadable now. Nothing else is sealed with it.
+        if (sourceKey == AppSettings.LOCAL_SOURCE_KEY) runCatching { PrivateTexts.shared.forget() }
+        // The mailbox belongs to this source's data: its passwords must not stay behind.
+        runCatching { mailImport.clear() }
     }
 
     /**

@@ -32,6 +32,7 @@ import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.ui.common.LocalOfflineData
 import cz.vymak.lampyris.ui.local.DateQuestion
+import cz.vymak.lampyris.ui.local.KeepScreenOnWhileWorking
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
 import cz.vymak.lampyris.ui.lock.AppLockController
 import cz.vymak.lampyris.ui.lock.AppLockGate
@@ -117,6 +118,7 @@ fun AppRoot(
             LocalOfflineData provides (settings.connectionMode == ConnectionMode.LOCAL),
         ) {
             HideFromRecents(hidden = settings.appLock && settings.connectionMode != ConnectionMode.NONE)
+            KeepScreenOnWhileWorking()
             Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
                 val gate: RootGate = when (settings.connectionMode) {
                     ConnectionMode.NONE -> RootGate.Onboarding

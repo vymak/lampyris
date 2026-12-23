@@ -38,7 +38,8 @@ class ReminderReceiver : BroadcastReceiver() {
                         if (remind) container.notificationSink.post(reminderNotification())
                         // Shown or skipped: today is done either way, so re-arming the alarm today cannot repeat it.
                         if (notifications.prefs.reminder && notifications.lastReminderDate != today) {
-                            container.notifications.setLastReminderDate(today)
+                            // Even when it cannot be stored, the alarm of the next day must be set.
+                            runCatching { container.notifications.setLastReminderDate(today) }
                             notifications = notifications.copy(lastReminderDate = today)
                         }
                     }

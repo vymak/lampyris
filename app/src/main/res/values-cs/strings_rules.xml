@@ -238,7 +238,7 @@
     <string name="rules_trigger_destination_is_cash">Cílový účet je hotovost</string>
     <string name="rules_trigger_account_is_cash">Některý z účtů je hotovost</string>
     <string name="rules_trigger_has_foreign_amount">Má částku v cizí měně</string>
-    <string name="rules_trigger_exists">Jakákoli transakce (platí vždy)</string>
+    <string name="rules_trigger_exists">Jakýkoli výdaj, příjem nebo převod</string>
     <string name="rules_trigger_description_is">Popis je</string>
     <string name="rules_trigger_description_contains">Popis obsahuje</string>
     <string name="rules_trigger_description_starts">Popis začíná na</string>

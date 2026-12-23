@@ -31,19 +31,23 @@ class PrivateTextsTest {
     /** A Keystore: a deleted key opens nothing any more, a broken one also encrypts nothing. */
     private class Keystore : TextCipher {
         var key = 1
+        /** The key does not work, any other would; with [outage] nothing does. */
         var broken = false
+        var outage = false
         var failures = 0
         var opened = 0
         override fun encrypt(plain: String): String {
-            if (broken || failures-- > 0) throw IllegalStateException("Keystore")
+            if (broken || outage || failures-- > 0) throw IllegalStateException("Keystore")
             return "$key:" + plain.reversed()
         }
         override fun decrypt(stored: String): String? {
             opened++
-            return if (!broken && stored.startsWith("$key:")) stored.substringAfter(':').reversed() else null
+            return if (!broken && !outage && stored.startsWith("$key:")) stored.substringAfter(':').reversed() else null
         }
+        override fun isKeyBroken() = broken && !outage
         override fun deleteKey() {
             key++
+            broken = false // a new key works
         }
     }
 
@@ -92,10 +96,10 @@ class PrivateTextsTest {
         val plain = PreferenceDataStoreFactory.create(scope = CoroutineScope(Dispatchers.IO)) { File(directory, "old.preferences_pb") }
         plain.edit { it[key] = "offline: vyplata" }
         File(directory, "old.preferences_pb").copyTo(File(directory, "store.preferences_pb"))
-        keystore.broken = true
+        keystore.outage = true
         app { document, _ -> assertEquals("offline: vyplata", document.text.first()) } // nothing is lost, only later
         assertTrue("vyplata" in onDisk())
-        keystore.broken = false
+        keystore.outage = false
         app { document, _ -> assertEquals("offline: vyplata", document.text.first()) }
         assertFalse("vyplata" in onDisk())
         app { document, _ -> assertEquals("offline: vyplata", document.text.first()) }
@@ -105,9 +109,10 @@ class PrivateTextsTest {
     fun `nothing is stored in plain when the Keystore refuses`() = runBlocking<Unit> {
         app { document, _ ->
             document.update { "offline: prvni" }
-            keystore.broken = true
+            keystore.outage = true
             assertThrows(IOException::class.java) { runBlocking { document.update { "offline: druhy" } } }
             assertFalse("druhy" in onDisk())
+            assertEquals(1, keystore.key)
         }
     }
 
@@ -117,11 +122,14 @@ class PrivateTextsTest {
             keystore.failures = 1
             document.update { "offline: prvni" }
             assertEquals(1, keystore.key)
-            keystore.failures = 2
+            keystore.failures = 3
             document.update { "offline: druhy" }
-            assertEquals(2, keystore.key, "a key that encrypts nothing is replaced")
+            assertEquals(1, keystore.key)
+            keystore.broken = true
+            document.update { "offline: treti" }
+            assertEquals(2, keystore.key, "a key that is surely broken is replaced")
         }
-        app { document, _ -> assertEquals("offline: druhy", document.text.first()) }
+        app { document, _ -> assertEquals("offline: treti", document.text.first()) }
     }
 
     @Test

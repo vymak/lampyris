@@ -151,7 +151,7 @@ internal fun LocalStartSection(enabled: Boolean) {
             modifier = Modifier.fillMaxWidth(),
         )
         LocalProgress(state)
-        LocalMessageBanner(state.message)
+        LocalMessageBanner(state.message, onSeen = viewModel::messageSeen)
         TextButton(onClick = pickBackup, enabled = active) { Text(stringResource(R.string.local_restore)) }
     }
     LocalDialogs(state, status = null, viewModel)
@@ -224,7 +224,7 @@ internal fun LocalDataSection(onDeleted: () -> Unit) {
         iconContainerColor = MaterialTheme.colorScheme.errorContainer,
         iconContentColor = MaterialTheme.colorScheme.onErrorContainer,
     )
-    LocalMessageBanner(state.message, Modifier.padding(16.dp))
+    LocalMessageBanner(state.message, Modifier.padding(16.dp), onSeen = viewModel::messageSeen)
     LocalDialogs(state, status, viewModel)
 }
 
@@ -243,16 +243,24 @@ private fun rememberBackupPicker(viewModel: LocalDataViewModel): () -> Unit {
     }
 }
 
-/** How far a long backup or restore is. The screen stays on: a phone that falls asleep may stop the app. */
+/**
+ * The screen stays on while a backup, restore or deletion runs, whatever part of the app is shown: a phone that falls
+ * asleep may stop the app. At the root of the app.
+ */
+@Composable
+internal fun KeepScreenOnWhileWorking() {
+    val work by LocalAppContainer.current.localDataWork.state.collectAsStateWithLifecycle()
+    if (!work.running) return
+    val view = LocalView.current
+    DisposableEffect(view) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+}
+
+/** How far a long backup or restore is. */
 @Composable
 private fun LocalProgress(state: LocalDataUiState, modifier: Modifier = Modifier) {
-    if (state.busy) {
-        val view = LocalView.current
-        DisposableEffect(view) {
-            view.keepScreenOn = true
-            onDispose { view.keepScreenOn = false }
-        }
-    }
     val progress = state.progress ?: return
     val text = stringResource(R.string.local_progress, formatPercent(progress.toDouble()))
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -267,8 +275,9 @@ private fun LocalProgress(state: LocalDataUiState, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun LocalMessageBanner(message: LocalMessage?, modifier: Modifier = Modifier) {
+private fun LocalMessageBanner(message: LocalMessage?, modifier: Modifier = Modifier, onSeen: (LocalMessage) -> Unit) {
     if (message == null) return
+    LaunchedEffect(message) { onSeen(message) }
     val main = message.text?.let { stringResource(it) } ?: message.error?.let { errorMessage(it) } ?: return
     val missing = message.missingAttachments
     val text = if (missing == 0) main else main + " " + pluralStringResource(R.plurals.local_message_backup_missing, missing, missing)
@@ -304,6 +313,7 @@ private fun LocalDialogs(state: LocalDataUiState, status: LocalBackupStatus?, vi
             onDismiss = viewModel::dismissDialog,
             warning = if (dialog.replaces) stringResource(R.string.local_restore_replaces) else null,
             message = state.message,
+            onMessageSeen = viewModel::messageSeen,
         )
         LocalDialog.Delete -> DeleteDialog(
             notBackedUp = (status?.changes ?: 0) > 0,
@@ -369,6 +379,7 @@ private fun PasswordDialog(
     onDismiss: () -> Unit,
     warning: String? = null,
     message: LocalMessage? = null,
+    onMessageSeen: (LocalMessage) -> Unit = {},
 ) {
     var password by remember { mutableStateOf("") }
     var repeated by remember { mutableStateOf("") }
@@ -382,7 +393,7 @@ private fun PasswordDialog(
             Column(modifier = Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(text)
                 if (warning != null) InfoBanner(text = warning, tone = BannerTone.Warning)
-                LocalMessageBanner(message)
+                LocalMessageBanner(message, onSeen = onMessageSeen)
                 PasswordField(
                     value = password,
                     onValueChange = { password = it },

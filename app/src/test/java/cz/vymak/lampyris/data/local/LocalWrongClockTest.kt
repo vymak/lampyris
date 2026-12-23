@@ -3,6 +3,7 @@ package cz.vymak.lampyris.data.local
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountDraft
+import cz.vymak.lampyris.domain.model.AccountRole
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.AutoBudgetType
 import cz.vymak.lampyris.domain.model.Budget
@@ -13,6 +14,8 @@ import cz.vymak.lampyris.domain.model.RecurrenceDraft
 import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.recurrences.toDraft
+import java.time.Clock
+import java.time.ZoneId
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -312,5 +315,117 @@ class LocalWrongClockTest {
         )
         val months = generateSequence(day("2026-01-01")) { it.plusMonths(1) }.takeWhile { it <= date }.toList()
         assertEquals(months.map { "$it 5000" }, limits(food))
+    }
+
+    // ---- What cannot be changed before the date is settled ----
+
+    /** Since when would it count? What was made for the days in between would not fit any more. */
+    @Test
+    fun `recurrences and automatic budgets wait until the date is settled, everything else does not`() = offline {
+        val rent = monthly("Nájem", "2026-01-15", "900")
+        val auto = BudgetDraft(name = "Jídlo", autoBudgetType = AutoBudgetType.ROLLOVER, autoBudgetAmount = BigDecimal("5000"))
+        val food = phone.management.createBudget(auto)
+        val plain = phone.management.createBudget(BudgetDraft(name = "Dárky"))
+        openOn("2026-12-20")
+        openOn("2026-06-01")
+        val before = phone.store.load().toSet()
+        suspend fun refused(change: suspend () -> Unit) {
+            val failure = runCatching { change() }.exceptionOrNull() as? FireflyException.LocalData
+            assertEquals(FireflyException.LocalData.Reason.DATE_IN_DOUBT, failure?.reason)
+        }
+        val draft = phone.management.budgetDraft(food.id)
+        refused { monthly("Posilovna", "2026-06-15", "500") }
+        refused { edit(rent) { it.copy(amount = BigDecimal("1")) } }
+        refused { phone.management.setRecurrenceActive(rent.id, false) }
+        refused { phone.management.deleteRecurrence(rent.id) }
+        refused { phone.management.createBudget(auto.copy(name = "Kurzy")) }
+        refused { phone.management.updateBudget(food.id, draft.copy(autoBudgetAmount = BigDecimal("1"))) }
+        refused { phone.management.updateBudget(food.id, draft.copy(active = false)) }
+        refused { phone.management.updateBudget(plain.id, phone.management.budgetDraft(plain.id).copy(autoBudgetType = AutoBudgetType.RESET, autoBudgetAmount = BigDecimal("1"))) }
+        assertEquals(before, phone.store.load().toSet())
+
+        spend()
+        phone.management.updateBudget(food.id, draft.copy(name = "Potraviny", notes = "x"))
+        phone.management.updateBudget(plain.id, phone.management.budgetDraft(plain.id).copy(active = false))
+        phone.management.createBudget(BudgetDraft(name = "Auto"))
+        phone.management.setBudgetLimit(plain.id, day("2026-06-01"), day("2026-06-30"), BigDecimal("1"), null)
+
+        phone.rightDate()
+        phone.management.deleteRecurrence(rent.id)
+        phone.management.updateBudget(food.id, phone.management.budgetDraft(food.id).copy(autoBudgetAmount = BigDecimal("1")))
+    }
+
+    /** "Later" is an answer too: what was made for the days until the user confirms the date stays right. */
+    @Test
+    fun `a question put off for weeks loses no payment`() = offline {
+        monthly("Nájem", "2026-01-15", "900")
+        openOn("2027-06-01")
+        openOn("2026-06-01")
+        spend()
+        openOn("2026-08-10")
+        spend()
+        phone.rightDate()
+        val due = (1..8).map { "2026-%02d-15 900".format(it) }
+        assertEquals(due.take(7), payments("Nájem"))
+        openOn("2026-08-20")
+        assertEquals(due, payments("Nájem"))
+    }
+
+    @Test
+    fun `a budget entered while the clock was ahead has a limit for the present month at once`() = offline {
+        openOn("2027-06-10") // a wrong year
+        val food = phone.management.createBudget(
+            BudgetDraft(name = "Jídlo", autoBudgetType = AutoBudgetType.RESET, autoBudgetAmount = BigDecimal("5000")),
+        )
+        phone.management.setBudgetLimit(food.id, day("2027-01-01"), day("2027-01-31"), BigDecimal("7"), null)
+        openOn("2026-01-10")
+        phone.rightDate()
+        assertEquals(listOf("2026-01-01 5000", "2027-01-01 7"), limits(food))
+        openOn("2027-02-01")
+        assertEquals(listOf("2027-01-01 7", "2027-02-01 5000"), limits(food).takeLast(2))
+    }
+
+    /** Within the two days of a journey nobody is asked, but the runs are a day further on already. */
+    @Test
+    fun `a recurrence entered or resumed on a day that came twice has its first payment`() = offline {
+        val gym = monthly("Posilovna", "2026-01-11", "500")
+        phone.management.setRecurrenceActive(gym.id, false)
+        openOn("2026-01-11")
+        openOn("2026-01-10")
+        assertNull(phone.repository.dateDoubt.value)
+        val rent = monthly("Nájem", "2026-01-11", "900") // the editor offers tomorrow
+        assertEquals(day("2026-01-11"), rent.latestDate)
+        phone.management.setRecurrenceActive(gym.id, true)
+        repeat(2) {
+            assertEquals(listOf("2026-01-11 900"), payments("Nájem"))
+            assertEquals(listOf("2026-01-11 500"), payments("Posilovna"))
+            openOn("2026-01-12")
+        }
+        openOn("2026-02-11")
+        assertEquals(listOf("2026-01-11 900", "2026-02-11 900"), payments("Nájem"))
+    }
+
+    /** Chile, Egypt or Lebanon change to summer time at midnight: that day begins at one o'clock. */
+    @Test
+    fun `a payment of a day without midnight is taken back like the others`() = runBlocking<Unit> {
+        val santiago = ZoneId.of("America/Santiago")
+        fun at(date: String) = Clock.fixed(day(date).atTime(12, 0).atZone(santiago).toInstant(), santiago)
+        fun open(date: String) = LocalFireflyRepository(phone.store, phone.files, at(date))
+        var repository = open("2026-08-01")
+        repository.create("CZK")
+        val management = LocalManagementRepository(repository)
+        val source = management.createAccount(AccountDraft(name = "Banka", type = AccountType.ASSET, role = AccountRole.DEFAULT))
+        val payee = management.createAccount(AccountDraft(name = "Pronajímatel", type = AccountType.EXPENSE))
+        management.createRecurrence(
+            RecurrenceDraft(
+                type = TransactionType.WITHDRAWAL, title = "Nájem", firstDate = day("2026-08-06"), repetitionType = RepetitionType.MONTHLY,
+                repetitionMoment = "6", amount = BigDecimal("900"), transactionDescription = "Nájem", sourceId = source.id, destinationId = payee.id,
+            ),
+        )
+        open("2027-08-01").catchUp()
+        repository = open("2026-08-10")
+        repository.catchUp()
+        repository.confirmToday(checkNotNull(repository.dateDoubt.value))
+        assertEquals(listOf("2026-08-06"), repository.readLedger { groups.map { "${it.date.toLocalDate()}" } })
     }
 }

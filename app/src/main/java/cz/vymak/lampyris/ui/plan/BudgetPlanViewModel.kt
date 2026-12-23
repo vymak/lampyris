@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.io.IOException
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -304,8 +305,15 @@ class BudgetPlanViewModel(
     }
 
     private fun storeIncome(amount: BigDecimal?) {
+        val previous = _state.value.ownIncome
         _state.update { it.copy(ownIncome = amount) } // optimistic; the settings flow confirms it
-        viewModelScope.launch { settings.setPlannedIncome(amount) }
+        viewModelScope.launch {
+            try {
+                settings.setPlannedIncome(amount)
+            } catch (_: IOException) {
+                _state.update { if (it.ownIncome == amount) it.copy(ownIncome = previous) else it }
+            }
+        }
     }
 
     private fun clearResult() = _state.update { it.copy(failures = emptyList(), refusal = null) }

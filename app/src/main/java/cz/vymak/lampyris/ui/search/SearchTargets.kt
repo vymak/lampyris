@@ -244,7 +244,13 @@ internal fun searchActions(context: SearchContext): List<SearchCommand> = buildL
         // Leaving the offline mode deletes its data: only in Settings, never as a quick action.
         ConnectionMode.LOCAL -> Unit
         ConnectionMode.DEMO, ConnectionMode.NONE ->
-            command(SearchAction.CONNECT_SERVER, AppTexts.string(R.string.settings_connect_own_server), Icons.Rounded.AddLink)
+            command(
+                SearchAction.CONNECT_SERVER,
+                AppTexts.string(R.string.settings_connect_own_server),
+                Icons.Rounded.AddLink,
+                subtitle = AppTexts.string(R.string.settings_own_data_supporting),
+                keyword = AppTexts.string(R.string.search_connect_keyword),
+            )
     }
 }
 

@@ -81,6 +81,7 @@ import cz.vymak.lampyris.ui.components.CircleIcon
 import cz.vymak.lampyris.ui.components.HeroCard
 import cz.vymak.lampyris.ui.local.isDue
 import cz.vymak.lampyris.ui.local.DateQuestionDialog
+import cz.vymak.lampyris.ui.local.key
 import cz.vymak.lampyris.ui.local.localBackupText
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 
@@ -123,8 +124,8 @@ fun MoreScreen(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
-    var asksAboutDate by rememberSaveable { mutableStateOf(false) }
-    if (asksAboutDate) state.dateDoubt?.let { DateQuestionDialog(it, onDismiss = { asksAboutDate = false }) }
+    var openedQuestion by rememberSaveable { mutableStateOf<String?>(null) }
+    state.dateDoubt?.takeIf { it.key == openedQuestion }?.let { DateQuestionDialog(it, onDismiss = { openedQuestion = null }) }
     MoreContent(
         state = state,
         onOpenCategories = onOpenCategories,
@@ -148,7 +149,7 @@ fun MoreScreen(
         onOpenOutlook = onOpenOutlook,
         onOpenReserve = onOpenReserve,
         onOpenPaymentMonitor = onOpenPaymentMonitor,
-        onAskAboutDate = { asksAboutDate = true },
+        onAskAboutDate = { openedQuestion = state.dateDoubt?.key },
     )
 }
 

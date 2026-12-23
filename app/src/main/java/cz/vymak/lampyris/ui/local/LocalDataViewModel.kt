@@ -23,9 +23,12 @@ import java.io.IOException
 /** What the offline mode's screens need from the app ([AppContainer]); a fake in tests. */
 internal interface LocalDataActions {
     val backupStatus: Flow<LocalBackupStatus?>
+
+    /** The data exists but could not be read the last time. */
+    val unreadable: Flow<Boolean>
     suspend fun hasData(): Boolean
 
-    /** Reads the data once; throws when it cannot be read. */
+    /** Reads the data once, which brings [backupStatus] and [unreadable] up to date; throws when it cannot be read. */
     suspend fun check()
     suspend fun start(currencyCode: String)
 
@@ -55,6 +58,7 @@ internal class ContainerLocalDataActions(private val container: AppContainer) : 
     private val context: Context get() = container.appContext
 
     override val backupStatus get() = local.backupStatus
+    override val unreadable get() = local.unreadable
     override suspend fun hasData() = local.hasData()
     override suspend fun check() {
         local.primaryCurrency()
@@ -152,26 +156,28 @@ internal class LocalDataViewModel(
     private var backupPlace: String? = null
     private var restoreFile: String? = null
 
+    /** The message that was really on the screen. */
+    private var seen: LocalMessage? = null
+
     init {
         viewModelScope.launch {
             work.state.collect { now ->
                 _state.update { it.copy(busy = now.running, progress = now.progress, message = now.message) }
             }
         }
+        viewModelScope.launch { actions.unreadable.collect { now -> _state.update { it.copy(unreadable = now) } } }
     }
 
     /** Settings: finds out whether the data can be read (and fills [backupStatus]). */
     fun check() {
         viewModelScope.launch {
-            val unreadable = try {
+            try {
                 actions.check()
-                false
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
-                true
+                // Known from [LocalDataActions.unreadable].
             }
-            _state.update { it.copy(unreadable = unreadable) }
         }
     }
 
@@ -243,7 +249,6 @@ internal class LocalDataViewModel(
                 throw e
             }
             restoreFile = null
-            _state.update { it.copy(unreadable = false) }
             if (onFirstScreen) null else LocalMessage(R.string.local_message_restored)
         }
     }
@@ -267,13 +272,18 @@ internal class LocalDataViewModel(
         show(null)
     }
 
+    /** [message] is on the screen. A result that arrives while the section is scrolled away or in the background is not. */
+    fun messageSeen(message: LocalMessage) {
+        seen = message
+    }
+
     /** The first screen has gone, but its view model stays with the activity: the next visit begins without old news. */
     fun messageShown() = work.messageShown()
 
     /** The screen was left for good: what it has shown is seen, what still runs goes on. */
     override fun onCleared() {
         discardBackupPlace()
-        if (_state.value.message != null) work.messageShown()
+        if (seen != null && seen === work.state.value.message) work.messageShown() // the same one, not an equal one
     }
 
     private fun discardBackupPlace() {

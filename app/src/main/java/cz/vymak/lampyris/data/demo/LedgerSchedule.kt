@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.demo
 
+import cz.vymak.lampyris.domain.FireflyException
 import java.time.LocalDate
 import java.time.ZoneId
 
@@ -53,8 +54,20 @@ internal fun DemoLedger.clockIsBehind(today: LocalDate): Boolean =
     scheduledThrough?.isAfter(today.plusDays(JOURNEY_DAYS)) == true
 
 /**
+ * What the runs depend on (recurrences, automatic amounts of budgets) changes only on a day that is certain. While it is
+ * in doubt nothing runs, so when the answer comes, what was made for the days in between is still right, and no change
+ * reaches back to a day it was not meant for. Everything else can be written.
+ */
+internal fun DemoLedger.requireCertainDate(today: LocalDate) {
+    if (clockIsBehind(today)) throw FireflyException.LocalData(FireflyException.LocalData.Reason.DATE_IN_DOUBT)
+}
+
+/**
  * The user says that [today] is right, so the clock was ahead before. The runs go on from here, and what they made for
  * days that have not come yet is taken back, unless somebody has touched it. It comes again on its day.
+ *
+ * What was made for the days between the correction of the clock and this answer stays ([requireCertainDate]). One thing is
+ * not exact then: a limit with the leftover of the period before was worked out before that period was spent.
  */
 internal fun DemoLedger.goBackTo(today: LocalDate) {
     scheduledThrough = today

@@ -1718,7 +1718,7 @@ Source: `G/app/Api/V1/Controllers/Models/Rule/ExpressionController.php`, `G/app/
 |---|---|---|
 | `reconciled` | Transaction is reconciled | Transakce je odsouhlasená |
 | `has_attachments` / `has_no_attachments` | Has any / no attachments | Má / nemá přílohy |
-| `has_any_category` / `has_no_category` | Has a (any) / no category | Má / nemá kategorii |
+| `has_any_category` / `has_no_category` | Has a (any) / no category | Má / nemá kategorii (počáteční zůstatky bez kategorie vynechává, `MetaCollection::withoutCategory`) |
 | `has_any_budget` / `has_no_budget` | Has a (any) / no budget | Má / nemá rozpočet |
 | `has_any_bill` / `has_no_bill` | Has a (any) / no subscription | Má / nemá předplatné |
 | `has_any_tag` / `has_no_tag` | Has (any) / no tag(s) | Má / nemá štítky |
@@ -1729,7 +1729,7 @@ Source: `G/app/Api/V1/Controllers/Models/Rule/ExpressionController.php`, `G/app/
 | `destination_is_cash` | Destination account is (cash) | Cíl je hotovost |
 | `account_is_cash` | Either account is cash | Kterýkoli účet je hotovost |
 | `has_foreign_amount` | (no en_US label) | Má částku v cizí měně |
-| `exists` | Any transaction matches(!) | Vždy pravda (s `prohibited` vždy nepravda) |
+| `exists` | Any transaction matches(!) | Pravda pro výdaje, příjmy a převody; počáteční zůstatky, vyrovnání a liability credit vynechává (`GroupCollector::exists`). S `prohibited` nenajde nic. |
 
 ### 3.2 Context triggers (value required), 122 keys
 

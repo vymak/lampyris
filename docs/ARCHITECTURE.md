@@ -305,7 +305,9 @@ runs and stores every write before reporting it as done.
   are dropped.
 - **Texts beside the database** (`PrivateTexts`, `data/settings`): the documents of these small stores (templates, choices,
   limits, recent searches, the widget's figures) and the planned income are sealed with a Keystore key of their own
-  (alias `lampyris_local_texts`) whenever they hold something about the offline data. Without it they stay plain, so
+  (alias `lampyris_local_texts`) whenever they hold something about the offline data. The key is made and replaced only
+  under one lock and only when it is surely broken (`TextCipher.isKeyBroken`); while the Keystore does not answer, a write
+  fails with an IOException instead of replacing what cannot be read. Without it they stay plain, so
   nothing changes with a server. What an older version stored in plain is sealed when the store is first read.
 - **One action at a time** (`LocalDataWork`, in `AppContainer`): starting, backup, restore and deletion run apart from the
   screens. Leaving Settings stops nothing, another screen shows the same progress, and a result nobody has seen waits.
@@ -357,7 +359,10 @@ runs and stores every write before reporting it as done.
   user writes meanwhile, so `runDaily` does nothing and nothing is ever taken back by itself. When the date gets right, the
   runs go on where they were. Until then `LocalFireflyRepository.dateDoubt` makes the app ask (`DateQuestion`, a dialog over
   the shell; put off, it stays in the header of More). Only the answer "the date is right" (`confirmToday`, `goBackTo`)
-  removes the recurring transactions and automatic limits made for later days that nobody has touched. That nobody typed
+  removes the recurring transactions and automatic limits made for later days, except what somebody has touched and what a
+  rule has counted into a piggy bank. Until then recurrences and automatic amounts cannot be changed
+  (`requireCertainDate`, `LocalData(DATE_IN_DOUBT)`): what the runs have made for the days in between stays right only while
+  they stay as they are. That nobody typed
   such a transaction is stored with it (`RECURRENCE_ORIGIN`), also after its recurrence was deleted. One or two days less
   are a journey to the west: nothing is done twice and nobody is asked.
 - **Older data:** `DemoLedger.migrate()` (`LedgerSchedule.kt`) brings data of the first offline version to these shapes once
@@ -404,7 +409,7 @@ Screen contracts (new or CHANGED signatures; the shell wires them in `AppNavHost
 @Composable fun AccountsScreen(onOpenAccount: (accountId: String) -> Unit, onAddAccount: (type: String) -> Unit)
 @Composable fun AccountDetailScreen(accountId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
     onAddTransaction: (accountId: String) -> Unit, onEdit: (accountId: String) -> Unit)
-@Composable fun AccountEditorScreen(accountId: String?, initialType: String?, onClose: () -> Unit,
+@Composable fun AccountEditorScreen(accountId: String?, initialType: String?, allowedTypes: List<AccountType>? = null, onClose: () -> Unit,
     onSaved: (accountId: String) -> Unit, onDeleted: () -> Unit)
 // ui/categories (signatures unchanged; create/edit/delete via dialogs inside the screens, delete -> onBack)
 // ui/tags
@@ -460,8 +465,8 @@ RuleEditorRoute, RuleTestRoute, RecurrencesRoute, RecurrenceDetailRoute, Recurre
 Navigation semantics in `AppNavHost`: editor routes rise like a sheet over the screen below. `onSaved` pops the editor;
 for a NEW account, budget or recurrence it then opens its detail (AccountDetailRoute, BudgetDetailRoute,
 RecurrenceDetailRoute). A screen that cannot go on without an account gets a `NewAccount` (`ui/accounts`): its `open`
-shows the account editor above the screen (`AccountEditorRoute.forScreenBelow`), saving returns with the id of the new
-account, and `NewAccountEffect` hands it over once; the screen keeps its form meanwhile. `onDeleted` pops the editor together with the deleted object's detail screen right below it,
+shows the account editor above the screen (`AccountEditorRoute.forScreenBelow`; `allowedTypes`: only the types the field
+can use are offered, the first one is preselected), saving returns with the id of the new account, and `NewAccountEffect` hands it over once; the screen keeps its form meanwhile. `onDeleted` pops the editor together with the deleted object's detail screen right below it,
 so the user lands on the list. Detail screens that delete by themselves (category, tag, object group, recurrence) pop
 only themselves.
 
@@ -606,8 +611,9 @@ is removed while it is open. The `ChatViewModel` lives in the dashboard's back s
   features (a 400 naming "thinking" is retried once without it); `store: false`.
 - Tools: `data/ai/FireflyChatTools(repository, localSearch)` over `FireflyRepository` (server, offline or demo): accounts,
   summary, expenses by category / budget, income-expense history, budgets, categories, transactions (paged), search
-  (Firefly III syntax, the same operators everywhere; with `localSearch` the description of the tool says that plain words
-  are looked for in the names and notes too), subscriptions, piggy banks, tags. Data minimisation: names, dates,
+  (Firefly III syntax, the same operators everywhere; plain words search only the description and the title in every mode:
+  with `localSearch` the query is rewritten by `DemoSearch.inDescriptions`, because the app's own search would also look
+  into the notes), subscriptions, piggy banks, tags. Data minimisation: names, dates,
   amounts, currencies, types, categories, budgets and tags only; no ids, account numbers, IBANs or notes. Descriptions
   and account names go through `PrivacyMask.maskAccounts` (banks write account numbers and IBANs into them; other
   numbers such as variable symbols stay, unlike in the rule suggestions' full `PrivacyMask.mask`). The search

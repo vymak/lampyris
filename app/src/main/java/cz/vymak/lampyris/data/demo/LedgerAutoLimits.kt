@@ -34,10 +34,14 @@ internal fun DemoLedger.createDueLimits(today: LocalDate): Int {
  * half a period's spending and would stand for years. What the user typed (also over an automatic limit) stays.
  */
 internal fun DemoLedger.takeBackFutureLimits(today: LocalDate) {
+    val lost = budgetLimits.filter { it.automatic && it.start.isAfter(today) }.mapTo(HashSet()) { it.budgetId }
     budgetLimits.removeAll { it.automatic && it.start.isAfter(today) }
     budgets.replaceAll { budget ->
-        val next = budget.autoPeriod.nextAfter(today)
-        if (budget.autoFrom?.isAfter(next) == true) budget.copy(autoFrom = next) else budget
+        val settled = budget.autoFrom ?: return@replaceAll budget
+        // Entered while the clock was ahead: it has only just begun, and like any new one it has a limit at once.
+        val isNew = budget.id in lost && budgetLimits.none { it.budgetId == budget.id && !it.start.isAfter(today) }
+        val next = if (isNew) budget.autoPeriod.startOf(today) else budget.autoPeriod.nextAfter(today)
+        if (settled.isAfter(next)) budget.copy(autoFrom = next) else budget
     }
 }
 

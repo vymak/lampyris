@@ -679,6 +679,7 @@ private fun DemoLedger.checkBudget(draft: BudgetDraft, existing: DemoBudget?): C
 internal fun DemoLedger.createBudget(draft: BudgetDraft, today: LocalDate): Budget {
     val clean = checkBudget(draft, existing = null)
     val auto = draft.autoBudgetType != AutoBudgetType.NONE
+    if (auto) requireCertainDate(today)
     val budget = DemoBudget(
         id = nextId(DemoLedger.KIND_BUDGET),
         name = clean.name,
@@ -704,6 +705,7 @@ internal fun DemoLedger.createBudget(draft: BudgetDraft, today: LocalDate): Budg
  */
 internal fun DemoLedger.updateBudget(id: String, draft: BudgetDraft, today: LocalDate): Budget {
     val clean = checkBudget(draft, requireBudget(id))
+    if (changesAutomatic(requireBudget(id), draft, clean)) requireCertainDate(today)
     // Usually there is nothing left to do. When the run of today has failed, the present period has the old settings too.
     if (!clockIsBehind(today)) {
         settleRecurrences(today)
@@ -734,6 +736,12 @@ internal fun DemoLedger.updateBudget(id: String, draft: BudgetDraft, today: Loca
     }
     invalidate()
     return toDomain(updated, today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()))
+}
+
+private fun changesAutomatic(budget: DemoBudget, draft: BudgetDraft, clean: CleanBudget): Boolean {
+    if (budget.autoType == AutoBudgetType.NONE && draft.autoBudgetType == AutoBudgetType.NONE) return false
+    return draft.autoBudgetType != budget.autoType || draft.autoBudgetPeriod != budget.autoPeriod || draft.active != budget.active ||
+        clean.amount?.compareTo(budget.autoAmount ?: BigDecimal.ZERO) != 0 || clean.currency.code != budget.autoCurrency.code
 }
 
 /** Also deletes all its limits; transactions and recurrences lose the budget. */

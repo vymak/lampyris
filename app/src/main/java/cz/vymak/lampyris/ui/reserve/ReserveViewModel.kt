@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.InsightChoices
 import cz.vymak.lampyris.domain.InsightPreferences
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.model.AccountListType
@@ -27,6 +28,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import java.time.LocalDate
 
 /** The fund as chosen. */
@@ -97,13 +99,20 @@ class ReserveViewModel(
     fun onReloadErrorShown() = screen.update { it.copy(reloadError = null) }
 
     fun setGoal(months: Int) {
-        viewModelScope.launch { preferences.update { it.copy(goalMonths = months) } }
+        store { it.copy(goalMonths = months) }
     }
 
     fun setIncluded(accountId: String, included: Boolean) {
+        store { it.copy(excludedAccounts = if (included) it.excludedAccounts - accountId else it.excludedAccounts + accountId) }
+    }
+
+    /** What cannot be stored does not change on the screen either; it follows the stored choices. */
+    private fun store(change: (InsightChoices) -> InsightChoices) {
         viewModelScope.launch {
-            preferences.update {
-                it.copy(excludedAccounts = if (included) it.excludedAccounts - accountId else it.excludedAccounts + accountId)
+            try {
+                preferences.update(change)
+            } catch (_: IOException) {
+                // The switch stays as it was.
             }
         }
     }

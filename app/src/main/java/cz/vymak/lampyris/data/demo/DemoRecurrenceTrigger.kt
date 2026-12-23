@@ -105,6 +105,16 @@ internal fun DemoLedger.createDueTransactions(today: LocalDate, zone: ZoneId): I
         .count { (date, id) -> createDue(id, date, zone) }
 }
 
+/**
+ * After a change of recurrence [id] on a day the runs are already past (a journey to the west, see [JOURNEY_DAYS]): what is
+ * due by the day they have got to is made at once, no run will come back for it.
+ */
+internal fun DemoLedger.catchUpWithRuns(id: String, today: LocalDate) {
+    val through = scheduledThrough ?: return
+    if (!through.isAfter(today)) return
+    dueDates(requireRecurrence(id), today, through).sorted().forEach { createDue(id, it, clock.zone) }
+}
+
 /** The occurrences of [recurrence] after [through] up to [today]; none of one whose schedule cannot be worked out. */
 private fun dueDates(recurrence: DemoRecurrence, through: LocalDate, today: LocalDate): Set<LocalDate> {
     if (!recurrence.active) return emptySet()
@@ -212,8 +222,10 @@ internal fun DemoLedger.takeBackFutureTransactions(today: LocalDate) {
 private fun DemoLedger.isUntouched(group: TransactionGroup): Boolean {
     val occurrence = triggeredOccurrences[group.id] ?: return false
     val times = groupTimes[group.id]?.journals.orEmpty()
+    // Where summer time begins at midnight, that day begins later.
+    val begins = setOf(LocalTime.MIDNIGHT, occurrence.atStartOfDay(clock.zone).toLocalTime())
     return group.splits.all { split ->
-        split.date.toLocalDate() == occurrence && split.date.toLocalTime() == LocalTime.MIDNIGHT &&
+        split.date.toLocalDate() == occurrence && split.date.toLocalTime() in begins &&
             times[split.journalId]?.let { it.changed == it.created } == true
     }
 }

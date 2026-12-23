@@ -379,7 +379,7 @@ class LocalBudgetsTest {
         assertEquals(listOf("2026-12-01 5000", "2027-05-01 77"), limits(food))
         openOn("2027-01-01")
         assertEquals(listOf("2026-12-01 5000", "2027-01-01 7000", "2027-05-01 77"), limits(food))
-        assertEquals(listOf("2027-01-01 5000"), limits(late))
+        assertEquals(listOf("2026-12-01 5000", "2027-01-01 10000"), limits(late), "like one entered on the right day")
         openOn("2027-06-01")
         assertEquals(listOf("2027-04-01 22000", "2027-05-01 77", "2027-06-01 5077"), limits(food).takeLast(3))
     }

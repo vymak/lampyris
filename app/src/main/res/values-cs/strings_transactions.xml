@@ -146,6 +146,8 @@
     <string name="tx_bulk_remove_tags">Odebrat štítky</string>
     <string name="tx_bulk_new_category">Nová kategorie; vytvoří se</string>
     <string name="tx_bulk_category_text">Kategorie „%1$s“ se nastaví u vybraných transakcí (%2$d), u rozdělených pak pro všechny jejich části.</string>
+    <string name="tx_bulk_category_parts_text">Kategorie „%1$s“ se nastaví u vybraných transakcí (%2$d).</string>
+    <string name="tx_bulk_parts_note">U rozdělených transakcí se změní jen části, které jsou v seznamu.</string>
     <string name="tx_bulk_category_remove_text">Kategorie se odebere u vybraných transakcí (%1$d). Pole nechte prázdné jen tehdy, když to chcete.</string>
     <string name="tx_bulk_budget_text">Rozpočet „%1$s“ se nastaví u výdajů mezi vybranými transakcemi (%2$d z %3$d).</string>
     <string name="tx_bulk_budget_remove_text">Rozpočet se odebere u výdajů mezi vybranými transakcemi (%1$d z %2$d).</string>
@@ -159,6 +161,7 @@
     <string name="tx_bulk_one_by_one">Transakce se upraví jedna po druhé a pravidla se při tom nespouštějí. Průběh můžete zastavit; už uložené změny zůstanou.</string>
     <string name="tx_bulk_delete_title">Smazat vybrané transakce (%1$d)?</string>
     <string name="tx_bulk_delete_text">Vybrané transakce se trvale smažou, rozdělené i se všemi částmi a přílohami. Zůstatky účtů se přepočítají. Tuto akci nelze vrátit zpět.</string>
+    <string name="tx_bulk_delete_parts">Některé vybrané řádky jsou jen částí rozdělené transakce. Smaže se celá transakce, i s částmi, které v seznamu nejsou.</string>
     <string name="tx_bulk_delete_one_by_one">Transakce se mažou jedna po druhé. Průběh můžete zastavit, už smazané transakce se ale nevrátí.</string>
     <string name="tx_bulk_progress">Zpracováno %1$d z %2$d</string>
     <string name="tx_bulk_stop">Zastavit</string>

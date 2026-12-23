@@ -50,6 +50,7 @@
     <string name="local_error_unreadable">Data uložená v telefonu nejde dešifrovat nebo přečíst. Nic se nesmazalo. V Nastavení můžete obnovit zálohu.</string>
     <string name="local_error_not_saved">Změnu se nepodařilo uložit do telefonu, proto se neprovedla. Zkontrolujte volné místo.</string>
     <string name="local_error_key_failed">Telefonu se nepodařilo vytvořit klíč, který chrání vaše data. Nic se nezměnilo. Restartujte telefon a zkuste to znovu.</string>
+    <string name="local_error_date_in_doubt">Nejdřív vyřešte, jestli je v telefonu správné datum (Více, nahoře). Nic se nezměnilo.</string>
     <string name="local_error_file_unreadable">Tato příloha v telefonu chybí nebo je poškozená. Ostatní data jsou v pořádku.</string>
     <string name="local_error_not_available">Bez serveru tato funkce není k dispozici.</string>
     <string name="local_error_deleted_by_rule">Tuto transakci hned po uložení smazalo jedno z vašich pravidel.</string>
@@ -67,13 +68,13 @@
 
     <!-- The phone's date is earlier than the data -->
     <string name="local_date_title">Je v telefonu správné datum?</string>
-    <string name="local_date_text">Telefon ukazuje %1$s, ale Lampyris už vytvořil opakované transakce a limity rozpočtů do %2$s. Dokud se to nevyřeší, žádné nové nevytvoří.</string>
+    <string name="local_date_text">Telefon ukazuje %1$s, ale Lampyris už běžel s datem %2$s. Dokud se to nevyřeší, nevytváří opakované transakce ani automatické limity rozpočtů.</string>
     <string name="local_date_wrong">Pokud je datum v telefonu špatně, opravte ho. Dál už všechno poběží samo.</string>
     <string name="local_date_settings">Otevřít nastavení data</string>
-    <string name="local_date_right">Pokud je správně, Lampyris odebere opakované transakce a automatické limity, které vytvořil na pozdější dny, kromě těch, které jste upravili. Aktivní opakované transakce je vytvoří znovu, až jejich den přijde.</string>
+    <string name="local_date_right">Pokud je správně, Lampyris odebere opakované transakce a automatické limity, které případně vytvořil na pozdější dny. Zůstanou ty, které jste upravili, a transakce, které pravidlo započítalo do pokladničky. Aktivní opakované transakce vytvoří ty svoje znovu, až jejich den přijde.</string>
     <string name="local_date_confirm">Datum je správné</string>
     <string name="local_date_later">Později</string>
-    <string name="local_date_waiting">Je dřívější než vaše data, opakované transakce se proto nevytvářejí. Klepnutím to vyřešíte.</string>
+    <string name="local_date_waiting">Je dřívější než vaše data, opakované transakce ani automatické limity se proto nevytvářejí. Klepnutím to vyřešíte.</string>
 
     <plurals name="local_message_backup_missing">
         <item quantity="one">%1$d příloha v telefonu chybí nebo je poškozená, proto není ani v záloze.</item>

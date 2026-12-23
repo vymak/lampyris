@@ -517,9 +517,8 @@ class LocalRecurrencesTest {
         openOn("2027-06-01")
         assertEquals(6, made(rent).size)
         openOn("2026-12-29")
-        management.deleteRecurrence(rent.id)
-        restart() // that nobody typed these payments is known also without the recurrence
         rightDate()
+        management.deleteRecurrence(rent.id)
         repeat(2) {
             assertEquals(days("2026-12-28", "2026-12-28"), repository.transactions(1).items.map { it.date.toLocalDate() })
             assertEquals(day("2026-12-28"), management.recurrence(gym.id).latestDate)
@@ -534,8 +533,8 @@ class LocalRecurrencesTest {
         openOn("2027-12-20")
         repository.tags()
         openOn("2026-12-20")
-        val bread = daily("2026-12-25")
         rightDate()
+        val bread = daily("2026-12-25")
         openOn("2027-01-03")
         assertEquals((0L..9L).map { day("2026-12-25").plusDays(it) }, made(bread))
     }

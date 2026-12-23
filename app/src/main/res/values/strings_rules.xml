@@ -234,7 +234,7 @@
     <string name="rules_trigger_destination_is_cash">Destination account is cash</string>
     <string name="rules_trigger_account_is_cash">Either account is cash</string>
     <string name="rules_trigger_has_foreign_amount">Has a foreign currency amount</string>
-    <string name="rules_trigger_exists">Any transaction (always matches)</string>
+    <string name="rules_trigger_exists">Any expense, income or transfer</string>
     <string name="rules_trigger_description_is">Description is</string>
     <string name="rules_trigger_description_contains">Description contains</string>
     <string name="rules_trigger_description_starts">Description starts with</string>

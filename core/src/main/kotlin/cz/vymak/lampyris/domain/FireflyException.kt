@@ -53,6 +53,12 @@ sealed class FireflyException(message: String, cause: Throwable? = null) : Excep
             /** The phone's Keystore refuses to make or use the key that protects the data; nothing was changed. */
             KEY_FAILED,
 
+            /**
+             * The phone's date is earlier than the data, so nobody knows since when the change should count. The user has
+             * to say first which one is right; nothing was changed.
+             */
+            DATE_IN_DOUBT,
+
             /** One attachment is missing or damaged; the rest of the data is fine. */
             FILE_UNREADABLE,
 

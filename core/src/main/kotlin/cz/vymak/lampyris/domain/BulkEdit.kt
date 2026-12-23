@@ -20,20 +20,26 @@ import kotlinx.coroutines.sync.withLock
 
 /** One change applied to every selected group. */
 sealed interface BulkChange {
-    /** Sets the category of every split (by name; the server creates a missing one). Null removes it. */
-    data class SetCategory(val categoryName: String?) : BulkChange
+    /**
+     * The only splits to change, by journal id; null = every split of the groups. A search lists only the splits it has
+     * found, and what the user has not seen must not change with them.
+     */
+    val journalIds: Set<String>?
 
-    /** Sets the budget of every WITHDRAWAL split (budgets exist only on withdrawals). Null removes it. */
-    data class SetBudget(val budgetId: String?) : BulkChange
+    /** Sets the category (by name; the server creates a missing one). Null removes it. */
+    data class SetCategory(val categoryName: String?, override val journalIds: Set<String>? = null) : BulkChange
 
-    /** Adds the tags to every split (the server creates missing ones). */
-    data class AddTags(val tags: List<String>) : BulkChange
+    /** Sets the budget of WITHDRAWAL splits (budgets exist only on withdrawals). Null removes it. */
+    data class SetBudget(val budgetId: String?, override val journalIds: Set<String>? = null) : BulkChange
 
-    /** Removes the tags (ignoring case) from every split. */
-    data class RemoveTags(val tags: List<String>) : BulkChange
+    /** Adds the tags (the server creates missing ones). */
+    data class AddTags(val tags: List<String>, override val journalIds: Set<String>? = null) : BulkChange
+
+    /** Removes the tags (ignoring case). */
+    data class RemoveTags(val tags: List<String>, override val journalIds: Set<String>? = null) : BulkChange
 
     /** Marks the splits [journalIds] as reconciled with the bank, or takes the mark off again. */
-    data class SetReconciled(val journalIds: Set<String>, val reconciled: Boolean) : BulkChange
+    data class SetReconciled(override val journalIds: Set<String>, val reconciled: Boolean) : BulkChange
 }
 
 enum class BulkStatus {
@@ -117,35 +123,36 @@ sealed interface BulkPlan {
  * paged list. Only withdrawals carry a budget, so a budget change on a group without withdrawals is skipped.
  */
 fun planBulkChange(group: TransactionGroup, change: BulkChange): BulkPlan {
+    val splits = group.splits.filter { split -> change.journalIds?.contains(split.journalId) ?: true }
     val patches = when (change) {
         is BulkChange.SetCategory -> {
             val name = change.categoryName.clean()
             // The server matches category names exactly (case included), so a different case is a change.
-            group.splits.filter { it.categoryName.clean() != name }
+            splits.filter { it.categoryName.clean() != name }
                 .map { SplitPatch(it.journalId, categoryName = name.orEmpty()) }
         }
         is BulkChange.SetBudget -> {
             val id = change.budgetId.clean()
-            val withdrawals = group.splits.filter { it.type == TransactionType.WITHDRAWAL }
+            val withdrawals = splits.filter { it.type == TransactionType.WITHDRAWAL }
             if (withdrawals.isEmpty()) return BulkPlan.Skipped(BulkSkipReason.NO_WITHDRAWAL)
             withdrawals.filter { it.budgetId.clean() != id }.map { SplitPatch(it.journalId, budgetId = id.orEmpty()) }
         }
         is BulkChange.AddTags -> {
             val add = cleanTags(change.tags)
-            group.splits.mapNotNull { split ->
+            splits.mapNotNull { split ->
                 val missing = add.filter { tag -> split.tags.none { it.equals(tag, ignoreCase = true) } }
                 if (missing.isEmpty()) null else SplitPatch(split.journalId, tags = split.tags + missing)
             }
         }
         is BulkChange.RemoveTags -> {
             val remove = cleanTags(change.tags)
-            group.splits.mapNotNull { split ->
+            splits.mapNotNull { split ->
                 val kept = split.tags.filter { tag -> remove.none { it.equals(tag, ignoreCase = true) } }
                 if (kept.size == split.tags.size) null else SplitPatch(split.journalId, tags = kept)
             }
         }
         is BulkChange.SetReconciled ->
-            group.splits.filter { it.journalId in change.journalIds && it.reconciled != change.reconciled }
+            splits.filter { it.reconciled != change.reconciled }
                 .map { SplitPatch(it.journalId, reconciled = change.reconciled) }
     }
     return if (patches.isEmpty()) BulkPlan.Unchanged else BulkPlan.Change(patches)

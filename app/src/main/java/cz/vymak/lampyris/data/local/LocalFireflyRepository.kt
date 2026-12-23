@@ -90,6 +90,11 @@ class LocalFireflyRepository internal constructor(
      */
     private var takenAppData: List<RecordKey> = emptyList()
 
+    private val mutableUnreadable = MutableStateFlow(false)
+
+    /** The stored data could not be read the last time; a restored backup or new data ends it. */
+    val unreadable: StateFlow<Boolean> = mutableUnreadable.asStateFlow()
+
     private val mutableDateDoubt = MutableStateFlow<LocalDateDoubt?>(null)
 
     /**
@@ -162,12 +167,18 @@ class LocalFireflyRepository internal constructor(
 
     private fun open(): Opened {
         opened?.let { return it }
-        val records = try {
-            store.load()
-        } catch (e: Exception) {
-            throw FireflyException.LocalData(FireflyException.LocalData.Reason.UNREADABLE, e)
+        val stored = try {
+            val records = try {
+                store.load()
+            } catch (e: Exception) {
+                throw FireflyException.LocalData(FireflyException.LocalData.Reason.UNREADABLE, e)
+            }
+            opened(records)
+        } catch (e: FireflyException.LocalData) {
+            mutableUnreadable.value = true
+            throw e
         }
-        return opened(records).also {
+        return stored.also {
             show(it)
             // What an interrupted write or deletion left behind; only now it is certain what belongs to the data.
             files.retain(it.fileNames)
@@ -184,6 +195,7 @@ class LocalFireflyRepository internal constructor(
 
     private fun show(value: Opened) {
         opened = value
+        mutableUnreadable.value = false
         publishDateDoubt(value.ledger)
         publishStatus(value.backup)
         mutableRestoredAppData.value = value.restoredApp.takeIf { takenAppData.isEmpty() }
@@ -428,6 +440,7 @@ class LocalFireflyRepository internal constructor(
             mutableBackupStatus.value = null
             mutableRestoredAppData.value = null
             mutableDateDoubt.value = null
+            mutableUnreadable.value = false
             store.destroy()
             files.deleteAll()
         }

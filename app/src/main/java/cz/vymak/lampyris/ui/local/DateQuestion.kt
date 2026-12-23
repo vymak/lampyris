@@ -47,9 +47,11 @@ internal fun DateQuestion() {
     val doubt by repository.dateDoubt.collectAsStateWithLifecycle()
     var putOff by rememberSaveable { mutableStateOf<String?>(null) }
     val asked = doubt ?: return
-    val key = "${asked.today}/${asked.through}"
-    if (putOff != key) DateQuestionDialog(asked, onDismiss = { putOff = key })
+    if (putOff != asked.key) DateQuestionDialog(asked, onDismiss = { putOff = asked.key })
 }
+
+/** For the saved state: which question somebody has put off or opened. Another day is another question. */
+internal val LocalDateDoubt.key: String get() = "$today/$through"
 
 @Composable
 internal fun DateQuestionDialog(doubt: LocalDateDoubt, onDismiss: () -> Unit) {

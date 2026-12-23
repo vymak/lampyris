@@ -15,6 +15,7 @@
     <string name="search_theme">Switch theme</string>
     <string name="search_theme_to_light">To light</string>
     <string name="search_theme_to_dark">To dark</string>
+    <string name="search_connect_keyword">Connect</string>
     <string name="search_sign_out">Sign out…</string>
 
     <!-- Added to the subtitle of an inactive account, subscription, rule or piggy bank -->

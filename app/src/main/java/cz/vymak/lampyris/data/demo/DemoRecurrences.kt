@@ -342,15 +342,23 @@ private fun DemoLedger.checkRecurrence(
 }
 
 internal fun DemoLedger.createRecurrence(draft: RecurrenceDraft, today: LocalDate): Recurrence {
+    requireCertainDate(today)
     settleRecurrences(today)
-    val recurrence = checkRecurrence(draft, draft.type, existing = null).copy(id = nextId(DemoLedger.KIND_RECURRENCE))
-    recurrences += recurrence
+    val id = nextId(DemoLedger.KIND_RECURRENCE)
+    recurrences += checkRecurrence(draft, draft.type, existing = null).copy(id = id)
+    return changed(id, today)
+}
+
+/** Recurrence [id] after a change of today. */
+private fun DemoLedger.changed(id: String, today: LocalDate): Recurrence {
+    catchUpWithRuns(id, today)
     invalidate()
-    return toDomain(recurrence, today, generatedCount = 0)
+    return toDomain(requireRecurrence(id), today, generatedCounts()[id] ?: 0)
 }
 
 /** Only for recurrences with exactly one repetition and one transaction; the type never changes (like PUT). */
 internal fun DemoLedger.updateRecurrence(id: String, draft: RecurrenceDraft, today: LocalDate): Recurrence {
+    requireCertainDate(today)
     settleRecurrences(today)
     val existing = requireRecurrence(id)
     if (existing.repetitions.size != 1 || existing.transactions.size != 1) {
@@ -361,21 +369,21 @@ internal fun DemoLedger.updateRecurrence(id: String, draft: RecurrenceDraft, tod
     }
     val updated = checkRecurrence(draft, existing.type, existing)
     recurrences[recurrences.indexOfFirst { it.id == id }] = updated
-    invalidate()
-    return toDomain(updated, today, generatedCounts()[id] ?: 0)
+    return changed(id, today)
 }
 
 internal fun DemoLedger.setRecurrenceActive(id: String, active: Boolean, today: LocalDate): Recurrence {
+    requireCertainDate(today)
     settleRecurrences(today)
     val updated = requireRecurrence(id).copy(active = active)
     recurrences[recurrences.indexOfFirst { it.id == id }] = updated
-    invalidate()
-    return toDomain(updated, today, generatedCounts()[id] ?: 0)
+    return changed(id, today)
 }
 
 /** Transactions it already created stay. */
 internal fun DemoLedger.deleteRecurrence(id: String, today: LocalDate) {
     requireRecurrence(id)
+    requireCertainDate(today)
     settleRecurrences(today)
     recurrences.removeAll { it.id == id }
     recurrenceOfGroup.values.removeAll { it == id }

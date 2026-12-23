@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 @Immutable
 data class PaymentMonitorUiState(
@@ -90,7 +91,11 @@ class PaymentMonitorViewModel(
 
     fun setHidden(key: String, hidden: Boolean) {
         viewModelScope.launch {
-            preferences.update { it.copy(hiddenPayments = if (hidden) it.hiddenPayments + key else it.hiddenPayments - key) }
+            try {
+                preferences.update { it.copy(hiddenPayments = if (hidden) it.hiddenPayments + key else it.hiddenPayments - key) }
+            } catch (_: IOException) {
+                // Not stored: the payment stays where it is, the screen follows the stored choices.
+            }
         }
     }
 

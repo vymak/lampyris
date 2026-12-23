@@ -60,7 +60,19 @@ data class BulkEditState(
     val tagInput: String = "",
     /** Tags picked for removal, out of [presentTags]. */
     val removedTags: List<String> = emptyList(),
+    /** The [groups] come from a search and have only the splits it has found; only these change. */
+    val partsOnly: Boolean = false,
 ) {
+    /**
+     * Some of the groups are only parts of split transactions, as a search lists them. A part keeps the title of its
+     * transaction; one entered as a single split has none.
+     */
+    val hasParts: Boolean by lazy { partsOnly && groups.any { !it.title.isNullOrBlank() } }
+
+    /** The splits to change ([BulkChange.journalIds]). */
+    private val journalIds: Set<String>?
+        get() = groups.flatMap { it.splits }.map { it.journalId }.takeIf { partsOnly && it.none(String::isBlank) }?.toSet()
+
     /** What "remove tags" offers. */
     val presentTags: List<String> by lazy { tagsOf(groups) }
 
@@ -92,10 +104,10 @@ data class BulkEditState(
     /** The change to apply; null while nothing is chosen (or for a delete). */
     val change: BulkChange?
         get() = when (kind) {
-            BulkKind.CATEGORY -> BulkChange.SetCategory(existingOrTyped(categoryText).takeIf { it.isNotEmpty() })
-            BulkKind.BUDGET -> BulkChange.SetBudget(budget?.id)
-            BulkKind.ADD_TAGS -> withTags(parseTagInput(tagInput)).takeIf { it.isNotEmpty() }?.let(BulkChange::AddTags)
-            BulkKind.REMOVE_TAGS -> removedTags.takeIf { it.isNotEmpty() }?.let(BulkChange::RemoveTags)
+            BulkKind.CATEGORY -> BulkChange.SetCategory(existingOrTyped(categoryText).takeIf { it.isNotEmpty() }, journalIds)
+            BulkKind.BUDGET -> BulkChange.SetBudget(budget?.id, journalIds)
+            BulkKind.ADD_TAGS -> withTags(parseTagInput(tagInput)).takeIf { it.isNotEmpty() }?.let { BulkChange.AddTags(it, journalIds) }
+            BulkKind.REMOVE_TAGS -> removedTags.takeIf { it.isNotEmpty() }?.let { BulkChange.RemoveTags(it, journalIds) }
             BulkKind.DELETE -> null
         }
 
@@ -185,9 +197,10 @@ internal class BulkEditController(
 
     private var stopRequested = AtomicBoolean(false)
 
-    fun open(kind: BulkKind, groups: List<TransactionGroup>) {
+    /** [partsOnly]: the [groups] may have only some of their splits (from a search), and only these are to change. */
+    fun open(kind: BulkKind, groups: List<TransactionGroup>, partsOnly: Boolean = false) {
         if (groups.isEmpty() || _state.value != null) return
-        _state.value = BulkEditState(kind, groups)
+        _state.value = BulkEditState(kind, groups, partsOnly = partsOnly)
         if (kind == BulkKind.DELETE || kind == BulkKind.REMOVE_TAGS) return
         scope.launch {
             val loaded = try {

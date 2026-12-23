@@ -236,14 +236,15 @@ described above works without the internet, except the AI features and the state
 - What a Firefly III server does by itself, the app does the first time it reads your data on a new day, also in the
   background: it creates the due recurring transactions, with their own dates also for the days you did not open the
   app, and the limits of automatic budgets. Your rules run when you save or edit a transaction, and on recurring ones
-  unless you turn that off.
+  unless you turn that off. If the phone's date is more than two days earlier than your data, the app makes nothing and
+  asks whether the date is right.
 - There are no exchange rates: amounts in different currencies are shown separately and never added up.
 - The data is in one phone only and is not synchronized. **Settings → Back up** writes everything into one file
   encrypted with your password: the accounting with the attachments, and also templates, low balance limits, the
-  default account, the planned income and your choices in the statistics. The other settings
-  of the app (look, app lock, notifications), the AI key and the mailbox with its passwords are not in it. **Restore
-  from a backup** (in Settings or on the first screen) replaces the data in the phone with the file. Nobody can open the
-  file without the password.
+  default account, the planned income and your choices in the statistics. The other settings of the app (look, app
+  lock, notifications), the AI key and the mailbox with its passwords are not in it. **Restore from a backup** (in
+  Settings or on the first screen) replaces the data in the phone with the file. Nobody can open the file without the
+  password.
 
 ## Connecting to your server
 

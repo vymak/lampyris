@@ -50,6 +50,7 @@
     <string name="local_error_unreadable">The data stored in this phone can\'t be decrypted or read. Nothing has been deleted. You can restore a backup in Settings.</string>
     <string name="local_error_not_saved">The change could not be saved to the phone, so it was not made. Check the free space.</string>
     <string name="local_error_key_failed">The phone could not create the key that protects your data. Nothing was changed. Restart the phone and try again.</string>
+    <string name="local_error_date_in_doubt">First settle whether the phone\'s date is right (More, at the top). Nothing was changed.</string>
     <string name="local_error_file_unreadable">This attachment is missing in the phone or damaged. Your other data is fine.</string>
     <string name="local_error_not_available">This isn\'t available without a server.</string>
     <string name="local_error_deleted_by_rule">One of your rules deleted this transaction right after it was saved.</string>
@@ -67,13 +68,13 @@
 
     <!-- The phone's date is earlier than the data -->
     <string name="local_date_title">Is the phone\'s date right?</string>
-    <string name="local_date_text">The phone shows %1$s, but Lampyris has already made recurring transactions and budget limits up to %2$s. Until this is settled, it makes no new ones.</string>
+    <string name="local_date_text">The phone shows %1$s, but Lampyris has already run on %2$s. Until this is settled, it makes no recurring transactions and no automatic budget limits.</string>
     <string name="local_date_wrong">If the phone\'s date is wrong, correct it. Everything then goes on by itself.</string>
     <string name="local_date_settings">Open the date settings</string>
-    <string name="local_date_right">If it is right, Lampyris removes the recurring transactions and automatic limits it made for later days, except those you have changed. Active recurring transactions make them again on their day.</string>
+    <string name="local_date_right">If it is right, Lampyris removes the recurring transactions and automatic limits it may have made for later days. Those you have changed stay, and so do transactions a rule has counted into a piggy bank. Active recurring transactions make theirs again on their day.</string>
     <string name="local_date_confirm">The date is right</string>
     <string name="local_date_later">Later</string>
-    <string name="local_date_waiting">It is earlier than your data, so no recurring transactions are made. Tap to settle it.</string>
+    <string name="local_date_waiting">It is earlier than your data, so no recurring transactions or automatic limits are made. Tap to settle it.</string>
 
     <plurals name="local_message_backup_missing">
         <item quantity="one">%1$d attachment is missing or damaged in the phone, so the backup doesn\'t have it either.</item>

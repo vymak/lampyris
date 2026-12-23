@@ -632,10 +632,12 @@ private fun SettingsList(
     LaunchedEffect(openAtAi) {
         if (!openAtAi || scrolledToAi) return@LaunchedEffect
         scrolledToAi = true
-        // The items before "ai" below: appearance, privacy and, with a data source, transactions, notifications and
-        // the watch. Later inserts above it keep "ai" in place (the list follows the first visible key).
+        // The items before "ai" below: the offline data (only in that mode), appearance, privacy and, with a data source,
+        // transactions, notifications and the watch. Later inserts above it keep "ai" in place (the list follows the
+        // first visible key).
         val connected = settings.connectionMode != ConnectionMode.NONE
-        val aiIndex = 2 + (if (connected) 2 else 0) + (if (connected && watchAvailable) 1 else 0)
+        val offline = settings.connectionMode == ConnectionMode.LOCAL
+        val aiIndex = 2 + (if (offline) 1 else 0) + (if (connected) 2 else 0) + (if (connected && watchAvailable) 1 else 0)
         listState.scrollToItem(aiIndex)
     }
     LazyColumn(

@@ -28,6 +28,7 @@ class LocalDataViewModelTest {
 
     private class Fake : LocalDataActions {
         override val backupStatus = MutableStateFlow<LocalBackupStatus?>(null)
+        override val unreadable = MutableStateFlow(false)
         val calls = mutableListOf<String>()
         var data = false
         var writeFails: IOException? = null
@@ -37,7 +38,9 @@ class LocalDataViewModelTest {
         /** A backup or restore waits for it, like for a slow storage. */
         var gate: CompletableDeferred<Unit>? = null
         override suspend fun hasData() = data
-        override suspend fun check() = Unit
+        override suspend fun check() {
+            if (unreadable.value) throw IOException()
+        }
         override suspend fun start(currencyCode: String) { calls += "start $currencyCode" }
         override suspend fun resume() { calls += "resume" }
         override suspend fun backUp(uri: String, password: String, onProgress: (Float) -> Unit): Int {
@@ -55,6 +58,7 @@ class LocalDataViewModelTest {
             if (password != "right") throw BackupException(BackupException.Reason.WRONG_PASSWORD_OR_DAMAGED)
             onProgress(0.4f)
             gate?.await()
+            unreadable.value = false
             calls += "restored $uri"
         }
         override suspend fun deleteAll() { calls += "deleted" }
@@ -148,9 +152,28 @@ class LocalDataViewModelTest {
         assertTrue(actions.calls.isEmpty())
         leave()
         actions.gate?.complete(Unit)
-        assertEquals(R.string.local_message_backup_failed, open().state.value.message?.text)
+        // Settings are open, but the section with the message was scrolled away: nobody has seen it.
+        val unseen = open()
+        assertEquals(R.string.local_message_backup_failed, unseen.state.value.message?.text)
+        leave()
+        open().run { messageSeen(checkNotNull(state.value.message)) }
         leave()
         assertNull(open().state.value.message, "shown once")
+    }
+
+    @Test
+    fun `Settings opened again during a restore know that the data can be read again`() {
+        actions.unreadable.value = true
+        actions.gate = CompletableDeferred()
+        viewModel.restoreFrom("file")
+        viewModel.restore("right")
+        leave()
+        val again = open()
+        again.check()
+        assertTrue(again.state.value.unreadable)
+        actions.gate?.complete(Unit)
+        assertEquals(R.string.local_message_restored, again.state.value.message?.text)
+        assertFalse(again.state.value.unreadable)
     }
 
     @Test

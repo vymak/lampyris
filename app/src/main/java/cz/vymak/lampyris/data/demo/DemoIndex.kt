@@ -26,6 +26,7 @@ private class GroupKey(val group: TransactionGroup) {
 internal fun sortedNewestFirst(groups: List<TransactionGroup>): List<TransactionGroup> =
     groups.map(::GroupKey).sortedWith(NEWEST_FIRST_KEYS).map { it.group }
 
+/** By date, then by descending numeric id (same as the server's list order). */
 private val NEWEST_FIRST_KEYS = Comparator<GroupKey> { a, b ->
     when {
         a.second != b.second -> b.second.compareTo(a.second)
@@ -227,7 +228,6 @@ internal class DemoIndex(ledger: DemoLedger) {
     }
 
     companion object {
-        /** Newest first by date, then by descending numeric id (same as the server's list order). */
         /** Ascending day, then time, then group id. */
         val OLDEST_FIRST_SPLITS = Comparator<DemoSplitRef> { a, b ->
             when {

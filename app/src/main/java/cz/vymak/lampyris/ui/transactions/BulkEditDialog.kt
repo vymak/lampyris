@@ -58,6 +58,7 @@ import cz.vymak.lampyris.domain.BulkSkipReason
 import cz.vymak.lampyris.domain.BulkStatus
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.editor.AutocompleteField
@@ -164,6 +165,7 @@ internal fun BulkEditDialog(state: BulkEditState, actions: BulkEditActions) {
             ) {
                 when (phase) {
                     BulkPhase.Input -> if (deleting) {
+                        if (state.hasParts) InfoBanner(text = stringResource(R.string.tx_bulk_delete_parts), tone = BannerTone.Warning)
                         Text(stringResource(R.string.tx_bulk_delete_text))
                         Text(stringResource(R.string.tx_bulk_delete_one_by_one))
                     } else {
@@ -314,11 +316,11 @@ private fun RemovedTagsInput(state: BulkEditState, onToggle: (String) -> Unit) {
 @Composable
 private fun whatHappens(state: BulkEditState): String {
     val count = state.groups.size
-    return when (val change = state.change) {
+    val text = when (val change = state.change) {
         is BulkChange.SetCategory -> {
             val name = change.categoryName
             if (name != null) {
-                stringResource(R.string.tx_bulk_category_text, name, count)
+                stringResource(if (state.hasParts) R.string.tx_bulk_category_parts_text else R.string.tx_bulk_category_text, name, count)
             } else {
                 stringResource(R.string.tx_bulk_category_remove_text, count)
             }
@@ -340,6 +342,7 @@ private fun whatHappens(state: BulkEditState): String {
             if (state.kind == BulkKind.REMOVE_TAGS) R.string.tx_bulk_remove_tags_pick else R.string.tx_bulk_tags_empty,
         )
     }
+    return if (state.hasParts && state.change != null) text + " " + stringResource(R.string.tx_bulk_parts_note) else text
 }
 
 @Composable

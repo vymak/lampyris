@@ -234,13 +234,14 @@ funguje i bez internetu, kromě AI funkcí a výpisů z e-mailu.
 
 - Co server Firefly III dělá sám, udělá aplikace, když v novém dni poprvé čte vaše data, i na pozadí: vytvoří splatné
   opakované transakce, s jejich vlastním datem i za dny, kdy jste aplikaci neotevřeli, a limity automatických rozpočtů.
-  Vaše pravidla se spustí při uložení nebo úpravě transakce a u opakovaných, pokud to u nich nevypnete.
+  Vaše pravidla se spustí při uložení nebo úpravě transakce a u opakovaných, pokud to u nich nevypnete. Když je datum
+  v telefonu o víc než dva dny dřívější než vaše data, aplikace nic nevytváří a zeptá se, jestli je datum správné.
 - Kurzy měn tu nejsou: částky v různých měnách se zobrazují zvlášť a nikdy se nesčítají.
 - Data jsou jen v jednom telefonu a nesynchronizují se. **Nastavení → Zálohovat** zapíše všechno do jednoho souboru
   zašifrovaného vaším heslem: účetnictví i s přílohami a také šablony, hranice nízkého zůstatku, výchozí účet,
-  plánovaný příjem a vaše volby ve statistikách. Ostatní nastavení aplikace (vzhled, zámek, oznámení),
-  klíč k AI a poštovní schránka s hesly v něm nejsou. **Obnovit ze zálohy** (v Nastavení nebo na první obrazovce) nahradí data v telefonu obsahem souboru. Bez hesla soubor
-  nikdo neotevře.
+  plánovaný příjem a vaše volby ve statistikách. Ostatní nastavení aplikace (vzhled, zámek, oznámení), klíč k AI
+  a poštovní schránka s hesly v něm nejsou. **Obnovit ze zálohy** (v Nastavení nebo na první obrazovce) nahradí data
+  v telefonu obsahem souboru. Bez hesla soubor nikdo neotevře.
 
 ## Připojení k serveru
 
