@@ -191,11 +191,12 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
 4. **Snížený poplatek:** dokončit registraci (bod 1 níže) a zapsat sem datum. Zatím: neověřeno.
 5. **Pokyny pro recenzenty** (bod 7): nový text. Promo kód z promoakce „Kontrola Google Play (recenzenti)“ zůstává: 2026-12-23
    ho ještě nikdo neuplatnil (0 z 1).
-6. **Řízené publikování** je zapnuté od 2026-12-23. Připravené a neodeslané je tamtéž 10 změn: telefon 20, hodinky 1000020
-   (poznámky `changelogs/1000020.txt`), nové texty v obou jazycích, snímky hodinek a typ zařízení Wear OS. Chybí nová hlavní
-   grafika (v obchodě je pořád „Your finances, your server“) a s ní prohlášení o podkladech vytvořených pomocí AI. Odeslat ke kontrole telefon i hodinky (`-Plampyris.play`), nový záznam
-   v obchodě v obou jazycích a novinky k vydání (`changelogs/20.txt`, od verze 0.9.1). Novinky musí říct, že Kalendář výdajů má bez Plus jen tento
-   měsíc (v 0.9.1 byl celý zdarma). Verze 0.13.0 ani 0.14.0 na Play nevydávat: další funkce by tam byly nejdřív zdarma.
+6. **Řízené publikování** je zapnuté od 2026-12-23. V Přehledu publikování je připravených a neodeslaných 12 změn: telefon 20,
+   hodinky 1000020 (poznámky `changelogs/1000020.txt`), texty a hlavní grafika v obou jazycích, snímky hodinek a typ zařízení
+   Wear OS. V prohlášení o podkladech vytvořených pomocí AI jsou označené ikona a obě hlavní grafiky, snímky ne; po výměně
+   grafiky se musí označit znovu. Před odesláním počkat na rychlé kontroly a mít hotový krok 5. Novinky musí říct, že
+   Kalendář výdajů má bez Plus jen tento měsíc (v 0.9.1 byl celý zdarma). Verze 0.13.0 ani 0.14.0 na Play nevydávat: další
+   funkce by tam byly nejdřív zdarma.
 7. **Po schválení v jednom sezení:** klepnout na Publikovat a hned změnit produkt `ai_features`:
    - **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, fund goal, year and earlier months in
      detail, AI features with your own Google AI Studio key.“ / „Delší výhled zůstatku, podrobnosti plateb, cíl rezervy, rok
