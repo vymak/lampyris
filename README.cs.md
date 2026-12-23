@@ -76,7 +76,7 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 | Kalendář výdajů | tento měsíc s výdaji každého dne | všechny dřívější měsíce |
 | AI funkce | – | všechny, s vlastním klíčem Google AI Studio |
 
-- Všechno ostatní je zdarma. Žádné předplatné, žádné reklamy. „Podívat se na ukázku“ pod každou funkcí
+- Všechno ostatní je zdarma. Žádné předplatné, žádné reklamy. „Podívat se na ukázku“ pod funkcí
   a „Ukázka“ na obrazovce Lampyris Plus ji ukážou celou na vymyšlených datech a v demu je otevřené všechno kromě AI.
 - Cenu ukáže aplikace (Více → Lampyris Plus). Nákup patří k vašemu účtu Google. Kdo si dřív koupil AI funkce, má Plus.
 - Plus jde koupit jen přes Google Play. Kopie nainstalovaná z GitHubu nabídne nákup, když jí ho Google Play prodá, jinak
@@ -254,11 +254,12 @@ funguje i bez internetu, kromě AI funkcí a výpisů z e-mailu.
   Vaše pravidla se spustí při uložení nebo úpravě transakce a u opakovaných, pokud to u nich nevypnete. Když je datum
   v telefonu o víc než dva dny dřívější než vaše data, aplikace nic nevytváří a zeptá se, jestli je datum správné.
 - Kurzy měn tu nejsou: částky v různých měnách se zobrazují zvlášť a nikdy se nesčítají.
-- Data jsou jen v jednom telefonu a nesynchronizují se. **Nastavení → Zálohovat** zapíše všechno do jednoho souboru
-  zašifrovaného vaším heslem: účetnictví i s přílohami a také šablony, hranice nízkého zůstatku, výchozí účet,
-  plánovaný příjem a vaše volby ve statistikách. Ostatní nastavení aplikace (vzhled, zámek, oznámení), klíč k AI
-  a poštovní schránka s hesly v něm nejsou. **Obnovit ze zálohy** (v Nastavení nebo na první obrazovce) nahradí data
-  v telefonu obsahem souboru. Bez hesla soubor nikdo neotevře.
+- Data jsou jen v jednom telefonu a nesynchronizují se. Později je nejde přenést z telefonu na server Firefly III ani
+  opačně. **Nastavení → Zálohovat** zapíše všechno do jednoho souboru zašifrovaného vaším heslem: účetnictví i s
+  přílohami a také šablony, hranice nízkého zůstatku, výchozí účet, plánovaný příjem a vaše volby ve statistikách.
+  Ostatní nastavení aplikace (vzhled, zámek, oznámení), klíč k AI a poštovní schránka s hesly v něm nejsou. **Obnovit ze
+  zálohy** (v Nastavení nebo na první obrazovce) nahradí data v telefonu obsahem souboru. Bez hesla soubor nikdo
+  neotevře.
 
 ## Připojení k serveru
 
@@ -325,9 +326,9 @@ sloučením prvního pull requestu podepíšete online přes CLA Assistant [smlo
 
 ## Podpora
 
-Lampyris je zdarma a bez reklam. Pokud vám šetří čas a chcete podpořit další vývoj, můžete mi koupit kávu na
-[Ko-fi](https://ko-fi.com/vymak) nebo [Buy Me a Coffee](https://buymeacoffee.com/vymetalikl5), případně použít
-tlačítko **Sponsor** nahoře v tomto repozitáři.
+Lampyris je bez reklam a kromě volitelného Lampyris Plus zdarma. Pokud vám šetří čas a chcete podpořit další vývoj,
+můžete mi koupit kávu na [Ko-fi](https://ko-fi.com/vymak) nebo [Buy Me a Coffee](https://buymeacoffee.com/vymetalikl5),
+případně použít tlačítko **Sponsor** nahoře v tomto repozitáři.
 
 [![Podpořte mě na Ko-fi](https://img.shields.io/badge/Ko--fi-podpo%C5%99it-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vymak)
 [![Kupte mi kávu](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-podpo%C5%99it-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/vymetalikl5)

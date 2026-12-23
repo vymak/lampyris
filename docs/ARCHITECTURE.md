@@ -585,6 +585,7 @@ promo codes.
   completed later) and when the user taps "Check again" (`checkNow()`).
 - A purchase unlocks first and is acknowledged after that; a failed acknowledgement is tried again after 2 s, 10 s, 1 min and
   10 min and then on the next start (Google Play refunds unacknowledged purchases after 3 days). ITEM_ALREADY_OWNED asks again up to 3 times.
+  A purchase window that ended with an error or was closed is followed by a check too: the payment may have gone through.
 - `Entitlement.after` (pure) decides what a check does to the stored entitlement. Only a successful list of purchases says
   anything; failures keep it, so Plus works offline. A purchase that is no longer in the list (another account in the Play
   Store, a refund) locks Plus only after `GRACE_MILLIS`, 3 days, and the Plus screen says so meanwhile. At most one day counts between two

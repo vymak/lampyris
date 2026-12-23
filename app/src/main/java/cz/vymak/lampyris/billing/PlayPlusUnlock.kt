@@ -100,7 +100,11 @@ internal class PlayPlusUnlock(
             BillingResponseCode.OK -> mutex.withLock {
                 guarded { if (answer.value.none { it.isPlus }) check() else settle(answer.value) }
             }
-            else -> report(answer.code)
+            // The payment may have gone through although the sheet ended with an error or was closed: Google Play knows.
+            else -> {
+                checkNow()
+                if (_state.value != PlusUnlockState.Unlocked && _state.value != PlusUnlockState.Pending) report(answer.code)
+            }
         }
     }
 

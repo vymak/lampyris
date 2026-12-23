@@ -285,7 +285,8 @@ Made-up households prove no more than that the rules work on what they contain. 
 - **Expected income and spending** until the end: the positive and the negative events and the averages for the whole time.
 - **What it says about income** for the everyday accounts: nothing with a regular deposit (2.3) that has a positive effect;
   with irregular income that makes the expected income at least half of the expected spending, that it counts with an
-  average; else a warning with a button that opens a new recurring transaction of the type DEPOSIT.
+  average; else a warning with a button that opens a new recurring transaction of the type DEPOSIT. The free 7 days take it
+  from 30 days: in a single week one rent or one salary would decide it.
 - **Lowest point**: the first day with the lowest balance. **Below zero**: the first day the balance is negative, else the
   first day the lower edge of the range is ("could").
 - **What if**: an amount and a day; subtracts the amount from that day on. Never stored.

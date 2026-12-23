@@ -9,7 +9,7 @@ Lampyris je neoficiální klient. Nemá žádnou vazbu na projekt Firefly III an
 
 PŘEHLED A GRAFY
 • Čisté jmění, příjmy a výdaje měsíce, kolik zbývá v rozpočtech a co je ještě k zaplacení
-• Graf příjmů a výdajů za 6 měsíců, výdaje podle kategorií a nejčastější obchodníci
+• Graf příjmů a výdajů za 6 měsíců, výdaje podle kategorií a obchodníci, u kterých utratíte nejvíc
 • Peněžní tok: říční graf od zdrojů příjmů po úspory, výdaje a platby, které vás čekají
 • Tempo výdajů oproti minulému měsíci a kalendář výdajů barevně podle částky
 • Vývoj zůstatku každého účtu
@@ -41,7 +41,7 @@ APLIKACE PRO HODINKY WEAR OS
 • Hodinky dostávají data z aplikace v telefonu a s vaším serverem nikdy nekomunikují; aplikaci v telefonu potřebují
 
 LAMPYRIS PLUS (VOLITELNĚ, JEDNORÁZOVÝ NÁKUP)
-• Výhled zůstatku na 30, 60 a 90 dní s nejnižším bodem a „Co když si něco koupím?“ (zdarma 7 dní)
+• Výhled zůstatku na 30, 60 a 90 dní s nejnižším bodem a „Co když si něco koupím?“ (zdarma 7 dní; potřebuje 8 týdnů transakcí)
 • Které pravidelné platby zdražily a které mezi pravidelnými chybí (zdarma jejich počet)
 • Cíl finanční rezervy a podrobný rok v číslech (zdarma souhrn)
 • Měsíční srovnání až za 12 měsíců a dřívější měsíce v kalendáři výdajů (zdarma 3 měsíce a tento měsíc)
@@ -49,7 +49,7 @@ LAMPYRIS PLUS (VOLITELNĚ, JEDNORÁZOVÝ NÁKUP)
 Bez předplatného, nákup patří k vašemu účtu Google. Vše ostatní je v Lampyris zdarma.
 
 SOUKROMÍ A ZABEZPEČENÍ
-• Se serverem aplikace komunikuje jen s ním. Google AI, poštovní server a hodinky používá, jen když je zapnete; nákup vyřizuje Google Play
+• Se serverem aplikace komunikuje jen s ním. Google AI a poštovní server používá, jen když je nastavíte, hodinky, jen když v nich Lampyris je; nákup vyřizuje Google Play
 • Přístupový token je šifrovaný klíčem z Android Keystore a nikdy se nezálohuje
 • Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrytí částek
 • Server v domácí síti funguje i přes http:// a s vlastním certifikátem; server za bránou typu Cloudflare Access podporuje vlastní HTTP hlavičky

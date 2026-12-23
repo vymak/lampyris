@@ -1,8 +1,11 @@
 package cz.vymak.lampyris.ui.history
 
 import androidx.lifecycle.SavedStateHandle
+import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.dataOrNull
+import cz.vymak.lampyris.ui.outlook.FREE_HORIZON
+import cz.vymak.lampyris.ui.outlook.IncomeKind
 import cz.vymak.lampyris.ui.outlook.LookBack
 import cz.vymak.lampyris.ui.outlook.OutlookViewModel
 import cz.vymak.lampyris.ui.outlook.Purchase
@@ -136,6 +139,26 @@ class InsightViewModelsTest {
         assertEquals(setOf("s"), preferences.choices.value.excludedAccounts)
         vm.setIncluded("s", included = true)
         assertAmount("180000", vm.state.value.content.dataOrNull?.reserve?.fund)
+    }
+
+    @Test
+    fun `the free days say the same about the income as the whole outlook, also in the week of the rent`() = runTest(dispatcher) {
+        val tips = listOf(
+            "2026-09-25" to "14000", "2026-10-02" to "9000", "2026-10-14" to "28000", "2026-11-05" to "5000", "2026-11-26" to "14000", "2026-12-03" to "14000",
+        ).map { (date, amount) -> entry(date, amount, "Employer", TransactionType.DEPOSIT) }
+        val rent = monthly("2026-07", 26, "12000", "12000", "12000", "12000", "12000", party = "Landlord")
+        server.entries = (payments.filter { it.partyName != "Landlord" } + rent + tips).sorted()
+        plus.value = false
+        val vm = outlook()
+        val free = checkNotNull(vm.state.value.content.dataOrNull)
+        assertEquals(FREE_HORIZON, free.outlook?.days?.size)
+        assertEquals(listOf("Landlord"), free.outlook?.events?.map { it.name })
+        assertEquals(IncomeKind.NONE, free.outlook?.incomeKind, "the rent alone would hide the income")
+        assertEquals(IncomeKind.AVERAGE, free.incomeKind)
+        plus.value = true
+        val whole = checkNotNull(vm.state.value.content.dataOrNull)
+        assertEquals(30, whole.outlook?.days?.size)
+        assertEquals(free.incomeKind, whole.incomeKind)
     }
 
     @Test

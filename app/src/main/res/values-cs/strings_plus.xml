@@ -13,7 +13,7 @@
     <string name="plus_intro_text">Plus přidává podrobnosti k číslům, která vidíte i zdarma. Platíte jednou, žádné předplatné.</string>
     <string name="plus_demo_text">V demu je z Plus otevřené všechno kromě AI, ať si ho můžete vyzkoušet.</string>
     <string name="plus_features">Co Plus přidává</string>
-    <string name="plus_outlook">30, 60 a 90 dní dopředu, nejnižší bod, „Co když si něco koupím?“ a jak přesný by výhled byl v minulosti. Zdarma: 7 dní.</string>
+    <string name="plus_outlook">30, 60 a 90 dní dopředu, nejnižší bod, „Co když si něco koupím?“ a jak přesný by výhled byl v minulosti. Potřebuje 8 týdnů transakcí. Zdarma: 7 dní.</string>
     <string name="plus_monitor">Názvy, původní a nové ceny plateb, které se změnily, a seznam plateb, které mezi pravidelnými chybí. Zdarma: co nepřišlo a kolik je ostatních.</string>
     <string name="plus_reserve">Cíl, tempo spoření, z čeho se skládají výdaje a na jak dlouho peníze vystačí jen na pravidelné platby. Zdarma: na jak dlouho peníze vystačí.</string>
     <string name="plus_year">Měsíce, kategorie, obchodníci, největší platba, čisté jmění a co se proti loňsku změnilo nejvíc. Zdarma: souhrn a obrázek ke sdílení.</string>
@@ -32,7 +32,7 @@
     <string name="plus_key_more">Víc o klíči</string>
     <string name="plus_checking">Ověřuje se nákup na Google Play…</string>
     <string name="plus_pending">Platba se zpracovává</string>
-    <string name="plus_pending_text">Google Play ještě čeká na dokončení platby. Plus se odemkne, jakmile ji potvrdí.</string>
+    <string name="plus_pending_text">Google Play ještě čeká na dokončení platby. Plus se odemkne, jakmile ji potvrdí. Po zaplacení otevřete Lampyris do 3 dnů, jinak Google Play nákup zruší a peníze vrátí.</string>
     <string name="plus_not_offered">Plus se prodává jen ve verzi z Google Play</string>
     <string name="plus_not_offered_text">Google Play této kopii aplikace nic neprodává. Nainstalujte Lampyris z Google Play a tuto kopii předtím neodinstalujte, ať zůstane nastavení.</string>
     <string name="plus_get">Pořídit na Google Play</string>
@@ -53,8 +53,8 @@
     <string name="plus_unchanged">Nic se nezměnilo. Pokud jste Plus koupili, vyberte v Obchodě Play účet Google, kterým jste platili.</string>
     <string name="plus_unchanged_pending">Google Play platbu ještě nepotvrdil.</string>
     <string name="plus_problem_already_owned">Google Play hlásí, že Plus už máte, ale nákup zatím nepotvrdil. Zkuste to za chvíli znovu.</string>
-    <string name="plus_notice_missing">Google Play teď váš nákup nevidí. Zkontrolujte, že je v Obchodě Play účet, kterým jste platili. Plus zatím zůstává pár dní otevřené.</string>
-    <string name="plus_notice_lost">Google Play váš nákup už několik dní nevidí, proto je Plus zamčené. Vyberte v Obchodě Play účet, kterým jste platili, a zkontrolujte to znovu.</string>
+    <string name="plus_notice_missing">Google Play teď váš nákup nevidí. Zkontrolujte, že je v Obchodě Play účet, kterým jste platili. Plus zatím zůstává pár dní otevřené. Pokud jste si nechali vrátit peníze, je to v pořádku.</string>
+    <string name="plus_notice_lost">Google Play váš nákup už několik dní nevidí, proto je Plus zamčené. Vyberte v Obchodě Play účet, kterým jste platili, a zkontrolujte to znovu. Pokud jste si nechali vrátit peníze, je to v pořádku.</string>
     <string name="plus_ai_key_text_rest">Zbytek Plus funguje bez klíče.</string>
     <string name="plus_ai_on">AI je zapnutá.</string>
     <string name="plus_ai_open_settings">Otevřít nastavení AI</string>

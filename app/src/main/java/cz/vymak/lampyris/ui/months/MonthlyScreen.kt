@@ -326,7 +326,8 @@ internal fun MonthlyContent(
             ) {
                 plusNote(access, Modifier.padding(bottom = 12.dp))
                 item(key = "controls") { if (state.plus) Controls(state, actions) else FreeRange(state) }
-                when (val content = state.content) {
+                val content = state.content
+                when (content) {
                     LoadState.Loading -> item(key = "loading") { SkeletonList(rows = 8) }
                     is LoadState.Error -> item(key = "error") { ErrorState(error = content.error, onRetry = actions.onRetry) }
                     is LoadState.Success -> if (table == null || table.isEmpty) {
@@ -341,21 +342,21 @@ internal fun MonthlyContent(
                         item(key = "messages") { Messages(state, content.data, table, actions) }
                         tableItems(state, content.data, table, width, scroll, actions)
                         item(key = "legend") { Legend(state, content.data, table) }
-                        if (!state.plus) {
-                            item(key = "plus") {
-                                PlusOfferCard(
-                                    title = stringResource(
-                                        if (state.hasEarlier) R.string.plus_offer_monthly_title else R.string.plus_offer_monthly_rows_title,
-                                    ),
-                                    text = listOfNotNull(
-                                        stringResource(R.string.plus_offer_monthly_earlier).takeIf { state.hasEarlier },
-                                        stringResource(R.string.plus_offer_monthly),
-                                    ).joinToString(" "),
-                                    offers = offers,
-                                    modifier = Modifier.padding(top = 16.dp),
-                                )
-                            }
-                        }
+                    }
+                }
+                if (content is LoadState.Success && !state.plus && (state.hasEarlier || table?.isEmpty == false)) {
+                    item(key = "plus") {
+                        PlusOfferCard(
+                            title = stringResource(
+                                if (state.hasEarlier) R.string.plus_offer_monthly_title else R.string.plus_offer_monthly_rows_title,
+                            ),
+                            text = listOfNotNull(
+                                stringResource(R.string.plus_offer_monthly_earlier).takeIf { state.hasEarlier },
+                                stringResource(R.string.plus_offer_monthly),
+                            ).joinToString(" "),
+                            offers = offers,
+                            modifier = Modifier.padding(top = 16.dp),
+                        )
                     }
                 }
             }

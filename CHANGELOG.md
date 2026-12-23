@@ -4,68 +4,97 @@
 
 ### New
 
-- **Lampyris Plus:** one purchase on Google Play, no subscription. It adds the details of six functions (balance outlook,
-  payment monitor, emergency fund, year in review, monthly comparison, spending calendar) and the AI features with your own
-  Google AI Studio key. Each function keeps a free part; "Changes" below and the table in the README say what it is.
-  Whoever bought the AI features has Plus already. Everything else in Lampyris is free.
-- **See an example:** below the free part of each function, the same screen opens with sample data and everything Plus
-  adds. Your own data stays as it is. The demo has everything but the AI open.
-- **Overview:** a card says when a regular payment did not come, when one went up in price, and at the turn of the year that
-  your year in figures is ready. Closing it is for good; the review closed in December is offered once more in January,
-  when the year is over. With a server it goes through your history once a week at most and never on mobile data.
-- **The AI key explained:** a page says before the purchase what the key is, why it is needed and that Google charges for
-  it; after the purchase a guide helps to add it.
+- **Lampyris Plus:** one purchase on Google Play, no subscription. It adds the details of six functions (balance
+  outlook, payment monitor, emergency fund, year in review, monthly comparison, spending calendar) and the AI features
+  with your own Google AI Studio key. Each function keeps a free part; "Changes" below and the table in the README say
+  what it is. Whoever bought the AI features has Plus already. Everything else in Lampyris is free.
+- **See an example:** below the free part of a function, or with "Example" in More → Lampyris Plus when your own data
+  are too few, the same screen opens with sample data and everything Plus adds. Your own data stays as it is. The demo
+  has everything but the AI open.
+- **Overview:** a card says when a regular payment did not come, when one went up in price, and at the turn of the year
+  that your year in figures is ready. Closing it is for good; the review closed in December is offered once more in
+  January, when the year is over. With a server it goes through your whole history once a week at most and not on mobile
+  data; in between it only asks for the recent transactions when a payment is overdue.
+- **The AI key explained:** a page says before the purchase what the key is, why it is needed and that Google charges
+  for it; after the purchase a guide helps to add it.
 - **Lampyris without a server:** "Start on this phone" on the first screen keeps all your data only in the phone,
   encrypted with a key from the Android Keystore: accounts and transactions, budgets, piggy banks, subscriptions, rules,
-  recurring transactions, attachments and links between transactions. Everything works as with a server; only the AI
-  and the statements from e-mail need the internet. What a server does by itself (due recurring transactions, limits of
+  recurring transactions, attachments and links between transactions. Everything works as with a server; only the AI and
+  the statements from e-mail need the internet. What a server does by itself (due recurring transactions, limits of
   automatic budgets) the app does when it first reads your data on a new day, also for the days it was not opened. When
-  the phone's date is earlier than your data, it makes nothing and asks whether the date is right.
+  the phone's date is earlier than your data, it makes nothing and asks whether the date is right. Data cannot be moved
+  between the phone and a server later, and the main currency cannot be changed.
 - **A start without any data:** where an account is missing (a new transaction, a receipt, a statement, a recurring
-  transaction, a piggy bank), "New account" creates it and brings you back to what you were filling in.
+  transaction, a piggy bank), "New account" creates it and brings you back to what you were filling in. Budget planning
+  without a budget offers "New budget".
 - **Backup of the data in the phone** (Settings): a file encrypted with your password, which can be restored on another
   phone. It has all the data with the attachments, and also templates, low balance limits, the default account, the
   planned income and your choices in the statistics. Lampyris shows when the last backup was made and warns when it is
   missing or old. A restore can be cancelled, and it also works when the data in the phone is damaged.
-- **Instalments:** a loan, a debt or a mortgage can be chosen as what an expense pays off, also in recurring transactions,
-  and as the source of an income. "New transaction" on the detail of a debt you owe prepares an instalment.
+- **Instalments:** a loan, a debt or a mortgage can be chosen as what an expense pays off, also in recurring
+  transactions, and as the source of an income. "New transaction" on the detail of a debt you owe prepares an
+  instalment. "Enter as a sentence" makes one too: money sent to a loan is an expense and money taken from it an income,
+  no longer a transfer without its destination.
 
 ### Changes
 
-- **Six functions are no longer free as a whole.** Without Lampyris Plus you see: 7 days of the balance outlook; what your
-  regular payments cost, which of them did not come and how many changed their price; how many months your emergency fund
-  lasts; the summary of the year with the picture; the last 3 months by categories in the monthly comparison; this month in
-  the spending calendar. The monthly comparison and the spending calendar were free in the version from Google Play, the
-  others in 0.14.0 from GitHub.
-- **Payment monitor:** it no longer says a payment did not come when it came at a new price and only was not linked to its
-  subscription, or when you have not entered or imported the last days yet. Two contracts at one company no longer mix.
-  Prices in a foreign currency are compared in that currency, so a moving exchange rate is no new price. A payment you have hidden stays hidden when another purchase at
-  the same merchant is added.
+- **Six functions are no longer free as a whole.** Now part of Lampyris Plus: the outlook beyond 7 days, its lowest
+  point and "What if I buy something?"; the names and prices of the payments that changed and the list of those missing
+  among your subscriptions; the goal and the details of the emergency fund; the details of the year; in the monthly
+  comparison 6 and 12 months, earlier periods, budgets, merchants, tags, the change against last year and the CSV file;
+  the earlier months of the spending calendar. Without it you see: 7 days of the balance outlook; what your regular
+  payments cost, which of them did not come and how many changed their price or are missing among your subscriptions;
+  how many months your emergency fund lasts; the summary of the year with the picture; the last 3 months by categories
+  in the monthly comparison; this month in the spending calendar. The monthly comparison and the spending calendar were
+  free in the version from Google Play, the others in 0.14.0 from GitHub.
+- **Payment monitor:** it no longer says a payment did not come when it came at a new price and only was not linked to
+  its subscription, or when you have not entered or imported the last days yet. Two contracts at one company no longer
+  mix. Prices in a foreign currency are compared in that currency, so a moving exchange rate is no new price. An amount
+  that differs a little every time counts as a new price only when it changes by more than 10%, and a payment that
+  usually comes a few days after its due date is not missing before that. A payment you have hidden stays hidden when
+  another purchase at the same merchant is added.
+- **Subscriptions:** the button of the payment monitor says how many payments did not come or went up in price.
 - **The offer of the AI features** after connecting to a server is gone. The purchase is in More → Lampyris Plus.
-- **Texts for both ways of use:** the import, receipts, reconciliation, attachments, budgets and rules no longer speak of
-  the server where it makes no difference, and About → Privacy says where your data is with a server and without one.
-- **Empty screens** of the overview, the payment monitor and the year in review say what is missing when there is no data
-  yet.
-- **First screen:** it asks first how you would like to start: on this phone, which needs no account and suits most people,
-  or with your own Firefly III server. The question mark helps to choose. The form for the server opens after that, and going
-  back stops a connection that takes too long.
+- **Purchase on Google Play:** when Google Play stops listing your purchase (another account in the Play Store, for
+  example), Plus and the AI features stay open for at least 3 days and the Plus screen says what to check. They used to
+  lock at once. A payment that went through counts also when the purchase window ended with an error.
+- **Texts for both ways of use:** the import, receipts, reconciliation, attachments, budgets and rules no longer speak
+  of the server where it makes no difference, and About → Privacy says where your data is with a server and without one.
+  The rule trigger "Any transaction (always matches)" is now called "Any expense, income or transfer", which is what a
+  server means by it; the rules work as before.
+- **Empty screens** of the overview, the payment monitor and the year in review say what is missing when there is no
+  data yet.
+- **First screen:** it asks first how you would like to start: on this phone, which needs no account and suits most
+  people, or with your own Firefly III server. The question mark helps to choose. The form for the server opens after
+  that, and going back stops a connection that takes too long.
 - **Demo:** it behaves more like a server. Rules run on new and edited transactions, and the search knows the same
   operators as Firefly III. The way out of it is now called "Start with your own data", because it leads also to the use
   without a server.
-- **Bulk edits from a search** change only the parts of split transactions the search has found, with a server also those
-  the list has not loaded yet. Before deleting, the app says that split transactions go whole.
-- **Connecting without encryption:** the "Connect" button now also asks before it sends the token to an `http://` address
-  outside the home network. Until now only confirming on the keyboard asked; the button showed just the warning under the
-  address.
+- **Bulk edits from a search** change only the parts of split transactions the search has found, with a server also
+  those the list has not loaded yet. Before deleting, the app says that split transactions go whole.
+- **Connecting without encryption:** the "Connect" button now also asks before it sends the token to an `http://`
+  address outside the home network. Until now only confirming on the keyboard asked; the button showed just the warning
+  under the address.
 - **More:** the card with the server or the state of your data is visible right after opening; it used to hide above the
   list.
-- **Balance outlook:** a recurring transaction with a limited number of repetitions that was paused goes on with the dates
-  the server lists.
-- **Statement import:** rules of a switched-off group no longer suggest anything, and a payment once saved without a payee
-  no longer turns a shop into cash.
+- **Balance outlook and emergency fund:** a payment that came without being linked to its subscription is no longer
+  expected once more, and a subscription added for a payment that has been coming all along is no longer counted twice.
+  A recurring transaction with a limited number of repetitions that was paused goes on with the dates the server lists.
+- **Statement import:** the suggested category and budget are those your rules really leave: the last matching rule
+  decides, not the first, "Stop further rules" ends only its own group, and "at least" and "at most" count the amount
+  itself too. Rules of a switched-off group no longer suggest anything, and a payment once saved without a payee no
+  longer turns a shop into cash.
 - **Recurring transactions and piggy banks:** what you have typed stays when Android stops the app in the background.
 - **Statements from e-mail:** when there are only e-mails that were processed already, the app says how to import such a
   statement again.
+
+### Upgrading
+
+Nothing to do. Your server, token and settings are kept, and whoever bought the AI features has Lampyris Plus.
+
+Lampyris Plus is sold only through Google Play. If Google Play does not sell it to a copy from GitHub, install the
+version from Google Play over it and never uninstall Lampyris first: without a server your data exists only in it. On a
+phone without Google Play, Plus cannot be bought and the parts listed in Changes stay locked.
 
 ## 0.14.0 – 2026-12-22
 

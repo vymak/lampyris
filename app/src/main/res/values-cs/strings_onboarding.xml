@@ -12,7 +12,7 @@
     <!-- The question mark: for whom each way is -->
     <string name="onboarding_ways_title">Nevíte, co vybrat?</string>
     <string name="onboarding_ways_phone_who">Nejjednodušší volba pro většinu lidí.</string>
-    <string name="onboarding_ways_phone">Aplikaci můžete používat okamžitě, bez registrace a i bez internetu. Všechna vaše data jsou zašifrovaná přímo v tomto telefonu a nikam se neodesílají. Jen si je občas zálohujte (Nastavení → Zálohovat), ať o ně při ztrátě telefonu nepřijdete.</string>
+    <string name="onboarding_ways_phone">Aplikaci můžete používat okamžitě, bez registrace a i bez internetu. Všechna vaše data jsou zašifrovaná přímo v tomto telefonu a nikam se neodesílají, pokud si sami nezapnete AI nebo hodinky. Jen si je občas zálohujte (Nastavení → Zálohovat), ať o ně při ztrátě telefonu nepřijdete.</string>
     <string name="onboarding_ways_server_who">Jen pokud už Firefly III znáte a používáte.</string>
     <string name="onboarding_ways_server">Firefly III je samostatný program pro správu financí, který si uživatelé provozují na vlastním serveru. Pokud vám ten název nic neříká, tuhle možnost klidně přeskočte – v telefonu máte všechny funkce i bez něj.</string>
     <string name="onboarding_ways_demo_who">Chcete si aplikaci nejdřív osahat.</string>

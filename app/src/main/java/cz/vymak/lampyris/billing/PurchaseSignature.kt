@@ -8,8 +8,8 @@ import java.util.Base64
 
 /**
  * The app's public key from Play Console (Monetize with Play → Monetization setup → Licensing), base64. It is no secret.
- * Empty: signatures are not checked, which is how it was before (SECURITY_AUDIT AND-02). A wrong key would lock every
- * buyer out, so set it only together with the purchase test of playstore/README.md, section 5.
+ * Empty: signatures are not checked, as in the versions before. A wrong key would lock every buyer out, so set it only
+ * together with the purchase test of playstore/README.md, section 5.
  */
 internal const val PLAY_PUBLIC_KEY = ""
 

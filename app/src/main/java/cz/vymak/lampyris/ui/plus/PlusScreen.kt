@@ -171,7 +171,11 @@ internal fun PlusContent(
     }
     LaunchedEffect(state.unchanged) {
         if (state.unchanged) {
-            val text = if (state.unlock == PlusUnlockState.Pending) R.string.plus_unchanged_pending else R.string.plus_unchanged
+            val text = when (state.unlock) {
+                PlusUnlockState.Pending -> R.string.plus_unchanged_pending
+                PlusUnlockState.Unreachable -> R.string.plus_problem_network
+                else -> R.string.plus_unchanged
+            }
             snackbarHostState.showSnackbar(resources.getString(text))
             onUnchangedShown()
         }

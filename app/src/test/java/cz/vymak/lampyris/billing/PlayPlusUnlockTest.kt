@@ -212,7 +212,38 @@ class PlayPlusUnlockTest {
         billing.updates.emit(PlayAnswer(BillingResponseCode.BILLING_UNAVAILABLE, emptyList()))
         runCurrent()
         assertEquals(listOf(PurchaseProblem.NOT_AVAILABLE), problems)
-        unlock.checkNow()
-        assertEquals(listOf(false, true, false), checking)
+        // Google Play is asked after both.
+        assertEquals(listOf(false, true, false, true, false), checking)
+        assertEquals(2, billing.asked)
+        assertEquals(PlusUnlockState.Locked("249,00 Kč"), unlock.state.value)
+    }
+
+    @Test
+    fun `a payment that went through counts also when the sheet ended with an error or was closed`() = runTest {
+        for (code in listOf(BillingResponseCode.ERROR, BillingResponseCode.NETWORK_ERROR, BillingResponseCode.USER_CANCELED)) {
+            val unlock = unlock(FakeStore())
+            val problems = collected(unlock.problems)
+            billing.acknowledged.clear()
+            billing.listed = emptyList()
+            unlock.checkNow()
+            billing.listed = listOf(bought)
+            billing.updates.emit(PlayAnswer(code, emptyList()))
+            runCurrent()
+            assertTrue(unlock.isUnlocked(), "code $code")
+            assertTrue("new" in billing.acknowledged, "code $code")
+            assertEquals(emptyList<PurchaseProblem>(), problems, "code $code")
+        }
+    }
+
+    @Test
+    fun `a payment still waiting after an error is no failure`() = runTest {
+        val unlock = unlock()
+        val problems = collected(unlock.problems)
+        billing.listed = listOf(bought.copy(purchased = false, pending = true))
+        billing.updates.emit(PlayAnswer(BillingResponseCode.ERROR, emptyList()))
+        runCurrent()
+        assertEquals(PlusUnlockState.Pending, unlock.state.value)
+        assertEquals(emptyList<PurchaseProblem>(), problems)
+        assertFalse(unlock.isUnlocked())
     }
 }

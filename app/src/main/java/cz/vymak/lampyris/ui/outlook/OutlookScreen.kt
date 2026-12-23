@@ -150,7 +150,7 @@ private fun LazyListScope.outlookItems(
     }
     val trial = state.trial
     val shown = trial ?: plain
-    when (plain.incomeKind) {
+    when (view.incomeKind) {
         IncomeKind.REGULAR -> Unit
         IncomeKind.AVERAGE -> item(key = "averageIncome") {
             InfoBanner(text = stringResource(R.string.outlook_income_average, moneyString(plain.usual.incomePerMonth, plain.currency)))

@@ -74,7 +74,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 | Spending calendar | this month with the expenses of each day | all the earlier months |
 | AI features | – | all of them, with your own Google AI Studio key |
 
-- Everything else is free. No subscription, no ads. "See an example" below each function and "Example" on the Lampyris
+- Everything else is free. No subscription, no ads. "See an example" below a function and "Example" on the Lampyris
   Plus screen show it whole with sample data, and the demo has all but the AI open.
 - The price is shown in the app (More → Lampyris Plus). The purchase belongs to your Google account. Whoever bought the AI
   features earlier has Plus.
@@ -228,7 +228,7 @@ How to build the app yourself is in [CONTRIBUTING.md](CONTRIBUTING.md).
 ### Watch app
 
 The watch app is `lampyris-wear-X.Y.Z.apk` in the same GitHub release; install the phone app of the same version first.
-It is installed over wireless debugging:
+Without Google Play it is installed over wireless debugging:
 
 1. On the watch, open **Settings → About watch → Software information** and tap **Software version** seven times
    (the names differ slightly between watches).
@@ -256,12 +256,12 @@ described above works without the internet, except the AI features and the state
   unless you turn that off. If the phone's date is more than two days earlier than your data, the app makes nothing and
   asks whether the date is right.
 - There are no exchange rates: amounts in different currencies are shown separately and never added up.
-- The data is in one phone only and is not synchronized. **Settings → Back up** writes everything into one file
-  encrypted with your password: the accounting with the attachments, and also templates, low balance limits, the
-  default account, the planned income and your choices in the statistics. The other settings of the app (look, app
-  lock, notifications), the AI key and the mailbox with its passwords are not in it. **Restore from backup** (in
-  Settings or on the first screen) replaces the data in the phone with the file. Nobody can open the file without the
-  password.
+- The data is in one phone only and is not synchronized. It cannot be moved between the phone and a Firefly III server
+  later. **Settings → Back up** writes everything into one file encrypted with your password: the accounting with the
+  attachments, and also templates, low balance limits, the default account, the planned income and your choices in the
+  statistics. The other settings of the app (look, app lock, notifications), the AI key and the mailbox with its
+  passwords are not in it. **Restore from backup** (in Settings or on the first screen) replaces the data in the phone
+  with the file. Nobody can open the file without the password.
 
 ## Connecting to your server
 
@@ -332,9 +332,9 @@ your first pull request is merged, you sign the [Contributor License Agreement](
 
 ## Support
 
-Lampyris is free and has no ads. If it saves you time and you want to support further development, you can buy me
-a coffee on [Ko-fi](https://ko-fi.com/vymak) or [Buy Me a Coffee](https://buymeacoffee.com/vymetalikl5), or use the
-**Sponsor** button at the top of this repository.
+Lampyris has no ads and, apart from the optional Lampyris Plus, it is free. If it saves you time and you want to support
+further development, you can buy me a coffee on [Ko-fi](https://ko-fi.com/vymak) or [Buy Me a
+Coffee](https://buymeacoffee.com/vymetalikl5), or use the **Sponsor** button at the top of this repository.
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-support%20me-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/vymak)
 [![Buy me a coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-support%20me-FFDD00?logo=buymeacoffee&logoColor=black)](https://buymeacoffee.com/vymetalikl5)

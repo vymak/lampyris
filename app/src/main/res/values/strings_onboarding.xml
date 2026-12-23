@@ -12,7 +12,7 @@
     <!-- The question mark: for whom each way is -->
     <string name="onboarding_ways_title">Not sure what to choose?</string>
     <string name="onboarding_ways_phone_who">The easiest option for most people.</string>
-    <string name="onboarding_ways_phone">Start right away with no sign-up and full offline support. All your data is encrypted on this phone and never sent anywhere. Just back it up occasionally (Settings → Backup) so you don\'t lose it if you lose your phone.</string>
+    <string name="onboarding_ways_phone">Start right away with no sign-up and full offline support. All your data is encrypted on this phone and never sent anywhere, unless you turn on the AI or a watch yourself. Just back it up occasionally (Settings → Back up) so you don\'t lose it if you lose your phone.</string>
     <string name="onboarding_ways_server_who">Only if you already know and use Firefly III.</string>
     <string name="onboarding_ways_server">Firefly III is a separate finance app that people host on their own server. If that doesn\'t ring a bell, feel free to skip this—you get all the features right on your phone without it.</string>
     <string name="onboarding_ways_demo_who">Want to look around first.</string>

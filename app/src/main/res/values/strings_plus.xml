@@ -13,7 +13,7 @@
     <string name="plus_intro_text">Plus adds the details behind the figures you already see for free. You pay once, there is no subscription.</string>
     <string name="plus_demo_text">In the demo, everything from Plus except the AI is open, so you can try it.</string>
     <string name="plus_features">What Plus adds</string>
-    <string name="plus_outlook">30, 60 and 90 days ahead, the lowest point, “What if I buy something?” and how accurate the outlook would have been. Free: 7 days.</string>
+    <string name="plus_outlook">30, 60 and 90 days ahead, the lowest point, “What if I buy something?” and how accurate the outlook would have been. Needs 8 weeks of transactions. Free: 7 days.</string>
     <string name="plus_monitor">The names, old and new prices of payments that changed, and a list of those missing among your subscriptions. Free: what did not come, and how many there are of the rest.</string>
     <string name="plus_reserve">Your goal, the pace of saving, what your expenses consist of and how long you would manage with regular payments only. Free: how long the money lasts.</string>
     <string name="plus_year">Months, categories, merchants, the largest payment, net worth and what changed the most against last year. Free: the summary and the picture to share.</string>
@@ -32,7 +32,7 @@
     <string name="plus_key_more">More about the key</string>
     <string name="plus_checking">Checking the purchase on Google Play…</string>
     <string name="plus_pending">Payment in progress</string>
-    <string name="plus_pending_text">Google Play is still waiting for the payment. Plus unlocks as soon as it is confirmed.</string>
+    <string name="plus_pending_text">Google Play is still waiting for the payment. Plus unlocks as soon as it is confirmed. Open Lampyris within 3 days after paying, otherwise Google Play cancels the purchase and returns the money.</string>
     <string name="plus_not_offered">Plus is sold only in the version from Google Play</string>
     <string name="plus_not_offered_text">Google Play does not sell to this copy of the app. Install Lampyris from Google Play and do not uninstall this copy first, so that your settings stay.</string>
     <string name="plus_get">Get it on Google Play</string>
@@ -53,8 +53,8 @@
     <string name="plus_unchanged">Nothing has changed. If you bought Plus, choose the Google account you paid with in the Play Store.</string>
     <string name="plus_unchanged_pending">Google Play has not confirmed the payment yet.</string>
     <string name="plus_problem_already_owned">Google Play says you own Plus, but has not confirmed it yet. Try again in a while.</string>
-    <string name="plus_notice_missing">Google Play does not see your purchase now. Check that the Play Store uses the account you paid with. Plus stays open for a few days meanwhile.</string>
-    <string name="plus_notice_lost">Google Play has not seen your purchase for several days, so Plus is locked. Choose the account you paid with in the Play Store and check again.</string>
+    <string name="plus_notice_missing">Google Play does not see your purchase now. Check that the Play Store uses the account you paid with. Plus stays open for a few days meanwhile. If you had the purchase refunded, this is expected.</string>
+    <string name="plus_notice_lost">Google Play has not seen your purchase for several days, so Plus is locked. Choose the account you paid with in the Play Store and check again. If you had the purchase refunded, this is expected.</string>
     <string name="plus_ai_key_text_rest">The rest of Plus works without a key.</string>
     <string name="plus_ai_on">The AI is on.</string>
     <string name="plus_ai_open_settings">Open the AI settings</string>

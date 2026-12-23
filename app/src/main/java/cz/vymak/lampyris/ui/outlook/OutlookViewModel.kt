@@ -48,6 +48,8 @@ data class OutlookView(
     val lowerLater: Boolean = false,
     /** Without Plus: there is enough history to say how accurate the outlook would have been. */
     val canLookBack: Boolean = false,
+    /** Never from the free days alone: in one week a single rent or salary decides it. */
+    val incomeKind: IncomeKind = outlook?.incomeKind ?: IncomeKind.NONE,
 )
 
 /** "What if I buy something?", only on screen. */
@@ -192,6 +194,7 @@ class OutlookViewModel(
                     plus = plus,
                     lowerLater = !plus && outlook != null && scope.let { outlook(source, it, OUTLOOK_HORIZONS.last()) }.isLowerThan(outlook),
                     canLookBack = !plus && outlook != null && lookBack(source, scope).isNotEmpty(),
+                    incomeKind = (if (plus) outlook else scope?.let { outlook(source, it, OUTLOOK_HORIZONS.first()) })?.incomeKind ?: IncomeKind.NONE,
                 )
             }
             _state.update { it.copy(accountId = accountId, content = LoadState.Success(view), refreshing = false) }
