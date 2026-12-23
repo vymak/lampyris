@@ -197,7 +197,7 @@ fun PiggyBankEditorScreen(
         snackbarHostState = snackbarHostState,
         onCloseClick = requestClose,
         onDeleteClick = { showDeleteDialog = true },
-        onNewAccount = { newAccount.open(AccountType.ASSET) },
+        onNewAccount = { newAccount.open(listOf(AccountType.ASSET)) },
     )
 
     if (showDiscardDialog) {

@@ -487,7 +487,7 @@ fun TransactionEditorScreen(
         onCreateAccount = { target ->
             newAccountFor = target
             viewModel.onAccountPickerDismiss()
-            newAccount.open(state.form.newAccountType(target))
+            newAccount.open(state.form.newAccountTypes(target))
         },
     )
 

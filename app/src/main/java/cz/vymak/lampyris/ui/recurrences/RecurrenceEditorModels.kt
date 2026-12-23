@@ -217,9 +217,10 @@ internal fun accountTypesFor(type: TransactionType, target: PickerTarget, source
         PickerTarget.CATEGORY, PickerTarget.BUDGET -> emptyList()
     }
 
-/** The type of a new account that can be chosen for [target]; null for categories and budgets. */
-internal fun RecurrenceForm.newAccountType(target: PickerTarget): AccountType? =
-    accountTypesFor(type, target, source).firstOrNull()?.let { accountKindOfApiType(it).toAccountType() }
+/** The types of a new account that can be chosen for [target]; none for categories and budgets. */
+internal fun RecurrenceForm.newAccountTypes(target: PickerTarget): List<AccountType> =
+    accountTypesFor(type, target, source).mapNotNull { accountKindOfApiType(it).toAccountType() }
+        .distinct().filter { it != AccountType.CASH } // the app makes that one itself
 
 /** What an empty picker of accounts says and whether it offers creating one. */
 internal enum class EmptyAccounts {
@@ -240,7 +241,7 @@ internal enum class EmptyAccounts {
 internal fun RecurrenceEditorUiState.emptyAccounts(): EmptyAccounts? {
     val picker = picker ?: return null
     val found = (picker.results as? LoadState.Success)?.data ?: return null
-    val type = form.newAccountType(picker.target)
+    val type = form.newAccountTypes(picker.target).firstOrNull()
     return when {
         type == null || found.isNotEmpty() -> null
         type == AccountType.EXPENSE || type == AccountType.REVENUE -> EmptyAccounts.NO_COUNTERPARTY

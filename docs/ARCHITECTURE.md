@@ -303,6 +303,12 @@ runs and stores every write before reporting it as done.
   transaction as the restored ledger and wait there (`restoredAppData`) until `AppContainer.finishLocalRestore` has taken
   them over, so a killed app finishes it at the next start. Shown notifications, recent searches and opened attachments
   are dropped.
+- **Texts beside the database** (`PrivateTexts`, `data/settings`): the documents of these small stores (templates, choices,
+  limits, recent searches, the widget's figures) and the planned income are sealed with a Keystore key of their own
+  (alias `lampyris_local_texts`) whenever they hold something about the offline data. Without it they stay plain, so
+  nothing changes with a server. What an older version stored in plain is sealed when the store is first read.
+- **One action at a time** (`LocalDataWork`, in `AppContainer`): starting, backup, restore and deletion run apart from the
+  screens. Leaving Settings stops nothing, another screen shows the same progress, and a result nobody has seen waits.
 - **Currencies:** `LocalCurrencies`; there are no exchange rates (`LedgerCurrencies.converts` is false), so amounts in other
   currencies are returned on their own and never added up, and no figure takes a foreign amount instead. The main currency
   is chosen at the start and fixed; so is the currency of an account with transactions or recurring transactions. The list
@@ -370,7 +376,7 @@ runs and stores every write before reporting it as done.
   the server itself (its API cannot remove a saved end date of a subscription) read `LocalOfflineData` (`ui/common`),
   which is true only in this mode. A recurrence's switch "Apply rules", which the server ignores, is honoured here
   (`Recurrence.triggerConfirmText`). Leaving the mode deletes the only copy of the data, so the quick search offers neither
-  "Connect your own server" nor "Sign out" (`searchActions`).
+  "Start with your own data" nor "Sign out" (`searchActions`).
 - **Texts:** a text is either true in every mode, without naming a server, or it has a `local_` one beside it and the
   screen chooses. `OfflineTextsTest` knows every text that speaks of a server, Firefly III or its API and why nobody
   reads it offline; a new one fails the test until it is reworded or explained there.

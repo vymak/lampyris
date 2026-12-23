@@ -60,7 +60,8 @@
     <string name="settings_sign_out_text">Aplikace zapomene adresu serveru, přístupový token a schránku pro e-mailové výpisy. Data na serveru zůstanou beze změny. Pro nové připojení budete potřebovat token.</string>
     <string name="settings_demo_title">Režim demo</string>
     <string name="settings_demo_text">Prohlížíte ukázková data uložená jen v telefonu. Změny se po ukončení aplikace ztratí.</string>
-    <string name="settings_connect_own_server">Připojit vlastní server</string>
+    <string name="settings_connect_own_server">Začít s vlastními daty</string>
+    <string name="settings_own_data_supporting">Se svým serverem Firefly III, nebo bez serveru jen v tomto telefonu.</string>
 
     <!-- About -->
     <string name="settings_section_about">O aplikaci</string>

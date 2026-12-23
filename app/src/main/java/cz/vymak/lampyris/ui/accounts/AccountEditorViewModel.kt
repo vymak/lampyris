@@ -67,6 +67,7 @@ class AccountEditorViewModel(
     private val repository: FireflyRepository,
     private val accountId: String?,
     initialType: String?,
+    allowedTypes: List<AccountType> = EDITABLE_ACCOUNT_TYPES,
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel(), AccountEditorActions {
 
@@ -84,6 +85,7 @@ class AccountEditorViewModel(
                 mode = mode,
                 load = if (mode == AccountEditorMode.NEW) LoadState.Success(Unit) else LoadState.Loading,
                 form = baseline,
+                allowedTypes = allowedTypes,
             ),
         ),
     )
@@ -204,7 +206,7 @@ class AccountEditorViewModel(
     // ---- Fields ----
 
     override fun onTypeChange(type: AccountType) {
-        if (mode != AccountEditorMode.NEW || type !in EDITABLE_ACCOUNT_TYPES) return
+        if (mode != AccountEditorMode.NEW || type !in _state.value.allowedTypes) return
         setState { state ->
             if (state.busy) state else state.copy(form = state.form.copy(type = type), serverErrors = emptyMap())
         }

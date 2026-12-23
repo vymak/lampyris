@@ -3,7 +3,6 @@ package cz.vymak.lampyris.widget
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import androidx.glance.appwidget.GlanceAppWidgetManager
@@ -17,10 +16,16 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import cz.vymak.lampyris.LampyrisApp
+import cz.vymak.lampyris.data.settings.PrivateDocument
+import cz.vymak.lampyris.data.settings.SealPrivateDocument
 import cz.vymak.lampyris.di.networkConstraints
+import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.ui.dashboard.summaryData
+import java.time.LocalDate
+import java.time.YearMonth
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,11 +36,23 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
-import java.time.LocalDate
-import java.time.YearMonth
-import java.util.concurrent.TimeUnit
 
-private val Context.widgetDataStore: DataStore<Preferences> by preferencesDataStore(name = "widget")
+private val SNAPSHOT = stringPreferencesKey("snapshot")
+
+private val JSON = Json { ignoreUnknownKeys = true }
+
+private fun decode(text: String): WidgetSnapshot? = try {
+    JSON.decodeFromString(WidgetSnapshot.serializer(), text)
+} catch (_: Exception) {
+    null
+}
+
+private fun isOffline(snapshot: String) = decode(snapshot)?.dataSourceKey == AppSettings.LOCAL_SOURCE_KEY
+
+private val Context.widgetDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "widget",
+    produceMigrations = { listOf(SealPrivateDocument(SNAPSHOT, isPrivate = ::isOffline)) },
+)
 
 /**
  * Keeps the home screen widget filled: loads this month's figures from the current data source (one call, the same
@@ -51,11 +68,13 @@ class WidgetUpdater(
     private val settings: SettingsRepository,
 ) {
     private val context: Context = context.applicationContext
-    private val json = Json { ignoreUnknownKeys = true }
+
+    /** Encrypted while the figures are those of the offline data ([PrivateDocument]). */
+    private val document = PrivateDocument(context.applicationContext.widgetDataStore, SNAPSHOT, isPrivate = ::isOffline)
 
     /** The stored figures as they change (null: none yet, or unreadable). */
-    val snapshots: Flow<WidgetSnapshot?> = context.applicationContext.widgetDataStore.data
-        .map { prefs -> prefs[SNAPSHOT]?.let(::decode) }
+    val snapshots: Flow<WidgetSnapshot?> = document.text
+        .map { text -> text?.let(::decode) }
         .catch { emit(null) }
 
     /** The stored figures now, or null. */
@@ -68,12 +87,6 @@ class WidgetUpdater(
      * to work out again what no state holds: the texts in the app's language and whether the figures are this month's.
      */
     val redraws: StateFlow<Long> = _redraws.asStateFlow()
-
-    private fun decode(text: String): WidgetSnapshot? = try {
-        json.decodeFromString(WidgetSnapshot.serializer(), text)
-    } catch (_: Exception) {
-        null
-    }
 
     suspend fun hasWidgets(): Boolean = try {
         GlanceAppWidgetManager(context).getGlanceIds(LampyrisWidget::class.java).isNotEmpty()
@@ -103,7 +116,7 @@ class WidgetUpdater(
                 }
                 val summary = summaryData(repository.summary(month.atDay(1), month.atEndOfMonth()), primary)
                 val snapshot = widgetSnapshotOf(summary, key, month, System.currentTimeMillis())
-                context.widgetDataStore.edit { it[SNAPSHOT] = json.encodeToString(WidgetSnapshot.serializer(), snapshot) }
+                document.update { JSON.encodeToString(WidgetSnapshot.serializer(), snapshot) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -118,7 +131,7 @@ class WidgetUpdater(
      * placed widget: used when signing out and when the last widget is removed.
      */
     suspend fun clearSnapshot() {
-        context.widgetDataStore.edit { it.remove(SNAPSHOT) }
+        document.clear()
     }
 
     /** Draws every widget again from the stored figures (no network). */
@@ -187,7 +200,6 @@ class WidgetUpdater(
     }
 
     private companion object {
-        val SNAPSHOT = stringPreferencesKey("snapshot")
         const val PERIODIC = "widget-refresh"
         const val SOON = "widget-refresh-soon"
         const val PERIOD_MINUTES = 60L

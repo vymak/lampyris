@@ -236,7 +236,7 @@ fun ReceiptsScreen(
                     showMessage(resources.getString(R.string.receipts_open_file_failed))
                 }
             },
-            onNewAccount = { newAccount.open(AccountType.ASSET) }.takeIf { state.hasNoAccount },
+            onNewAccount = { newAccount.open(listOf(AccountType.ASSET)) }.takeIf { state.hasNoAccount },
             onApply = {
                 viewModel.onEdit(editedRow.key, it)
                 editing = null

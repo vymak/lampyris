@@ -3,34 +3,40 @@ package cz.vymak.lampyris.data.notifications
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import cz.vymak.lampyris.data.settings.PrivateDocument
+import cz.vymak.lampyris.data.settings.PrivateTexts
+import cz.vymak.lampyris.data.settings.SealPrivateDocument
+import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.notifications.NotificationPrefs
 import cz.vymak.lampyris.domain.notifications.NotificationSettings
 import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
 import cz.vymak.lampyris.domain.notifications.SourceNotificationState
+import java.time.LocalDate
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
-import java.io.IOException
-import java.time.LocalDate
 
-private val Context.notificationsDataStore: DataStore<Preferences> by preferencesDataStore(name = "notifications")
+private val DOCUMENT = stringPreferencesKey("notification_settings")
+
+private fun hasOfflineData(document: String) = AppSettings.LOCAL_SOURCE_KEY in NotificationSettingsCodec.decode(document).sources
+
+private val Context.notificationsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "notifications",
+    produceMigrations = { listOf(SealPrivateDocument(DOCUMENT, isPrivate = ::hasOfflineData)) },
+)
 
 /**
  * [NotificationSettingsRepository] in its own preferences DataStore ("notifications"), one JSON document
- * ([NotificationSettingsCodec]). One instance per process (AppContainer), shared by the UI and the background work.
+ * ([NotificationSettingsCodec]), encrypted while it has offline data ([PrivateTexts]). One instance per process (AppContainer), shared by the UI and the background work.
  */
 class DataStoreNotificationSettings(context: Context) : NotificationSettingsRepository {
 
-    private val dataStore = context.applicationContext.notificationsDataStore
+    private val document = PrivateDocument(context.applicationContext.notificationsDataStore, DOCUMENT, isPrivate = ::hasOfflineData)
 
-    override val settings: Flow<NotificationSettings> = dataStore.data
-        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
-        .map { NotificationSettingsCodec.decode(it[DOCUMENT]) }
+    override val settings: Flow<NotificationSettings> = document.text
+        .map(NotificationSettingsCodec::decode)
         .distinctUntilChanged()
 
     override suspend fun updatePrefs(transform: (NotificationPrefs) -> NotificationPrefs) =
@@ -50,14 +56,10 @@ class DataStoreNotificationSettings(context: Context) : NotificationSettingsRepo
     override suspend fun setLastReminderDate(date: LocalDate) = update { it.copy(lastReminderDate = date) }
 
     private suspend fun update(transform: (NotificationSettings) -> NotificationSettings) {
-        dataStore.edit { prefs ->
-            val current = NotificationSettingsCodec.decode(prefs[DOCUMENT])
+        document.update { text ->
+            val current = NotificationSettingsCodec.decode(text)
             val updated = transform(current)
-            if (updated != current) prefs[DOCUMENT] = NotificationSettingsCodec.encode(updated)
+            if (updated == current) null else NotificationSettingsCodec.encode(updated)
         }
-    }
-
-    private companion object {
-        val DOCUMENT = stringPreferencesKey("notification_settings")
     }
 }

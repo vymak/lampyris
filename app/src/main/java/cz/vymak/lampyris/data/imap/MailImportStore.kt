@@ -103,6 +103,9 @@ interface MailImportStore {
 
     suspend fun rememberProcessed(ids: Collection<String>)
 
+    /** The mailbox stays, but nothing in it counts as processed here. Marks on the mail server stay too. */
+    suspend fun forgetProcessed()
+
     /** Forgets everything, including the encryption key. */
     suspend fun clear()
 }
@@ -282,6 +285,8 @@ class DataStoreMailImportStore(context: Context) : MailImportStore {
     override suspend fun rememberProcessed(ids: Collection<String>) = update { stored ->
         stored.copy(processed = (stored.processed - ids.toSet() + ids).takeLast(MAX_PROCESSED))
     }
+
+    override suspend fun forgetProcessed() = update { it.copy(processed = emptyList()) }
 
     override suspend fun clear() = storage {
         dataStore.edit { it.clear() }

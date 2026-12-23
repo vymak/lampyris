@@ -8,6 +8,7 @@ import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.PiggyBankDraft
 import cz.vymak.lampyris.ui.common.LoadState
@@ -187,14 +188,17 @@ class PiggyBankEditorViewModel(
     fun onAccountCreated(accountId: String) {
         viewModelScope.launch {
             loadJob?.join()
-            val option = try {
-                repository.account(accountId).toOption(saved = null)
+            val account = try {
+                repository.account(accountId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _events.send(PiggyBankEditorEvent.Failure(e))
                 return@launch
             }
+            // Only what buildOptions would offer.
+            if (account.type != AccountType.ASSET || !account.active) return@launch
+            val option = account.toOption(saved = null)
             _state.update { state ->
                 if (state.accounts.any { it.id == accountId }) state else state.copy(accounts = state.accounts + option)
             }

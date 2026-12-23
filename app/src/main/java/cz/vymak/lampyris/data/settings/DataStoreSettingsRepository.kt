@@ -26,11 +26,21 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.math.BigDecimal
 
-private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
+private val MODE = stringPreferencesKey("connection_mode")
+private val PLANNED_INCOME = stringPreferencesKey("planned_income")
+
+private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "settings",
+    produceMigrations = {
+        listOf(SealPrivateDocument(PLANNED_INCOME, inStore = { it[MODE] == ConnectionMode.LOCAL.name }, isPrivate = { true }))
+    },
+)
 
 class DataStoreSettingsRepository(
     context: Context,
     private val cipher: TokenCipher = TokenCipher(),
+    /** The planned income of the offline mode is encrypted like the rest of what belongs to its data. */
+    private val texts: PrivateTexts = PrivateTexts.shared,
 ) : SettingsRepository {
 
     private val dataStore = context.applicationContext.settingsDataStore
@@ -39,7 +49,8 @@ class DataStoreSettingsRepository(
         if (e is IOException) emit(emptyPreferences()) else throw e
     }
 
-    override val settings: Flow<AppSettings> = preferences.map { it.toSettings() }.distinctUntilChanged()
+    override val settings: Flow<AppSettings> =
+        preferences.map { it.toSettings(plannedIncome = texts.open(it[PLANNED_INCOME])) }.distinctUntilChanged()
 
     override suspend fun credentials(): Credentials? {
         val prefs = preferences.first()
@@ -138,7 +149,13 @@ class DataStoreSettingsRepository(
     }
 
     override suspend fun setPlannedIncome(amount: BigDecimal?) {
-        dataStore.edit { if (amount == null) it.remove(PLANNED_INCOME) else it[PLANNED_INCOME] = amount.toPlainString() }
+        dataStore.edit {
+            when {
+                amount == null -> it.remove(PLANNED_INCOME)
+                it.connectionMode() == ConnectionMode.LOCAL -> it[PLANNED_INCOME] = texts.seal(amount.toPlainString())
+                else -> it[PLANNED_INCOME] = amount.toPlainString()
+            }
+        }
     }
 
     override suspend fun setLocalNetworkDeclinedFor(serverUrl: String?) {
@@ -150,7 +167,7 @@ class DataStoreSettingsRepository(
     private fun Preferences.connectionMode(): ConnectionMode =
         this[MODE]?.let { name -> ConnectionMode.entries.firstOrNull { it.name == name } } ?: ConnectionMode.NONE
 
-    private fun Preferences.toSettings() = AppSettings(
+    private fun Preferences.toSettings(plannedIncome: String?) = AppSettings(
         connectionMode = connectionMode(),
         serverUrl = this[SERVER_URL],
         // Defaults (dark brand theme, no dynamic color) apply only while the user has never set these preferences.
@@ -166,11 +183,10 @@ class DataStoreSettingsRepository(
         wearSync = this[WEAR_SYNC] ?: true,
         wearAmountsWithLock = this[WEAR_AMOUNTS_WITH_LOCK] ?: false,
         localNetworkDeclinedFor = this[LOCAL_NETWORK_DECLINED],
-        plannedIncome = this[PLANNED_INCOME]?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 },
+        plannedIncome = plannedIncome?.toBigDecimalOrNull()?.takeIf { it.signum() > 0 },
     )
 
     private companion object {
-        val MODE = stringPreferencesKey("connection_mode")
         val SERVER_URL = stringPreferencesKey("server_url")
         val TOKEN = stringPreferencesKey("token_encrypted")
         val HEADERS = stringPreferencesKey("headers_encrypted")
@@ -186,6 +202,5 @@ class DataStoreSettingsRepository(
         val WEAR_SYNC = booleanPreferencesKey("wear_sync")
         val WEAR_AMOUNTS_WITH_LOCK = booleanPreferencesKey("wear_amounts_with_lock")
         val LOCAL_NETWORK_DECLINED = stringPreferencesKey("local_network_declined_for")
-        val PLANNED_INCOME = stringPreferencesKey("planned_income")
     }
 }

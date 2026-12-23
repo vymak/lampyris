@@ -3,10 +3,12 @@ package cz.vymak.lampyris.data.templates
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import cz.vymak.lampyris.data.settings.PrivateDocument
+import cz.vymak.lampyris.data.settings.PrivateTexts
+import cz.vymak.lampyris.data.settings.SealPrivateDocument
+import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.TemplateRepository
 import cz.vymak.lampyris.domain.model.TransactionTemplate
@@ -16,31 +18,35 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
-private val Context.templatesDataStore: DataStore<Preferences> by preferencesDataStore(name = "templates")
+private val DOCUMENT = stringPreferencesKey("templates")
+
+private fun hasOfflineData(document: String) = AppSettings.LOCAL_SOURCE_KEY in TemplateCodec.decode(document)
+
+private val Context.templatesDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "templates",
+    produceMigrations = { listOf(SealPrivateDocument(DOCUMENT, isPrivate = ::hasOfflineData)) },
+)
 
 /**
  * [TemplateRepository] in its own preferences DataStore ("templates"), one JSON document ([TemplateCodec]) keyed by
- * the data source. One instance per process (AppContainer).
+ * the data source, encrypted while it has offline data ([PrivateTexts]). One instance per process (AppContainer).
  */
 class DataStoreTemplateRepository(
     context: Context,
     private val settings: SettingsRepository,
 ) : TemplateRepository {
 
-    private val dataStore = context.applicationContext.templatesDataStore
+    private val document = PrivateDocument(context.applicationContext.templatesDataStore, DOCUMENT, isPrivate = ::hasOfflineData)
 
-    private val document: Flow<Map<String, List<TransactionTemplate>>> = dataStore.data
-        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
-        .map { TemplateCodec.decode(it[DOCUMENT]) }
+    private val sources: Flow<Map<String, List<TransactionTemplate>>> = document.text.map(TemplateCodec::decode)
 
     private val sourceKey: Flow<String?> = settings.settings
         .map { it.dataSourceKey }
         .catch { emit(null) }
 
     override val templates: Flow<List<TransactionTemplate>> =
-        combine(document, sourceKey) { sources, key -> key?.let { sources[it] }.orEmpty() }
+        combine(sources, sourceKey) { sources, key -> key?.let { sources[it] }.orEmpty() }
             .distinctUntilChanged()
 
     override suspend fun template(id: String): TransactionTemplate? = templates.first().firstOrNull { it.id == id }
@@ -88,14 +94,10 @@ class DataStoreTemplateRepository(
     }
 
     private suspend fun update(transform: (Map<String, List<TransactionTemplate>>) -> Map<String, List<TransactionTemplate>>) {
-        dataStore.edit { prefs ->
-            val current = TemplateCodec.decode(prefs[DOCUMENT])
+        document.update { text ->
+            val current = TemplateCodec.decode(text)
             val updated = transform(current)
-            if (updated != current) prefs[DOCUMENT] = TemplateCodec.encode(updated)
+            if (updated == current) null else TemplateCodec.encode(updated)
         }
-    }
-
-    private companion object {
-        val DOCUMENT = stringPreferencesKey("templates")
     }
 }

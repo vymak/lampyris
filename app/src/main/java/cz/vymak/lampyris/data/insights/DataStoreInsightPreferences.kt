@@ -4,9 +4,12 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import cz.vymak.lampyris.data.settings.PrivateDocument
+import cz.vymak.lampyris.data.settings.PrivateTexts
+import cz.vymak.lampyris.data.settings.SealPrivateDocument
+import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.InsightChoices
 import cz.vymak.lampyris.domain.InsightPreferences
 import cz.vymak.lampyris.domain.SettingsRepository
@@ -16,23 +19,27 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.io.IOException
 
-private val Context.insightChoicesDataStore: DataStore<Preferences> by preferencesDataStore(name = "insight_choices")
+private val DOCUMENT = stringPreferencesKey("choices")
+
+private fun hasOfflineData(document: String) = AppSettings.LOCAL_SOURCE_KEY in InsightChoicesCodec.decode(document)
+
+private val Context.insightChoicesDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "insight_choices",
+    produceMigrations = { listOf(SealPrivateDocument(DOCUMENT, isPrivate = ::hasOfflineData)) },
+)
 
 /**
  * [InsightPreferences] in its own preferences DataStore ("insight_choices"), one JSON document ([InsightChoicesCodec])
- * keyed by the data source. One instance per process (AppContainer).
+ * keyed by the data source, encrypted while it has offline data ([PrivateTexts]). One instance per process (AppContainer).
  */
 class DataStoreInsightPreferences(context: Context, settings: SettingsRepository) : InsightPreferences {
 
-    private val dataStore = context.applicationContext.insightChoicesDataStore
+    private val document = PrivateDocument(context.applicationContext.insightChoicesDataStore, DOCUMENT, isPrivate = ::hasOfflineData)
 
     private val sourceKeys: Flow<String?> = settings.settings.map { it.dataSourceKey }.catch { emit(null) }.distinctUntilChanged()
 
-    private val sources: Flow<Map<String, InsightChoices>> = dataStore.data
-        .catch { e -> if (e is IOException) emit(emptyPreferences()) else throw e }
-        .map { InsightChoicesCodec.decode(it[DOCUMENT]) }
+    private val sources: Flow<Map<String, InsightChoices>> = document.text.map(InsightChoicesCodec::decode)
 
     override val choices: Flow<InsightChoices> = combine(sourceKeys, sources) { key, all -> all[key] ?: InsightChoices() }
         .distinctUntilChanged()
@@ -45,14 +52,10 @@ class DataStoreInsightPreferences(context: Context, settings: SettingsRepository
     override suspend fun removeSource(sourceKey: String) = edit { it - sourceKey }
 
     private suspend fun edit(transform: (Map<String, InsightChoices>) -> Map<String, InsightChoices>) {
-        dataStore.edit { prefs ->
-            val current = InsightChoicesCodec.decode(prefs[DOCUMENT])
+        document.update { text ->
+            val current = InsightChoicesCodec.decode(text)
             val updated = transform(current)
-            if (updated != current) prefs[DOCUMENT] = InsightChoicesCodec.encode(updated)
+            if (updated == current) null else InsightChoicesCodec.encode(updated)
         }
-    }
-
-    private companion object {
-        val DOCUMENT = stringPreferencesKey("choices")
     }
 }

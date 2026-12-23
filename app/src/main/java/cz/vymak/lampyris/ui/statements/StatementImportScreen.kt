@@ -242,7 +242,7 @@ fun StatementImportScreen(
                     onAccount = viewModel::setAccount,
                     onNewAccount = { file ->
                         newAccountFor = file
-                        newAccount.open(AccountType.ASSET)
+                        newAccount.open(listOf(AccountType.ASSET))
                     },
                     onRetry = viewModel::retryPlan,
                     onFilter = viewModel::setFilter,

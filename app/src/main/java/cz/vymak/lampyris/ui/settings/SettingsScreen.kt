@@ -650,6 +650,11 @@ private fun SettingsList(
         ),
         verticalArrangement = Arrangement.spacedBy(24.dp),
     ) {
+        // First: More warns here about a missing backup, and nothing else in Settings can cost the user the data.
+        if (settings.connectionMode == ConnectionMode.LOCAL) item(key = "local_data") {
+            SettingsSection(title = stringResource(R.string.local_section)) { localDataSection() }
+        }
+
         item(key = "appearance") {
             SettingsSection(title = stringResource(R.string.settings_section_appearance)) {
                 LanguageSettingsItem()
@@ -800,9 +805,8 @@ private fun SettingsList(
         // Independent of the Firefly III connection: works with a server and in demo mode.
         item(key = "ai") { aiSection() }
 
-        item(key = "connection") {
-            val local = settings.connectionMode == ConnectionMode.LOCAL
-            SettingsSection(title = stringResource(if (local) R.string.local_section else R.string.settings_section_connection)) {
+        if (settings.connectionMode != ConnectionMode.LOCAL) item(key = "connection") {
+            SettingsSection(title = stringResource(R.string.settings_section_connection)) {
                 when (settings.connectionMode) {
                     ConnectionMode.SERVER -> ServerConnectionItems(
                         serverUrl = settings.serverUrl,
@@ -823,7 +827,7 @@ private fun SettingsList(
                         )
                         ConnectServerItem(signingOut = state.signingOut, onClick = onLeaveDemo)
                     }
-                    ConnectionMode.LOCAL -> localDataSection()
+                    ConnectionMode.LOCAL -> Unit // above, as the first section
                     ConnectionMode.NONE -> {
                         SettingsItem(
                             title = stringResource(R.string.common_error_title_not_configured),
@@ -950,6 +954,7 @@ private fun ConnectServerItem(signingOut: Boolean, onClick: () -> Unit) {
     SettingsItem(
         title = stringResource(R.string.settings_connect_own_server),
         icon = Icons.Rounded.AddLink,
+        supporting = stringResource(R.string.settings_own_data_supporting),
         onClick = onClick,
         enabled = !signingOut,
         titleColor = MaterialTheme.colorScheme.primary,

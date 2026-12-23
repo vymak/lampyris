@@ -201,11 +201,15 @@ internal fun EditorUiState.emptyPicker(): EmptyPicker? {
     }
 }
 
-/** The type of a new account that can be chosen for [target]: a transfer from a liability leads to another one. */
-internal fun EditorForm.newAccountType(target: PickerTarget): AccountType = when (target) {
-    PickerTarget.ASSET -> AccountType.ASSET
-    PickerTarget.DESTINATION -> accountKindOf(transferDestinationTypes(asset.type).first()).first
+/** API types of the accounts the picker of [target] offers. */
+internal fun EditorForm.accountTypesFor(target: PickerTarget): List<String> = when (target) {
+    PickerTarget.ASSET -> API_OWN_ACCOUNT_TYPES
+    PickerTarget.DESTINATION -> transferDestinationTypes(asset.type)
 }
+
+/** The types of a new account that can be chosen for [target]: a transfer from a liability leads only to another one. */
+internal fun EditorForm.newAccountTypes(target: PickerTarget): List<AccountType> =
+    accountTypesFor(target).map { accountKindOf(it).first }.distinct()
 
 /** Whether [destination] can receive a transfer from [source] (unknown types are allowed). */
 internal fun isTransferCompatible(source: AccountField, destination: AccountField): Boolean {

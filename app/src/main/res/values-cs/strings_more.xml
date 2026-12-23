@@ -25,5 +25,5 @@
 
     <!-- Connection header -->
     <string name="more_header_server_version">Firefly III %1$s</string>
-    <string name="more_header_demo_text">Režim demo. Vlastní server připojíte v Nastavení.</string>
+    <string name="more_header_demo_text">Režim demo. S vlastními daty začnete v Nastavení.</string>
 </resources>

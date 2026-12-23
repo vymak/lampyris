@@ -37,7 +37,7 @@ import cz.vymak.lampyris.ui.editor.EditorFiles
 import cz.vymak.lampyris.ui.editor.EmptyPicker
 import cz.vymak.lampyris.ui.editor.TransactionEditorViewModel
 import cz.vymak.lampyris.ui.editor.emptyPicker
-import cz.vymak.lampyris.ui.editor.newAccountType
+import cz.vymak.lampyris.ui.editor.newAccountTypes
 import cz.vymak.lampyris.ui.editor.PickerTarget as EditorTarget
 import cz.vymak.lampyris.ui.history.TransactionHistoryStore
 import cz.vymak.lampyris.ui.piggybanks.PiggyBankEditorEvent
@@ -51,7 +51,7 @@ import cz.vymak.lampyris.ui.recurrences.PickerTarget
 import cz.vymak.lampyris.ui.recurrences.RecurrenceEditorEvent
 import cz.vymak.lampyris.ui.recurrences.RecurrenceEditorViewModel
 import cz.vymak.lampyris.ui.recurrences.emptyAccounts
-import cz.vymak.lampyris.ui.recurrences.newAccountType
+import cz.vymak.lampyris.ui.recurrences.newAccountTypes
 import cz.vymak.lampyris.ui.subscriptions.MatchingRuleTexts
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorEvent
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionEditorViewModel
@@ -369,7 +369,7 @@ class OfflineScreensTest {
         // The list still answers the deleted text.
         assertEquals(EmptyPicker.NO_MATCH, vm.state.value.emptyPicker())
         assertEquals(EmptyPicker.NO_ACCOUNT, vm.search(this, ""))
-        assertEquals(AccountType.ASSET, vm.state.value.form.newAccountType(EditorTarget.ASSET))
+        assertEquals(listOf(AccountType.ASSET, AccountType.LIABILITY), vm.state.value.form.newAccountTypes(EditorTarget.ASSET))
 
         vm.onAccountPickerDismiss()
         val bank = account("Banka")
@@ -396,7 +396,7 @@ class OfflineScreensTest {
         vm.onOpenAccountPicker(EditorTarget.DESTINATION)
         waitFor("the accounts") { vm.state.value.picker?.results is LoadState.Success }
         assertEquals(EmptyPicker.NO_OTHER_ACCOUNT, vm.state.value.emptyPicker())
-        assertEquals(AccountType.ASSET, vm.state.value.form.newAccountType(EditorTarget.DESTINATION))
+        assertEquals(listOf(AccountType.ASSET), vm.state.value.form.newAccountTypes(EditorTarget.DESTINATION))
         val savings = account("Spoření")
         vm.onAccountPickerDismiss()
         vm.onAccountCreated(EditorTarget.DESTINATION, savings.id)
@@ -405,7 +405,7 @@ class OfflineScreensTest {
 
         // Money from a liability can only go to another one: an asset account would not be offered then.
         val loan = vm.state.value.form.copy(asset = vm.state.value.form.asset.copy(type = "Loan"))
-        assertEquals(AccountType.LIABILITY, loan.newAccountType(EditorTarget.DESTINATION))
+        assertEquals(listOf(AccountType.LIABILITY), loan.newAccountTypes(EditorTarget.DESTINATION))
     }
 
     @Test
@@ -444,7 +444,7 @@ class OfflineScreensTest {
         assertNull(vm.state.value.emptyAccounts(), "nothing is claimed before the accounts are read")
         waitFor("the accounts") { vm.state.value.picker?.results is LoadState.Success }
         assertEquals(EmptyAccounts.NO_ACCOUNT, vm.state.value.emptyAccounts())
-        assertEquals(AccountType.ASSET, vm.state.value.form.newAccountType(PickerTarget.SOURCE))
+        assertEquals(listOf(AccountType.ASSET, AccountType.LIABILITY), vm.state.value.form.newAccountTypes(PickerTarget.SOURCE))
         vm.onPickerDismiss()
         vm.onAccountCreated(PickerTarget.SOURCE, account("Banka").id)
         waitFor("the source") { vm.state.value.form.source?.name == "Banka" }
@@ -452,11 +452,11 @@ class OfflineScreensTest {
         vm.onOpenPicker(PickerTarget.DESTINATION)
         waitFor("the payees") { vm.state.value.picker?.results is LoadState.Success }
         assertEquals(EmptyAccounts.NO_COUNTERPARTY, vm.state.value.emptyAccounts())
-        assertEquals(AccountType.EXPENSE, vm.state.value.form.newAccountType(PickerTarget.DESTINATION))
+        assertEquals(listOf(AccountType.EXPENSE), vm.state.value.form.newAccountTypes(PickerTarget.DESTINATION))
         vm.onPickerDismiss()
         vm.onAccountCreated(PickerTarget.DESTINATION, account("Pronajímatel", AccountType.EXPENSE, opening = null).id)
         waitFor("the payee") { vm.state.value.form.destination?.name == "Pronajímatel" }
-        assertNull(vm.state.value.form.newAccountType(PickerTarget.CATEGORY))
+        assertTrue(vm.state.value.form.newAccountTypes(PickerTarget.CATEGORY).isEmpty())
 
         vm.onSave()
         assertTrue(next(events) is RecurrenceEditorEvent.Saved)

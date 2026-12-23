@@ -21,13 +21,13 @@ import cz.vymak.lampyris.domain.model.AccountType
 
 /**
  * The way from a screen that needs an account to the editor of a new one and back: [open] shows the account editor
- * above the screen, which keeps everything it has, and the id of the saved account comes back as [createdId] until
- * [onTaken]. Closing the editor without saving brings nothing back. The navigation provides it (AppNavHost).
+ * above the screen, which keeps everything it has, for an account of one of the given types (the first one is chosen at
+ * first), and the id of the saved account comes back as [createdId] until [onTaken]. Closing the editor without saving brings nothing back. The navigation provides it (AppNavHost).
  */
 @Immutable
 class NewAccount(
     val createdId: String? = null,
-    val open: (AccountType) -> Unit = {},
+    val open: (types: List<AccountType>) -> Unit = {},
     val onTaken: () -> Unit = {},
 )
 

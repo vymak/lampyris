@@ -192,11 +192,11 @@ fun RecurrenceEditorScreen(
         onCloseClick = requestClose,
         onDeleteClick = { showDeleteDialog = true },
         onCreateAccount = { target ->
-            val type = state.form.newAccountType(target)
-            if (type != null) {
+            val types = state.form.newAccountTypes(target)
+            if (types.isNotEmpty()) {
                 newAccountFor = target
                 viewModel.onPickerDismiss()
-                newAccount.open(type)
+                newAccount.open(types)
             }
         },
     )

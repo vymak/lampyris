@@ -119,7 +119,8 @@ import java.time.LocalDate
 /**
  * Full-screen editor of an account: a new one ([accountId] null, family from [initialType], an AccountType name:
  * ASSET, EXPENSE, REVENUE or LIABILITY; null = ASSET) or an existing one (its family cannot change). The fields depend
- * on the family. Unsaved changes are confirmed before [onClose]; [onSaved] gets the id of the stored account. When
+ * on the family. [allowedTypes]: the only families a new account may have, for a screen that needs it for itself; null =
+ * any. Unsaved changes are confirmed before [onClose]; [onSaved] gets the id of the stored account. When
  * editing, the account can be deleted after a destructive confirmation; then [onDeleted] is called (the caller should
  * also leave the account's detail, which no longer exists).
  */
@@ -127,6 +128,7 @@ import java.time.LocalDate
 fun AccountEditorScreen(
     accountId: String?,
     initialType: String?,
+    allowedTypes: List<AccountType>? = null,
     onClose: () -> Unit,
     onSaved: (accountId: String) -> Unit,
     onDeleted: () -> Unit,
@@ -138,6 +140,7 @@ fun AccountEditorScreen(
             repository = container.repository,
             accountId = accountId,
             initialType = initialType,
+            allowedTypes = allowedTypes ?: EDITABLE_ACCOUNT_TYPES,
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -408,7 +411,7 @@ private fun AccountEditorForm(
         ) {
             FormCard {
                 if (state.mode == AccountEditorMode.NEW) {
-                    TypeSelector(selected = form.type, onSelect = actions::onTypeChange, enabled = enabled)
+                    TypeSelector(types = state.allowedTypes, selected = form.type, onSelect = actions::onTypeChange, enabled = enabled)
                 } else {
                     TypeHeader(form = form)
                 }
@@ -465,7 +468,7 @@ private fun typeHintRes(type: AccountType): Int = when (type) {
 
 /** Family of a new account: one chip per family with a short explanation of the selected one. */
 @Composable
-private fun TypeSelector(selected: AccountType, onSelect: (AccountType) -> Unit, enabled: Boolean) {
+private fun TypeSelector(types: List<AccountType>, selected: AccountType, onSelect: (AccountType) -> Unit, enabled: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             text = stringResource(R.string.accounts_editor_type),
@@ -474,7 +477,7 @@ private fun TypeSelector(selected: AccountType, onSelect: (AccountType) -> Unit,
             modifier = Modifier.padding(horizontal = 4.dp),
         )
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            EDITABLE_ACCOUNT_TYPES.forEach { type ->
+            types.forEach { type ->
                 val isSelected = type == selected
                 FilterChip(
                     selected = isSelected,

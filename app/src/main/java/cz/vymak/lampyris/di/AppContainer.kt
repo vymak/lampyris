@@ -45,6 +45,7 @@ import cz.vymak.lampyris.data.repository.RoutingFireflyRepository
 import cz.vymak.lampyris.data.repository.RoutingManagementRepository
 import cz.vymak.lampyris.data.search.DataStoreRecentSearchRepository
 import cz.vymak.lampyris.data.settings.DataStoreSettingsRepository
+import cz.vymak.lampyris.data.settings.PrivateTexts
 import cz.vymak.lampyris.data.templates.DataStoreTemplateRepository
 import cz.vymak.lampyris.domain.AccentColor
 import cz.vymak.lampyris.domain.AppSettings
@@ -365,6 +366,9 @@ class AppContainer(context: Context) {
             withContext(Dispatchers.IO) { MediaFiles.clearCache(appContext) }
             if (searchCacheLazy.isInitialized()) searchCache.drop()
             if (historyLazy.isInitialized()) history.drop()
+            // The statements imported since the backup are gone with the replaced data: on a mail server that keeps no
+            // marks, their e-mails are offered again.
+            runCatching { mailImport.forgetProcessed() }
             val gone = localAppData.replace(documents)
             TemplateShortcuts.disable(appContext, gone)
             TemplateShortcuts.enable(appContext, templates.templates.first(), AppSettings.LOCAL_SOURCE_KEY)
@@ -390,6 +394,8 @@ class AppContainer(context: Context) {
                 runCatching { templates.removeSource(sourceKey) }.getOrNull()
                     ?.let { ids -> TemplateShortcuts.disable(appContext, ids) }
             }
+            // Last of the stores: what one of them could not forget is unreadable now. Nothing else is sealed with it.
+            if (sourceKey == AppSettings.LOCAL_SOURCE_KEY) PrivateTexts.shared.forget()
             // The mailbox belongs to this server's data: its passwords must not stay behind.
             runCatching { mailImport.clear() }
             notificationSink.cancelAll()

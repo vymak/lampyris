@@ -71,7 +71,7 @@
     <string name="imap_sync_none">No new statements in your email.</string>
     <string name="imap_sync_none_empty">The folders in your rules have no emails in the chosen period.</string>
     <string name="imap_sync_none_no_match">Emails searched: %1$d. None matches the sender and subject in your rules.</string>
-    <string name="imap_sync_none_processed">No new statements. Emails matching your rules that are already processed: %1$d.</string>
+    <string name="imap_sync_none_processed">No new statements. Emails matching your rules that are already processed: %1$d. If a statement is missing in your data, save the attachment from the email and import it from the file.</string>
     <string name="imap_sync_none_no_attachment">New emails matching your rules: %1$d. None has an attachment of a type selected in the rule.</string>
     <string name="imap_sync_none_attachments">Attachments found: %1$s.</string>
     <string name="imap_sync_found">Emails to process: %1$d</string>

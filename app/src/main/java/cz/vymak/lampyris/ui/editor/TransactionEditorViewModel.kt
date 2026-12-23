@@ -880,10 +880,7 @@ class TransactionEditorViewModel(
                 )
             }
             val form = _state.value.form
-            val types = when (picker.target) {
-                PickerTarget.ASSET -> API_OWN_ACCOUNT_TYPES
-                PickerTarget.DESTINATION -> transferDestinationTypes(form.asset.type)
-            }
+            val types = form.accountTypesFor(picker.target)
             val results: LoadState<List<AccountSuggestion>> = try {
                 val accounts = repository.autocompleteAccounts(picker.query, types).distinctBy { it.id }
                 LoadState.Success(
@@ -913,7 +910,7 @@ class TransactionEditorViewModel(
 
     /**
      * The account the user created from the empty picker of [target] becomes the chosen one; the rest of the form stays
-     * as it was.
+     * as it was. One the picker would not offer is left out: the account exists, but not for this field.
      */
     fun onAccountCreated(target: PickerTarget, accountId: String) {
         viewModelScope.launch {
@@ -928,7 +925,7 @@ class TransactionEditorViewModel(
                 _events.send(EditorEvent.Failure(e))
                 return@launch
             }
-            chooseAccount(target, field)
+            if (field.type in _state.value.form.accountTypesFor(target)) chooseAccount(target, field)
         }
     }
 

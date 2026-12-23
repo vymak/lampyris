@@ -424,7 +424,10 @@ class RecurrenceEditorViewModel(
         }
     }
 
-    /** The account the user created from the empty picker of [target] is chosen there; the rest of the form stays. */
+    /**
+     * The account the user created from the empty picker of [target] is chosen there; the rest of the form stays. One the
+     * picker would not offer is left out.
+     */
     fun onAccountCreated(target: PickerTarget, accountId: String) {
         viewModelScope.launch {
             loadJob?.join()
@@ -437,7 +440,9 @@ class RecurrenceEditorViewModel(
                 _events.send(RecurrenceEditorEvent.Failure(e))
                 return@launch
             }
-            onPick(target, PickerOption(id = account.id, name = account.name, account = account))
+            if (account.kind.toAccountType() in _state.value.form.newAccountTypes(target)) {
+                onPick(target, PickerOption(id = account.id, name = account.name, account = account))
+            }
         }
     }
 

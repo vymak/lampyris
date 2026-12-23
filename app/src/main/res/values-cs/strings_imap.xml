@@ -71,7 +71,7 @@
     <string name="imap_sync_none">V e-mailu nejsou žádné nové výpisy.</string>
     <string name="imap_sync_none_empty">Ve složkách z pravidel není ve zvoleném období žádný e-mail.</string>
     <string name="imap_sync_none_no_match">Prohledáno e-mailů: %1$d. Žádný neodpovídá odesílateli a předmětu v pravidlech.</string>
-    <string name="imap_sync_none_processed">Žádné nové výpisy. E-maily odpovídající pravidlům už jsou zpracované: %1$d.</string>
+    <string name="imap_sync_none_processed">Žádné nové výpisy. E-maily odpovídající pravidlům už jsou zpracované: %1$d. Pokud vám některý výpis v datech chybí, uložte přílohu z e-mailu a naimportujte ji ze souboru.</string>
     <string name="imap_sync_none_no_attachment">Nových e-mailů odpovídajících pravidlům: %1$d. Žádný ale nemá přílohu typu vybraného v pravidle.</string>
     <string name="imap_sync_none_attachments">Nalezené přílohy: %1$s.</string>
     <string name="imap_sync_found">E-mailů ke zpracování: %1$d</string>

@@ -79,7 +79,7 @@ class OfflineTextsTest {
             // The mail server or Google's.
             "imap_preset_custom", "imap_remove_text", "imap_error_tls", "ai_text_consent_text",
             // Only in the demo.
-            "imap_demo", "more_header_demo_text",
+            "imap_demo",
             // Failures only a server can cause (FireflyException.Network, Server and the like), or not set up at all.
             "common_error_title_network", "common_error_title_unauthorized", "common_error_title_server",
             "common_error_title_not_firefly_api", "common_error_network", "common_error_network_unknown_host",
@@ -93,7 +93,7 @@ class OfflineTextsTest {
             // The connection in Settings and its header in More.
             "settings_server_url", "settings_server_version", "settings_server_version_value", "settings_server_info_error",
             "settings_manage_token", "settings_manage_token_open", "settings_manage_token_supporting", "settings_sign_out_text",
-            "settings_connect_own_server", "settings_headers_supporting", "more_header_server_version",
+            "settings_own_data_supporting", "settings_headers_supporting", "more_header_server_version",
             // Another text is chosen by the mode, or the hint is left out.
             "notif_check_info", "budgets_editor_auto_cron_note", "export_hint", "search_no_results_text",
             "subs_editor_delete_text", "subs_editor_date_locked", "subs_editor_dates_permanent",

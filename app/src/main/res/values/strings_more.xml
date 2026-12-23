@@ -25,5 +25,5 @@
 
     <!-- Connection header -->
     <string name="more_header_server_version">Firefly III %1$s</string>
-    <string name="more_header_demo_text">Demo mode. Connect your own server in Settings.</string>
+    <string name="more_header_demo_text">Demo mode. Start with your own data in Settings.</string>
 </resources>

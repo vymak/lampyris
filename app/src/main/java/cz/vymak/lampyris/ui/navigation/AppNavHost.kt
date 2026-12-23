@@ -244,6 +244,7 @@ private fun AppNavGraph(navController: NavHostController) {
             AccountEditorScreen(
                 accountId = route.accountId,
                 initialType = route.type,
+                allowedTypes = route.allowedTypes?.split(',')?.map(AccountType::valueOf),
                 onClose = { navController.popFrom(entry) },
                 onSaved = { savedId ->
                     if (route.forScreenBelow) {
@@ -779,7 +780,12 @@ private fun NavController.newAccountFor(entry: NavBackStackEntry): NewAccount {
         .collectAsStateWithLifecycle()
     return NewAccount(
         createdId = createdId,
-        open = { type -> navigateFrom(entry, AccountEditorRoute(type = type.name, forScreenBelow = true)) },
+        open = { types ->
+            navigateFrom(
+                entry,
+                AccountEditorRoute(type = types.first().name, forScreenBelow = true, allowedTypes = types.joinToString(",") { it.name }),
+            )
+        },
         onTaken = { entry.savedStateHandle[NEW_ACCOUNT_KEY] = null },
     )
 }

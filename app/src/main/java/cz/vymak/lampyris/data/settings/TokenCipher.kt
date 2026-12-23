@@ -9,13 +9,23 @@ import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** Encrypts short texts with a key that stays in this phone. */
+interface TextCipher {
+    fun encrypt(plain: String): String
+
+    /** Returns null when the data cannot be decrypted (key deleted or invalidated, corrupted data). */
+    fun decrypt(stored: String): String?
+
+    fun deleteKey()
+}
+
 /**
  * Encrypts the Personal Access Token with an AES-256/GCM key that never leaves the Android Keystore.
  * The stored form is Base64(IV || ciphertext+tag).
  */
-class TokenCipher(private val keyAlias: String = KEY_ALIAS) {
+class TokenCipher(private val keyAlias: String = KEY_ALIAS) : TextCipher {
 
-    fun encrypt(plain: String): String {
+    override fun encrypt(plain: String): String {
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, getOrCreateKey())
         val iv = cipher.iv
@@ -23,8 +33,7 @@ class TokenCipher(private val keyAlias: String = KEY_ALIAS) {
         return Base64.encodeToString(iv + encrypted, Base64.NO_WRAP)
     }
 
-    /** Returns null when the data cannot be decrypted (key deleted or invalidated, corrupted data). */
-    fun decrypt(stored: String): String? = try {
+    override fun decrypt(stored: String): String? = try {
         val bytes = Base64.decode(stored, Base64.NO_WRAP)
         if (bytes.size <= IV_LENGTH) {
             null
@@ -38,7 +47,7 @@ class TokenCipher(private val keyAlias: String = KEY_ALIAS) {
         null
     }
 
-    fun deleteKey() {
+    override fun deleteKey() {
         runCatching { keyStore().deleteEntry(keyAlias) }
     }
 

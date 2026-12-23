@@ -137,6 +137,8 @@ data class AccountEditorUiState(
     /** Loading the account to edit; Success right away for a new one. */
     val load: LoadState<Unit>,
     val form: AccountForm,
+    /** The families offered for a new account. */
+    val allowedTypes: List<AccountType> = EDITABLE_ACCOUNT_TYPES,
     /** Name of the account as stored (title of the delete dialog). */
     val storedName: String? = null,
     /** Currency of the account as stored (edit mode), to warn when it changes. */
