@@ -53,7 +53,7 @@
     <string name="imap_rule_card_ai">Jiná banka (přes AI)</string>
     <string name="imap_rule_card_csob_hint">E-maily „Moje info - Platba kartou“. Předmět v pravidle jim musí odpovídat; pro výpisy přidejte druhé pravidlo.</string>
     <string name="imap_rule_card_ai_hint">Text e-mailu se odešle do Google Gemini API pod vaším klíčem; čísla účtů jsou skrytá. Pravidlo zúžte předmětem jen na platby.</string>
-    <string name="imap_ai_not_ready">Platby z e-mailů jiných bank čte AI: v Nastavení → Umělá inteligence zadejte klíč a povolte odesílání platebních e-mailů.</string>
+    <string name="imap_ai_not_ready">Platby z e-mailů jiných bank čte AI, která patří do Lampyris Plus. Zapněte ji v Nastavení → Umělá inteligence, přidejte klíč a povolte odesílání platebních e-mailů.</string>
     <string name="imap_ai_check">Platby přečetla AI. Před importem zkontrolujte částky a obchodníky.</string>
     <string name="imap_sync_ai">AI čte platby z e-mailů…</string>
     <string name="imap_file_error_ai">AI platby nepřečetla. %1$s</string>

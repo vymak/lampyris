@@ -60,4 +60,6 @@
         <item quantity="one">day without spending</item>
         <item quantity="other">days without spending</item>
     </plurals>
+    <string name="year_figures">On the picture to share</string>
+    <string name="year_figures_top">Most of the money went on</string>
 </resources>

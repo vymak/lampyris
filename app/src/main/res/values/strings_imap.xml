@@ -53,7 +53,7 @@
     <string name="imap_rule_card_ai">Another bank (with AI)</string>
     <string name="imap_rule_card_csob_hint">The “Moje info - Platba kartou” emails. The subject in the rule must match them; add a second rule for statements.</string>
     <string name="imap_rule_card_ai_hint">The text of the email is sent to the Google Gemini API under your key, with account numbers hidden. Narrow the rule to payments by the subject.</string>
-    <string name="imap_ai_not_ready">Payments from other banks\' emails are read by AI: in Settings → Artificial intelligence add a key and allow sending payment emails.</string>
+    <string name="imap_ai_not_ready">Payments from other banks\' emails are read by AI, a part of Lampyris Plus. Turn it on in Settings → Artificial intelligence, add a key and allow sending payment emails.</string>
     <string name="imap_ai_check">AI read these payments. Check the amounts and merchants before importing.</string>
     <string name="imap_sync_ai">AI is reading payments from emails…</string>
     <string name="imap_file_error_ai">AI could not read the payments. %1$s</string>

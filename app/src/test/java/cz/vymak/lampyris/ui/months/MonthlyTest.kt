@@ -9,9 +9,14 @@ import cz.vymak.lampyris.domain.model.ChartPoint
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.i18n.UiLanguage
 import cz.vymak.lampyris.i18n.XmlTexts
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.history.HistoryEntry
+import cz.vymak.lampyris.ui.history.entry
+import cz.vymak.lampyris.ui.history.toGroup
 import java.io.File
 import java.lang.reflect.Proxy
 import java.math.BigDecimal
@@ -141,6 +146,8 @@ private inline fun <reified T : Any> unsupported(): T =
         throw UnsupportedOperationException(method.name)
     } as T
 
+private fun entriesPage(entries: List<HistoryEntry>) = Page(entries.map { it.toGroup() }, 1, 1, entries.size)
+
 /** Food cost 150 a month in the last twelve months and 100 before. */
 private class FakeServer : FireflyRepository by unsupported<FireflyRepository>() {
     override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
@@ -152,6 +159,12 @@ private class FakeServer : FireflyRepository by unsupported<FireflyRepository>()
     val gates = HashMap<YearMonth, CompletableDeferred<Unit>>()
 
     override suspend fun primaryCurrency() = CZK
+
+    /** Since when there are transactions; only whether there are some before the free months. */
+    var since: LocalDate = LocalDate.of(2025, 1, 1)
+
+    override suspend fun transactions(page: Int, type: TransactionListType, start: LocalDate?, end: LocalDate?) =
+        entriesPage(if (end!! >= since) listOf(entry("$since", "150", "Shop")) else emptyList())
 
     override suspend fun expensesByCategory(start: LocalDate, end: LocalDate): List<NamedAmount> {
         val month = YearMonth.from(start)
@@ -309,6 +322,10 @@ class MonthlyViewModelTest {
         assertNotNull(viewModel.now.cell)
         assertNull(viewModel.now.table?.comparable)
         assertEquals(3, server.asked.size)
+        // Earlier months are offered only to those who have some.
+        assertTrue(viewModel.now.hasEarlier)
+        server.since = LocalDate.of(2026, 10, 5)
+        assertFalse(viewModel().now.hasEarlier)
     }
 
     @Test

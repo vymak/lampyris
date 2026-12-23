@@ -104,7 +104,7 @@ internal object DemoSeed {
     val SUBSCRIPTION_PHONE: String get() = t("Mobilní tarif", "Mobile plan")
     val SUBSCRIPTION_GYM: String get() = t("Posilovna", "Gym")
 
-    fun create(today: LocalDate, zone: ZoneId): DemoLedger = SeedBuilder(today, zone).build()
+    fun create(today: LocalDate, zone: ZoneId, historyMonths: Long = HISTORY_MONTHS): DemoLedger = SeedBuilder(today, zone, historyMonths).build()
 }
 
 private class PlannedSubscription(
@@ -121,11 +121,11 @@ private class PlannedSubscription(
         oldPrice?.takeIf { newPriceFrom != null && day.isBefore(newPriceFrom) } ?: subscription.amountMax
 }
 
-private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId) {
+private class SeedBuilder(private val today: LocalDate, private val zone: ZoneId, historyMonths: Long) {
 
     private val ledger = DemoLedger()
     private val random = Random(DemoSeed.SEED)
-    private val start: LocalDate = today.minusMonths(DemoSeed.HISTORY_MONTHS).withDayOfMonth(1)
+    private val start: LocalDate = today.minusMonths(historyMonths).withDayOfMonth(1)
     private val drafts = ArrayList<TransactionDraft>()
 
     // Descriptions that the seeded rules and recurrences refer to.

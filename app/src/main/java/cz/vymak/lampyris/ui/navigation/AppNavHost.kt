@@ -61,8 +61,12 @@ import cz.vymak.lampyris.ui.outlook.OutlookScreen
 import cz.vymak.lampyris.ui.piggybanks.PiggyBankEditorScreen
 import cz.vymak.lampyris.ui.piggybanks.PiggyBanksScreen
 import cz.vymak.lampyris.ui.plan.BudgetPlanScreen
+import cz.vymak.lampyris.ui.plus.LocalPlusExample
 import cz.vymak.lampyris.ui.plus.PlusAiScreen
+import cz.vymak.lampyris.ui.plus.PlusExample
+import cz.vymak.lampyris.ui.plus.PlusFunction
 import cz.vymak.lampyris.ui.plus.PlusLinks
+import cz.vymak.lampyris.ui.plus.PlusOffers
 import cz.vymak.lampyris.ui.plus.PlusScreen
 import cz.vymak.lampyris.ui.receipts.ReceiptsScreen
 import cz.vymak.lampyris.ui.reconcile.ReconcileScreen
@@ -433,14 +437,14 @@ private fun AppNavGraph(navController: NavHostController) {
             PaymentMonitorScreen(
                 onBack = { navController.popFrom(entry) },
                 onAddSubscription = { navController.navigateFrom(entry, SubscriptionEditorRoute.forNew(it.toPrefill())) },
-                onOpenPlus = { navController.openPlus(entry) },
+                offers = navController.plusOffers(entry, PlusFunction.PAYMENT_MONITOR),
             )
         }
 
         composable<ReserveRoute> { entry ->
             ReserveScreen(
                 onBack = { navController.popFrom(entry) },
-                onOpenPlus = { navController.openPlus(entry) },
+                offers = navController.plusOffers(entry, PlusFunction.RESERVE),
             )
         }
 
@@ -448,7 +452,7 @@ private fun AppNavGraph(navController: NavHostController) {
             OutlookScreen(
                 onBack = { navController.popFrom(entry) },
                 onAddIncome = { navController.navigateFrom(entry, RecurrenceEditorRoute(type = TransactionType.DEPOSIT.name)) },
-                onOpenPlus = { navController.openPlus(entry) },
+                offers = navController.plusOffers(entry, PlusFunction.OUTLOOK),
             )
         }
 
@@ -466,8 +470,16 @@ private fun AppNavGraph(navController: NavHostController) {
                     onOpenCalendar = { navController.navigateFrom(entry, SpendingCalendarRoute()) },
                     onOpenAi = { navController.navigateFrom(entry, PlusAiRoute) },
                     onOpenAiSettings = { navController.navigateFrom(entry, SettingsRoute(atAi = true)) },
+                    onOpenExample = { function -> navController.navigateFrom(entry, PlusExampleRoute(function)) },
                 ),
             )
+        }
+
+        composable<PlusExampleRoute> { entry ->
+            val container = LocalAppContainer.current
+            CompositionLocalProvider(LocalPlusExample provides container.plusExample) {
+                PlusExample(entry.toRoute<PlusExampleRoute>().function, onBack = { navController.popFrom(entry) })
+            }
         }
 
         composable<PlusAiRoute> { entry ->
@@ -495,7 +507,7 @@ private fun AppNavGraph(navController: NavHostController) {
                     )
                 },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
-                onOpenPlus = { navController.openPlus(entry) },
+                offers = navController.plusOffers(entry, PlusFunction.YEAR),
             )
         }
 
@@ -520,7 +532,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 onOpenTransactions = { rows, row, period ->
                     navController.navigateFrom(entry, monthlyTarget(rows, row, period))
                 },
-                onOpenPlus = { navController.openPlus(entry) },
+                offers = navController.plusOffers(entry, PlusFunction.MONTHLY),
             )
         }
 
@@ -546,7 +558,7 @@ private fun AppNavGraph(navController: NavHostController) {
                 initialMonth = route.month,
                 onBack = { navController.popFrom(entry) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
-                onOpenPlus = { navController.openPlus(entry) },
+                offers = navController.plusOffers(entry, PlusFunction.CALENDAR),
             )
         }
 
@@ -565,6 +577,7 @@ private fun AppNavGraph(navController: NavHostController) {
         composable<ReceiptsRoute> { entry ->
             ReceiptsScreen(
                 onBack = { navController.popFrom(entry) },
+                onOpenPlus = { navController.openPlus(entry) },
                 onOpenTransaction = { id -> navController.navigateFrom(entry, TransactionDetailRoute(transactionId = id)) },
                 newAccount = navController.newAccountFor(entry),
             )
@@ -632,6 +645,7 @@ private fun AppNavGraph(navController: NavHostController) {
         composable<RulesRoute> { entry ->
             RulesScreen(
                 onBack = { navController.popFrom(entry) },
+                onOpenPlus = { navController.openPlus(entry) },
                 onOpenRule = { id -> navController.navigateFrom(entry, RuleEditorRoute(ruleId = id)) },
                 onAddRule = { groupId -> navController.navigateFrom(entry, RuleEditorRoute(groupId = groupId)) },
                 onTestGroup = { groupId -> navController.navigateFrom(entry, RuleTestRoute(groupId = groupId)) },
@@ -800,6 +814,11 @@ private fun routePeriod(start: String?, end: String?): Period? {
 private fun NavController.navigateFrom(from: NavBackStackEntry, route: Any) {
     if (isCurrent(from)) navigate(route)
 }
+
+private fun NavController.plusOffers(entry: NavBackStackEntry, function: PlusFunction) = PlusOffers(
+    onOpenPlus = { openPlus(entry) },
+    onOpenExample = { navigateFrom(entry, PlusExampleRoute(function)) },
+)
 
 /** The Plus screen, the one already open below (its rows lead to the functions, whose offers lead back) or a new one. */
 private fun NavController.openPlus(from: NavBackStackEntry) {

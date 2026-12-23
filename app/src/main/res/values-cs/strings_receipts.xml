@@ -92,4 +92,5 @@
         <item quantity="many">Ze sdílení přidáno %d účtenky</item>
         <item quantity="other">Ze sdílení přidáno %d účtenek</item>
     </plurals>
+    <string name="receipts_ai_plus">Čtení účtenek pomocí AI patří do Lampyris Plus. Bez něj je vyplníte ručně.</string>
 </resources>

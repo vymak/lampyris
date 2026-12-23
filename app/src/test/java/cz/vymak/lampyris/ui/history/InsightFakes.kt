@@ -30,6 +30,9 @@ internal class InsightServer(var entries: List<HistoryEntry> = emptyList()) : Fi
     var recurrences: List<Recurrence> = emptyList()
     val transactionRanges = mutableListOf<Pair<LocalDate?, LocalDate?>>()
 
+    /** Runs after an answer was made and before it is given: what happens meanwhile is not in it. */
+    var beforeAnswer: suspend () -> Unit = {}
+
     private fun <T> answer(value: T): T = if (offline) throw cz.vymak.lampyris.domain.FireflyException.Network(IOException("offline")) else value
 
     override suspend fun primaryCurrency() = answer(CZK)
@@ -38,7 +41,9 @@ internal class InsightServer(var entries: List<HistoryEntry> = emptyList()) : Fi
 
     override suspend fun transactions(page: Int, type: TransactionListType, start: LocalDate?, end: LocalDate?): Page<TransactionGroup> {
         transactionRanges += start to end
-        return answer(Page(entries.filter { it.date in start!!..end!! }.map { it.toGroup() }.reversed(), 1, 1, entries.size))
+        val page = answer(Page(entries.filter { it.date in start!!..end!! }.map { it.toGroup() }.reversed(), 1, 1, entries.size))
+        beforeAnswer()
+        return page
     }
 
     /** 40000 in and 30000 out every month since June 2026. */

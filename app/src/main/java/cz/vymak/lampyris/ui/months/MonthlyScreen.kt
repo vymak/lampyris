@@ -97,6 +97,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.billing.PlusAccess
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.model.ChartPoint
 import cz.vymak.lampyris.domain.model.ChartSeries
@@ -128,7 +129,12 @@ import cz.vymak.lampyris.ui.format.formatMonthYear
 import cz.vymak.lampyris.ui.format.formatNumber
 import cz.vymak.lampyris.ui.format.formatPercent
 import cz.vymak.lampyris.ui.insights.label
+import cz.vymak.lampyris.ui.plus.LocalPlusExample
 import cz.vymak.lampyris.ui.plus.PlusOfferCard
+import cz.vymak.lampyris.ui.plus.PlusOffers
+import cz.vymak.lampyris.ui.plus.plusNote
+import cz.vymak.lampyris.ui.plus.plusSource
+import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.financeColors
 import cz.vymak.lampyris.ui.theme.tabularNumbers
@@ -148,20 +154,22 @@ import java.time.YearMonth
 fun MonthlyScreen(
     onBack: () -> Unit,
     onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit,
-    onOpenPlus: () -> Unit,
+    offers: PlusOffers,
 ) {
     val container = LocalAppContainer.current
+    val source = plusSource()
+    val example = LocalPlusExample.current != null
     val context = LocalContext.current
     val resources = LocalResources.current
     val wide = LocalConfiguration.current.smallestScreenWidthDp >= WIDE_SCREEN_DP
     val viewModel: MonthlyViewModel = viewModel {
         MonthlyViewModel(
-            repository = container.repository,
-            extras = container.extras,
+            repository = source.repository,
+            extras = source.extras,
             savedState = createSavedStateHandle(),
             csvDir = exportDirectory(container.appContext),
             defaultCount = if (wide) COUNTS[1] else COUNTS[0],
-            plus = container.plusOpen,
+            plus = source.open,
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
@@ -218,12 +226,15 @@ fun MonthlyScreen(
             onRetry = viewModel::retry,
             onRetryBefore = viewModel::retryBefore,
             onRefresh = viewModel::refresh,
-            onCsv = viewModel::makeCsv,
+            // Invented figures must not leave as somebody's own.
+            onCsv = if (example) null else viewModel::makeCsv,
             onNoticeShown = viewModel::onNoticeShown,
         ),
         onBack = onBack,
-        onOpenTransactions = onOpenTransactions,
-        onOpenPlus = onOpenPlus,
+        // The rows of an example are not among the user's records.
+        onOpenTransactions = onOpenTransactions.takeUnless { example },
+        access = rememberPlusAccess(),
+        offers = offers,
     )
 }
 
@@ -237,7 +248,8 @@ internal class MonthlyActions(
     val onRetry: () -> Unit = {},
     val onRetryBefore: () -> Unit = {},
     val onRefresh: () -> Unit = {},
-    val onCsv: (CsvAction) -> Unit = {},
+    /** Null in an example. */
+    val onCsv: ((CsvAction) -> Unit)? = {},
     val onNoticeShown: () -> Unit = {},
 )
 
@@ -248,8 +260,9 @@ internal fun MonthlyContent(
     state: MonthlyUiState,
     actions: MonthlyActions,
     onBack: () -> Unit,
-    onOpenTransactions: (MonthlyRows, MonthlyRow, Period) -> Unit,
-    onOpenPlus: () -> Unit = {},
+    onOpenTransactions: ((MonthlyRows, MonthlyRow, Period) -> Unit)?,
+    access: PlusAccess?,
+    offers: PlusOffers,
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     val notice = state.notice?.let { noticeText(it) }
@@ -275,7 +288,9 @@ internal fun MonthlyContent(
                         Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.common_back))
                     }
                 },
-                actions = { if (state.plus) CsvMenu(enabled = table?.isEmpty == false && !state.updating, onCsv = actions.onCsv) },
+                actions = {
+                    if (state.plus && actions.onCsv != null) CsvMenu(enabled = table?.isEmpty == false && !state.updating, onCsv = actions.onCsv)
+                },
             )
         },
         bottomBar = {
@@ -309,6 +324,7 @@ internal fun MonthlyContent(
                     bottom = innerPadding.calculateBottomPadding() + 24.dp,
                 ),
             ) {
+                plusNote(access, Modifier.padding(bottom = 12.dp))
                 item(key = "controls") { if (state.plus) Controls(state, actions) else FreeRange(state) }
                 when (val content = state.content) {
                     LoadState.Loading -> item(key = "loading") { SkeletonList(rows = 8) }
@@ -328,9 +344,14 @@ internal fun MonthlyContent(
                         if (!state.plus) {
                             item(key = "plus") {
                                 PlusOfferCard(
-                                    title = stringResource(R.string.plus_offer_monthly_title),
-                                    text = stringResource(R.string.plus_offer_monthly),
-                                    onOpenPlus = onOpenPlus,
+                                    title = stringResource(
+                                        if (state.hasEarlier) R.string.plus_offer_monthly_title else R.string.plus_offer_monthly_rows_title,
+                                    ),
+                                    text = listOfNotNull(
+                                        stringResource(R.string.plus_offer_monthly_earlier).takeIf { state.hasEarlier },
+                                        stringResource(R.string.plus_offer_monthly),
+                                    ).joinToString(" "),
+                                    offers = offers,
                                     modifier = Modifier.padding(top = 16.dp),
                                 )
                             }
@@ -759,7 +780,7 @@ private fun CellBar(
     plus: Boolean,
     beforeError: Throwable?,
     actions: MonthlyActions,
-    onOpenTransactions: (MonthlyRows, MonthlyRow, Period) -> Unit,
+    onOpenTransactions: ((MonthlyRows, MonthlyRow, Period) -> Unit)?,
 ) {
     val index = data.months.indexOfFirst { it.month == cell.month }
     val row = table.rows.firstOrNull { it.key == cell.key }
@@ -792,7 +813,7 @@ private fun CellBar(
             )
             FlowRow(modifier = Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 // An amount that is only from a year ago has no transactions in this month.
-                if (row.values[index].signum() > 0) FilledTonalButton(
+                if (row.values[index].signum() > 0 && onOpenTransactions != null) FilledTonalButton(
                     onClick = { onOpenTransactions(data.rows, row, data.months[index].period) },
                     contentPadding = ButtonDefaults.ButtonWithIconContentPadding,
                 ) {
@@ -898,10 +919,13 @@ private fun MonthlyPreview() {
                 content = LoadState.Success(data),
                 table = monthlyTable(data, null),
                 cell = MonthlyCell("id:1", months[1].month),
+                plus = true,
             ),
             actions = MonthlyActions(),
             onBack = {},
             onOpenTransactions = { _, _, _ -> },
+            access = PlusAccess.OWNED,
+            offers = PlusOffers.None,
         )
     }
 }

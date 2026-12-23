@@ -58,6 +58,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -99,6 +100,8 @@ internal class PlusLinks(
     /** The page about the user's own AI key, which is also the guide after the purchase. */
     val onOpenAi: () -> Unit,
     val onOpenAiSettings: () -> Unit,
+    /** A function with sample data, also for those whose own data are too few to show anything yet. */
+    val onOpenExample: (PlusFunction) -> Unit,
 )
 
 /** "Lampyris Plus": what it adds, its price (nowhere else in the app) and, for an owner, the way to all of it. */
@@ -195,7 +198,7 @@ internal fun PlusContent(
                 onOpenAi = links.onOpenAi,
             )
         }
-        Features(owned = owned, aiReady = aiReady, links = links)
+        Features(owned = owned, examples = !owned && !demo, aiReady = aiReady, links = links)
         if (owned && state.canLockForTesting) {
             SettingsItem(
                 title = stringResource(R.string.plus_debug_lock),
@@ -264,14 +267,22 @@ private fun OwnerPlaque() {
 
 /** Every row opens its screen, also before the purchase: the free part is there to be tried. */
 @Composable
-private fun Features(owned: Boolean, aiReady: Boolean?, links: PlusLinks) {
+private fun Features(owned: Boolean, examples: Boolean, aiReady: Boolean?, links: PlusLinks) {
+    @Composable
+    fun Row(title: Int, text: Int, icon: ImageVector, function: PlusFunction, onOpen: () -> Unit) = FeatureRow(
+        title = title,
+        text = text.takeUnless { owned },
+        icon = icon,
+        onClick = onOpen,
+        onExample = if (examples) ({ links.onOpenExample(function) }) else null,
+    )
     SettingsSection(title = stringResource(if (owned) R.string.plus_owned_features else R.string.plus_features)) {
-        FeatureRow(R.string.outlook_title, R.string.plus_outlook.takeUnless { owned }, Icons.Rounded.Timeline, links.onOpenOutlook)
-        FeatureRow(R.string.regular_title, R.string.plus_monitor.takeUnless { owned }, Icons.Rounded.Radar, links.onOpenPaymentMonitor)
-        FeatureRow(R.string.reserve_title, R.string.plus_reserve.takeUnless { owned }, Icons.Rounded.HealthAndSafety, links.onOpenReserve)
-        FeatureRow(R.string.year_title, R.string.plus_year.takeUnless { owned }, Icons.Rounded.Celebration, links.onOpenYear)
-        FeatureRow(R.string.months_title, R.string.plus_monthly.takeUnless { owned }, Icons.Rounded.BarChart, links.onOpenMonthly)
-        FeatureRow(R.string.spending_calendar_title, R.string.plus_calendar.takeUnless { owned }, Icons.Rounded.CalendarMonth, links.onOpenCalendar)
+        Row(R.string.outlook_title, R.string.plus_outlook, Icons.Rounded.Timeline, PlusFunction.OUTLOOK, links.onOpenOutlook)
+        Row(R.string.regular_title, R.string.plus_monitor, Icons.Rounded.Radar, PlusFunction.PAYMENT_MONITOR, links.onOpenPaymentMonitor)
+        Row(R.string.reserve_title, R.string.plus_reserve, Icons.Rounded.HealthAndSafety, PlusFunction.RESERVE, links.onOpenReserve)
+        Row(R.string.year_title, R.string.plus_year, Icons.Rounded.Celebration, PlusFunction.YEAR, links.onOpenYear)
+        Row(R.string.months_title, R.string.plus_monthly, Icons.Rounded.BarChart, PlusFunction.MONTHLY, links.onOpenMonthly)
+        Row(R.string.spending_calendar_title, R.string.plus_calendar, Icons.Rounded.CalendarMonth, PlusFunction.CALENDAR, links.onOpenCalendar)
         FeatureRow(
             title = R.string.plus_ai,
             text = when {
@@ -288,7 +299,7 @@ private fun Features(owned: Boolean, aiReady: Boolean?, links: PlusLinks) {
 }
 
 @Composable
-private fun FeatureRow(title: Int, text: Int?, icon: ImageVector, onClick: () -> Unit) {
+private fun FeatureRow(title: Int, text: Int?, icon: ImageVector, onClick: () -> Unit, onExample: (() -> Unit)? = null) {
     SettingsItem(
         title = stringResource(title),
         icon = icon,
@@ -296,7 +307,16 @@ private fun FeatureRow(title: Int, text: Int?, icon: ImageVector, onClick: () ->
         onClick = onClick,
         iconContainerColor = MaterialTheme.colorScheme.tertiaryContainer,
         iconContentColor = MaterialTheme.colorScheme.onTertiaryContainer,
-        trailing = { Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null) },
+        trailing = {
+            if (onExample == null) {
+                Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, contentDescription = null)
+            } else {
+                val description = stringResource(R.string.plus_example_of, stringResource(title))
+                TextButton(onClick = onExample, modifier = Modifier.semantics { contentDescription = description }) {
+                    Text(stringResource(R.string.plus_example))
+                }
+            }
+        },
     )
 }
 
@@ -438,7 +458,7 @@ internal fun PlusPage(
     }
 }
 
-private val PreviewLinks = PlusLinks({}, {}, {}, {}, {}, {}, {}, {})
+private val PreviewLinks = PlusLinks({}, {}, {}, {}, {}, {}, {}, {}, {})
 
 @Composable
 private fun PreviewPlus(state: PlusUiState) {

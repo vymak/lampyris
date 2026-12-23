@@ -9,7 +9,6 @@ import cz.vymak.lampyris.domain.InsightPreferences
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
-import cz.vymak.lampyris.ui.history.HISTORY_AHEAD_DAYS
 import cz.vymak.lampyris.ui.history.TransactionHistoryStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -41,6 +40,8 @@ class PaymentMonitorViewModel(
     private val management: ManagementRepository,
     private val history: TransactionHistoryStore,
     private val preferences: InsightPreferences,
+    /** Learns what the monitor finds, so the Overview and the subscriptions say the same. Null for an example. */
+    private val findings: FindingsKeeper?,
     private val computation: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
 
@@ -92,7 +93,11 @@ class PaymentMonitorViewModel(
     fun setHidden(key: String, hidden: Boolean) {
         viewModelScope.launch {
             try {
-                preferences.update { it.copy(hiddenPayments = if (hidden) it.hiddenPayments + key else it.hiddenPayments - key) }
+                // Showing it again also takes back a hidden merchant or a part of it (see hides).
+                preferences.update { choices ->
+                    val others = choices.hiddenPayments.filterNot { hides(it, key) }.toSet()
+                    choices.copy(hiddenPayments = if (hidden) others + key else others)
+                }
             } catch (_: IOException) {
                 // Not stored: the payment stays where it is, the screen follows the stored choices.
             }
@@ -103,18 +108,11 @@ class PaymentMonitorViewModel(
         loadJob?.cancel()
         loadJob = viewModelScope.launch {
             try {
+                val writes = findings?.writesSoFar()
                 val inputs = loadRegularInputs(repository, management, history, fresh)
-                val today = inputs.history.today
-                loaded.value = withContext(computation) {
-                    val regular = regularPayments(
-                        entries = inputs.history.entries,
-                        subscriptions = inputs.subscriptions,
-                        recurrences = inputs.recurrences,
-                        asOf = today,
-                        until = today.plusDays(HISTORY_AHEAD_DAYS),
-                    )
-                    LoadState.Success(Loaded(inputs, regular))
-                }
+                val regular = withContext(computation) { regularOf(inputs) }
+                loaded.value = LoadState.Success(Loaded(inputs, regular))
+                if (writes != null) findings?.learn(inputs, regular, writes)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

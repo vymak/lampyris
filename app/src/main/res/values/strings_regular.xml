@@ -14,7 +14,6 @@
     <string name="regular_cheaper_year">%1$s less a year</string>
     <string name="regular_missing">Payments that did not come</string>
     <string name="regular_missing_expected">Expected on %1$s</string>
-    <string name="regular_missing_note">It may be late, cancelled or not entered yet.</string>
     <string name="regular_found">Not among your subscriptions</string>
     <string name="regular_found_note">Payments that repeat in your transactions. Add them as subscriptions and Lampyris will remind you of them.</string>
     <string name="regular_next">Next around %1$s</string>
@@ -39,5 +38,10 @@
     <plurals name="regular_hidden">
         <item quantity="one">Hidden (%1$d)</item>
         <item quantity="other">Hidden (%1$d)</item>
+    </plurals>
+    <string name="regular_unjudged">Payments due from %1$s on can\'t be judged yet: their account has no newer transaction.</string>
+    <plurals name="regular_missing_notes">
+        <item quantity="one">It may be late, cancelled or not entered yet.</item>
+        <item quantity="other">They may be late, cancelled or not entered yet.</item>
     </plurals>
 </resources>

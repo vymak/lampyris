@@ -13,10 +13,10 @@
     <string name="plus_intro_text">Plus adds the details behind the figures you already see for free. You pay once, there is no subscription.</string>
     <string name="plus_demo_text">In the demo, everything from Plus except the AI is open, so you can try it.</string>
     <string name="plus_features">What Plus adds</string>
-    <string name="plus_outlook">30, 60 and 90 days ahead, the lowest point and “What if I buy something?”. Free: 7 days.</string>
-    <string name="plus_monitor">Which payments got dearer or did not come, and which are missing among your subscriptions. Free: how many there are.</string>
-    <string name="plus_reserve">Your goal, the pace of saving and what your expenses consist of. Free: how long the money lasts.</string>
-    <string name="plus_year">Months, categories, merchants and what changed. Free: the summary and the picture to share.</string>
+    <string name="plus_outlook">30, 60 and 90 days ahead, the lowest point, “What if I buy something?” and how accurate the outlook would have been. Free: 7 days.</string>
+    <string name="plus_monitor">The names, old and new prices of payments that changed, and a list of those missing among your subscriptions. Free: what did not come, and how many there are of the rest.</string>
+    <string name="plus_reserve">Your goal, the pace of saving, what your expenses consist of and how long you would manage with regular payments only. Free: how long the money lasts.</string>
+    <string name="plus_year">Months, categories, merchants, the largest payment, net worth and what changed the most against last year. Free: the summary and the picture to share.</string>
     <string name="plus_monthly">6 and 12 months, budgets, merchants and tags, the change against last year and a CSV file. Free: categories of the last 3 months.</string>
     <string name="plus_calendar">All the earlier months. Free: this month.</string>
     <string name="plus_ai">AI features</string>
@@ -64,22 +64,40 @@
     <!-- Offers inside the free screens -->
     <string name="plus_offer_action">About Lampyris Plus</string>
     <string name="plus_offer_outlook_title">What comes after these 7 days</string>
-    <string name="plus_offer_outlook">Plus shows 30, 60 and 90 days ahead, the lowest point of your balance and lets you try “What if I buy something?”.</string>
+    <string name="plus_offer_outlook">Plus shows 30, 60 and 90 days ahead with the lowest point and lets you try “What if I buy something?”.</string>
+    <string name="plus_offer_outlook_checks">It also says how accurate it would have been in the past months.</string>
     <string name="plus_offer_monitor_title">Which payments they are</string>
-    <string name="plus_offer_monitor">Plus shows each payment with its old and new price, and payments that repeat without being among your subscriptions.</string>
     <string name="plus_offer_reserve_title">How to get to your goal</string>
-    <string name="plus_offer_reserve">Plus shows how much is missing to 3, 6 or 12 months, when you get there and what your expenses consist of.</string>
+    <string name="plus_offer_reserve">Plus shows how much is missing to 3, 6 or 12 months, when you get there, and what your expenses consist of.</string>
     <string name="plus_offer_year_title">What the year was made of</string>
-    <string name="plus_offer_year">Plus shows the months, categories, merchants and what changed against the year before.</string>
+    <string name="plus_offer_year">Plus shows it month by month, by categories and merchants.</string>
+    <string name="plus_offer_year_moments">You will also find the largest payment and the most expensive day in it.</string>
+    <string name="plus_offer_year_worth">It adds how your net worth has changed.</string>
     <string name="plus_offer_monthly_title">More than three months</string>
-    <string name="plus_offer_monthly">Plus compares up to 12 months, also by budgets, merchants and tags, shows the change against the same month last year and saves the table as CSV.</string>
+    <string name="plus_offer_monthly_rows_title">Not only by categories</string>
+    <string name="plus_offer_monthly">Plus also compares budgets, merchants and tags and saves the table as CSV.</string>
+    <string name="plus_offer_monthly_earlier">With Plus you see up to 12 months at once and can go back to any earlier ones.</string>
     <string name="plus_offer_calendar_title">What the earlier months looked like</string>
     <string name="plus_offer_calendar">Plus opens all the earlier months, day by day.</string>
+    <string name="plus_label_description">Details are part of Lampyris Plus</string>
+    <string name="plus_offer_example">See an example</string>
+    <string name="plus_example">Example</string>
+    <string name="plus_example_of">Example: %1$s</string>
+    <string name="plus_demo_note">In the demo you also see what belongs to Lampyris Plus.</string>
+    <string name="plus_example_note">An example with sample data, not yours. This is what the screen looks like with Lampyris Plus.</string>
+    <string name="plus_offer_outlook_later">The lowest point of the next 90 days comes only after these 7 days.</string>
+    <string name="plus_offer_monitor_prices">Plus names the payments whose price changed, with the old and the new one.</string>
+    <string name="plus_offer_monitor_found">Plus lists the payments that repeat without being among your subscriptions, and fills them in for you to save.</string>
+    <string name="plus_offer_reserve_reached_title">What stands behind that figure</string>
+    <string name="plus_offer_reserve_reached">Plus shows what your expenses consist of, how long you would manage with regular payments only and what share of your income you save.</string>
+    <string name="plus_offer_year_compare">It also says which category changed the most against %1$s.</string>
+    <string name="plus_monitor_dearer">Went up in price</string>
+    <string name="plus_monitor_cheaper">Went down in price</string>
+    <string name="plus_monitor_unlisted">Not among your subscriptions</string>
     <string name="plus_monitor_found">What was found</string>
-    <string name="plus_monitor_changes">Changed their price</string>
     <string name="plus_monitor_missing">Did not come</string>
-    <string name="plus_monitor_dearer_year">In total %1$s more a year</string>
-    <string name="plus_monitor_cheaper_year">In total %1$s less a year</string>
+    <string name="plus_monitor_dearer_year">%1$s more a year</string>
+    <string name="plus_monitor_cheaper_year">%1$s less a year</string>
 
     <!-- The AI features and the user's own key -->
     <string name="plus_ai_intro">Receipts from a photo, entry by sentence or voice, rule suggestions and a chat about your finances.</string>
@@ -90,7 +108,7 @@
     <string name="plus_ai_why">Why is it not part of Plus?</string>
     <string name="plus_ai_why_text">Data from receipts and transactions goes from your phone straight to Google. It never passes through a server of the author.</string>
     <string name="plus_ai_cost">Will it cost me anything?</string>
-    <string name="plus_ai_cost_text">Google charges for the use of the AI by its own price list; it is not included in Plus. You can see what you spent in Google AI Studio.</string>
+    <string name="plus_ai_cost_text">Google charges for the use of the AI by its own price list; it is not included in Plus. In the EU, Switzerland and the UK, Google\'s terms require a key with billing turned on. You can see what you spent in Google AI Studio. The AI depends on Google\'s service and terms, which may change.</string>
     <string name="plus_ai_who">Who can use it?</string>
     <string name="plus_ai_who_text">Under Google\'s terms only people aged 18 or older.</string>
     <string name="plus_ai_pricing">Open Google\'s price list</string>
@@ -98,7 +116,7 @@
     <string name="plus_guide_title">Turn on AI</string>
     <string name="plus_guide_intro">You have Plus. What is left is to add a Google AI Studio key.</string>
     <string name="plus_guide_create">Create a key</string>
-    <string name="plus_guide_create_text">Sign in to Google AI Studio, accept the terms and create an API key.</string>
+    <string name="plus_guide_create_text">Sign in to Google AI Studio, accept the terms and create an API key. In the EU, Switzerland and the UK, Google\'s terms require a key with billing turned on.</string>
     <string name="plus_guide_copy">Copy it here</string>
     <string name="plus_guide_copy_text">Lampyris verifies it and stores it encrypted on this phone only. It is never shown again.</string>
     <string name="plus_guide_model">Choose a model</string>
@@ -113,12 +131,11 @@
     <string name="plus_finding_close">Close and do not show again</string>
     <string name="plus_finding_review">Your %1$s in figures</string>
     <string name="plus_finding_review_text">What you earned, spent and saved, with a picture to share.</string>
-    <string name="plus_finding_dearer_text">The payment monitor shows what it makes in a year.</string>
-    <string name="plus_finding_missing_text">It may be late, cancelled or not entered yet.</string>
+    <string name="plus_finding_dearer_text">See how much that adds up to in a year.</string>
 
     <plurals name="plus_finding_dearer">
-        <item quantity="one">%1$d regular payment got dearer</item>
-        <item quantity="other">%1$d regular payments got dearer</item>
+        <item quantity="one">%1$d regular payment went up in price</item>
+        <item quantity="other">%1$d regular payments went up in price</item>
     </plurals>
     <plurals name="plus_finding_missing">
         <item quantity="one">%1$d regular payment did not come</item>
@@ -128,4 +145,5 @@
         <item quantity="one">Payment monitor: %1$d finding</item>
         <item quantity="other">Payment monitor: %1$d findings</item>
     </plurals>
+    <string name="plus_search_words">AI, artificial intelligence, premium, purchase, buy, unlock, receipt from a photo, voice</string>
 </resources>

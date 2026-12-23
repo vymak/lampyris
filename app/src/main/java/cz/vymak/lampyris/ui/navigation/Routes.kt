@@ -2,12 +2,13 @@ package cz.vymak.lampyris.ui.navigation
 
 import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.plus.PlusFunction
 import cz.vymak.lampyris.ui.shell.LaunchRequest
 import cz.vymak.lampyris.ui.shell.SharedInput
 import cz.vymak.lampyris.ui.shell.TransactionPrefill
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionPrefill
-import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import kotlinx.serialization.Serializable
 
 /*
  * Type-safe Navigation Compose routes. Top-level destinations (bottom bar / navigation rail) come first.
@@ -195,6 +196,8 @@ import java.time.LocalDate
 )
 /** "Lampyris Plus": what it adds and its purchase. */
 @Serializable data object PlusRoute
+/** [function] with sample data and everything open; the user stays with the own data. */
+@Serializable data class PlusExampleRoute(val function: PlusFunction)
 /** The user's own AI key: why it is needed, and for an owner of Plus how to add it. */
 @Serializable data object PlusAiRoute
 /** "Rok v číslech": a year in figures with a picture to share. */

@@ -2,6 +2,7 @@ package cz.vymak.lampyris.data.local
 
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ConnectionMode
+import cz.vymak.lampyris.domain.Findings
 import cz.vymak.lampyris.domain.InsightChoices
 import cz.vymak.lampyris.domain.InsightPreferences
 import cz.vymak.lampyris.domain.RecentSearchItem
@@ -15,6 +16,10 @@ import cz.vymak.lampyris.domain.notifications.NotificationSettings
 import cz.vymak.lampyris.domain.notifications.NotificationSettingsRepository
 import cz.vymak.lampyris.domain.notifications.SourceNotificationState
 import cz.vymak.lampyris.ui.history.unsupported
+import java.io.File
+import java.math.BigDecimal
+import java.time.Instant
+import java.time.LocalDate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -26,10 +31,6 @@ import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
-import java.io.File
-import java.math.BigDecimal
-import java.time.Instant
-import java.time.LocalDate
 
 /** Templates, limits and choices point to objects by ids that mean something only with their ledger. */
 class LocalAppDataTest {
@@ -104,7 +105,9 @@ class LocalAppDataTest {
         suspend fun fill(number: Int) {
             templates.add(template("t$number", "Šablona $number", account = "$number", notes = "řádek\n\"uvozovky\""))
             templates.add(template("u$number", "Druhá $number", account = "$number"))
-            choices.update { InsightChoices(setOf("nájem|$number"), setOf("$number"), goalMonths = number) }
+            choices.update {
+                InsightChoices(setOf("nájem|$number"), setOf("$number"), goalMonths = number, Findings(day = LocalDate.EPOCH), setOf("dearer:$number"))
+            }
             notifications.updateSource(LOCAL) {
                 SourceNotificationState(
                     thresholds = mapOf("$number" to BigDecimal("${number}000.50")),
@@ -147,7 +150,8 @@ class LocalAppDataTest {
         assertEquals(emptyList<String>(), restoreInto(fresh, old.data.export()))
         assertEquals(old.templates.templates.first(), fresh.templates.templates.first())
         assertEquals(listOf("t1", "u1"), fresh.templates.templates.first().map { it.id })
-        assertEquals(InsightChoices(setOf("nájem|1"), setOf("1"), 1), fresh.choices.choices.first())
+        // What was found is found again; what was closed stays closed.
+        assertEquals(InsightChoices(setOf("nájem|1"), setOf("1"), 1, closedFindings = setOf("dearer:1")), fresh.choices.choices.first())
         assertEquals(mapOf("1" to BigDecimal("1000.50")), fresh.state.thresholds)
         assertEquals("1", fresh.app.value.defaultAccountId)
         assertEquals(BigDecimal("10000"), fresh.app.value.plannedIncome)

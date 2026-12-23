@@ -100,6 +100,17 @@ class SearchResultsTest {
     }
 
     @Test
+    fun `Lampyris Plus is found by what people look for`() {
+        fun pages(query: String) = buildSearchResults(SearchInput(query = query, entities = loaded()), SearchContext()).group("pages")?.keys().orEmpty()
+        for (query in listOf("lampyris plus", "umela inteligence", "AI", "nákup", "premium", "odemknout")) {
+            assertTrue("page:plus" in pages(query), query)
+        }
+        XmlTexts.withLanguage(UiLanguage.EN) {
+            for (query in listOf("unlock", "purchase", "artificial")) assertTrue("page:plus" in pages(query), query)
+        }
+    }
+
+    @Test
     fun `texts follow the language`() = XmlTexts.withLanguage(UiLanguage.EN) {
         val results = buildSearchResults(SearchInput(query = "new inc", entities = loaded()), SearchContext())
         assertEquals("New income", results.groups.first().options.first().title)

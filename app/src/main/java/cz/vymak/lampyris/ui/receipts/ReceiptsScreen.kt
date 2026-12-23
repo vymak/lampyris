@@ -98,10 +98,10 @@ import cz.vymak.lampyris.ui.editor.formatFileSize
 import cz.vymak.lampyris.ui.settings.AiConsentDialog
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.transactions.rememberAttachmentPickers
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
 import java.io.File
 import java.time.LocalDate
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 /** The largest file the app uploads as an attachment (the limit of MediaFiles.copyToCache). */
 private const val MAX_FILE_BYTES = 20L * 1024 * 1024
@@ -118,6 +118,7 @@ private val DOCUMENT_TYPES = arrayOf("image/*", "application/pdf")
 fun ReceiptsScreen(
     onBack: () -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
+    onOpenPlus: () -> Unit,
     newAccount: NewAccount = NewAccount(),
 ) {
     val container = LocalAppContainer.current
@@ -211,6 +212,7 @@ fun ReceiptsScreen(
             onRetryCheck = viewModel::onRetryCheck,
             onSave = { confirming = true },
             onStopSaving = viewModel::onStopSaving,
+            onOpenPlus = onOpenPlus,
             row = ReceiptRowActions(
                 onSelect = viewModel::setSelected,
                 onEdit = { editing = it },
@@ -308,6 +310,7 @@ internal class ReceiptsActions(
     val onRetryCheck: () -> Unit = {},
     val onSave: () -> Unit = {},
     val onStopSaving: () -> Unit = {},
+    val onOpenPlus: () -> Unit = {},
     val row: ReceiptRowActions = ReceiptRowActions(),
 )
 
@@ -351,7 +354,16 @@ internal fun ReceiptsContent(
                 item(key = "add") { AddCard(state = state, actions = actions) }
                 if (state.ai != null && !state.aiReady) {
                     item(key = "no_ai") {
-                        InfoBanner(text = stringResource(R.string.receipts_no_ai), icon = Icons.Rounded.AutoAwesome)
+                        val locked = !state.ai.unlocked
+                        InfoBanner(
+                            text = stringResource(if (locked) R.string.receipts_ai_plus else R.string.receipts_no_ai),
+                            icon = Icons.Rounded.AutoAwesome,
+                            actionBelow = if (locked) {
+                                { TextButton(onClick = actions.onOpenPlus) { Text(stringResource(R.string.plus_offer_action)) } }
+                            } else {
+                                null
+                            },
+                        )
                     }
                 }
                 state.summary?.let { summary -> item(key = "summary") { SummaryBanner(summary) } }

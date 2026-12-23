@@ -1,17 +1,12 @@
 package cz.vymak.lampyris.ui.history
 
 import androidx.lifecycle.SavedStateHandle
-import cz.vymak.lampyris.domain.DayFindings
-import cz.vymak.lampyris.domain.InsightChoices
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.dataOrNull
 import cz.vymak.lampyris.ui.outlook.LookBack
 import cz.vymak.lampyris.ui.outlook.OutlookViewModel
 import cz.vymak.lampyris.ui.outlook.Purchase
-import cz.vymak.lampyris.ui.regular.Finding
-import cz.vymak.lampyris.ui.regular.FindingViewModel
 import cz.vymak.lampyris.ui.regular.PaymentMonitorViewModel
-import cz.vymak.lampyris.ui.regular.paymentFindings
 import cz.vymak.lampyris.ui.reserve.GoalProgress
 import cz.vymak.lampyris.ui.reserve.ReserveViewModel
 import cz.vymak.lampyris.ui.year.YearCard
@@ -68,12 +63,11 @@ class InsightViewModelsTest {
         Dispatchers.resetMain()
     }
 
-    private fun monitor() = PaymentMonitorViewModel(server, server.management, store, preferences, dispatcher)
+    private fun monitor() = PaymentMonitorViewModel(server, server.management, store, preferences, findings = null, dispatcher)
     private fun reserve() = ReserveViewModel(server, server.management, store, preferences, dispatcher) { today }
     private val plus = MutableStateFlow(true)
     private fun outlook(saved: SavedStateHandle = SavedStateHandle()) =
         OutlookViewModel(server, server.management, store, saved, plus, dispatcher)
-    private fun findings() = FindingViewModel(server, server.management, store, preferences, dispatcher) { today }
 
     @Test
     fun `hiding and restoring a payment needs no load`() = runTest(dispatcher) {
@@ -189,59 +183,13 @@ class InsightViewModelsTest {
         assertFalse(free.plus)
         assertEquals(7, free.outlook?.days?.size)
         assertEquals(emptyList<LookBack>(), free.checks)
+        // The offer may say that Plus tells how accurate it would have been: there is enough history for it.
+        assertTrue(free.canLookBack)
         assertNull(vm.state.value.trial)
 
         // Bought: the length chosen before is back.
         plus.value = true
         assertEquals(90, vm.state.value.content.dataOrNull?.outlook?.days?.size)
-    }
-
-    @Test
-    fun `the Overview looks for findings once a day and a closed one stays closed`() = runTest(dispatcher) {
-        server.entries = monthly("2026-08", 5, "199", "199", "199", "239", "239", party = "Netflix").sorted()
-        val vm = findings()
-        assertNull(vm.finding.value)
-        vm.check()
-        val dearer = checkNotNull(vm.finding.value as? Finding.Dearer)
-        assertEquals(1, dearer.keys.size)
-        assertEquals(1, preferences.choices.value.paymentFindings(today))
-
-        // Another start on the same day asks for nothing.
-        store.drop()
-        findings().check()
-        assertEquals(1, server.transactionRanges.size)
-
-        vm.close(dearer)
-        assertEquals(Finding.Review(2026), vm.finding.value)
-        vm.close(Finding.Review(2026))
-        assertNull(vm.finding.value)
-        today = today.plusDays(1)
-        vm.check()
-        assertEquals(today, preferences.choices.value.findings?.day)
-        assertEquals(2, server.transactionRanges.size)
-        assertNull(vm.finding.value)
-    }
-
-    @Test
-    fun `a failed check says nothing and the next one tries again`() = runTest(dispatcher) {
-        server.offline = true
-        val vm = findings()
-        vm.check()
-        assertNull(vm.finding.value)
-        assertNull(preferences.choices.value.findings)
-        server.offline = false
-        vm.check()
-        assertNotNull(preferences.choices.value.findings)
-    }
-
-    @Test
-    fun `a write takes back that a payment did not come`() = runTest(dispatcher) {
-        preferences.choices.value = InsightChoices(findings = DayFindings(today, missing = setOf("missing:a:2026-12-15")))
-        val vm = findings()
-        assertTrue(vm.finding.value is Finding.Missing)
-        server.changes.emit(Unit)
-        advanceUntilIdle()
-        assertNull(vm.finding.value)
     }
 
     private fun year(dir: File, saved: SavedStateHandle = SavedStateHandle(), draw: (YearCard, File) -> Unit = { _, file -> file.writeText("png") }) =

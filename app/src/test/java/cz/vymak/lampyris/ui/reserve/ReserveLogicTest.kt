@@ -102,4 +102,15 @@ class ReserveLogicTest {
         assertAmount("0", reserve.variable)
         assertFalse(reserve.lastsRegular == null)
     }
+
+    @Test
+    fun `without Plus there is how long it lasts and nothing of the split or the saving`() {
+        val free = checkNotNull(reserve(data(), emptySet())).free()
+        assertAmount("180000", free.fund)
+        assertAmount("30000", free.expenses)
+        assertEquals("6.0", free.lasts.toPlainString())
+        assertFalse(free.allGoalsReached)
+        for (locked in listOf("=18000,", "=10000,", "=10.0,", "=40000,")) assertFalse(locked in free.toString(), "$locked in $free")
+        assertTrue(checkNotNull(reserve(data(steady("40000", "15000")), emptySet())).free().allGoalsReached)
+    }
 }

@@ -45,7 +45,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
-import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.ui.charts.ChartLegend
 import cz.vymak.lampyris.ui.charts.LegendItem
@@ -75,6 +74,10 @@ import cz.vymak.lampyris.ui.history.NoteText
 import cz.vymak.lampyris.ui.history.OptionSegments
 import cz.vymak.lampyris.ui.history.ValueRow
 import cz.vymak.lampyris.ui.plus.PlusOfferCard
+import cz.vymak.lampyris.ui.plus.PlusOffers
+import cz.vymak.lampyris.ui.plus.plusNote
+import cz.vymak.lampyris.ui.plus.plusSource
+import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountListItem
 import java.math.BigDecimal
@@ -82,15 +85,16 @@ import java.time.LocalDate
 
 /** "Výhled zůstatku": the balance of the coming weeks with its range, lowest point and what it is made of. */
 @Composable
-fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, onOpenPlus: () -> Unit) {
-    val container = LocalAppContainer.current
+fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, offers: PlusOffers) {
+    val source = plusSource()
+    val access = rememberPlusAccess()
     val viewModel: OutlookViewModel = viewModel {
         OutlookViewModel(
-            repository = container.repository,
-            management = container.management,
-            history = container.history,
+            repository = source.repository,
+            management = source.management,
+            history = source.history,
             savedState = createSavedStateHandle(),
-            plus = container.plusOpen,
+            plus = source.open,
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
@@ -107,6 +111,7 @@ fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, onOpenPlus: () ->
         onRetry = viewModel::retry,
         onReloadErrorShown = viewModel::onReloadErrorShown,
         header = {
+            plusNote(access)
             item(key = "choice") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (accounts.isNotEmpty()) AccountChips(accounts, state.accountId, viewModel::setAccount)
@@ -122,7 +127,7 @@ fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, onOpenPlus: () ->
                 }
             }
         },
-    ) { view -> outlookItems(view, state, onPurchase = viewModel::setPurchase, onAddIncome = onAddIncome, onOpenPlus = onOpenPlus) }
+    ) { view -> outlookItems(view, state, onPurchase = viewModel::setPurchase, onAddIncome = onAddIncome, offers = offers) }
 }
 
 private fun LazyListScope.outlookItems(
@@ -130,7 +135,7 @@ private fun LazyListScope.outlookItems(
     state: OutlookUiState,
     onPurchase: (Purchase) -> Unit,
     onAddIncome: () -> Unit,
-    onOpenPlus: () -> Unit,
+    offers: PlusOffers,
 ) {
     val plain = view.outlook
     if (plain == null) {
@@ -177,10 +182,16 @@ private fun LazyListScope.outlookItems(
         item(key = "whatIf") { WhatIf(plain, state, onPurchase) }
     } else {
         item(key = "plus") {
-            PlusOfferCard(stringResource(R.string.plus_offer_outlook_title), stringResource(R.string.plus_offer_outlook), onOpenPlus)
+            // Only what is true for this data, and the lowest point without its date and amount.
+            val text = listOfNotNull(
+                stringResource(R.string.plus_offer_outlook_later).takeIf { view.lowerLater },
+                stringResource(R.string.plus_offer_outlook),
+                stringResource(R.string.plus_offer_outlook_checks).takeIf { view.canLookBack },
+            ).joinToString(" ")
+            PlusOfferCard(stringResource(R.string.plus_offer_outlook_title), text, offers)
         }
     }
-    item(key = "events") { Events(plain) }
+    item(key = "events") { Events(plain, view.plus) }
     if (view.checks.isNotEmpty()) item(key = "checks") { Checks(view.checks, plain) }
 }
 
@@ -364,7 +375,7 @@ private fun AverageRow(@StringRes label: Int, value: String) {
 }
 
 @Composable
-private fun Events(outlook: Outlook) {
+private fun Events(outlook: Outlook, plus: Boolean) {
     InsightCard(title = stringResource(R.string.outlook_events)) {
         if (outlook.events.isEmpty()) NoteText(stringResource(R.string.outlook_events_empty))
         outlook.events.forEach { event ->
@@ -377,7 +388,9 @@ private fun Events(outlook: Outlook) {
                 },
             )
             val date = if (event.late) stringResource(R.string.outlook_late) else formatDate(event.date)
-            ValueRow(label = event.name, supporting = "$date · $kind") {
+            // Which payments are missing among the subscriptions is what the payment monitor finds with Plus.
+            val supporting = if (event.kind == OutlookEventKind.FOUND && !plus) date else "$date · $kind"
+            ValueRow(label = event.name, supporting = supporting) {
                 MoneyText(
                     event.effect, outlook.currency,
                     style = MaterialTheme.typography.amountListItem, colorBySign = true, showPlusSign = true,

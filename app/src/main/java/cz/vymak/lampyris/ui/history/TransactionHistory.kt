@@ -5,9 +5,12 @@ import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.mergePage
+import java.time.LocalDate
+import kotlinx.coroutines.CompletableJob
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -17,7 +20,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
-import java.time.LocalDate
 
 /** How far back the history goes: a yearly payment is in it twice. */
 internal const val HISTORY_DAYS = 400L
@@ -30,6 +32,7 @@ internal const val MAX_HISTORY_PAGES = 60
 
 /** Pages loaded at a time. */
 private const val PAGE_CONCURRENCY = 4
+private const val QUIET_CONCURRENCY = 1
 
 /** How long a loaded history is good for without a write. */
 private const val MAX_AGE_MILLIS = 10 * 60 * 1000L
@@ -48,12 +51,17 @@ data class TransactionHistory(
     val complete: Boolean = true,
 )
 
-/** Loads the transactions of [from]..[until], the first page alone and the others a few at a time. */
+/**
+ * Loads the transactions of [from]..[until], the first page alone and the others [concurrency] at a time; once [hurry] is
+ * completed as many as for a screen.
+ */
 internal suspend fun loadHistory(
     repository: FireflyRepository,
     from: LocalDate,
     until: LocalDate,
     today: LocalDate,
+    concurrency: Int = PAGE_CONCURRENCY,
+    hurry: Job? = null,
 ): TransactionHistory {
     suspend fun page(number: Int): Page<TransactionGroup> =
         repository.transactions(page = number, type = TransactionListType.ALL, start = from, end = until)
@@ -61,8 +69,10 @@ internal suspend fun loadHistory(
     val first = page(1)
     val last = minOf(first.totalPages, MAX_HISTORY_PAGES)
     val others = coroutineScope {
-        val semaphore = Semaphore(PAGE_CONCURRENCY)
-        (2..last).map { number -> async { semaphore.withPermit { page(number).items } } }.awaitAll()
+        val held = PAGE_CONCURRENCY - concurrency
+        val semaphore = Semaphore(PAGE_CONCURRENCY, acquiredPermits = held)
+        val hurrying = hurry?.takeIf { held > 0 }?.let { launch { it.join(); repeat(held) { semaphore.release() } } }
+        (2..last).map { number -> async { semaphore.withPermit { page(number).items } } }.awaitAll().also { hurrying?.cancel() }
     }
     val groups = others.fold(emptyList<TransactionGroup>().mergePage(first.items)) { merged, items -> merged.mergePage(items) }
     val entries = entriesOf(groups)
@@ -90,7 +100,13 @@ class TransactionHistoryStore(
     private val today: () -> LocalDate = LocalDate::now,
     private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000 },
 ) {
-    private class Kept(val load: Deferred<Result<TransactionHistory>>, val day: LocalDate, val atMillis: Long)
+    private class Kept(
+        val load: Deferred<Result<TransactionHistory>>,
+        val day: LocalDate,
+        val atMillis: Long,
+        /** Completed when a screen waits for the load. */
+        val hurry: CompletableJob,
+    )
 
     private val lock = Any()
     private var kept: Kept? = null
@@ -111,25 +127,38 @@ class TransactionHistoryStore(
         mutableChanges.tryEmit(Unit)
     }
 
-    /** The kept history, else a new one ([fresh] asks for a new one in any case). Callers at the same time share a load. */
-    suspend fun get(fresh: Boolean = false): TransactionHistory = load(fresh).await().getOrThrow()
+    /**
+     * The kept history, else a new one ([fresh] asks for a new one in any case). Callers at the same time share a load.
+     * [quietly]: nobody waits for it, so it leaves most of the connections to the server to the screens, until one of them
+     * asks for the same history.
+     */
+    suspend fun get(fresh: Boolean = false, quietly: Boolean = false): TransactionHistory = load(fresh, quietly).await().getOrThrow()
 
-    private fun load(fresh: Boolean): Deferred<Result<TransactionHistory>> = synchronized(lock) {
+    /** Whether [get] would answer without asking the server. */
+    fun isKept(): Boolean = synchronized(lock) { kept?.let { it.isUsable() && it.load.isCompleted } == true }
+
+    private fun Kept.isUsable() = day == today() && nowMillis() - atMillis < MAX_AGE_MILLIS
+
+    private fun load(fresh: Boolean, quietly: Boolean): Deferred<Result<TransactionHistory>> = synchronized(lock) {
         val day = today()
         val current = kept
         if (current != null) {
-            val usable = current.day == day && nowMillis() - current.atMillis < MAX_AGE_MILLIS
-            if (usable && (!fresh || !current.load.isCompleted)) return@synchronized current.load
+            if (current.isUsable() && (!fresh || !current.load.isCompleted)) {
+                if (!quietly) current.hurry.complete()
+                return@synchronized current.load
+            }
         }
+        val hurry = Job()
         lateinit var load: Deferred<Result<TransactionHistory>>
         load = scope.async(start = CoroutineStart.LAZY) {
             runCatching {
-                loadHistory(repository, day.minusDays(HISTORY_DAYS), day.plusDays(HISTORY_AHEAD_DAYS), day)
+                val concurrency = if (quietly) QUIET_CONCURRENCY else PAGE_CONCURRENCY
+                loadHistory(repository, day.minusDays(HISTORY_DAYS), day.plusDays(HISTORY_AHEAD_DAYS), day, concurrency, hurry)
             }.onFailure {
                 synchronized(lock) { if (kept?.load === load) kept = null }
             }
         }
-        kept = Kept(load, day, nowMillis())
+        kept = Kept(load, day, nowMillis(), hurry)
         load.start()
         load
     }

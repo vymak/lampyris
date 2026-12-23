@@ -36,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
-import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.billing.PlusAccess
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.LoadState
@@ -55,35 +55,37 @@ import cz.vymak.lampyris.ui.history.InsightScreen
 import cz.vymak.lampyris.ui.history.NoteText
 import cz.vymak.lampyris.ui.history.ValueRow
 import cz.vymak.lampyris.ui.plus.PlusOfferCard
+import cz.vymak.lampyris.ui.plus.PlusOffers
+import cz.vymak.lampyris.ui.plus.plusNote
+import cz.vymak.lampyris.ui.plus.plusSource
 import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.LampyrisTheme
-import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.amountHero
+import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.financeColors
-import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
+import kotlinx.coroutines.launch
 
 /**
  * "Hlídač plateb": which regular payments got dearer, which did not come and which repeat without being a subscription.
- * [onAddSubscription] opens the subscription editor filled in from such a payment.
+ * [onAddSubscription] opens the subscription editor filled in from such a payment; null in an example.
  */
 @Composable
-fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) -> Unit, onOpenPlus: () -> Unit) {
-    val container = LocalAppContainer.current
+fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: ((PaymentSeries) -> Unit)?, offers: PlusOffers) {
+    val source = plusSource()
     val viewModel: PaymentMonitorViewModel = viewModel {
-        PaymentMonitorViewModel(container.repository, container.management, container.history, container.insightPreferences)
+        PaymentMonitorViewModel(source.repository, source.management, source.history, source.preferences, source.findings)
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val resources = LocalResources.current
-    val access = rememberPlusAccess()
     PaymentMonitorContent(
-        state = if (access == null) state.copy(content = LoadState.Loading) else state,
-        plus = access?.isOpen == true,
-        onOpenPlus = onOpenPlus,
+        state = state,
+        access = rememberPlusAccess(),
+        offers = offers,
         snackbarHostState = snackbarHostState,
         onBack = onBack,
         onRefresh = viewModel::refresh,
@@ -105,25 +107,26 @@ fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) 
     )
 }
 
-/** Stateless content of [PaymentMonitorScreen] (previewable). Without [plus] it says how many, not which ones. */
+/** Stateless content of [PaymentMonitorScreen] (previewable). Without Plus it is made of [FreeMonitor] only. */
 @Composable
 internal fun PaymentMonitorContent(
     state: PaymentMonitorUiState,
+    /** Null until it is known. */
+    access: PlusAccess?,
+    offers: PlusOffers,
     snackbarHostState: SnackbarHostState,
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onRetry: () -> Unit,
     onReloadErrorShown: () -> Unit,
-    onAdd: (PaymentSeries) -> Unit,
+    onAdd: ((PaymentSeries) -> Unit)?,
     onHide: (PaymentSeries) -> Unit,
     onRestore: (PaymentSeries) -> Unit,
     onToggleHidden: () -> Unit,
-    plus: Boolean = true,
-    onOpenPlus: () -> Unit = {},
 ) {
     InsightScreen(
         title = stringResource(R.string.regular_title),
-        content = state.content,
+        content = if (access == null) LoadState.Loading else state.content,
         refreshing = state.refreshing,
         reloadError = state.reloadError,
         snackbarHostState = snackbarHostState,
@@ -131,66 +134,82 @@ internal fun PaymentMonitorContent(
         onRefresh = onRefresh,
         onRetry = onRetry,
         onReloadErrorShown = onReloadErrorShown,
+        header = { plusNote(access) },
     ) { data ->
-        if (!data.complete) {
+        val free = data.free()
+        if (!free.complete) {
             item(key = "incomplete") { InfoBanner(text = stringResource(R.string.regular_incomplete), tone = BannerTone.Warning) }
         }
-        if (data.perYear.signum() > 0) item(key = "total") { Total(data) }
-        if (data.isQuiet) item(key = "quiet") { if (data.hasPayments) Quiet() else NoPayments() }
-        if (!plus) {
-            if (data.changes.isNotEmpty() || data.missing.isNotEmpty()) item(key = "summary") { Summary(data) }
-            // Nothing found, nothing to offer.
-            if (!data.isQuiet) {
-                item(key = "plus") {
-                    PlusOfferCard(stringResource(R.string.plus_offer_monitor_title), stringResource(R.string.plus_offer_monitor), onOpenPlus)
-                }
-            }
-            return@InsightScreen
+        if (free.perYear.signum() > 0) item(key = "total") { Total(free) }
+        free.unjudgedFrom?.let { day ->
+            item(key = "unjudged") { InfoBanner(text = stringResource(R.string.regular_unjudged, formatDate(day))) }
         }
-        if (data.changes.isNotEmpty()) item(key = "changes") { Changes(data.changes) }
-        if (data.missing.isNotEmpty()) item(key = "missing") { Missing(data.missing) }
-        if (data.found.isNotEmpty()) item(key = "found") { Found(data.found, onAdd, onHide) }
-        hidden(data.hidden, state.showHidden, onToggleHidden, onRestore)
+        if (data.isQuiet) item(key = "quiet") { if (free.hasPayments) Quiet() else NoPayments() }
+        if (access?.isOpen == true) plusItems(data, onAdd, onHide) else freeItems(free, offers)
+        hidden(free.hidden, state.showHidden, onToggleHidden, onRestore)
     }
 }
 
+/** Everything the monitor has found, with names and prices. */
+private fun LazyListScope.plusItems(data: MonitorData, onAdd: ((PaymentSeries) -> Unit)?, onHide: (PaymentSeries) -> Unit) {
+    if (data.missing.isNotEmpty()) item(key = "missing") { Missing(data.missing) }
+    if (data.changes.isNotEmpty()) item(key = "changes") { Changes(data.changes) }
+    if (data.found.isNotEmpty()) item(key = "found") { Found(data.found, onAdd, onHide) }
+}
+
+/** How many payments of each kind there are; zeros too, because "none" is an answer. */
+private fun LazyListScope.freeItems(free: FreeMonitor, offers: PlusOffers) {
+    if (free.missing.isNotEmpty()) item(key = "missing") { Missing(free.missing) }
+    if (!free.hasMore) return
+    item(key = "summary") { Summary(free) }
+    item(key = "plus") {
+        PlusOfferCard(stringResource(R.string.plus_offer_monitor_title), monitorOfferText(free), offers)
+    }
+}
+
+/** Promises only what there is to show. */
 @Composable
-private fun Total(data: MonitorData) {
+private fun monitorOfferText(free: FreeMonitor): String = listOfNotNull(
+    stringResource(R.string.plus_offer_monitor_prices).takeIf { free.dearer.count + free.cheaper.count > 0 },
+    stringResource(R.string.plus_offer_monitor_found).takeIf { free.found > 0 },
+).joinToString(" ")
+
+@Composable
+private fun Total(free: FreeMonitor) {
     HeroCard(modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.regular_total), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.regular_per_year, moneyString(data.perYear, data.currency)),
+            text = stringResource(R.string.regular_per_year, moneyString(free.perYear, free.currency)),
             style = MaterialTheme.typography.amountHero,
         )
         Text(
-            text = stringResource(R.string.regular_per_month, moneyString(data.perMonth, data.currency)),
+            text = stringResource(R.string.regular_per_month, moneyString(free.perMonth, free.currency)),
             style = MaterialTheme.typography.bodyLarge,
         )
     }
 }
 
-/** How many payments changed or did not come and what it makes in a year, without their names. */
 @Composable
-private fun Summary(data: MonitorData) {
+private fun Summary(free: FreeMonitor) {
     InsightCard(title = stringResource(R.string.plus_monitor_found)) {
-        val style = MaterialTheme.typography.titleLarge
-        if (data.changes.isNotEmpty()) {
-            val perYear = data.changesPerYear?.takeIf { it.signum() != 0 }
-            ValueRow(
-                label = stringResource(R.string.plus_monitor_changes),
-                supporting = perYear?.let {
-                    val text = if (it.signum() > 0) R.string.plus_monitor_dearer_year else R.string.plus_monitor_cheaper_year
-                    stringResource(text, moneyString(it.abs(), data.currency))
-                },
-            ) { Text("${data.changes.size}", style = style) }
-        }
-        if (data.missing.isNotEmpty()) {
-            ValueRow(label = stringResource(R.string.plus_monitor_missing), supporting = stringResource(R.string.regular_missing_note)) {
-                Text("${data.missing.size}", style = style)
-            }
-        }
+        PriceRow(R.string.plus_monitor_dearer, R.string.plus_monitor_dearer_year, free.dearer)
+        if (free.cheaper.count > 0) PriceRow(R.string.plus_monitor_cheaper, R.string.plus_monitor_cheaper_year, free.cheaper)
+        // Zero would say that everything came.
+        if (free.missing.isNotEmpty() || free.unjudgedFrom == null) CountRow(stringResource(R.string.plus_monitor_missing), null, free.missing.size)
+        CountRow(stringResource(R.string.plus_monitor_unlisted), null, free.found)
     }
+}
+
+@Composable
+private fun PriceRow(@StringRes label: Int, @StringRes perYear: Int, sum: PriceSum) {
+    val year = sum.perYear.map { moneyString(it.amount, it.currency) }.joinToString(" + ")
+    CountRow(stringResource(label), stringResource(perYear, year).takeIf { sum.count > 0 }, sum.count)
+}
+
+@Composable
+private fun CountRow(label: String, supporting: String?, count: Int) {
+    ValueRow(label = label, supporting = supporting) { Text("$count", style = MaterialTheme.typography.titleLarge) }
 }
 
 @Composable
@@ -254,7 +273,10 @@ private fun Changes(changes: List<PriceChangeItem>) {
 
 @Composable
 private fun Missing(missing: List<MissingItem>) {
-    InsightCard(title = stringResource(R.string.regular_missing), note = stringResource(R.string.regular_missing_note)) {
+    InsightCard(
+        title = stringResource(R.string.regular_missing),
+        note = pluralStringResource(R.plurals.regular_missing_notes, missing.size),
+    ) {
         missing.forEach { item ->
             ValueRow(
                 label = item.name,
@@ -265,7 +287,7 @@ private fun Missing(missing: List<MissingItem>) {
 }
 
 @Composable
-private fun Found(found: List<PaymentSeries>, onAdd: (PaymentSeries) -> Unit, onHide: (PaymentSeries) -> Unit) {
+private fun Found(found: List<PaymentSeries>, onAdd: ((PaymentSeries) -> Unit)?, onHide: (PaymentSeries) -> Unit) {
     InsightCard(title = stringResource(R.string.regular_found), note = stringResource(R.string.regular_found_note)) {
         found.forEachIndexed { index, series ->
             if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -281,7 +303,7 @@ private fun Found(found: List<PaymentSeries>, onAdd: (PaymentSeries) -> Unit, on
                     TextButton(onClick = { onHide(series) }, modifier = Modifier.semantics { contentDescription = hideLabel }) {
                         Text(stringResource(R.string.regular_hide))
                     }
-                    FilledTonalButton(onClick = { onAdd(series) }, modifier = Modifier.semantics { contentDescription = addLabel }) {
+                    if (onAdd != null) FilledTonalButton(onClick = { onAdd(series) }, modifier = Modifier.semantics { contentDescription = addLabel }) {
                         Text(stringResource(R.string.regular_add))
                     }
                 }
@@ -343,6 +365,8 @@ private fun PaymentMonitorPreview() {
     )
     LampyrisTheme {
         PaymentMonitorContent(
+            access = PlusAccess.OWNED,
+            offers = PlusOffers.None,
             state = PaymentMonitorUiState(
                 content = LoadState.Success(
                     MonitorData(

@@ -1,6 +1,6 @@
 package cz.vymak.lampyris.data.insights
 
-import cz.vymak.lampyris.domain.DayFindings
+import cz.vymak.lampyris.domain.Findings
 import cz.vymak.lampyris.domain.InsightChoices
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -13,7 +13,20 @@ class InsightChoicesCodecTest {
         hiddenPayments = setOf("withdrawal|7|CZK"),
         excludedAccounts = setOf("3", "5"),
         goalMonths = 12,
-        findings = DayFindings(LocalDate.of(2026, 12, 23), dearer = setOf("a"), missing = setOf("b"), reviewYear = 2026),
+        findings = Findings(
+            day = LocalDate.of(2026, 12, 23),
+            tried = LocalDate.of(2026, 12, 23),
+            dearer = listOf(Findings.Dearer("dearer:1", "withdrawal|7|CZK", LocalDate.of(2026, 11, 5))),
+            expected = listOf(
+                Findings.Expected(
+                    "missing:2", "subscription:4", "Gym", "9", "Fitness", "4", "1", listOf(LocalDate.of(2026, 12, 15)),
+                    LocalDate.of(2026, 11, 15), 35,
+                ),
+            ),
+            missing = setOf("missing:2"),
+            missingDay = null,
+            years = setOf(2026),
+        ),
         closedFindings = setOf("review:2025"),
     )
 
@@ -27,7 +40,10 @@ class InsightChoicesCodecTest {
     fun `choices of an older version are read and a damaged date only repeats the check`() {
         val old = """{"sources":{"demo":{"hidden":["x"],"goal":3}}}"""
         assertEquals(InsightChoices(hiddenPayments = setOf("x"), goalMonths = 3), InsightChoicesCodec.decode(old)["demo"])
-        val damaged = """{"sources":{"demo":{"goal":3,"found":{"day":"soon","dearer":["x"]}}}}"""
+        // A test version kept its findings in another shape: they are dropped, the choices are not.
+        val test = """{"sources":{"demo":{"hidden":["x"],"goal":3,"found":{"day":"2026-12-23","dearer":["x"],"missing":[],"year":2026}}}}"""
+        assertEquals(InsightChoices(hiddenPayments = setOf("x"), goalMonths = 3), InsightChoicesCodec.decode(test)["demo"])
+        val damaged = """{"sources":{"demo":{"goal":3,"look":{"day":"soon"}}}}"""
         assertEquals(InsightChoices(goalMonths = 3), InsightChoicesCodec.decode(damaged)["demo"])
     }
 

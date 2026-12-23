@@ -17,6 +17,7 @@ import cz.vymak.lampyris.ui.common.dataOrNull
 import cz.vymak.lampyris.ui.export.ExportSaveException
 import cz.vymak.lampyris.ui.export.ExportSaveTarget
 import cz.vymak.lampyris.ui.export.copyExport
+import cz.vymak.lampyris.ui.history.hasEarlierTransactions
 import java.io.File
 import java.io.IOException
 import java.math.BigDecimal
@@ -128,7 +129,9 @@ data class MonthlyUiState(
     val csv: CsvFile? = null,
     val notice: MonthlyNotice? = null,
     /** False: only the free table ([FREE_ROWS] of the last [FREE_COUNT] months), the choices belong to Lampyris Plus. */
-    val plus: Boolean = true,
+    val plus: Boolean,
+    /** Without Plus: there are months before the free ones. */
+    val hasEarlier: Boolean = false,
 )
 
 /** The table without Lampyris Plus. */
@@ -158,7 +161,7 @@ class MonthlyViewModel(
     private var plusOpen: Boolean? = null
 
     private val _state = MutableStateFlow(
-        MonthlyUiState(rows = FREE_ROWS, view = MonthlyView.AMOUNTS, count = defaultCount, months = emptyList(), atEnd = true).chosen(open = true),
+        MonthlyUiState(FREE_ROWS, MonthlyView.AMOUNTS, count = defaultCount, months = emptyList(), atEnd = true, plus = true).chosen(open = true),
     )
     val state: StateFlow<MonthlyUiState> = _state.asStateFlow()
 
@@ -289,7 +292,12 @@ class MonthlyViewModel(
         }
         val asked = _state.value
         val cache = cache
+        val free = plusOpen == false
         loadJob = viewModelScope.launch {
+            if (free) launch {
+                val earlier = hasEarlierTransactions(repository, asked.months.first().month.atDay(1))
+                _state.update { it.copy(hasEarlier = earlier) }
+            }
             try {
                 val data = loadMonths(repository, extras, cache, asked.rows, asked.months)
                 // A comparison started meanwhile belongs to the old amounts.

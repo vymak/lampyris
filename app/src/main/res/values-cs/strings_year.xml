@@ -68,4 +68,6 @@
         <item quantity="many">dne bez utrácení</item>
         <item quantity="other">dnů bez utrácení</item>
     </plurals>
+    <string name="year_figures">Na obrázku ke sdílení</string>
+    <string name="year_figures_top">Nejvíc peněz šlo na</string>
 </resources>

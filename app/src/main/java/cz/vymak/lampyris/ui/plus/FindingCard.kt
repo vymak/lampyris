@@ -32,23 +32,22 @@ import cz.vymak.lampyris.ui.theme.LampyrisTheme
 
 /**
  * The card of the Overview that something was found ([Finding]). It opens the function with the free answer, not the
- * purchase, and says no name nor amount. Closing it is for good.
+ * purchase. A missing payment is named, because it may be a problem; the names of the dearer ones are a part of Plus.
+ * Closing it is for good.
  */
 @Composable
 internal fun FindingCard(finding: Finding, onOpen: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier) {
-    val count = finding.keys.size
+    val count = finding.ids.size
     val title = when (finding) {
         is Finding.Dearer -> pluralStringResource(R.plurals.plus_finding_dearer, count, count)
         is Finding.Missing -> pluralStringResource(R.plurals.plus_finding_missing, count, count)
         is Finding.Review -> stringResource(R.string.plus_finding_review, finding.year.toString())
     }
-    val text = stringResource(
-        when (finding) {
-            is Finding.Dearer -> R.string.plus_finding_dearer_text
-            is Finding.Missing -> R.string.plus_finding_missing_text
-            is Finding.Review -> R.string.plus_finding_review_text
-        },
-    )
+    val text = when (finding) {
+        is Finding.Dearer -> stringResource(R.string.plus_finding_dearer_text)
+        is Finding.Missing -> (finding.names + pluralStringResource(R.plurals.regular_missing_notes, count)).joinToString("\n")
+        is Finding.Review -> stringResource(R.string.plus_finding_review_text)
+    }
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.large,
@@ -95,8 +94,8 @@ internal fun FindingCard(finding: Finding, onOpen: () -> Unit, onClose: () -> Un
 private fun FindingCardPreview() {
     LampyrisTheme {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            FindingCard(Finding.Dearer(setOf("a", "b")), onOpen = {}, onClose = {})
-            FindingCard(Finding.Review(2026), onOpen = {}, onClose = {})
+            FindingCard(Finding.Missing(setOf("a"), listOf("Rent")), onOpen = {}, onClose = {})
+            FindingCard(Finding.Review(2026, finished = true), onOpen = {}, onClose = {})
         }
     }
 }

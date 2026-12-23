@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.ConnectivityManager
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.DefaultLifecycleObserver
@@ -74,7 +75,10 @@ import cz.vymak.lampyris.payments.PaymentCapture
 import cz.vymak.lampyris.ui.OpenShells
 import cz.vymak.lampyris.ui.history.TransactionHistoryStore
 import cz.vymak.lampyris.ui.local.LocalDataWork
+import cz.vymak.lampyris.ui.plus.ExamplePreferences
+import cz.vymak.lampyris.ui.plus.PlusSource
 import cz.vymak.lampyris.ui.receipts.ReceiptInbox
+import cz.vymak.lampyris.ui.regular.FindingsKeeper
 import cz.vymak.lampyris.ui.search.SearchCache
 import cz.vymak.lampyris.ui.shell.TemplateShortcuts
 import cz.vymak.lampyris.wear.WearSync
@@ -87,7 +91,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,7 +100,6 @@ import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -112,6 +114,9 @@ import kotlinx.coroutines.withContext
  * still finish (a receipt that was just being saved).
  */
 private const val SCREENS_CLOSE_MILLIS = 1_000L
+
+/** History of the sample data behind the examples of Lampyris Plus: this year and the whole last one. */
+private const val EXAMPLE_MONTHS = 25L
 
 /** Manual dependency container, created once in [cz.vymak.lampyris.LampyrisApp]. */
 class AppContainer(context: Context) {
@@ -190,8 +195,6 @@ class AppContainer(context: Context) {
     val plusAccess: StateFlow<PlusAccess?> =
         plusAccess(plusUnlock, settingsRepository).stateIn(backgroundScope, SharingStarted.Eagerly, null)
 
-    /** [plusAccess] for the ViewModels: open or not, once it is known. */
-    val plusOpen: Flow<Boolean> = plusAccess.filterNotNull().map { it.isOpen }.distinctUntilChanged()
 
     /** Gemini with the user's own Google AI Studio key; independent of the Firefly III connection. */
     val ai: AiRepository = GeminiAiRepository(
@@ -219,6 +222,8 @@ class AppContainer(context: Context) {
      */
     fun onLanguageChanged() {
         val demoReset = demoRepository.resetDemoData()
+        // Its change also drops the history of the example.
+        if (exampleRepositoryLazy.isInitialized()) exampleRepositoryLazy.value.resetDemoData()
         backgroundScope.launch {
             demoReset.join()
             runCatching { localRepository.onLanguageChanged() }
@@ -269,6 +274,42 @@ class AppContainer(context: Context) {
 
     /** The transactions of more than a year for the payment monitor, the emergency fund, the outlook and the year. */
     val history: TransactionHistoryStore by historyLazy
+
+    /** Looks for what the Overview's card and the subscriptions say about regular payments. */
+    val findings: FindingsKeeper = FindingsKeeper(
+        repository = repository,
+        management = management,
+        history = { history },
+        preferences = insightPreferences,
+        settings = settingsRepository.settings,
+        isMetered = {
+            // Unknown counts as metered.
+            appContext.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered != false
+        },
+        scope = backgroundScope,
+    )
+
+    /** What the functions of Lampyris Plus read. */
+    val plusSource: PlusSource by lazy {
+        PlusSource(repository, management, extras, history, insightPreferences, plusAccess, findings)
+    }
+
+    /** Longer than the demo: the example has to show also the comparison with last year. */
+    private val exampleRepositoryLazy = lazy { DemoFireflyRepository(historyMonths = EXAMPLE_MONTHS) }
+
+    /** The same functions with sample data and everything open, for a look before buying. Nothing of it is stored. */
+    val plusExample: PlusSource by lazy {
+        val sample = exampleRepositoryLazy.value
+        PlusSource(
+            repository = sample,
+            management = DemoManagementRepository(sample),
+            extras = DemoExtrasRepository(sample),
+            history = TransactionHistoryStore(sample, backgroundScope),
+            preferences = ExamplePreferences(),
+            access = MutableStateFlow(PlusAccess.DEMO),
+            findings = null,
+        )
+    }
 
     private val searchCacheLazy = lazy { SearchCache(repository, management, backgroundScope, templates = templates) }
 
@@ -473,6 +514,7 @@ class AppContainer(context: Context) {
     fun startBackgroundWork() {
         notificationSink.ensureChannels()
         plusUnlock.start()
+        findings.start()
         backgroundScope.launch {
             combine(settingsRepository.settings, notifications.settings) { app, notif -> app to notif }
                 .distinctUntilChanged { old, new ->

@@ -5,10 +5,8 @@ import cz.vymak.lampyris.domain.matching.sameParty
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RecurrenceRepetition
-import cz.vymak.lampyris.domain.model.RepetitionType
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionType
-import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.domain.recurrence.RepetitionRule
 import cz.vymak.lampyris.domain.recurrence.scheduleDates
 import cz.vymak.lampyris.ui.common.Period
@@ -92,21 +90,26 @@ class RegularPayments(
     val payments: List<RegularPayment>,
     /** The series among [payments]: neither of a subscription nor of a running recurring transaction. */
     val found: List<PaymentSeries>,
-    /** Payments up to [asOf] by subscription, oldest first. */
-    val bySubscription: Map<String, List<HistoryEntry>>,
+    /** Payments up to [asOf] by subscription. */
+    private val bySubscription: Map<String, SubscriptionPayments>,
     /** Every series of the history, also ended ones. */
     series: List<PaymentSeries>,
     /** Every recurring transaction, running or not. */
     private val recurrences: List<Recurrence>,
+    internal val knownUntil: KnownUntil,
 ) {
+    private val adoptedJournals: Set<String> = bySubscription.values.flatMapTo(HashSet()) { one -> one.adopted.map { it.journalId } }
+
     private val seriesJournals: Set<String> = series.flatMapTo(HashSet()) { one -> one.payments.map { it.journalId } }
 
     /** Recurring transactions compare names, which is slow for thousands of payments of the same few parties. */
     private val recurring = ConcurrentHashMap<List<String?>, Boolean>()
 
+    fun paymentsOf(subscriptionId: String): SubscriptionPayments = bySubscription[subscriptionId] ?: SubscriptionPayments.None
+
     /** Whether [entry] is a regular payment, so it is no usual spending. */
     fun covers(entry: HistoryEntry): Boolean =
-        entry.subscriptionId != null || entry.journalId in seriesJournals ||
+        entry.subscriptionId != null || entry.journalId in seriesJournals || entry.journalId in adoptedJournals ||
             recurring.getOrPut(listOf(entry.type.name, entry.sourceId, entry.destinationId, entry.partyName)) {
                 recurrences.any { it.pays(entry) }
             }
@@ -131,25 +134,51 @@ internal fun regularPayments(
     today: LocalDate = asOf,
 ): RegularPayments {
     val known = entries.filter { !it.date.isAfter(asOf) }
-    val bySubscription = known
-        .filter { it.type == TransactionType.WITHDRAWAL && it.subscriptionId != null }
-        .groupBy { it.subscriptionId.orEmpty() }
+    val taken = subscriptionPayments(subscriptions, known.filter { it.type == TransactionType.WITHDRAWAL }, asOf)
     val running = recurrences.filter { it.active && it.type in RECURRENCE_TYPES && !it.isFinished(asOf) && it.transactions.isNotEmpty() }
     val linked = running.flatMapTo(HashSet()) { recurrence -> recurrence.transactions.mapNotNull { it.subscriptionId } }
     val series = findSeries(known, asOf)
-    val found = series.filter { one -> one.active && !one.belongsTo(subscriptions) && running.none { it.pays(one.last) } }
+    val active = series.filter { it.active }
+    // A subscription just added for a payment that has been coming all along: nothing is linked to it yet.
+    val taking = taken.values.flatMapTo(HashSet()) { one -> one.all.map { it.journalId } }
+    val free = active.filterTo(ArrayList()) { it.last.journalId !in taking }
+    val added = HashMap<String, SubscriptionPayments>()
+    for (one in subscriptions.filter { it.isRunning(asOf) && it.id !in taken }) {
+        val series = free.firstOrNull { one.isFor(it) } ?: continue
+        free -= series
+        added[one.id] = SubscriptionPayments(emptyList(), series.payments)
+    }
+    val bySubscription = taken + added
+    val owners = subscriptions.filter { it.isRunning(asOf) }.mapTo(HashSet()) { it.id }
+    val adopted = bySubscription.values.flatMapTo(HashSet()) { one -> one.adopted.map { it.journalId } }
+    val found = active.filter { one -> !one.belongsTo(subscriptions, owners, adopted) && running.none { it.pays(one.last) } }
     val payments = running.mapNotNull { it.toRegular(asOf, until, today) } +
         subscriptions.filter { it.isRunning(asOf) && it.id !in linked }
-            .mapNotNull { it.toRegular(bySubscription[it.id].orEmpty(), asOf, until) } +
+            .mapNotNull { it.toRegular(bySubscription[it.id] ?: SubscriptionPayments.None, asOf, until) } +
         found.map { it.toRegular(asOf, until) }
-    return RegularPayments(asOf, payments, found, bySubscription, series, recurrences)
+    return RegularPayments(asOf, payments, found, bySubscription, series, recurrences, KnownUntil(known))
 }
 
 internal fun Subscription.isRunning(asOf: LocalDate): Boolean = active && endDate?.isBefore(asOf) != true
 
-private fun PaymentSeries.belongsTo(subscriptions: List<Subscription>): Boolean =
-    payments.count { it.subscriptionId != null } * 2 > payments.size ||
+/**
+ * [running]: ids of the subscriptions that go on; [adopted]: ids of the payments that belong to one without being linked. The
+ * last payment decides, because a new rule does not link the older ones.
+ */
+private fun PaymentSeries.belongsTo(subscriptions: List<Subscription>, running: Set<String>, adopted: Set<String>): Boolean =
+    last.subscriptionId in running || last.journalId in adopted || payments.count { it.subscriptionId != null || it.journalId in adopted } * 2 > payments.size ||
         subscriptions.any { sameParty(it.name, party) || sameParty(it.name, last.description) }
+
+/** Whether this subscription without any payment was made for [series]: as often, about the same day and for the same money. */
+private fun Subscription.isFor(series: PaymentSeries): Boolean {
+    if (series.type != TransactionType.WITHDRAWAL || !series.currency.sameAs(currency)) return false
+    if (paymentsPerYear()?.compareTo(BigDecimal(series.frequency.perYear)) != 0) return false
+    val inRange = (series.expected >= amountMin && series.expected <= amountMax) || samePrice(series.expected, averageAmount())
+    return inRange && occurrences(series.next.minusDays(SAME_DAY), series.next.plusDays(SAME_DAY)).orEmpty().isNotEmpty()
+}
+
+/** A subscription and the payment it was made for are due at most so many days apart. */
+private const val SAME_DAY = 5L
 
 /** Whether [entry] looks like a payment of this recurring transaction: the same type and party. */
 private fun Recurrence.pays(entry: HistoryEntry): Boolean = type == entry.type && transactions.any { transaction ->
@@ -234,12 +263,14 @@ private fun Recurrence.dueDates(
     return (made + past + coming.take(left)).filter { it.isAfter(asOf) }.sorted()
 }
 
-private fun Subscription.toRegular(payments: List<HistoryEntry>, asOf: LocalDate, until: LocalDate): RegularPayment? {
+private fun Subscription.toRegular(history: SubscriptionPayments, asOf: LocalDate, until: LocalDate): RegularPayment? {
     val perYear = paymentsPerYear() ?: return null
-    val open = openDates(asOf.minusDays(SUBSCRIPTION_LATE_DAYS), until, payments.map { it.date }) ?: return null
-    val last = payments.lastOrNull()
+    val open = openDates(asOf.minusDays(SUBSCRIPTION_LATE_DAYS), until, history.all.map { it.date }) ?: return null
     // Without any linked payment it may well be paid, only not linked.
-    val late = last != null && open.any { !it.isAfter(asOf) && it.isAfter(last.date) }
+    val lastPaid = history.all.lastOrNull()?.date
+    val late = lastPaid != null && open.any { !it.isAfter(asOf) && it.isAfter(lastPaid) }
+    val payments = history.priced
+    val last = payments.lastOrNull()
     val amounts = payments.comparable().map { it.amount }
     val change = priceChange(payments, asOf)
     val amount = if (payments.isEmpty()) averageAmount() else expectedAmount(amounts, change)

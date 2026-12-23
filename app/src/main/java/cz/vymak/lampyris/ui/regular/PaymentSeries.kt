@@ -3,6 +3,7 @@ package cz.vymak.lampyris.ui.regular
 import androidx.compose.runtime.Immutable
 import cz.vymak.lampyris.domain.matching.simplifyParty
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.ui.insights.sameAs
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.history.HistoryEntry
 import java.math.BigDecimal
@@ -50,6 +51,15 @@ data class PriceChange(
     val since: LocalDate,
     /** What the change makes in a year; negative when it is cheaper now. */
     val perYear: BigDecimal,
+    /** The transaction of the first payment with the new price: the same change however the payments are grouped. */
+    val sinceJournalId: String = "",
+    /** Set when the price is in another currency than the account that pays it. */
+    val foreignCurrency: Currency? = null,
+    /**
+     * The old price was moving a little by itself (an exchange rate the import did not say, consumption) and the new one is
+     * not far from it. Good enough for what the next payment will cost, but no news.
+     */
+    val moving: Boolean = false,
 ) {
     val difference: BigDecimal get() = new - old
 }
@@ -103,11 +113,14 @@ private val YEARLY_SPREAD = BigDecimal("0.15")
 /** How long a new price is news. */
 private const val PRICE_CHANGE_DAYS = 90L
 
+/** A price that was moving a little has to change by more than this part of it to be news. */
+private val MOVING_PRICE = BigDecimal("0.10")
+
 /** Of an even count the lower one. */
 private fun <T : Comparable<T>> List<T>.lowerMedian(): T = sorted()[(size - 1) / 2]
 
 /** Whether [later] is the price [earlier] was (at most 2 % off). */
-private fun samePrice(earlier: BigDecimal, later: BigDecimal): Boolean =
+internal fun samePrice(earlier: BigDecimal, later: BigDecimal): Boolean =
     (later - earlier).abs() <= earlier * SAME_PRICE
 
 private val SERIES_TYPES = setOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)
@@ -148,6 +161,16 @@ private val NUMBERS = Regex("[0-9]+")
 
 /** What a payment is called, without the numbers in it ("Mzda 11/2026" and "Mzda 12/2026" are the same). */
 private fun textKey(text: String): String = simplifyParty(text.replace(NUMBERS, " "))
+
+/** The party's part of a [PaymentSeries.key]: a cluster of amounts of one merchant has its smallest amount after it. */
+private fun groupOf(key: String): String = key.split('|').take(3).joinToString("|")
+
+/**
+ * Whether the [hidden] key covers the series [key]. One more purchase at a merchant can split its payments by amount or
+ * join them again, and what the user has hidden stays hidden: the whole merchant hides its parts, a part the whole.
+ */
+internal fun hides(hidden: String, key: String): Boolean =
+    hidden == key || hidden == groupOf(key) || (key == groupOf(key) && groupOf(hidden) == key)
 
 private fun HistoryEntry.keyOf(party: String): String = "${type.apiValue}|$party|${currency.code.uppercase()}"
 
@@ -456,6 +479,11 @@ private fun nominalMonth(date: LocalDate, day: Int): YearMonth {
         .minBy { abs(ChronoUnit.DAYS.between(it.atDayClamped(day), date)) }
 }
 
+private fun HistoryEntry.foreignPrice(): Pair<BigDecimal, Currency>? {
+    val amount = foreignAmount?.takeIf { it.signum() > 0 } ?: return null
+    return foreignCurrency?.let { amount to it }
+}
+
 /** The last amount when the price is steady or has just changed, else the usual one. */
 internal fun expectedAmount(amounts: List<BigDecimal>, change: PriceChange?): BigDecimal {
     val last = amounts.last()
@@ -465,15 +493,30 @@ internal fun expectedAmount(amounts: List<BigDecimal>, change: PriceChange?): Bi
 
 /**
  * The new price of [payments] (sorted by date) when a steady price changed in the last 90 days. What is paid at most
- * once a year needs only one payment with the old price.
+ * once a year needs only one payment with the old price. Prices in a foreign currency are compared in it: a moving
+ * exchange rate is no new price.
  */
 internal fun priceChange(payments: List<HistoryEntry>, perYear: BigDecimal, asOf: LocalDate): PriceChange? {
-    val last = payments.lastOrNull()?.amount ?: return null
-    val old = payments.indexOfLast { !samePrice(it.amount, last) }
+    val foreign = payments.lastOrNull()?.foreignPrice()?.second
+    val abroad = foreign?.let { currency -> payments.map { entry -> entry.foreignPrice()?.takeIf { it.second.sameAs(currency) }?.first } }
+    // Only when the last three have it: older ones may come from an import without the foreign amount.
+    val known = abroad?.takeLastWhile { it != null }?.filterNotNull().orEmpty()
+    val inForeign = known.size >= minOf(payments.size, 3)
+    val compared = if (inForeign) payments.takeLast(known.size) else payments
+    val prices = if (inForeign) known else payments.map { it.amount }
+    val last = prices.lastOrNull() ?: return null
+    val old = prices.indexOfLast { !samePrice(it, last) }
     if (old < 0) return null
-    val oldPrice = payments[old].amount
-    val steady = perYear <= BigDecimal.ONE || (old > 0 && samePrice(payments[old - 1].amount, oldPrice))
-    val since = payments[old + 1].date
-    if (!steady || since.isBefore(asOf.minusDays(PRICE_CHANGE_DAYS))) return null
-    return PriceChange(old = oldPrice, new = last, since = since, perYear = (last - oldPrice) * perYear)
+    val steady = perYear <= BigDecimal.ONE || (old > 0 && samePrice(prices[old - 1], prices[old]))
+    val first = compared[old + 1]
+    if (!steady || first.date.isBefore(asOf.minusDays(PRICE_CHANGE_DAYS))) return null
+    return PriceChange(
+        old = prices[old],
+        new = last,
+        since = first.date,
+        perYear = (last - prices[old]) * perYear,
+        sinceJournalId = first.journalId,
+        foreignCurrency = foreign.takeIf { inForeign },
+        moving = old > 0 && prices[old - 1].compareTo(prices[old]) != 0 && (last - prices[old]).abs() <= prices[old] * MOVING_PRICE,
+    )
 }

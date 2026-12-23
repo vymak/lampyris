@@ -267,7 +267,9 @@ data class YearCard(
     val topCategory: String?,
     val topCategoryPercent: Double?,
     val busiestWeekday: DayOfWeek?,
-)
+) {
+    val hasFigures: Boolean get() = topCategory != null || transactions != null
+}
 
 internal fun yearCard(review: YearReview): YearCard {
     // The rest without a category is none.
@@ -282,3 +284,47 @@ internal fun yearCard(review: YearReview): YearCard {
         busiestWeekday = review.moments?.busiestWeekday,
     )
 }
+
+/**
+ * The year without Lampyris Plus: the summary and what is in the picture to share. It holds no month, category, merchant or
+ * payment, so the free screen cannot show them by mistake.
+ */
+@Immutable
+data class FreeYear(
+    val year: Int,
+    val range: Period,
+    val currency: Currency,
+    val income: BigDecimal,
+    val expenses: BigDecimal,
+    val incomeChange: Change?,
+    val expensesChange: Change?,
+    val savingsRate: Double?,
+    val complete: Boolean,
+    val otherCurrencies: List<String>,
+    /** There are data from the year before to compare the categories with. */
+    val canCompare: Boolean,
+    /** Single payments of the whole year are known, so there is a largest one. */
+    val hasMoments: Boolean,
+    val hasNetWorth: Boolean,
+    val card: YearCard,
+) {
+    val saved: BigDecimal get() = income - expenses
+    val isWholeYear: Boolean get() = range.isWholeYear
+}
+
+internal fun YearReview.free() = FreeYear(
+    year = year,
+    range = range,
+    currency = currency,
+    income = income,
+    expenses = expenses,
+    incomeChange = incomeChange,
+    expensesChange = expensesChange,
+    savingsRate = savingsRate,
+    complete = complete,
+    otherCurrencies = otherCurrencies,
+    canCompare = more != null || less != null,
+    hasMoments = moments?.largest != null && moments.dearestDay != null,
+    hasNetWorth = netWorthStart != null && netWorthEnd != null,
+    card = yearCard(this),
+)

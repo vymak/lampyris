@@ -41,7 +41,8 @@ internal class LocalAppData(
             templates.templates.first().forEachIndexed { index, template ->
                 put("$TEMPLATE$index", TemplateCodec.encode(mapOf(KEY to listOf(template))))
             }
-            put(CHOICES, InsightChoicesCodec.encode(mapOf(KEY to choices.choices.first())))
+            // What was found belongs to the phone and is found again.
+            put(CHOICES, InsightChoicesCodec.encode(mapOf(KEY to choices.choices.first().copy(findings = null))))
             val limits = notifications.settings.first().source(KEY).thresholds
             put(LOW_BALANCE, Json.encodeToString(limits.mapValues { (_, amount) -> amount.toPlainString() }))
             app.defaultAccountId?.let { put(DEFAULT_ACCOUNT, it) }

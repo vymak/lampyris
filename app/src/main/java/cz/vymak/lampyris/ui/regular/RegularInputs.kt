@@ -19,14 +19,15 @@ internal class RegularInputs(
     val primary: Currency,
 )
 
-/** [fresh]: the user asked for new data, so the kept history does not do. */
+/** [fresh]: the user asked for new data, so the kept history does not do. [quietly]: see [TransactionHistoryStore.get]. */
 internal suspend fun loadRegularInputs(
     repository: FireflyRepository,
     management: ManagementRepository,
     store: TransactionHistoryStore,
     fresh: Boolean,
+    quietly: Boolean = false,
 ): RegularInputs = coroutineScope {
-    val transactions = async { store.get(fresh) }
+    val transactions = async { store.get(fresh, quietly) }
     val primary = async { repository.primaryCurrency() }
     val recurrences = async { management.recurrences() }
     // The dates come from the history; the period does not matter.

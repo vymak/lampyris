@@ -146,6 +146,7 @@ fun RulesScreen(
     onAddRule: (groupId: String?) -> Unit,
     onTestGroup: (groupId: String) -> Unit,
     onSuggestRules: () -> Unit,
+    onOpenPlus: () -> Unit,
 ) {
     val container = LocalAppContainer.current
     val viewModel: RulesViewModel = viewModel {
@@ -181,6 +182,7 @@ fun RulesScreen(
     val currentOnAddRule by rememberUpdatedState(onAddRule)
     val currentOnTestGroup by rememberUpdatedState(onTestGroup)
     val currentOnSuggestRules by rememberUpdatedState(onSuggestRules)
+    val currentOnOpenPlus by rememberUpdatedState(onOpenPlus)
     val actions = remember(viewModel) {
         object : RulesActions {
             override fun onBack() = currentOnBack()
@@ -200,6 +202,7 @@ fun RulesScreen(
             override fun onDeleteGroup(group: RuleGroup) = viewModel.deleteGroup(group)
             override fun onSuggestRules() = currentOnSuggestRules()
             override fun onDismissAiTip() = viewModel.dismissAiTip()
+            override fun onOpenPlus() = currentOnOpenPlus()
         }
     }
 
@@ -246,6 +249,9 @@ interface RulesActions {
     /** "Navrhnout pravidla pomocí AI" (only offered when the AI is set up). */
     fun onSuggestRules()
     fun onDismissAiTip()
+
+    /** The tip while the AI is a locked part of Lampyris Plus. */
+    fun onOpenPlus()
 }
 
 /** Stateless content of [RulesScreen]. */
@@ -376,6 +382,7 @@ internal fun RulesContent(
                         busyRuleIds = state.busyRuleIds,
                         busyGroupIds = state.busyGroupIds,
                         aiReady = state.aiReady,
+                        aiUnlocked = state.aiUnlocked,
                         aiTipDismissed = state.aiTipDismissed,
                         bottomPadding = innerPadding.calculateBottomPadding(),
                         actions = actions,
@@ -460,6 +467,7 @@ private fun RulesList(
     busyRuleIds: Set<String>,
     busyGroupIds: Set<String>,
     aiReady: Boolean?,
+    aiUnlocked: Boolean,
     aiTipDismissed: Boolean,
     bottomPadding: Dp,
     actions: RulesActions,
@@ -484,6 +492,7 @@ private fun RulesList(
         } else if (!searching && aiReady == false && !aiTipDismissed) {
             item(key = "ai-tip", contentType = "ai") {
                 AiRulesTip(
+                    onOpenPlus = actions::onOpenPlus.takeUnless { aiUnlocked },
                     onDismiss = actions::onDismissAiTip,
                     modifier = Modifier
                         .animateItem()
@@ -762,9 +771,9 @@ private fun AiSuggestCard(onClick: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
-/** Closable hint that rules can be suggested by AI once a key is added in Settings. */
+/** Closable hint that rules can be suggested by AI: once a key is added in Settings, or with Plus ([onOpenPlus]). */
 @Composable
-private fun AiRulesTip(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun AiRulesTip(onOpenPlus: (() -> Unit)?, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
@@ -782,13 +791,15 @@ private fun AiRulesTip(onDismiss: () -> Unit, modifier: Modifier = Modifier) {
                 modifier = Modifier.size(20.dp),
             )
             Spacer(Modifier.width(12.dp))
-            Text(
-                text = stringResource(R.string.rules_ai_tip),
-                style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 8.dp),
-            )
+            Column(modifier = Modifier.weight(1f).padding(vertical = 8.dp)) {
+                Text(
+                    text = stringResource(if (onOpenPlus == null) R.string.rules_ai_tip else R.string.rules_ai_tip_plus),
+                    style = MaterialTheme.typography.bodySmall,
+                )
+                if (onOpenPlus != null) {
+                    TextButton(onClick = onOpenPlus, contentPadding = PaddingValues(0.dp)) { Text(stringResource(R.string.plus_offer_action)) }
+                }
+            }
             IconButton(onClick = onDismiss) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
@@ -1008,6 +1019,7 @@ private object PreviewRulesActions : RulesActions {
     override fun onDeleteGroup(group: RuleGroup) = Unit
     override fun onSuggestRules() = Unit
     override fun onDismissAiTip() = Unit
+    override fun onOpenPlus() = Unit
 }
 
 @Preview(name = "Pravidla", showBackground = true, heightDp = 1100)

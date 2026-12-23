@@ -117,6 +117,8 @@ enum class SearchPage(
     @param:StringRes val sectionRes: Int?,
     val icon: ImageVector,
     val requiresAi: Boolean = false,
+    /** Other words the page is looked for by, separated by commas. */
+    @param:StringRes val wordsRes: Int? = null,
 ) {
     OVERVIEW("overview", R.string.dashboard_title, null, Icons.Rounded.Dashboard),
     TRANSACTIONS("transactions", R.string.common_transactions, null, Icons.AutoMirrored.Rounded.ReceiptLong),
@@ -149,7 +151,7 @@ enum class SearchPage(
     TEMPLATES("templates", R.string.templates_title, R.string.more_section_planning, Icons.Rounded.Bookmarks),
     RECURRENCES("recurrences", R.string.more_recurrences, R.string.more_section_planning, Icons.Rounded.Autorenew),
     RULES("rules", R.string.more_rules, R.string.more_section_planning, Icons.Rounded.AutoFixHigh),
-    PLUS("plus", R.string.plus_title, R.string.more_section_app, Icons.Rounded.WorkspacePremium),
+    PLUS("plus", R.string.plus_title, R.string.more_section_app, Icons.Rounded.WorkspacePremium, wordsRes = R.string.plus_search_words),
     SETTINGS("settings", R.string.common_settings, R.string.more_section_app, Icons.Rounded.Settings),
     NOTIFICATIONS("notifications", R.string.notif_settings_title, R.string.common_settings, Icons.Rounded.Notifications),
     PAYMENTS("payments", R.string.payments_title, R.string.common_settings, Icons.Rounded.Payments),
@@ -264,6 +266,6 @@ internal fun searchPages(context: SearchContext): List<SearchCommand> =
             title = AppTexts.string(page.titleRes),
             icon = page.icon,
             subtitle = section,
-            keywords = listOfNotNull(section),
+            keywords = listOfNotNull(section) + page.wordsRes?.let { AppTexts.string(it).split(',').map(String::trim) }.orEmpty(),
         )
     }

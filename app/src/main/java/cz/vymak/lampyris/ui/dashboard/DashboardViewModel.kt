@@ -143,7 +143,7 @@ class DashboardViewModel(
         // The title moves on to the new month at once: a failed reload must not leave last month's figures below it.
         val mode = if (YearMonth.from(date) != YearMonth.from(mutableState.value.today)) LoadMode.INITIAL else requested
         mutableState.update { current ->
-            val base = current.copy(today = date, isRefreshing = mode == LoadMode.PULL)
+            val base = current.copy(today = date, isRefreshing = mode == LoadMode.PULL, isLoading = true)
             if (mode == LoadMode.INITIAL) base.withAllLoading() else base
         }
         loadJob = viewModelScope.launch {
@@ -153,7 +153,7 @@ class DashboardViewModel(
                 async { loadSection(section, date, primary, keepDataOnError = mode != LoadMode.INITIAL) }
             }.awaitAll()
             val error = hiddenErrors.firstOrNull { it != null }
-            mutableState.update { it.copy(isRefreshing = false, refreshError = error ?: it.refreshError) }
+            mutableState.update { it.copy(isRefreshing = false, isLoading = false, refreshError = error ?: it.refreshError) }
         }
     }
 

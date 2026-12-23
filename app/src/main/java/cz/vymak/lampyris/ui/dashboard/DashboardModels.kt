@@ -45,6 +45,8 @@ data class DashboardUiState(
     val hideAmounts: Boolean = false,
     /** True while a pull-to-refresh is running (not for the silent reload after a write). */
     val isRefreshing: Boolean = false,
+    /** Any load is running, also a silent one. */
+    val isLoading: Boolean = false,
     val summary: LoadState<SummaryData> = LoadState.Loading,
     /** Success(null) = no asset account history to show. */
     val balanceTrend: LoadState<BalanceTrend?> = LoadState.Loading,

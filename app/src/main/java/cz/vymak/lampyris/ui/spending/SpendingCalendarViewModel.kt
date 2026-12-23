@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.history.hasEarlierTransactions
+import java.time.LocalDate
+import java.time.YearMonth
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.Flow
@@ -13,8 +16,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.LocalDate
-import java.time.YearMonth
 
 /** What the spending calendar shows: [month], its data and the tapped [selectedDay]. */
 data class SpendingCalendarUiState(
@@ -23,7 +24,9 @@ data class SpendingCalendarUiState(
     val data: LoadState<SpendingCalendarMonth> = LoadState.Loading,
     val selectedDay: LocalDate? = null,
     /** False: only the running month, the earlier ones belong to Lampyris Plus. */
-    val plus: Boolean = true,
+    val plus: Boolean,
+    /** Without Plus: there are earlier months to open. */
+    val hasEarlier: Boolean = false,
 ) {
     /** Months after the current one have no expenses yet. */
     val canGoNext: Boolean get() = month < YearMonth.from(today)
@@ -42,7 +45,7 @@ class SpendingCalendarViewModel(
 ) : ViewModel() {
 
     private val mutableState = MutableStateFlow(
-        clock().let { today -> SpendingCalendarUiState(month = firstMonth(today), today = today) },
+        clock().let { today -> SpendingCalendarUiState(month = firstMonth(today), today = today, plus = true) },
     )
     val state: StateFlow<SpendingCalendarUiState> = mutableState.asStateFlow()
 
@@ -106,6 +109,7 @@ class SpendingCalendarViewModel(
         }
         if (showLoading) mutableState.update { it.copy(today = today, data = LoadState.Loading) }
         loadJob = viewModelScope.launch {
+            if (!open) launch { hasEarlierTransactions(repository, month.atDay(1)).let { earlier -> mutableState.update { it.copy(hasEarlier = earlier) } } }
             try {
                 val primary = try {
                     repository.primaryCurrency()

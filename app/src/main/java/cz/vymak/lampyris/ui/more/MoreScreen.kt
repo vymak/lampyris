@@ -168,7 +168,7 @@ private class MoreEntry(
     val key: String,
     val icon: ImageVector,
     @param:StringRes val title: Int,
-    @param:StringRes val description: Int,
+    @param:StringRes val description: Int?,
     val onClick: () -> Unit,
     /** Its details belong to Lampyris Plus. */
     val plus: Boolean = false,
@@ -240,7 +240,12 @@ internal fun MoreContent(
             key = "plus",
             icon = Icons.Rounded.WorkspacePremium,
             title = R.string.plus_title,
-            description = if (plusAccess == PlusAccess.OWNED) R.string.plus_owned else R.string.plus_more_description,
+            // Nothing before it is known: an owner must not see the offer flash.
+            description = when (plusAccess) {
+                null -> null
+                PlusAccess.OWNED -> R.string.plus_owned
+                else -> R.string.plus_more_description
+            },
             onClick = onOpenPlus,
         ),
         MoreEntry("settings", Icons.Rounded.Settings, R.string.common_settings, settingsDescription, onOpenSettings),
@@ -429,7 +434,7 @@ private fun MoreRow(entry: MoreEntry, iconContainer: Color, iconContent: Color, 
         modifier = Modifier.clickable(onClick = entry.onClick),
         supportingContent = {
             Text(
-                text = stringResource(entry.description),
+                text = entry.description?.let { stringResource(it) }.orEmpty(),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )

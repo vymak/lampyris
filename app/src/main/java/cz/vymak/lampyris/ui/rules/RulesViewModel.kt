@@ -57,6 +57,8 @@ data class RulesUiState(
     val transientError: Throwable? = null,
     /** A Gemini key and model are set up ("Navrhnout pravidla pomocí AI" is offered); null until known. */
     val aiReady: Boolean? = null,
+    /** False: the AI is a locked part of Lampyris Plus. */
+    val aiUnlocked: Boolean = false,
     /** The tip pointing to the AI settings was closed for good (shared with the editor's AI tip); hidden until known. */
     val aiTipDismissed: Boolean = true,
 )
@@ -150,7 +152,7 @@ class RulesViewModel(
         viewModelScope.launch {
             aiSettings
                 .catch { _state.update { it.copy(aiReady = false) } }
-                .collect { settings -> _state.update { it.copy(aiReady = settings.isReady) } }
+                .collect { settings -> _state.update { it.copy(aiReady = settings.isReady, aiUnlocked = settings.unlocked) } }
         }
         viewModelScope.launch {
             aiTipDismissed

@@ -106,15 +106,19 @@ import cz.vymak.lampyris.ui.history.ValueRow
 import cz.vymak.lampyris.ui.insights.isCashAccount
 import cz.vymak.lampyris.ui.insights.label
 import cz.vymak.lampyris.ui.months.Change
+import cz.vymak.lampyris.ui.plus.LocalPlusExample
 import cz.vymak.lampyris.ui.plus.PlusOfferCard
+import cz.vymak.lampyris.ui.plus.PlusOffers
+import cz.vymak.lampyris.ui.plus.plusNote
+import cz.vymak.lampyris.ui.plus.plusSource
 import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.financeColors
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import java.io.File
 import java.math.BigDecimal
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 private const val PNG_MIME_TYPE = "image/png"
 
@@ -128,16 +132,19 @@ fun YearScreen(
     onOpenCategory: (categoryId: String, period: Period) -> Unit,
     onOpenMerchant: (merchant: NamedAmount, period: Period) -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
-    onOpenPlus: () -> Unit,
+    offers: PlusOffers,
 ) {
     val container = LocalAppContainer.current
+    val source = plusSource()
+    // The rows of an example lead nowhere: their records are not among the user's.
+    val example = LocalPlusExample.current != null
     val context = LocalContext.current
     val resources = LocalResources.current
     val viewModel: YearViewModel = viewModel {
         YearViewModel(
-            repository = container.repository,
-            extras = container.extras,
-            history = container.history,
+            repository = source.repository,
+            extras = source.extras,
+            history = source.history,
             savedState = createSavedStateHandle(),
             pictureDir = exportDirectory(container.appContext),
             drawPicture = ::writeYearPicture,
@@ -179,11 +186,12 @@ fun YearScreen(
         onReloadErrorShown = {},
         actions = {
             val ready = state.content.dataOrNull?.isEmpty == false
-            IconButton(onClick = viewModel::makePicture, enabled = ready) {
+            if (!example) IconButton(onClick = viewModel::makePicture, enabled = ready) {
                 Icon(Icons.Rounded.Share, contentDescription = stringResource(R.string.year_share))
             }
         },
         header = {
+            plusNote(access)
             item(key = "year") {
                 YearSwitcher(state, onPrevious = { viewModel.move(-1) }, onNext = { viewModel.move(1) })
             }
@@ -192,11 +200,13 @@ fun YearScreen(
         yearItems(
             review = review,
             plus = access?.isOpen == true,
-            onOpenCategory = { onOpenCategory(it, review.range) },
-            onOpenMerchant = { onOpenMerchant(it, review.range) },
-            onOpenTransaction = onOpenTransaction,
-            onShare = viewModel::makePicture,
-            onOpenPlus = onOpenPlus,
+            links = YearLinks(
+                onOpenCategory = { onOpenCategory(it, review.range) },
+                onOpenMerchant = { onOpenMerchant(it, review.range) },
+                onOpenTransaction = onOpenTransaction,
+            ).takeUnless { example },
+            onShare = viewModel::makePicture.takeUnless { example },
+            offers = offers,
         )
     }
 
@@ -262,14 +272,19 @@ private fun YearSwitcher(state: YearUiState, onPrevious: () -> Unit, onNext: () 
     }
 }
 
+/** Where the rows of the details lead; null in an example. */
+private class YearLinks(
+    val onOpenCategory: (String) -> Unit,
+    val onOpenMerchant: (NamedAmount) -> Unit,
+    val onOpenTransaction: (String) -> Unit,
+)
+
 private fun LazyListScope.yearItems(
     review: YearReview,
     plus: Boolean,
-    onOpenCategory: (String) -> Unit,
-    onOpenMerchant: (NamedAmount) -> Unit,
-    onOpenTransaction: (String) -> Unit,
-    onShare: () -> Unit,
-    onOpenPlus: () -> Unit,
+    links: YearLinks?,
+    onShare: (() -> Unit)?,
+    offers: PlusOffers,
 ) {
     if (review.isEmpty) {
         item(key = "empty") {
@@ -281,44 +296,52 @@ private fun LazyListScope.yearItems(
         }
         return
     }
-    item(key = "hero") { Hero(review) }
-    item(key = "totals") { Totals(review) }
-    if (!review.complete) {
+    val free = review.free()
+    item(key = "hero") { Hero(free) }
+    item(key = "totals") { Totals(free) }
+    if (!free.complete) {
         item(key = "incomplete") { InfoBanner(text = stringResource(R.string.year_incomplete), tone = BannerTone.Warning) }
     }
-    if (plus) {
-        details(review, onOpenCategory, onOpenMerchant, onOpenTransaction)
+    if (plus) details(review, links) else figures(free)
+    if (free.otherCurrencies.isNotEmpty()) {
+        item(key = "currencies") { NoteText(stringResource(R.string.insights_other_currencies, free.currency.label())) }
     }
-    if (review.otherCurrencies.isNotEmpty()) {
-        item(key = "currencies") { NoteText(stringResource(R.string.insights_other_currencies, review.currency.label())) }
-    }
-    item(key = "share") {
+    if (onShare != null) item(key = "share") {
         Button(onClick = onShare, modifier = Modifier.fillMaxWidth(), contentPadding = ButtonDefaults.ButtonWithIconContentPadding) {
             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(ButtonDefaults.IconSize))
             Spacer(Modifier.width(ButtonDefaults.IconSpacing))
             Text(stringResource(R.string.year_share))
         }
     }
-    if (!plus) {
-        item(key = "plus") {
-            PlusOfferCard(stringResource(R.string.plus_offer_year_title), stringResource(R.string.plus_offer_year), onOpenPlus)
-        }
-    }
+    if (!plus) offer(free, offers)
+}
+
+private fun LazyListScope.figures(free: FreeYear) {
+    if (free.card.hasFigures) item(key = "figures") { Figures(free.card) }
+}
+
+/** Promises only what this year has. */
+private fun LazyListScope.offer(free: FreeYear, offers: PlusOffers) = item(key = "plus") {
+    val text = listOfNotNull(
+        stringResource(R.string.plus_offer_year),
+        stringResource(R.string.plus_offer_year_moments).takeIf { free.hasMoments },
+        stringResource(R.string.plus_offer_year_worth).takeIf { free.hasNetWorth },
+        stringResource(R.string.plus_offer_year_compare, (free.year - 1).toString()).takeIf { free.canCompare },
+    ).joinToString(" ")
+    PlusOfferCard(stringResource(R.string.plus_offer_year_title), text, offers)
 }
 
 /** What the year was made of: the part of Lampyris Plus. */
 private fun LazyListScope.details(
     review: YearReview,
-    onOpenCategory: (String) -> Unit,
-    onOpenMerchant: (NamedAmount) -> Unit,
-    onOpenTransaction: (String) -> Unit,
+    links: YearLinks?,
 ) {
     item(key = "months") { Months(review) }
     if (review.categories.isNotEmpty()) {
         item(key = "categories") {
             InsightCard(title = stringResource(R.string.year_categories)) {
                 review.categories.forEach { category ->
-                    AmountBar(category.name, category, review) { category.id?.let(onOpenCategory) }
+                    AmountBar(category.name, category, review, links?.let { { category.id?.let(it.onOpenCategory) } })
                 }
             }
         }
@@ -328,20 +351,20 @@ private fun LazyListScope.details(
             InsightCard(title = stringResource(R.string.year_merchants)) {
                 review.merchants.forEach { merchant ->
                     val name = if (merchant.isCashAccount()) stringResource(R.string.insights_cash_account) else merchant.name
-                    AmountBar(name, merchant, review) { onOpenMerchant(merchant) }
+                    AmountBar(name, merchant, review, links?.let { { it.onOpenMerchant(merchant) } })
                 }
             }
         }
     }
     if (review.more != null || review.less != null) item(key = "movers") { Movers(review) }
-    review.moments?.let { moments -> item(key = "moments") { Moments(review, moments, onOpenTransaction) } }
+    review.moments?.let { moments -> item(key = "moments") { Moments(review, moments, links?.onOpenTransaction) } }
     if (review.netWorthStart != null && review.netWorthEnd != null) {
         item(key = "worth") { NetWorth(review, review.netWorthStart, review.netWorthEnd) }
     }
 }
 
 @Composable
-private fun Hero(review: YearReview) {
+private fun Hero(review: FreeYear) {
     val saving = review.saved.signum() >= 0
     HeroCard(modifier = Modifier.fillMaxWidth()) {
         val label = stringResource(if (saving) R.string.year_saved else R.string.year_overspent)
@@ -359,7 +382,7 @@ private fun Hero(review: YearReview) {
 }
 
 @Composable
-private fun Totals(review: YearReview) {
+private fun Totals(review: FreeYear) {
     val finance = MaterialTheme.financeColors
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         StatCard(
@@ -383,9 +406,33 @@ private fun Totals(review: YearReview) {
     }
 }
 
+/** What the picture says, also on the screen: it is free there, so it is free here too. */
+@Composable
+private fun Figures(card: YearCard) {
+    val style = MaterialTheme.typography.amountListItem
+    InsightCard(title = stringResource(R.string.year_figures)) {
+        card.topCategory?.let { name ->
+            ValueRow(stringResource(R.string.year_figures_top), supporting = name) {
+                card.topCategoryPercent?.let { Text(formatPercent(it), style = style) }
+            }
+        }
+        card.busiestWeekday?.let {
+            ValueRow(stringResource(R.string.year_busiest_weekday)) {
+                Text(weekdayName(it).replaceFirstChar(Char::uppercase), style = style)
+            }
+        }
+        card.freeDays?.let {
+            ValueRow(stringResource(R.string.year_free_days)) { Text(formatNumber(BigDecimal(it), 0), style = style) }
+        }
+        card.transactions?.let {
+            ValueRow(stringResource(R.string.year_transactions)) { Text(formatNumber(BigDecimal(it), 0), style = style) }
+        }
+    }
+}
+
 /** "+12 % compared to 2025"; null when there is nothing to compare with. */
 @Composable
-private fun changeText(review: YearReview, change: Change?): String? {
+private fun changeText(review: FreeYear, change: Change?): String? {
     val ratio = (change as? Change.By)?.ratio ?: return null
     val percent = formatPercent(ratio * 100)
     val signed = if (ratio > 0 && !percent.startsWith("0")) "+$percent" else percent
@@ -430,12 +477,12 @@ private fun MonthRow(label: String, row: YearMonthRow, review: YearReview) {
 
 /** A name with its amount and its share of all expenses as a bar. */
 @Composable
-private fun AmountBar(name: String, item: NamedAmount, review: YearReview, onClick: () -> Unit) {
+private fun AmountBar(name: String, item: NamedAmount, review: YearReview, onClick: (() -> Unit)?) {
     val share = review.shareOf(item.amount)
     Column(
         modifier = Modifier
             .clip(MaterialTheme.shapes.small)
-            .clickable(enabled = item.id != null, onClick = onClick)
+            .clickable(enabled = item.id != null && onClick != null, onClick = { onClick?.invoke() })
             .padding(vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -464,14 +511,14 @@ private fun MoverRow(label: String, mover: YearMover, review: YearReview) {
 }
 
 @Composable
-private fun Moments(review: YearReview, moments: YearMoments, onOpenTransaction: (String) -> Unit) {
+private fun Moments(review: YearReview, moments: YearMoments, onOpenTransaction: ((String) -> Unit)?) {
     val valueStyle = MaterialTheme.typography.amountListItem
     InsightCard(title = stringResource(R.string.year_moments)) {
         moments.largest?.let { largest ->
             ValueRow(
                 label = stringResource(R.string.year_largest),
                 supporting = largest.title + " · " + formatDate(largest.date),
-                modifier = Modifier.clickable { onOpenTransaction(largest.groupId) },
+                modifier = Modifier.clickable(enabled = onOpenTransaction != null) { onOpenTransaction?.invoke(largest.groupId) },
             ) { MoneyText(largest.amount, review.currency, style = valueStyle) }
         }
         moments.dearestDay?.let {

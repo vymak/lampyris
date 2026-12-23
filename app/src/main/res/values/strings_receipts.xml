@@ -90,4 +90,5 @@
         <item quantity="one">%d receipt added from sharing</item>
         <item quantity="other">%d receipts added from sharing</item>
     </plurals>
+    <string name="receipts_ai_plus">Reading receipts with AI is part of Lampyris Plus. Without it you fill them in manually.</string>
 </resources>

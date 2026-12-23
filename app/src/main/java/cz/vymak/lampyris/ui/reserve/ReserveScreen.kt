@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
-import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.ui.charts.BarChart
 import cz.vymak.lampyris.ui.charts.BarGroup
@@ -55,6 +54,9 @@ import cz.vymak.lampyris.ui.history.OptionSegments
 import cz.vymak.lampyris.ui.history.ValueRow
 import cz.vymak.lampyris.ui.insights.label
 import cz.vymak.lampyris.ui.plus.PlusOfferCard
+import cz.vymak.lampyris.ui.plus.PlusOffers
+import cz.vymak.lampyris.ui.plus.plusNote
+import cz.vymak.lampyris.ui.plus.plusSource
 import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountListItem
@@ -64,10 +66,10 @@ import java.math.MathContext
 
 /** "Finanční rezerva": how long the money would last without an income, and how it grows. */
 @Composable
-fun ReserveScreen(onBack: () -> Unit, onOpenPlus: () -> Unit) {
-    val container = LocalAppContainer.current
+fun ReserveScreen(onBack: () -> Unit, offers: PlusOffers) {
+    val source = plusSource()
     val viewModel: ReserveViewModel = viewModel {
-        ReserveViewModel(container.repository, container.management, container.history, container.insightPreferences)
+        ReserveViewModel(source.repository, source.management, source.history, source.preferences)
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -82,7 +84,8 @@ fun ReserveScreen(onBack: () -> Unit, onOpenPlus: () -> Unit) {
         onRefresh = viewModel::refresh,
         onRetry = viewModel::retry,
         onReloadErrorShown = viewModel::onReloadErrorShown,
-    ) { view -> reserveItems(view, access?.isOpen == true, viewModel::setGoal, viewModel::setIncluded, onOpenPlus) }
+        header = { plusNote(access) },
+    ) { view -> reserveItems(view, access?.isOpen == true, viewModel::setGoal, viewModel::setIncluded, offers) }
 }
 
 private fun LazyListScope.reserveItems(
@@ -90,7 +93,7 @@ private fun LazyListScope.reserveItems(
     plus: Boolean,
     onGoal: (Int) -> Unit,
     onIncluded: (String, Boolean) -> Unit,
-    onOpenPlus: () -> Unit,
+    offers: PlusOffers,
 ) {
     val reserve = view.reserve
     if (reserve == null) {
@@ -103,21 +106,28 @@ private fun LazyListScope.reserveItems(
         }
         return
     }
-    item(key = "hero") { Hero(view, reserve, plus) }
+    val free = reserve.free()
+    item(key = "hero") { Hero(view, free, regular = reserve.lastsRegular.takeIf { plus }) }
     if (plus) {
         item(key = "split") { ExpensesSplit(reserve) }
         item(key = "goal") { Goal(view, reserve, onGoal) }
         item(key = "savings") { SavingsRate(view.data, reserve) }
     } else {
-        item(key = "plus") {
-            PlusOfferCard(stringResource(R.string.plus_offer_reserve_title), stringResource(R.string.plus_offer_reserve), onOpenPlus)
-        }
+        offer(free, offers)
     }
     if (view.data.accounts.isNotEmpty()) {
         item(key = "accounts") { Accounts(view.data.accounts, view.excluded, onIncluded) }
     }
     if (view.data.otherCurrencies) {
         item(key = "currencies") { NoteText(stringResource(R.string.reserve_other_currencies, view.data.currency.label())) }
+    }
+}
+
+private fun LazyListScope.offer(free: FreeReserve, offers: PlusOffers) = item(key = "plus") {
+    if (free.allGoalsReached) {
+        PlusOfferCard(stringResource(R.string.plus_offer_reserve_reached_title), stringResource(R.string.plus_offer_reserve_reached), offers)
+    } else {
+        PlusOfferCard(stringResource(R.string.plus_offer_reserve_title), stringResource(R.string.plus_offer_reserve), offers)
     }
 }
 
@@ -132,25 +142,29 @@ private fun monthsText(months: BigDecimal): String {
     }
 }
 
+/** [regular]: how long the fund lasts with regular payments only, a part of Plus. */
 @Composable
-private fun Hero(view: ReserveView, reserve: Reserve, plus: Boolean) {
+private fun Hero(view: ReserveView, free: FreeReserve, regular: BigDecimal?) {
     HeroCard(modifier = Modifier.fillMaxWidth()) {
         Text(stringResource(R.string.reserve_lasts), style = MaterialTheme.typography.titleMedium)
         Spacer(Modifier.height(8.dp))
-        Text(monthsText(reserve.lasts), style = MaterialTheme.typography.amountHero)
-        // The regular part of the expenses belongs to Plus, so also what follows from it.
-        val regular = reserve.lastsRegular.takeIf { plus }
+        Text(monthsText(free.lasts), style = MaterialTheme.typography.amountHero)
         when {
             view.data.accounts.none { it.id !in view.excluded } ->
                 Text(stringResource(R.string.reserve_accounts_none), style = MaterialTheme.typography.bodyLarge)
-            reserve.fund.signum() <= 0 ->
+            free.fund.signum() <= 0 ->
                 Text(stringResource(R.string.reserve_empty_fund), style = MaterialTheme.typography.bodyLarge)
             regular != null ->
                 Text(stringResource(R.string.reserve_lasts_regular, monthsText(regular)), style = MaterialTheme.typography.bodyLarge)
         }
         Spacer(Modifier.height(16.dp))
         ValueRow(stringResource(R.string.reserve_fund)) {
-            MoneyText(reserve.fund, reserve.currency, style = MaterialTheme.typography.amountListItem)
+            MoneyText(free.fund, free.currency, style = MaterialTheme.typography.amountListItem)
+        }
+        Spacer(Modifier.height(8.dp))
+        // What the answer is calculated from: without it nobody can tell whether it is right.
+        ValueRow(stringResource(R.string.reserve_expenses), supporting = stringResource(R.string.reserve_expenses_note)) {
+            MoneyText(free.expenses, free.currency, style = MaterialTheme.typography.amountListItem)
         }
     }
 }

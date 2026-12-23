@@ -141,4 +141,20 @@ class YearLogicTest {
         assertEquals(DayOfWeek.MONDAY, card.busiestWeekday)
         assertNull(yearCard(yearReview(source()).copy(savingsRate = -0.1)).savedPercent)
     }
+
+    @Test
+    fun `without Plus there is the summary and what the picture shows, and only true promises`() {
+        val before = listOf(months("earned", "2025-01" to "200000"), months("spent", "2025-01" to "200000"))
+        val entries = listOf(entry("2026-08-03", "1234", "Dentist"), entry("2026-08-04", "90", "Bakery"))
+        val review = yearReview(source(entries, before, listOf(NamedAmount("4", "Vehicle", big("90000"), CZK))))
+        val free = review.free()
+        assertAmount("250000", free.income)
+        assertAmount("90000", free.saved)
+        assertEquals("Groceries", free.card.topCategory)
+        assertEquals(listOf(true, true, true), listOf(free.canCompare, free.hasMoments, free.hasNetWorth))
+        for (locked in listOf("Housing", "Vehicle", "Dentist", "Bakery", "1234", "190000", "45000", "40000")) assertFalse(locked in free.toString(), "$locked in $free")
+
+        val cut = yearReview(source(entries, from = "2026-03-01")).free()
+        assertEquals(listOf(false, false), listOf(cut.canCompare, cut.hasMoments))
+    }
 }

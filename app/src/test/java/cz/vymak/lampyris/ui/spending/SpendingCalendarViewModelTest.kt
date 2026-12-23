@@ -61,7 +61,11 @@ class SpendingCalendarViewModelTest {
         assertAmount("200", vm.now.data.dataOrNull?.total)
         vm.selectDay(day("2026-12-05"))
         assertEquals(1, vm.now.data.dataOrNull?.groupsByDay?.get(vm.now.selectedDay)?.size)
-        assertEquals(1, server.transactionRanges.size)
+        // The month and one question whether there is anything to offer before it.
+        assertEquals(2, server.transactionRanges.size)
+        assertTrue(vm.now.hasEarlier)
+        server.entries = server.entries.filter { it.date.monthValue == 12 }
+        assertFalse(viewModel().now.hasEarlier)
     }
 
     @Test

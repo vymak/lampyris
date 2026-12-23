@@ -41,6 +41,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 class DemoFireflyRepository(
     clock: Clock = Clock.systemDefaultZone(),
     private val latencyMs: Long = DEFAULT_LATENCY_MS,
+    /** Whole months of sample transactions before the running one. */
+    private val historyMonths: Long = DemoSeed.HISTORY_MONTHS,
 ) : LedgerFireflyRepository(clock) {
 
     /** The current data; null until first use. Guarded by [mutex]. */
@@ -63,7 +65,7 @@ class DemoFireflyRepository(
         return ledger
     }
 
-    private fun seeded(): DemoLedger = DemoSeed.create(today(), clock.zone).also { it.clock = clock }
+    private fun seeded(): DemoLedger = DemoSeed.create(today(), clock.zone, historyMonths).also { it.clock = clock }
 
     override suspend fun beforeCall() {
         prewarm()

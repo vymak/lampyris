@@ -946,7 +946,8 @@ private fun AiBlock(state: EditorUiState, actions: TransactionEditorActions, med
                     onDismiss = { media.onSentenceSheetChange(false) },
                 )
             }
-        } else if (media.showAiTip && state.mode != EditorMode.EDIT) {
+        } else if (ai.unlocked && media.showAiTip && state.mode != EditorMode.EDIT) {
+            // Never an offer of Lampyris Plus here: nothing is sold while a transaction is being entered.
             AiReceiptTip(onDismiss = media.onDismissAiTip)
         }
     }

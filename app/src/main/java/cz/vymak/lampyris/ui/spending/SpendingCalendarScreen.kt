@@ -47,7 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
-import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.billing.PlusAccess
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
@@ -61,7 +61,12 @@ import cz.vymak.lampyris.ui.format.formatMoney
 import cz.vymak.lampyris.ui.format.formatMoneyCompact
 import cz.vymak.lampyris.ui.format.formatMonthYear
 import cz.vymak.lampyris.ui.format.weekdayNameShort
+import cz.vymak.lampyris.ui.plus.LocalPlusExample
 import cz.vymak.lampyris.ui.plus.PlusOfferCard
+import cz.vymak.lampyris.ui.plus.PlusOffers
+import cz.vymak.lampyris.ui.plus.plusNote
+import cz.vymak.lampyris.ui.plus.plusSource
+import cz.vymak.lampyris.ui.plus.rememberPlusAccess
 import cz.vymak.lampyris.ui.theme.amountListItem
 import cz.vymak.lampyris.ui.theme.financeColors
 import java.time.DayOfWeek
@@ -80,14 +85,15 @@ fun SpendingCalendarScreen(
     initialMonth: String?,
     onBack: () -> Unit,
     onOpenTransaction: (transactionId: String) -> Unit,
-    onOpenPlus: () -> Unit,
+    offers: PlusOffers,
 ) {
-    val container = LocalAppContainer.current
+    val source = plusSource()
+    val example = LocalPlusExample.current != null
     val viewModel: SpendingCalendarViewModel = viewModel(key = "spending-calendar-$initialMonth") {
         SpendingCalendarViewModel(
-            repository = container.repository,
+            repository = source.repository,
             initialMonth = initialMonth?.let { runCatching { YearMonth.parse(it) }.getOrNull() },
-            plus = container.plusOpen,
+            plus = source.open,
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
@@ -99,8 +105,10 @@ fun SpendingCalendarScreen(
         onNext = viewModel::nextMonth,
         onSelectDay = viewModel::selectDay,
         onRetry = viewModel::retry,
-        onOpenTransaction = onOpenTransaction,
-        onOpenPlus = onOpenPlus,
+        // The payments of an example are not among the user's.
+        onOpenTransaction = { if (!example) onOpenTransaction(it) },
+        access = rememberPlusAccess(),
+        offers = offers,
     )
 }
 
@@ -115,8 +123,9 @@ internal fun SpendingCalendarContent(
     onSelectDay: (LocalDate) -> Unit,
     onRetry: () -> Unit,
     onOpenTransaction: (String) -> Unit,
+    access: PlusAccess?,
+    offers: PlusOffers,
     modifier: Modifier = Modifier,
-    onOpenPlus: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -146,6 +155,7 @@ internal fun SpendingCalendarContent(
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(bottom = padding.calculateBottomPadding() + 24.dp),
             ) {
+                plusNote(access, Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 item(key = "month") {
                     MonthSwitcher(
                         month = state.month,
@@ -193,12 +203,12 @@ internal fun SpendingCalendarContent(
                         } else {
                             dayTransactions(day, month, onOpenTransaction)
                         }
-                        if (!state.plus && month.byDay.isNotEmpty()) {
+                        if (!state.plus && state.hasEarlier) {
                             item(key = "plus") {
                                 PlusOfferCard(
                                     title = stringResource(R.string.plus_offer_calendar_title),
                                     text = stringResource(R.string.plus_offer_calendar),
-                                    onOpenPlus = onOpenPlus,
+                                    offers = offers,
                                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                                 )
                             }

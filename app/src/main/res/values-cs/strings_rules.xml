@@ -414,6 +414,7 @@
     <string name="rules_ai_suggest">Navrhnout pravidla pomocí AI</string>
     <string name="rules_ai_card_text">AI projde transakce bez kategorie a navrhne pravidla, která podobné transakce budou třídit sama. Nic se nevytvoří bez vašeho potvrzení.</string>
     <string name="rules_ai_tip">Pravidla vám může navrhnout AI podle transakcí bez kategorie. Stačí v Nastavení v části Umělá inteligence přidat klíč Google AI Studio.</string>
+    <string name="rules_ai_tip_plus">S Lampyris Plus vám pravidla navrhne AI podle transakcí bez kategorie.</string>
     <string name="rules_ai_tip_dismiss">Skrýt tip</string>
     <string name="rules_ai_suggest_short">Navrhnout pomocí AI</string>
 

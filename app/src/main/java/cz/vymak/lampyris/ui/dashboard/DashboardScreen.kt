@@ -116,11 +116,12 @@ fun DashboardScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     val findingViewModel: FindingViewModel = viewModel {
-        FindingViewModel(container.repository, container.management, container.history, container.insightPreferences)
+        FindingViewModel(container.findings, container.insightPreferences, container.repository.changes)
     }
+    ReloadOnChangesWhileVisible(findingViewModel.changeGate)
     val finding by findingViewModel.finding.collectAsStateWithLifecycle()
-    // After the Overview itself, so that the year of transactions it may need does not hold up the first screen.
-    val overviewLoaded = state.recent is LoadState.Success && state.summary is LoadState.Success
+    // After the Overview itself, also on a new day, so that what it may load does not hold up the screen.
+    val overviewLoaded = !state.isLoading && state.recent is LoadState.Success && state.summary is LoadState.Success
     LaunchedEffect(overviewLoaded, state.today) { if (overviewLoaded) findingViewModel.check() }
 
     // A new day (or month) while the app was in the background moves the dashboard on.
@@ -152,7 +153,10 @@ fun DashboardScreen(
         DashboardContent(
             state = state,
             finding = finding,
-            onOpenFinding = { if (it is Finding.Review) onOpenYear() else onOpenPaymentMonitor() },
+            onOpenFinding = {
+                if (it is Finding.Review) onOpenYear() else onOpenPaymentMonitor()
+                findingViewModel.opened(it)
+            },
             onCloseFinding = findingViewModel::close,
             onRefresh = {
                 viewModel.refresh()

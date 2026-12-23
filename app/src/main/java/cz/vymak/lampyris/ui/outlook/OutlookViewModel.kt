@@ -43,7 +43,11 @@ data class OutlookView(
     val hasScope: Boolean,
     val checks: List<LookBack>,
     /** False: only the free [FREE_HORIZON] days, without the lowest point, a trial purchase and [checks]. */
-    val plus: Boolean = true,
+    val plus: Boolean,
+    /** Without Plus: the balance goes lower after the free days than in them. When and how much is not told. */
+    val lowerLater: Boolean = false,
+    /** Without Plus: there is enough history to say how accurate the outlook would have been. */
+    val canLookBack: Boolean = false,
 )
 
 /** "What if I buy something?", only on screen. */
@@ -176,15 +180,18 @@ class OutlookViewModel(
             val horizon = if (plus) _state.value.horizon else FREE_HORIZON
             val view = withContext(computation) {
                 val scope = outlookScope(accounts, accountId, source.primary)
+                val outlook = scope?.let { outlook(source, it, horizon) }
                 OutlookView(
                     today = source.history.today,
                     accounts = accounts,
                     accountId = accountId,
                     horizon = horizon,
-                    outlook = scope?.let { outlook(source, it, horizon) },
+                    outlook = outlook,
                     hasScope = scope != null,
                     checks = scope?.takeIf { plus }?.let { lookBack(source, it) }.orEmpty(),
                     plus = plus,
+                    lowerLater = !plus && outlook != null && scope.let { outlook(source, it, OUTLOOK_HORIZONS.last()) }.isLowerThan(outlook),
+                    canLookBack = !plus && outlook != null && lookBack(source, scope).isNotEmpty(),
                 )
             }
             _state.update { it.copy(accountId = accountId, content = LoadState.Success(view), refreshing = false) }
@@ -196,3 +203,7 @@ class OutlookViewModel(
         const val KEY_HORIZON = "outlook_horizon"
     }
 }
+
+/** Whether the lowest point of the longer outlook comes after the end of [free] and is really lower. */
+private fun Outlook?.isLowerThan(free: Outlook): Boolean =
+    this != null && lowest.date.isAfter(free.end.date) && lowest.balance < free.lowest.balance

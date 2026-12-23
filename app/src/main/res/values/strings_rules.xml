@@ -410,6 +410,7 @@
     <string name="rules_ai_suggest">Suggest rules with AI</string>
     <string name="rules_ai_card_text">AI goes through your uncategorized transactions and suggests rules that will sort similar transactions on their own. Nothing is created without your confirmation.</string>
     <string name="rules_ai_tip">AI can suggest rules based on your uncategorized transactions. Just add a Google AI Studio key under Artificial intelligence in Settings.</string>
+    <string name="rules_ai_tip_plus">With Lampyris Plus, AI suggests rules based on your uncategorized transactions.</string>
     <string name="rules_ai_tip_dismiss">Hide tip</string>
     <string name="rules_ai_suggest_short">Suggest with AI</string>
 

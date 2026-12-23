@@ -155,3 +155,19 @@ internal fun goalProgress(reserve: Reserve, goalMonths: Int): GoalProgress {
 
 /** A century says enough. */
 private val MAX_GOAL_MONTHS = BigDecimal(1200)
+
+/**
+ * The emergency fund without Lampyris Plus: how long it lasts and what that is calculated from. It holds neither the split
+ * of the expenses nor the saving, so the free screen cannot show them by mistake.
+ */
+@Immutable
+data class FreeReserve(
+    val currency: Currency,
+    val fund: BigDecimal,
+    val expenses: BigDecimal,
+    val lasts: BigDecimal,
+    /** Even the largest goal is reached, so there is no way to it to sell. */
+    val allGoalsReached: Boolean,
+)
+
+internal fun Reserve.free() = FreeReserve(currency, fund, expenses, lasts, goalProgress(this, RESERVE_GOALS.last()) == GoalProgress.Reached)
