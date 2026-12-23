@@ -194,6 +194,8 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
      země zůstaly na cenách odvozených z 59 Kč. Tabulku na závěr vyfotit nebo exportovat.
    - Nepoužívat postupné vydávání po malých procentech: prodlužuje dobu, kdy starší verze prodává „AI“ za novou cenu.
 8. **Kontrola naostro:** aktualizovat z Play, otevřít Více → Lampyris Plus a ověřit název, cenu a měnu.
+   Potom vrátit na web lampyris.app větu, že kdo si dřív koupil AI funkce, má Plus (`APP_SYNC.md` webu, Rozhodnutí uživatele): do
+   změny ceny ji web schválně neříká.
 9. **Teprve potom GitHub** (`/lampyris-make-release`, krok 6). APK na GitHubu má o 1 nižší versionCode, takže verze z Play jde
    nainstalovat přes něj.
 
