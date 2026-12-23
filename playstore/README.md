@@ -46,7 +46,7 @@ vypnutá.
 ## Postup v Play Console
 
 Stav k 2026-12-23: veřejná verze je 11 (0.9.1, jen telefon), produkt `ai_features` je aktivní a prodává jen AI. Verze 0.13.0
-(telefon 16, hodinky 1000016) čekala od 2026-12-22 na kontrolu; rozhodnuto ji stáhnout a poslat rovnou 0.20.0 (bod 5, krok 0).
+(telefon 16, hodinky 1000016) čekala od 2026-12-22 na kontrolu a 2026-12-23 byla stažená; půjde rovnou 0.20.0 (bod 5, krok 0).
 Čísla 16 a 1000016 už použít nejde. Play Console je v češtině, proto jsou názvy v menu níže česky.
 
 ### 1. Účet a testování
@@ -162,11 +162,12 @@ návrh v `docs/PLUS_NOTES.md`). Do verze 0.14.0 odemykal stejný produkt jen AI 
 **Postup vydání verze s Plus.** Pořadí je důležité: dokud je na Play starší verze, produkt prodává jen AI, a dokud web
 a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
 
-0. **Stáhnout 0.13.0 z kontroly** (rozhodnuto 2026-12-23): vydala by zdarma celé Měsíční srovnání, které 0.20.0 zase zčásti
-   zamkne. Přehled publikování → odebrat změny, které jsou v kontrole. Potom u vydání telefonu 16 i hodinek 1000016 Zahodit
+0. **Stáhnout 0.13.0 z kontroly** (hotovo 2026-12-23): vydala by zdarma celé Měsíční srovnání, které 0.20.0 zase zčásti
+   zamkne. Přehled publikování → Odstranit změny (jde to jen se všemi najednou, vrátí se mezi neodeslané). Potom u vydání telefonu 16 i hodinek 1000016 Zahodit
    vydání; dokud tam jsou, nové vydání nejde vytvořit
    ([answer/9859348](https://support.google.com/googleplay/android-developer/answer/9859348)). Google může i odebrané změny
-   ještě zkontrolovat ([answer/9859654](https://support.google.com/googleplay/android-developer/answer/9859654)).
+   ještě zkontrolovat ([answer/9859654](https://support.google.com/googleplay/android-developer/answer/9859654)). Mezi neodeslanými
+   změnami zůstaly snímky hodinek (cs, en), typ zařízení Wear OS a jeho vyhrazený kanál: odešlou se s 0.20.0.
 1. **Web a zásady ochrany soukromí** (`/lampyris-web-content-check`): u šesti funkcí uvést, co je v Plus, a v zásadách
    nákup přes Google Play. Připravené 2026-12-23 (image `2026.12.23.2`); musí být nasazené před odesláním ke kontrole.
 2. **Veřejný klíč:** Zpeněžení pomocí Play → Nastavení zpeněžení → Licencování. Vložit do `PLAY_PUBLIC_KEY`
