@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
@@ -56,6 +57,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -236,7 +238,19 @@ internal fun MoreContent(
         },
     ) { innerPadding ->
         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            val listState = rememberLazyListState()
+            // The header comes a moment after the rest, when the settings are read, and the list keeps what it shows: the
+            // header would end up out of sight above it, with its warning of a missing backup.
+            var headerShown by rememberSaveable { mutableStateOf(false) }
+            val hasHeader = state.connectionMode != null && state.connectionMode != ConnectionMode.NONE
+            LaunchedEffect(hasHeader) {
+                if (hasHeader && !headerShown) {
+                    headerShown = true
+                    listState.scrollToItem(0)
+                }
+            }
             LazyColumn(
+                state = listState,
                 modifier = Modifier
                     .widthIn(max = 720.dp)
                     .fillMaxSize(),
@@ -248,7 +262,7 @@ internal fun MoreContent(
                 ),
                 verticalArrangement = Arrangement.spacedBy(24.dp),
             ) {
-                if (state.connectionMode != null && state.connectionMode != ConnectionMode.NONE) {
+                if (hasHeader) {
                     item(key = "connection") {
                         ConnectionHeader(state = state, onClick = if (state.dateDoubt != null) onAskAboutDate else onOpenSettings)
                     }

@@ -28,6 +28,8 @@
   without a server.
 - **Bulk edits from a search** change only the parts of split transactions the search has found, and before deleting the
   app says when a row is only a part and the whole transaction will go.
+- **More:** the card with the server or the state of your data is visible right after opening; it used to hide above the
+  list.
 - **Statements from e-mail:** when there are only e-mails that were processed already, the app says how to import such a
   statement again.
 
