@@ -4,19 +4,18 @@
 
 ### New
 
-- **Lampyris Plus:** one purchase on Google Play, no subscription. It adds the details of the balance outlook (30, 60 and
-  90 days, the lowest point, "What if I buy something?"), the payment monitor (which payments they are), the emergency
-  fund (goal, pace, what your expenses consist of), the year in review (months, categories, merchants, changes), the
-  monthly comparison (6 and 12 months, budgets, merchants, tags, last year, CSV) and the spending calendar (earlier
-  months), and the AI features with your own Google AI Studio key. Whoever bought the AI features has it already. The free part of
-  these functions stays: 7 days of the outlook, the cost of regular payments and how many of them changed or did not
-  come, how long the fund lasts, the summary of the year with the picture, the last 3 months by categories and the
-  calendar of this month. Everything else in Lampyris is free, and the demo has everything but the AI open.
-- **Overview:** a card says when a regular payment got dearer or did not come, and at the turn of the year that your year
-  in figures is ready. Closing it is for good.
+- **Lampyris Plus:** one purchase on Google Play, no subscription. It adds the details of six functions (balance outlook,
+  payment monitor, emergency fund, year in review, monthly comparison, spending calendar) and the AI features with your own
+  Google AI Studio key. Each function keeps a free part; "Changes" below and the table in the README say what it is.
+  Whoever bought the AI features has Plus already. Everything else in Lampyris is free.
+- **See an example:** below the free part of each function, the same screen opens with sample data and everything Plus
+  adds. Your own data stays as it is. The demo has everything but the AI open.
+- **Overview:** a card says when a regular payment did not come, when one went up in price, and at the turn of the year that
+  your year in figures is ready. Closing it is for good; the review closed in December is offered once more in January,
+  when the year is over. With a server it goes through your history once a week at most and never on mobile data.
 - **The AI key explained:** a page says before the purchase what the key is, why it is needed and that Google charges for
   it; after the purchase a guide helps to add it.
-- **Lampyris without a server:** "Only on this phone" on the first screen keeps all your data only in the phone,
+- **Lampyris without a server:** "Start on this phone" on the first screen keeps all your data only in the phone,
   encrypted with a key from the Android Keystore: accounts and transactions, budgets, piggy banks, subscriptions, rules,
   recurring transactions, attachments and links between transactions. Everything works as with a server; only the AI
   and the statements from e-mail need the internet. What a server does by itself (due recurring transactions, limits of
@@ -33,17 +32,22 @@
 
 ### Changes
 
-- **Outlook, payment monitor, emergency fund and year in review:** in 0.14.0 from GitHub they were free as a whole. Their
-  details are now part of Lampyris Plus.
-- **Monthly comparison and spending calendar:** both were free as a whole. Without Lampyris Plus the comparison now shows
-  the last 3 months by categories and the calendar this month; the rest is part of Plus.
+- **Six functions are no longer free as a whole.** Without Lampyris Plus you see: 7 days of the balance outlook; what your
+  regular payments cost, which of them did not come and how many changed their price; how many months your emergency fund
+  lasts; the summary of the year with the picture; the last 3 months by categories in the monthly comparison; this month in
+  the spending calendar. The monthly comparison and the spending calendar were free in the version from Google Play, the
+  others in 0.14.0 from GitHub.
+- **Payment monitor:** it no longer says a payment did not come when it came at a new price and only was not linked to its
+  subscription, or when you have not entered or imported the last days yet. Two contracts at one company no longer mix.
+  Prices in a foreign currency are compared in that currency, so a moving exchange rate is no new price. A payment you have hidden stays hidden when another purchase at
+  the same merchant is added.
 - **The offer of the AI features** after connecting to a server is gone. The purchase is in More → Lampyris Plus.
 - **Texts for both ways of use:** the import, receipts, reconciliation, attachments, budgets and rules no longer speak of
   the server where it makes no difference, and About → Privacy says where your data is with a server and without one.
 - **Empty screens** of the overview, the payment monitor and the year in review say what is missing when there is no data
   yet.
-- **First screen:** it asks first how you want to use Lampyris: only on this phone, which needs nothing to set up, or with
-  a Firefly III server. The question mark tells for whom each way is. The form for the server opens after that, and going
+- **First screen:** it asks first how you would like to start: on this phone, which needs no account and suits most people,
+  or with your own Firefly III server. The question mark helps to choose. The form for the server opens after that, and going
   back stops a connection that takes too long.
 - **Demo:** it behaves more like a server. Rules run on new and edited transactions, and the search knows the same
   operators as Firefly III. The way out of it is now called "Start with your own data", because it leads also to the use
@@ -75,7 +79,7 @@ they are fixed.
   recurring transactions, payments that repeat on their own and your usual spending. It shows the lowest point, a likely
   range and what it counts with, lets you try "What if I buy something?" and tells how it would have done in the past
   months. It needs 8 weeks of transactions and says when it recognizes no regular income.
-- **Payment monitor** (More, or Subscriptions): regular payments that got dearer or cheaper and what that makes in a year,
+- **Payment monitor** (More, or Subscriptions): regular payments that went up or down in price and what that makes in a year,
   payments that did not come, and payments that repeat in your transactions without being a subscription. "Add" opens a
   filled-in subscription, "Hide" puts a payment aside.
 - **Emergency fund** (More): how many months you would manage without an income, also with regular payments only, how far

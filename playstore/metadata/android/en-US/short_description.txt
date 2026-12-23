@@ -1,1 +1,1 @@
-Unofficial client for your self-hosted Firefly III: budgets, charts, Wear OS
+Budgets, charts and transactions: only in your phone or with Firefly III

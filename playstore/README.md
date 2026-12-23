@@ -11,7 +11,7 @@ projdi znovu.
 | `ic_launcher_playstore_512.png`, `feature_graphic_1024x500.png`, `splash_icon_1080.png` | zdrojová grafika z design bundlu (z ní čte i web lampyris.app, `tools/Images.java`) |
 | `metadata/android/<locale>/` | listing pro `en-US` (výchozí jazyk) a `cs-CZ` ve struktuře `fastlane supply` |
 | `…/title.txt`, `short_description.txt`, `full_description.txt` | název (max. 30 znaků), krátký popis (80) a plný popis (4000) |
-| `…/changelogs/default.txt` | poznámky k vydání (max. 500 znaků) |
+| `…/changelogs/<versionCode na Play>.txt` | poznámky k vydání (max. 500 znaků); `default.txt` patřil k prvnímu vydání, `20.txt` je připravený k prvnímu vydání s Plus |
 | `…/images/icon.png` | ikona 512 × 512, 32bitové PNG (Play chce alfa kanál; ikona je plná, rohy maskuje Play) |
 | `…/images/featureGraphic.png` | 1024 × 500, 24bitové PNG bez alfy, slogan v jazyce listingu |
 | `…/images/phoneScreenshots/1–8.png` | 1080 × 1920 (9 : 16, podmínka pro doporučování v Play), popisek nad snímkem v rámečku telefonu |
@@ -20,8 +20,8 @@ projdi znovu.
 | `source/watch/<lang>/` | surové snímky z emulátoru hodinek (mimo git) |
 
 Feature graphic z design bundlu měla podtitul „Firefly III on Android“. To působí jako oficiální aplikace a pravidla
-Play o napodobování identity to zakazují, proto ho generátor nahrazuje sloganem „Your finances, your server“ /
-„Vaše finance, váš server“. Firefly III je jen v textech, vždy s upozorněním, že jde o neoficiálního klienta.
+Play o napodobování identity to zakazují, proto ho generátor nahrazuje sloganem aplikace „Your finances in your pocket“ /
+„Vaše finance v kapse“ a řádkem, který platí s Firefly III i bez něj. Firefly III je jen v textech, vždy s upozorněním, že jde o neoficiálního klienta.
 
 ## Přegenerování grafiky
 
@@ -96,19 +96,21 @@ ML-DSA). S vlastním klíčem je podpis jen klasický. Po prvním interním vyd�
 - instalaci verze z Play přes APK z GitHubu a obráceně,
 - že hodinky z Play dostávají data z telefonu (Data Layer).
 
-Nákup AI v APK z GitHubu: aplikace počítá s tím, že ho Google Play kopii z GitHubu neprodá (ukáže „Jen ve verzi
-z Google Play“, tak to popisují i CHANGELOG a README). S vlastním klíčem má ale APK z GitHubu stejný podpis jako verze
-z Play, takže ho Play odmítnout nemusí. Ověřit se to nepodařilo. Licenční tester koupit může v každé kopii se stejným
+Nákup Plus v APK z GitHubu: aplikace počítá s oběma možnostmi. Když ho Google Play kopii z GitHubu neprodá, odkáže na
+verzi z Google Play, a tak to popisuje i README. S vlastním klíčem má APK z GitHubu stejný podpis jako verze z Play, takže
+ho Play odmítnout nemusí. Ověřit se to nepodařilo. Licenční tester koupit může v každé kopii se stejným
 balíčkem, proto to po prvním vydání vyzkoušej z účtu, který licenčním testerem není, a nákup pak vrať v Order
-management. Kdyby nákup prošel, uživatelům to nevadí, jen je potřeba opravit text v CHANGELOG a README.
+management. Výsledek zapiš do `docs/ARCHITECTURE.md`.
 
 ### 3. Buildy
 
 ```bash
 export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
-./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest :app:bundleRelease :wear:bundleRelease
+./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest :app:bundleRelease :wear:bundleRelease -Plampyris.play
 ```
 
+- `-Plampyris.play` zvýší versionCode o 1 proti APK pro GitHub, aby se verze z Play nainstalovala přes něj. Bez něj by
+  Obchod Play nabídl jen „Otevřít“. Další vydání proto zvyšuje versionCode v `app/build.gradle.kts` o 2.
 - Telefon: `app/build/outputs/bundle/release/app-release.aab` (versionCode N).
 - Hodinky: `wear/build/outputs/bundle/release/wear-release.aab` (versionCode 1 000 000 + N, Play chce jedinečný kód
   napříč form faktory).
@@ -157,13 +159,43 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 Lampyris Plus odemyká jednorázový nákup přes Google Play Billing (`billing/`, podrobnosti v `docs/ARCHITECTURE.md`,
 návrh v `docs/PLUS_NOTES.md`). Do verze 0.14.0 odemykal stejný produkt jen AI funkce.
 
-**S vydáním verze s Plus, ne dřív:** (dokud je na Play starší verze, produkt prodává jen AI)
-- **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, fund goal, year and earlier months in detail,
-  AI features with your own Google AI Studio key.“ / „Delší výhled zůstatku, podrobnosti plateb, cíl rezervy, rok
-  a dřívější měsíce podrobně, AI funkce s vlastním klíčem Google AI Studio.“
-- **Novinky k vydání** musí říct, že Měsíční srovnání a Kalendář výdajů mají bez Plus jen část (na Play byly celé zdarma).
-- **Cena:** Česko 249 Kč včetně DPH (tužkou v řádku Česko), eurozóna 9,99 €, USA 9,99 $. Pozor na zadávání bez daně níže.
-- Verzi 0.14.0 na Play nevydávat: čtyři funkce by tam byly nejdřív zdarma.
+**Postup vydání verze s Plus.** Pořadí je důležité: dokud je na Play starší verze, produkt prodává jen AI, a dokud web
+a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
+
+1. **Web a zásady ochrany soukromí** (`/lampyris-web-content-check`): u šesti funkcí uvést, co je v Plus, a v zásadách
+   nákup přes Google Play. Web dnes tyto funkce popisuje jako bezplatné. Musí být venku před odesláním ke kontrole.
+2. **Veřejný klíč:** Zpeněžení pomocí Play → Nastavení zpeněžení → Licencování. Vložit do `PLAY_PUBLIC_KEY`
+   (`billing/PurchaseSignature.kt`) ještě před zkouškou nákupu. Chybný klíč by zamkl všechny kupující, proto se bez zkoušky
+   nevydává. Prázdný znamená, že se podpis nákupu nekontroluje; s prázdným vydávat jen vědomě.
+3. **Zkouška nákupu v interním testování** (build s `-Plampyris.play`, licenční tester). Bez ní se nevydává, nákup testovací
+   kartou ještě nikdy neproběhl. Play nepřijme dvakrát stejný versionCode: před každým dalším nahráním zvyš `versionCode`
+   v `app/build.gradle.kts` o 2.
+   - [ ] karta, která vždy projde: Plus se odemkne hned a v Order management je nákup potvrzený (acknowledged),
+   - [ ] zamítnutá karta: aplikace řekne, že nákup neproběhl, a nabídne ho znovu,
+   - [ ] pomalá karta: „Platba se zpracovává“, po schválení se Plus odemkne, po zamítnutí se vrátí nabídka,
+   - [ ] vrácení peněz s odebráním: aplikaci pak otevírej každý den. Plus se zamkne, až se nasčítají 3 dny (mezi dvěma
+     otevřeními se počítá nejvýš jeden den), do té doby to obrazovka Plus říká,
+   - [ ] odinstalace a nová instalace (jen s daty na serveru, bez serveru by se smazala): Plus se vrátí,
+   - [ ] násilně ukončený Obchod Play během ověřování: pomůže „Zkontrolovat znovu“ bez restartu aplikace,
+   - [ ] promo kód uplatněný v Obchodě Play: Plus se odemkne po návratu do aplikace,
+   - [ ] APK z GitHubu a účet, který není licenční tester: zjistit, jestli Play prodá, a výsledek zapsat do
+     `docs/ARCHITECTURE.md`.
+4. **Snížený poplatek:** dokončit registraci (bod 1 níže) a zapsat sem datum. Zatím: neověřeno.
+5. **Pokyny pro recenzenty** (bod 7): nový text a nový promo kód, protože kód je jednorázový.
+6. **Řízené publikování zapnout** (Přehled publikování). Odeslat ke kontrole telefon i hodinky (`-Plampyris.play`), nový záznam
+   v obchodě v obou jazycích a novinky k vydání (`changelogs/20.txt`). Novinky musí říct, že Měsíční srovnání a Kalendář výdajů mají bez Plus jen
+   část (na Play byly celé zdarma). Verzi 0.14.0 na Play nevydávat: další čtyři funkce by tam byly nejdřív zdarma.
+7. **Po schválení v jednom sezení:** klepnout na Publikovat a hned změnit produkt `ai_features`:
+   - **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, fund goal, year and earlier months in
+     detail, AI features with your own Google AI Studio key.“ / „Delší výhled zůstatku, podrobnosti plateb, cíl rezervy, rok
+     a dřívější měsíce podrobně, AI funkce s vlastním klíčem Google AI Studio.“
+   - **Cena ve všech zemích:** Nastavit ceny → vybrat všechny země → Hromadně upravit ceny a zadat **205,79 Kč** (249 Kč bez
+     21 % DPH). Potom tužkou opravit Česko na 249 Kč, země eurozóny na 9,99 € a USA na 9,99 $. Bez hromadné úpravy by ostatní
+     země zůstaly na cenách odvozených z 59 Kč. Tabulku na závěr vyfotit nebo exportovat.
+   - Nepoužívat postupné vydávání po malých procentech: prodlužuje dobu, kdy starší verze prodává „AI“ za novou cenu.
+8. **Kontrola naostro:** aktualizovat z Play, otevřít Více → Lampyris Plus a ověřit název, cenu a měnu.
+9. **Teprve potom GitHub** (`/lampyris-make-release`, krok 6). APK na GitHubu má o 1 nižší versionCode, takže verze z Play jde
+   nainstalovat přes něj.
 
 V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřený 2026-12-14
 ([answer/1153481](https://support.google.com/googleplay/android-developer/answer/1153481),
@@ -176,8 +208,10 @@ V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřen
    spotřebitelům v EU počítá a odvádí Google
    ([answer/138000](https://support.google.com/googleplay/android-developer/answer/138000)). Zdanění tvého příjmu
    z prodeje v ČR nápověda Play neřeší.
-   **Poplatek za službu 15 %** místo 30 % (z prvního milionu USD ročně) chce registraci: skupina účtů a přijetí
-   podmínek. Play Console na ni upozorňuje v oznámeních.
+   **Poplatek** se skládá ze dvou částí (stav 2026-12): v EHP, Británii a USA 10 % za službu z prvního milionu USD ročně
+   a 5 % za Google Play Billing, dohromady 15 %. V ostatních zemích platí zatím dřívějších 15 % místo 30 %, a to jen po
+   registraci (skupina účtů a přijetí podmínek). Play Console na ni upozorňuje v oznámeních. Sazby před spuštěním prodeje
+   ověř, Google je mění.
 2. **Build:** produkty jdou založit, až když je v některé stopě (stačí interní testování) build s knihovnou Google
    Play Billing. Telefonní AAB ji má, oprávnění `com.android.vending.BILLING` přidává knihovna.
 3. **Produkt:** Zpeněžení pomocí Play → Jednorázové produkty → Vytvořit jednorázový produkt. Hotovo a aktivní
@@ -189,10 +223,11 @@ V aplikaci není žádný odemykací kód. Postup podle nápovědy Play ověřen
      větou i hlasem, návrhy pravidel a chat s AI. Běží na vašem vlastním klíči Google AI Studio.“
    - **Možnost zakoupení:** ID `buy`, typ **Koupit**, rozšířené možnosti výchozí. Aplikace bere první nabídku, kterou
      Play vrátí, takže na ID nezáleží. Nákup jen potvrdí (acknowledge) a nespotřebuje ho, takže zůstane trvale.
-   - **Cena:** 59 Kč. Pozor: Nastavit ceny → Hromadně upravit ceny bere cenu **bez DPH** (59 Kč dalo v Česku
+   - **Cena:** do vydání Plus 59 Kč, potom 249 Kč (postup výše, krok 7). Pozor: Nastavit ceny → Hromadně upravit ceny bere cenu **bez DPH** (59 Kč dalo v Česku
      69,99 Kč). Cenu pro Česko proto nastav zvlášť tužkou v řádku Česko, tam je včetně DPH. Ostatní země jsou
      přepočtené z 59 Kč bez daně (Slovensko 2,99 €, Německo 2,89 €, USA 2,59 $ bez daně).
-   - **Aktivovat.** Neaktivní produkt Play neprodává a aplikace pak ukáže „Plus se kupuje ve verzi z Google Play“.
+   - **Aktivovat.** Neaktivní produkt Play neprodává: aplikace z Google Play pak ukáže „Google Play tu nákup nenabízí“,
+     kopie odjinud „Plus se prodává jen ve verzi z Google Play“.
 4. **Licenční testeři:** Správa účtu → Testování licence, seznam e-mailů nebo Skupina Google
    ([answer/6062777](https://support.google.com/googleplay/android-developer/answer/6062777)). Zaškrtni seznam
    „Interní“ a Uložit změny. Licenční testeři kupují testovací kartou bez platby a koupit můžou i v kopii nainstalované
@@ -238,27 +273,26 @@ Aplikace musí mít odkaz na zásady ochrany soukromí i přímo v sobě: od 0.9
 (`/privacy`, v angličtině `/en/privacy`).
 
 - **Privacy policy:** https://www.lampyris.app/en/privacy (anglický překlad odkazuje na závaznou českou verzi). Před
-  odesláním ke kontrole musí zásady na webu zmínit nákup přes Google Play; to po vydání sladí
-  `/lampyris-web-content-check`.
+  odesláním ke kontrole musí zásady na webu zmínit nákup přes Google Play (bod 5, krok 1).
 - **Ads:** No.
 - **App access:** All or some functionality is restricted → pokyny níže (musí být anglicky). Demo režim Play výslovně
-  nezmiňuje; kdyby recenzenti nestačili, je potřeba testovací Firefly III dostupný z internetu (server v LAN
+  nezmiňuje; kdyby recenzentům nestačil, je potřeba testovací Firefly III dostupný z internetu (server v LAN
   nedosáhnou).
 
-  > Lampyris is a client for a self-hosted Firefly III server (https://www.firefly-iii.org), so it has no accounts or
-  > backend of its own. To review every feature without a server, tap "Try the demo" on the first screen: Demo mode
-  > uses built-in sample data kept only in memory, and all screens work. The Wear OS app needs the phone app and gets
-  > its data from it: install both, open the phone app in Demo mode, then open the watch app (it shows the demo
-  > figures within a minute, or tap Refresh). The optional AI features (receipt scanning, sentence and voice entry,
-  > rule suggestions, AI chat) are unlocked by a one-time in-app purchase in Settings → Artificial intelligence (also
-  > in Demo mode) and then need the user's own Google AI Studio API key.
+  > No account needed. Tap "Try the demo": sample data, all screens work. "Start on this phone" needs no account either.
+  > One-time purchase: More > Lampyris Plus. It adds details to six screens (open in the demo) and AI features, which stay
+  > locked in the demo and need a Google AI Studio key. Promo code: PROMO Key: KEY Wear OS: install the phone app, start its
+  > demo, then open the watch app.
+
+  Do Play Console patří bez zalomení, s novým promo kódem a klíčem místo `PROMO` a `KEY` (do repozitáře je nikdy nepiš).
+  I s nimi (kód 23 znaků, klíč 39) se vejde do 500 znaků. Před odesláním ověř, že starý promo kód už někdo neuplatnil.
 
 - **Content rating (IARC):** kategorie „All other app types“; bez násilí, sexu, vulgarit, drog, hazardu a
   komunikace mezi uživateli, nesdílí polohu. Na digitální nákupy odpověz Ano (placené AI funkce).
 - **Target audience:** 18+ (podmínky Gemini API vyžadují 18 let; finanční aplikace). Aplikace necílí na děti.
 - **News app:** No. **Health:** No. **Government:** No.
 - **Financial features:** „My app doesn't provide any financial features“. Lampyris vede evidenci na serveru
-  uživatele, nepohybuje penězi a nenabízí finanční produkt. Formulář nemá kategorii pro rozpočty nebo evidenci výdajů;
+  uživatele nebo v telefonu, nepohybuje penězi a nenabízí finanční produkt. Formulář nemá kategorii pro rozpočty nebo evidenci výdajů;
   druhá možnost je Support services → Other.
 - **Oprávnění:** dnes není potřeba žádná deklarace. `ACCESS_LOCAL_NETWORK` bude u aplikací s targetSdk 37+ vyžadovat
   deklaraci **od 25. 8. 2027**. Zdůvodnění: uživatel zadává adresu vlastního serveru v LAN, systémový výběr zařízení
@@ -284,8 +318,11 @@ server uživatele Play nemá, proto doporučuji konzervativní vyplnění:
 - **App activity → Other user-generated content:** collected, optional, App functionality (otázky v AI chatu, věta
   pro zadání transakce).
 - **Encrypted in transit:** No. Aplikace povoluje `http://` k serveru v domácí síti; Gemini i Data Layer šifrují.
-- **Deletion:** data má uživatel na svém serveru a maže je tam; odhlášení smaže vše z telefonu. Vývojář nic
-  neuchovává.
+- **Režim bez serveru:** data zůstávají zašifrovaná v telefonu a nikam se nepřenášejí, takže podle definice Play se
+  neshromažďují. Formulář platí pro celou aplikaci, proto zůstává vyplněný podle režimu se serverem. Záloha je soubor
+  zašifrovaný heslem, který si uživatel ukládá sám.
+- **Deletion:** se serverem má uživatel data na něm a maže je tam; odhlášení smaže vše z telefonu. Bez serveru je smaže
+  volba v Nastavení nebo odinstalace. Vývojář nic neuchovává.
 - **Neuvádí se:** čtení oznámení (zpracování jen v telefonu), synchronizace hodinek přes Data Layer (end-to-end
   šifrovaná, mezi zařízeními uživatele).
 - **Nákup Plus (Financial info → Purchase history):** neuvádí se. Platbu vybírá Google Play a na platební službu,

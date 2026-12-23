@@ -58,7 +58,7 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
   transakcí; je to odhad, jednorázové výdaje a nepravidelné příjmy počítá
   průměrem. Když nepozná žádný pravidelný příjem, řekne to.
 - Hlídač plateb: změny cen pravidelných plateb i s rozdílem za rok, platby, které nepřišly, a platby, které se opakují
-  a mezi pravidelnými platbami chybí. Ty jedním klepnutím přidáte, nebo skryjete.
+  a mezi pravidelnými platbami chybí. Ty přidáte z předvyplněného formuláře, nebo skryjete.
 - Finanční rezerva: kolik měsíců vydržíte bez příjmu, se všemi výdaji nebo jen s pravidelnými platbami, jak daleko máte
   k cíli a jakou část příjmů ušetříte. Účty, které se počítají, si vyberete.
 - Všechno se počítá v telefonu z vašich vlastních dat, nic se nezapisuje ani nikam neodesílá.
@@ -68,19 +68,20 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 
 | | Zdarma | S Plus |
 |---|---|---|
-| Výhled zůstatku | 7 dní | 30, 60 a 90 dní, nejnižší bod, „Co když si něco koupím?“ |
-| Hlídač plateb | cena za rok, kolik plateb se změnilo nebo nepřišlo | které to jsou, platby, které mezi pravidelnými chybí |
-| Finanční rezerva | na kolik měsíců vystačí | cíl, tempo spoření, z čeho se skládají výdaje |
-| Rok v číslech | souhrn a obrázek ke sdílení | měsíce, kategorie, obchodníci a co se změnilo |
+| Výhled zůstatku | 7 dní | 30, 60 a 90 dní, nejnižší bod, „Co když si něco koupím?“, jak přesný by byl v minulosti |
+| Hlídač plateb | cena za rok, které platby nepřišly, kolik jich změnilo cenu nebo chybí mezi pravidelnými | jejich názvy, původní a nové ceny, předvyplněná pravidelná platba pro ty, které chybí |
+| Finanční rezerva | na kolik měsíců vystačí a kolik stojí měsíc | cíl, tempo spoření, z čeho se skládají výdaje, na jak dlouho vystačí jen na pravidelné platby |
+| Rok v číslech | souhrn a obrázek ke sdílení | měsíce, kategorie, co se proti loňsku změnilo nejvíc, obchodníci, největší platba a další okamžiky, čisté jmění |
 | Měsíční srovnání | poslední 3 měsíce podle kategorií | 6 a 12 měsíců, rozpočty, obchodníci, štítky, dřívější období, srovnání s loňskem, CSV |
 | Kalendář výdajů | tento měsíc s výdaji každého dne | všechny dřívější měsíce |
 | AI funkce | – | všechny, s vlastním klíčem Google AI Studio |
 
-- Všechno ostatní je zdarma. Žádné předplatné, žádné reklamy. V demu je otevřené všechno kromě AI, na vyzkoušení.
-- Cenu ukáže aplikace (Více → Lampyris Plus). Nákup patří k vašemu účtu Google a vrátí se i v novém telefonu. Kdo si
-  dřív koupil AI funkce, má Plus.
-- V kopii nainstalované z GitHubu aplikace nabídne nákup, když jí ho Google Play prodá, jinak odkaz na verzi z Google
-  Play.
+- Všechno ostatní je zdarma. Žádné předplatné, žádné reklamy. „Podívat se na ukázku“ pod každou funkcí
+  a „Ukázka“ na obrazovce Lampyris Plus ji ukážou celou na vymyšlených datech a v demu je otevřené všechno kromě AI.
+- Cenu ukáže aplikace (Více → Lampyris Plus). Nákup patří k vašemu účtu Google. Kdo si dřív koupil AI funkce, má Plus.
+- Plus jde koupit jen přes Google Play. Kopie nainstalovaná z GitHubu nabídne nákup, když jí ho Google Play prodá, jinak
+  odkaz na [verzi z Google Play](https://play.google.com/store/apps/details?id=cz.vymak.lampyris). Na telefonu bez Google Play zůstanou tyto podrobnosti zamčené a všechno
+  bezplatné funguje.
 
 **Transakce**
 - Výdaje, příjmy a převody, včetně rozdělených transakcí (splitů) a cizí měny. Lze je zakládat, upravovat, duplikovat
@@ -143,7 +144,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 
 **Umělá inteligence (volitelná, součást Lampyris Plus, s vlastním klíčem Google AI Studio)**
 - AI funkce běží na vašem vlastním klíči Google AI Studio. Jeho používání účtuje Google podle svého ceníku a není v ceně
-  Plus.
+  Plus. V EU, Švýcarsku a Británii podmínky Googlu vyžadují klíč se zapnutou fakturací. AI závisí na službě a podmínkách
+  Googlu, které se můžou změnit.
 - Fotka účtenky vyplní částku, popis a položky (ty se zapíšou do poznámky).
 - „Zadat větou“: transakci stačí napsat nebo nadiktovat, například „včera benzín 1 250 z karty“.
 - Návrhy pravidel podle transakcí bez kategorie. Nové pravidlo nikdy nepřepíše kategorii nebo rozpočet, který už
@@ -213,21 +215,18 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 
 ## Instalace
 
-Požadavky: Android 8.0 (API 26) nebo novější a, pokud nechcete aplikaci používat bez serveru, server Firefly III 6.x.
+Požadavky: Android 8.0 (API 26) nebo novější a, pokud aplikaci nepoužíváte bez serveru, server Firefly III 6.x.
 
-Sestavení (Git Bash, JDK z Android Studia):
+- **[Google Play](https://play.google.com/store/apps/details?id=cz.vymak.lampyris)**: aktualizuje se sám a dá se tam koupit Lampyris Plus.
+- **[Vydání na GitHubu](https://github.com/vymak/lampyris/releases)**: podepsané `lampyris-X.Y.Z.apk` pro telefony bez
+  Google Play. Verze z Google Play jde nainstalovat přes něj; bez serveru si předtím udělejte zálohu a aplikaci nikdy
+  neodinstalovávejte, vaše data jsou jen v ní.
 
-```bash
-export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
-./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-Debug build má `applicationId` `cz.vymak.lampyris.debug`, takže může běžet vedle release verze.
+Jak si aplikaci sestavit, je v [CONTRIBUTING.md](CONTRIBUTING.md) (anglicky).
 
 ### Aplikace pro hodinky
 
-Aplikace pro hodinky je ve stejném vydání jako `lampyris-wear-X.Y.Z.apk`; nejdřív nainstalujte aplikaci do telefonu
+Aplikace pro hodinky je ve stejném vydání na GitHubu jako `lampyris-wear-X.Y.Z.apk`; nejdřív nainstalujte aplikaci do telefonu
 ve stejné verzi. Bez Google Play se instaluje přes bezdrátové ladění:
 
 1. V hodinkách otevřete **Nastavení → O hodinkách → Informace o softwaru** a sedmkrát klepněte na **Verze softwaru**
@@ -247,7 +246,7 @@ ve stejné verzi. Bez Google Play se instaluje přes bezdrátové ladění:
 
 ## Bez serveru
 
-Na první obrazovce zvolte **Jen v telefonu** a hlavní měnu (později ji nejde změnit). Všechno, co je popsané výš,
+Na první obrazovce zvolte **Začít hned v telefonu** a hlavní měnu (později ji nejde změnit). Všechno, co je popsané výš,
 funguje i bez internetu, kromě AI funkcí a výpisů z e-mailu.
 
 - Co server Firefly III dělá sám, udělá aplikace, když v novém dni poprvé čte vaše data, i na pozadí: vytvoří splatné
@@ -266,7 +265,7 @@ funguje i bez internetu, kromě AI funkcí a výpisů z e-mailu.
 1. Ve Firefly III otevřete **Možnosti → Profil → Vzdálený přístup a tokeny** (`/profile/oauth`; ve starších verzích
    záložka OAuth).
 2. V části **Personal Access Tokens** vytvořte nový token, například „Lampyris“, a zkopírujte ho.
-3. V Lampyris zvolte **Se serverem Firefly III**, zadejte adresu serveru (třeba `http://192.168.0.10:8080`)
+3. V Lampyris zvolte **Připojit k Firefly III**, zadejte adresu serveru (třeba `http://192.168.0.10:8080`)
    a vložte token. Aplikace spojení ověří a token uloží zašifrovaný.
 
 Server za bránou, která pouští aplikace podle HTTP hlaviček (service token Cloudflare Access: `CF-Access-Client-Id`
@@ -275,7 +274,8 @@ v **Nastavení → Vlastní hlavičky**. Bránu, která přihlašuje přes hlavi
 posílá svůj token; nechte místo toho cestu `/api/` projít.
 
 Pro AI funkce (součást Lampyris Plus) vytvořte klíč v
-[Google AI Studio](https://aistudio.google.com/app/apikey) a vložte ho v **Nastavení → Umělá inteligence**. Aplikace klíč ověří a nabídne modely, ze kterých si vyberete.
+[Google AI Studio](https://aistudio.google.com/app/apikey) (v EU, Švýcarsku a Británii se zapnutou fakturací) a vložte ho
+v **Nastavení → Umělá inteligence**. Aplikace klíč ověří a nabídne modely, ze kterých si vyberete.
 
 ## Vývoj
 

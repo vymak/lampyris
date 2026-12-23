@@ -92,7 +92,13 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 ./gradlew :app:assembleDebug
 ./gradlew :app:testDebugUnitTest
 ./gradlew :app:lintDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
+
+The debug build has the `applicationId` `cz.vymak.lampyris.debug`, so it can run alongside the release version. Lampyris
+Plus starts locked in it, like for everybody; "Buy" only simulates the purchase and the Plus screen can lock it again.
+With `-Plampyris.plusUnlocked` (or the line `lampyris.plusUnlocked=true` in your own `~/.gradle/gradle.properties`) a fresh
+installation starts unlocked, for work on the screens behind it.
 
 GitHub Actions ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs the unit tests and lint on every push to
 `main` and on every pull request, on Linux with UTC and an English locale. A pull request should pass it.

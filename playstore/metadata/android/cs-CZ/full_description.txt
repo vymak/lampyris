@@ -1,8 +1,11 @@
-Lampyris je nativní aplikace pro Android k Firefly III, svobodnému správci osobních financí, který si provozujete na vlastním serveru. Připojuje se k vašemu serveru Firefly III přes jeho REST API, takže finanční data zůstávají u vás: žádný účet u nás, žádný náš cloud, žádné reklamy ani sledování.
+Lampyris je nativní aplikace pro Android na osobní finance. Používejte ji samostatně, se všemi daty zašifrovanými v telefonu, nebo ji připojte k Firefly III, bezplatnému správci financí na vlastním serveru. V obou případech bez účtu u nás, bez našeho cloudu, bez reklam a bez sledování.
+
+DVA ZPŮSOBY POUŽITÍ
+• Jen v telefonu: bez registrace a bez nastavování. Data jsou jen tady, proto si je občas zálohujte
+• Se serverem Firefly III 6.x (ověřeno s verzí 6.7.15): potřebujete jeho adresu a Personal Access Token
+• Nevíte? Klepněte na „Vyzkoušet demo“ a projděte si aplikaci na ukázkových datech
 
 Lampyris je neoficiální klient. Nemá žádnou vazbu na projekt Firefly III ani jeho autora.
-
-Potřebujete server Firefly III 6.x (ověřeno s verzí 6.7.15) a Personal Access Token z jeho profilu. Server zatím nemáte? Na první obrazovce klepněte na „Vyzkoušet demo“ a projděte si všechny funkce na ukázkových datech, která zůstávají jen v paměti telefonu.
 
 PŘEHLED A GRAFY
 • Čisté jmění, příjmy a výdaje měsíce, kolik zbývá v rozpočtech a co je ještě k zaplacení
@@ -19,14 +22,13 @@ TRANSAKCE
 • Přílohy: vyfoťte účtenku nebo vyberte soubor
 • Export do CSV za zvolené období
 
-SPRÁVA FIREFLY III
+SPRÁVA VŠEHO
 • Účty všech typů, rozpočty a limity, kategorie, štítky a skupiny
 • Pokladničky, pravidelné platby a opakované transakce
 • Pravidla a skupiny pravidel včetně testu na minulých transakcích
 
 WIDGET, SDÍLENÍ A OZNÁMENÍ
 • Widget na plochu s čísly měsíce a tlačítkem Nový výdaj
-• Sdílejte do Lampyris účtenku nebo fakturu z jiné aplikace a založte nový výdaj
 • Dlaždice v rychlém nastavení a zkratky aplikace pro rychlé zadání
 • Volitelné platby z oznámení: když vybraná bankovní nebo peněženková aplikace ohlásí platbu kartou, Lampyris nabídne její přidání (rozpozná ji přímo v telefonu)
 • Volitelná upozornění na blížící se pravidelné platby, dosažení 80 % či překročení rozpočtu, nízký zůstatek a denní připomínku
@@ -35,20 +37,19 @@ APLIKACE PRO HODINKY WEAR OS
 • Čísla měsíce a dnešní útrata, zůstatky účtů a poslední transakce na zápěstí
 • Rozpočty a pokladničky s průběhem jako prstenec kolem displeje
 • Blížící se pravidelné platby
-• Dvě dlaždice: čísla měsíce a zůstatky prvních účtů
 • Komplikace na ciferník: zbývá utratit, jeden rozpočet, zůstatek jednoho účtu a dnešní útrata
 • Hodinky dostávají data z aplikace v telefonu a s vaším serverem nikdy nekomunikují; aplikaci v telefonu potřebují
 
 LAMPYRIS PLUS (VOLITELNĚ, JEDNORÁZOVÝ NÁKUP)
 • Výhled zůstatku na 30, 60 a 90 dní s nejnižším bodem a „Co když si něco koupím?“ (zdarma 7 dní)
-• Které pravidelné platby zdražily nebo nepřišly (zdarma jejich počet)
+• Které pravidelné platby zdražily a které mezi pravidelnými chybí (zdarma jejich počet)
 • Cíl finanční rezervy a podrobný rok v číslech (zdarma souhrn)
 • Měsíční srovnání až za 12 měsíců a dřívější měsíce v kalendáři výdajů (zdarma 3 měsíce a tento měsíc)
 • AI s vlastním klíčem Google AI Studio (jeho používání účtuje Google): účtenka z fotky, zadání větou, návrhy pravidel a chat, který data jen čte. Každá funkce se nejdřív zeptá na souhlas.
 Bez předplatného, nákup patří k vašemu účtu Google. Vše ostatní je v Lampyris zdarma.
 
 SOUKROMÍ A ZABEZPEČENÍ
-• Aplikace komunikuje jen s vaším serverem Firefly III a s Google AI, pokud použijete volitelné AI funkce; celý nákup vyřizuje Google Play
+• Se serverem aplikace komunikuje jen s ním. Google AI, poštovní server a hodinky používá, jen když je zapnete; nákup vyřizuje Google Play
 • Přístupový token je šifrovaný klíčem z Android Keystore a nikdy se nezálohuje
 • Volitelný zámek aplikace (otisk prstu, obličej nebo zámek zařízení) a skrytí částek
 • Server v domácí síti funguje i přes http:// a s vlastním certifikátem; server za bránou typu Cloudflare Access podporuje vlastní HTTP hlavičky

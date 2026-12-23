@@ -87,8 +87,9 @@ WATCH = ["1-home", "2-budget", "3-tile-month", "4-piggy-bank", "5-accounts", "6-
 TILE_PREVIEWS = {"3-tile-month": "tile_preview_month", "6-tile-accounts": "tile_preview_accounts"}
 
 FEATURE_TAGLINE = {
-    "cs": ("Vaše finance, váš server", "Přehled. Rozpočty. Vlastní server."),
-    "en": ("Your finances, your server", "Track. Budget. Self-host."),
+    # True for both ways of use: without a server and with one.
+    "cs": ("Vaše finance v\u00a0kapse", "V\u00a0telefonu, nebo na vlastním serveru."),
+    "en": ("Your finances in your pocket", "On your phone or your own server."),
 }
 
 

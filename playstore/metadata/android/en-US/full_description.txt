@@ -1,8 +1,11 @@
-Lampyris is a native Android app for Firefly III, the free, self-hosted personal finance manager. It connects to your own Firefly III server through its REST API, so your financial data stays on your server: no account with us, no cloud of ours, no ads and no tracking.
+Lampyris is a native Android app for your personal finances. Use it on its own, with all data encrypted on your phone, or connect it to Firefly III, the free personal finance manager you run on your own server. Either way there is no account with us, no cloud of ours, no ads and no tracking.
+
+TWO WAYS TO USE IT
+• Only on this phone: no registration, nothing to set up. Your data exists only here, so make a backup from time to time
+• With a Firefly III 6.x server (verified against v6.7.15): you need its address and a Personal Access Token
+• Not sure? Tap "Try the demo" and look around with sample data
 
 Lampyris is an unofficial client. It is not affiliated with the Firefly III project or its author.
-
-You need a Firefly III 6.x server (verified against v6.7.15) and a Personal Access Token from its profile page. No server yet? Tap "Try the demo" on the first screen and explore every feature with sample data that stays in the phone's memory.
 
 DASHBOARD AND CHARTS
 • Net worth, this month's income and expenses, what is left in your budgets and the payments still due
@@ -19,14 +22,13 @@ TRANSACTIONS
 • Attachments: take a photo or pick a file
 • CSV export for a chosen period
 
-MANAGE YOUR FIREFLY III
+MANAGE EVERYTHING
 • Accounts of every type, budgets and limits, categories, tags and groups
 • Piggy banks, subscriptions and recurring transactions
 • Rules and rule groups, with a test against past transactions
 
 WIDGET, SHARING AND NOTIFICATIONS
 • A home screen widget with this month's figures and a New expense button
-• Share a receipt or an invoice from another app to Lampyris to start a new expense
 • A Quick Settings tile and app shortcuts for fast entry
 • Optional payments from notifications: when the bank or wallet apps you pick announce a card payment, Lampyris offers to add it (recognized on your phone)
 • Optional alerts for upcoming subscription payments, budgets at 80% or exceeded, low balances and a daily reminder
@@ -35,20 +37,19 @@ WEAR OS WATCH APP
 • This month's figures and today's spending, account balances and recent transactions on your wrist
 • Budgets and piggy banks with their progress as a ring around the screen
 • Upcoming subscription payments
-• Two tiles: this month's figures and the balances of your top accounts
 • Complications for your watch face: left to spend, one budget, one account's balance and today's spending
 • The watch gets its data from the phone app and never talks to your server; it needs the phone app
 
 LAMPYRIS PLUS (OPTIONAL, ONE-TIME PURCHASE)
 • Balance outlook for 30, 60 and 90 days with the lowest point and "What if I buy something?" (7 days are free)
-• Which regular payments got dearer or did not come (their number is free)
+• Which regular payments went up in price and which are missing among your subscriptions (their number is free)
 • Emergency fund goal and a detailed year in review (the summary is free)
 • Monthly comparison up to 12 months, older months of the spending calendar (3 months and this month are free)
 • AI with your own Google AI Studio key (Google charges for its use): photo receipts, entry by sentence, rule suggestions and a read-only chat. Each asks for consent first.
 No subscription. It belongs to your Google account. All else is free.
 
 PRIVACY AND SECURITY
-• The app talks only to your Firefly III server, plus Google AI if you use the optional AI features; the purchase is handled entirely by Google Play
+• With a server the app talks only to it. Google AI, your mail server and the watch are used only if you turn them on; Google Play handles the purchase
 • The access token is encrypted with a key from the Android Keystore and never backed up
 • Optional app lock (fingerprint, face or device lock) and amount hiding
 • A server on your home network works over http:// and with a self-signed certificate; a server behind a gateway such as Cloudflare Access supports custom headers

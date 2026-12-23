@@ -22,6 +22,12 @@ the quick search; the payment monitor also opens from the subscriptions screen.
 Texts: Android `strings_year.xml`, `strings_regular.xml`, `strings_reserve.xml`, `strings_outlook.xml`, imported into the
 web by `tools/import-strings.mjs` (they are NOT in its `OWN_TEXTS`).
 
+**Android is ahead since 2026-12-23**: the rules marked with ▲ (payments of a subscription nobody linked, prices in a foreign
+currency, due payments in days nobody has entered yet, hidden payments that change their key) are not in Lampyris web yet.
+Until they are, the monitors of the two apps can differ; the outlook and the fund differ a little through the first two.
+`households.txt` has none of these cases, so its results stay the same in both. What belongs to Lampyris Plus is a matter
+of the Android app only (`PLUS_NOTES.md`).
+
 ## 1. Transaction history
 
 - Range: from `today - 400 days` (a yearly payment appears twice) to `today + 90 days` (payments entered ahead), all
@@ -123,8 +129,7 @@ units.
 
 ### 2.2 Price change
 
-For the payments of a series, or of a subscription (every withdrawal with its `subscriptionId`, in the currency of the
-last one), sorted by date. "Same" means a difference of at most 2 % of the earlier amount.
+For the payments of a series, or of a subscription (2.3, in the currency of the last one), sorted by date. "Same" means a difference of at most 2 % of the earlier amount.
 
 - Walk back from the last payment while payments are the same as the last one. The payment before them is the old price.
 - The old price has to be steady: the one before it exists and is the same (for a payment at most once a year one is
@@ -132,6 +137,11 @@ last one), sorted by date. "Same" means a difference of at most 2 % of the earli
 - The first payment with the new price is at most 90 days before `asOf`.
 - Result: old and new amount, the day of the first new payment, and per year `(new - old) × payments per year` (for a
   subscription `monthlyCost(1) × 12`).
+- ▲ **Foreign prices**: when the last payment has a foreign amount and at least the last three (or all, when there are
+  fewer) have one in the same currency, those are compared instead and the change is told in that currency. A moving
+  exchange rate is no new price.
+- ▲ **A price that moves by itself**: when the last two payments with the old price differ at all (a rate the import did not
+  say, consumption), a change of at most 10 % is no news. The monitor leaves it out; the expected amount counts with it.
 
 ### 2.3 The list of regular payments
 
@@ -150,13 +160,37 @@ One list for the outlook, the emergency fund and the monitor, in this order of p
    Without a server dates up to today, which only the look back asks about, count without the limit, and an occurrence that
    has its transaction is due on the day this one is dated on: one made early is over, or it falls together with the
    payment entered ahead.
-2. **Subscriptions**: active, not ended, not linked from a recurrence of point 1 (`subscriptionId`). Amount: the last
+2. **Subscriptions**: active, not ended, not linked from a recurrence of point 1 (`subscriptionId`). Their payments are the
+   withdrawals with their `subscriptionId` and ▲ those nobody linked (below). Amount: the last
    payment's by 2.1 "Expected amount", without payments the average of minimum and maximum. Own account: the source of the
    last payment, null without one.
 3. **Found series**: active ones, unless they belong to
    - a subscription: more than half of the payments have a `subscriptionId`, or `sameParty(subscription name, party)` or
      `sameParty(subscription name, last description)` holds for any subscription, active or not;
    - a running recurrence of the same type with the same party (id or `sameParty` of the names; for a transfer both ids).
+
+▲ **Payments of a subscription nobody linked.** Firefly III links payments with a rule, usually one that takes only the old
+price, so the first dearer payment is not linked and looked like a missing one. After the first linked payment, each due
+date no linked payment settles may take an unlinked withdrawal of the same merchant (id or `sameParty` of the names) and
+currency that costs from half to twice the linked payment before it:
+
+- Only running subscriptions take payments. What goes on at the merchant of an ended one is something else.
+- What was paid at the merchant at least twice for one price also in the periods with a linked payment is another service
+  and is never taken (to the cent when that one has a fixed price).
+- One payment settles one date, of all subscriptions together (two contracts at one insurance company are due on one day).
+  The distance of a pair is the difference of the price as a part of it plus the days off as a part of the period. The
+  nearest pairs go first, then two pairs swap their payments while that lowers the sum (both contracts got dearer by a tenth).
+- **Nothing else is bought there** (all the merchant's withdrawals of the last 120 days are payments of subscriptions): the
+  day may be up to half a period off, as with linked payments, but the distance is at most 0.75.
+- **Otherwise** at most 5 days (15 when paid less often than monthly) from the usual day: the due date plus the median delay
+  of the last 6 linked payments. The amounts then count as a price only when the last two taken are the same.
+
+These payments settle the date and are no usual spending.
+
+▲ **A series belongs to a subscription** (point 3) also when its last payment is linked to or taken by a running one: a new
+rule does not link the older payments. A running subscription without any payment gets those of the found withdrawal series
+it was made for: as often, the expected amount from its minimum to its maximum, the next date at most 5 days from one of
+its own. Otherwise a rent just added under another name would count twice.
 
 **Unsettled dates** of a subscription in a range: its `occurrences` that no payment settles by `settledOccurrences`. Only
 the payments from 45 days before the range on are looked at, and a payment more than half a period away from the nearest
@@ -170,15 +204,36 @@ Only withdrawals. Three sections, hidden when empty:
 2. **Missing**: a subscription with at least one payment in the history and an unsettled date from `today - 35` to
    `today - 4` that lies after its last payment (a later payment means the missed one is history); a found series whose
    next date is 4 or more days ago and which is still active. Shows the latest such date and the
-   last amount paid (of a series the expected one).
+   last amount paid (of a series the expected one). ▲ The 4 days count
+   from the due date plus the median delay of the last 6 linked payments (never less than the due date): some are always
+   charged a week later. Only when a payment due that day would be known by now: the
+   account that pays it has a transaction at least 2 days later, or any account one at least 7 days later. Otherwise the
+   monitor says from which day on payments cannot be judged, and never that everything is fine: somebody who imports a
+   statement once a month has not missed a payment.
 3. **Not among subscriptions**: the found series of 2.3, by yearly cost. "Add" opens the subscription editor filled in
    with the party, the expected amount, the next date and the frequency (every 2 weeks = weekly, every 2); nothing is
    written until it is saved there. "Hide" keeps the key on the device, per data source; "Hidden (n)" shows and restores
    them. Signing out forgets them.
 
 A hidden series disappears from all three sections, but still counts in the total, the emergency fund and the outlook.
+▲ One more purchase can split the payments of a merchant by amount or join them again, which changes the key (2.1). So a
+hidden merchant hides also its parts, and a hidden part the whole merchant once it is one series.
 
 Above them the total: yearly cost of all regular withdrawals of 2.3 in the primary currency, and per month.
+
+**How good it is** (Android `MonitorAccuracyTest`, 400 made-up households with a known truth: rents, services with and
+without a subscription, linked by a rule that takes only the old price, charged from 5 days before to two weeks after the
+due date, prices abroad with a moving rate that is not always told, two services of one merchant, merchants where other
+things are bought too, statements imported late):
+
+| | now | before the ▲ rules, on easier households |
+|---|---|---|
+| "went up in price" is true | 99 % | 78 % |
+| of those that went up it finds | 97 % | 52 % |
+| "did not come" is true | 98 % | 15 % |
+| of those that did not come it finds | 97 % | 98 % |
+
+Made-up households prove no more than that the rules work on what they contain. Measure again after every change.
 
 ## 3. Emergency fund
 

@@ -72,7 +72,7 @@ files/SharedContent.kt     content shared to Lampyris (ACTION_SEND), copied into
 payments/                  payments from bank and wallet notifications: parser and offer (pure), PaymentCapture, listener
 domain/notifications/      NotificationPrefs, SourceNotificationState, NotificationSettingsRepository
 data/notifications/        DataStoreNotificationSettings (own DataStore "notifications", one JSON document)
-billing/                   PlusUnlock: the one-time Google Play purchase of Lampyris Plus (PlayPlusUnlock;
+billing/                   PlusUnlock: the one-time Google Play purchase of Lampyris Plus (PlayPlusUnlock over PlayBilling;
                            DebugPlusUnlock in debug builds; pure rules in PlusUnlockRules, the stored flag in
                            PlusUnlockStore, what is open now in PlusAccess)
 ui/plus/                   the Plus screen, the page about the AI key, the offer card, the badge and the label
@@ -272,7 +272,7 @@ phones, navigation rail when the window is wide). The shell shows the bottom bar
   handed to another app when its type or file name says app package, web page or script
   (`MediaFiles.isViewableAttachment`, a deny list: both come from the server).
 
-## Offline mode (`ConnectionMode.LOCAL`, "Only on this phone")
+## Offline mode (`ConnectionMode.LOCAL`, "Start on this phone")
 
 The user's own data kept only in the phone. `LocalFireflyRepository` holds the whole `DemoLedger` in memory while the app
 runs and stores every write before reporting it as done.
@@ -286,7 +286,7 @@ runs and stores every write before reporting it as done.
   When it fails, the write throws `FireflyException.LocalData(NOT_SAVED)` and the ledger is read again.
 - **Never lose data silently:** unreadable data gives `LocalData(UNREADABLE)` and is neither deleted nor replaced (the
   database has its own error handler, because Android's default one deletes a damaged file). `AppContainer.signOut` refuses
-  this mode; only `deleteLocalData`, after a confirmation in Settings, ends it. "Only on this phone" goes on with data
+  this mode; only `deleteLocalData`, after a confirmation in Settings, ends it. "Start on this phone" goes on with data
   that is still there. A backup can be restored over a damaged file too: when nothing can be written into it,
   `SqliteLocalStore` writes a second file and renames it over the damaged one, so there is a file with data at every moment.
 - **Attachments** (`LocalAttachmentRepository`, `LocalFiles`, `SealedStreams`): one encrypted file each in
@@ -566,38 +566,77 @@ fun needsLocalNetworkPermission(context: Context, serverUrl: String?): Boolean
 ## Lampyris Plus (Google Play)
 
 Lampyris Plus is a one-time purchase on Google Play: the details of the balance outlook, the payment monitor, the
-emergency fund, the year in review, the monthly comparison and the spending calendar, and the AI features. What is free, the texts and the principles are in
-`docs/PLUS_NOTES.md`. The product id is `ai_features` (`billing/PlusUnlockRules.kt` `PLUS_PRODUCT_ID`, a one-time product
-in Play Console from the time when it unlocked only the AI; an id can never be reused, so never change it). There is no
-server of our own and no unlock code in the app (Google Play forbids hidden features): the developer and testers
-unlock as license testers in Play Console (test purchases) or with Google Play promo codes.
+emergency fund, the year in review, the monthly comparison and the spending calendar, and the AI features. What is free,
+the texts and the principles are in `docs/PLUS_NOTES.md`. The product id is `ai_features` (`billing/PlusUnlockRules.kt`
+`PLUS_PRODUCT_ID`, a one-time product in Play Console from the time when it unlocked only the AI; an id can never be
+reused, so never change it). There is no server of our own and no unlock code in the app (Google Play forbids hidden
+features): the developer and testers unlock as license testers in Play Console (test purchases) or with Google Play
+promo codes.
 
-- `AppContainer.plusUnlock` (`billing/PlusUnlock`): `unlocked` is the stored entitlement (DataStore "billing", apart from
-  the AI setup, so removing the key or signing out keeps it; its keys keep their old names), `state` what Google Play
-  says now (Checking, Unlocked, Locked(price), Pending, NotOffered, Unreachable), `problems` the failures of a purchase
-  the user started.
-- `PlayPlusUnlock` asks Google Play on every app start to the foreground (`ProcessLifecycleOwner` ON_START; this also
-  catches a promo code redeemed in the Play Store or a pending payment completed later), acknowledges new purchases
-  (Google Play refunds unacknowledged ones after 3 days) and stores the answer. Only a successful list of purchases
-  changes the stored flag; failures keep it, so Plus works offline. Whether an ordinary account can buy in the APK from
-  GitHub (same key) is not verified; a license tester can in any copy with the applicationId `cz.vymak.lampyris`.
-- Debug builds (`.debug`, never sold by Google Play) use `DebugPlusUnlock`: unlocked by default (emulator,
-  screenshots), the Plus screen can lock it again and "buy" it back without Google Play.
-- `AppContainer.plusAccess` (`billing/PlusAccess`): OWNED, DEMO (everything open to anybody) or LOCKED. A
-  StateFlow kept for the whole process: a screen that comes back must know it in its first frame, otherwise it would show
-  a skeleton and lose its place in the list. Screens read it with `rememberPlusAccess()`; null means not read yet, then
-  they show neither the details nor an offer.
-- `ui/plus`: `PlusScreen` (`PlusRoute`, the only place with the price; for an owner a plaque instead of it),
-  `PlusAiScreen` (`PlusAiRoute`: what the own AI key is, after the purchase a guide), `PlusOfferCard` below the free
-  part of a screen (grey bars, the hidden values are never rendered), `PlusBadge` (filled: owned) and `PlusLabel`
-  (outlined: belongs to Plus).
-- Three ViewModels take `AppContainer.plusOpen`: the outlook (`FREE_HORIZON`, 7 days), the monthly comparison (`FREE_ROWS`
-  of the last `FREE_COUNT` months; the choices stay saved and come back with Plus) and the spending calendar (the running
-  month) load only the free part. The other three screens load the same data and leave the details out.
-- The Overview's card (`ui/regular/Findings.kt`, `FindingViewModel`, `ui/plus/FindingCard`): a regular payment got dearer
-  or did not come, or it is the time of the year in review (20 December to the end of January). It needs a year of
-  transactions, so it is looked for once a day at most, after the Overview has loaded, and only keys are stored
-  (`InsightChoices.findings`, `closedFindings`). Everybody sees it, an owner too. A write takes back "did not come".
+**Purchase** (`billing/`)
+
+- `AppContainer.plusUnlock` (`PlusUnlock`): `unlocked` is the stored entitlement (DataStore "billing", apart from the AI
+  setup, so removing the key or signing out keeps it; its keys keep their old names), `state` what Google Play says now
+  (Checking, Unlocked, Locked(price), Pending, NotOffered, Unreachable), `checking` a question under way, `notice` what an
+  owner has to know (the purchase is not seen now, or not for days), `problems` the failures of a purchase the user started.
+- `PlayBilling` is the thin wall to the library (`GooglePlayBilling`; the tests have a fake one). It makes a new client when
+  a connection hangs. `PlayPlusUnlock` holds the logic: it asks on every app start to the foreground
+  (`ProcessLifecycleOwner` ON_START; this also catches a promo code redeemed in the Play Store or a pending payment
+  completed later) and when the user taps "Check again" (`checkNow()`).
+- A purchase unlocks first and is acknowledged after that; a failed acknowledgement is tried again after 2 s, 10 s, 1 min and
+  10 min and then on the next start (Google Play refunds unacknowledged purchases after 3 days). ITEM_ALREADY_OWNED asks again up to 3 times.
+- `Entitlement.after` (pure) decides what a check does to the stored entitlement. Only a successful list of purchases says
+  anything; failures keep it, so Plus works offline. A purchase that is no longer in the list (another account in the Play
+  Store, a refund) locks Plus only after `GRACE_MILLIS`, 3 days, and the Plus screen says so meanwhile. At most one day counts between two
+  answers, so a clock that jumps does not lock an owner out.
+- `PurchaseSignature` checks the signature of a purchase with the app's public key from Play Console (`PLAY_PUBLIC_KEY`).
+  It is empty for now, which means unchecked.
+- `CopySource` (Google Play, elsewhere, no Play Store) only chooses the words when Google Play does not sell to this copy.
+  Whether an ordinary account can buy in the APK from GitHub (same key) is not verified; a license tester can in any copy
+  with the applicationId `cz.vymak.lampyris`.
+- Debug builds (`.debug`, never sold by Google Play) use `DebugPlusUnlock`: locked at first like for everybody, "Buy"
+  simulates the purchase and the Plus screen can lock it again. With the Gradle property `lampyris.plusUnlocked` a fresh
+  installation starts unlocked.
+- The Google Play build (`-Plampyris.play`) has a versionCode one higher than the APK on GitHub, phone and watch alike, so
+  that it installs over that one. A release therefore adds 2.
+
+**What is open** (`billing/PlusAccess`, `ui/plus`)
+
+- `AppContainer.plusAccess`: OWNED, DEMO (everything but the AI open to anybody) or LOCKED. A StateFlow kept for the whole
+  process: a screen that comes back must know it in its first frame, otherwise it would show a skeleton and lose its
+  place in the list. Screens read it with `rememberPlusAccess()`; null means not read yet, then they show neither the
+  details nor an offer.
+- The free part of a screen gets a type that cannot hold what is locked: `FreeMonitor`, `FreeReserve`, `FreeYear`. The
+  outlook (`FREE_HORIZON`, 7 days), the monthly comparison (`FREE_ROWS` of the last `FREE_COUNT` months; the choices stay
+  saved and come back with Plus) and the spending calendar (the running month) load only the free part.
+- `PlusSource` is everything these six screens read (repositories, history, choices, access). `plusSource()` gives the
+  user's one, or the one in `LocalPlusExample`: `PlusExampleRoute(function)` shows the same screen with the data of the demo
+  and everything open, so anybody can see what Plus adds without leaving the own data. An example offers nothing, writes
+  nothing and forgets its choices with the process.
+  Its repository is a `DemoFireflyRepository` of its own with `EXAMPLE_MONTHS` of history; a language switch seeds it again.
+- `PlusOffers(onOpenPlus, onOpenExample)` is where `PlusOfferCard` below a free screen leads. `PlusScreen` (`PlusRoute`) is
+  the only place with the price, for an owner a plaque instead of it; `openPlus()` keeps one of it in the back stack.
+  `PlusAiScreen` (`PlusAiRoute`) explains the own AI key, after the purchase it is a guide. `PlusBadge` (filled) says "owned",
+  `PlusLabel` (outlined) "belongs to Plus".
+
+**The card of the Overview** (`FindingsKeeper`, one per process, `Findings.kt`, `FindingViewModel`, `ui/plus/FindingCard`)
+
+- A regular payment did not come or went up in price, or it is the time of the year in review (20 December to the end of
+  January, and again when the year is over). Everybody sees it, an owner too. A missing payment is named, a dearer one is
+  not. Closing it hides that finding for good.
+- With a server a look through the whole history (up to 60 requests) is made at most once in 7 days, never on a metered
+  network, and after a failure not before the next day. It stores what is due next (`Findings.expected`), so on the
+  other days the transactions since the oldest overdue payment (at most 55 days) and, when one belongs to a subscription, the
+  subscriptions tell what did not come. What the user has closed or hidden is asked about once a day, not after every write.
+  The payment monitor hands over its own result. Pull to refresh drops the kept history, which may not know a payment that
+  came from outside the app.
+  The offline mode and the demo calculate again after every write.
+- Every write takes back "did not come" until it is found out again. The keeper follows the writes from the start of the
+  process, so also those made while the Overview does not exist.
+- Stored per data source in `InsightChoices.findings` (JSON key `look`) and `closedFindings`.
+
+**The AI**
+
 - `AiSettings.unlocked` follows `plusUnlock.unlocked`; `AiSettings.isReady` needs it, so every AI entry point (editor,
   chat, rule suggestions, widget, launcher shortcuts) hides while locked. `GeminiAiRepository` refuses every call that
   would send anything to Google with `AiException.NotConfigured`; removing the key still works. The demo does not open
@@ -634,7 +673,7 @@ Screen contracts (new or CHANGED; the integrator wires them in AppNavHost):
 // ui/rules (new screen; RulesScreen CHANGED: + onSuggestRules)
 @Composable fun RuleSuggestionsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit, onOpenRule: (ruleId: String) -> Unit)
 @Composable fun RulesScreen(onBack: () -> Unit, onOpenRule: (String) -> Unit, onAddRule: (String?) -> Unit,
-    onTestGroup: (String) -> Unit, onSuggestRules: () -> Unit)
+    onTestGroup: (String) -> Unit, onSuggestRules: () -> Unit, onOpenPlus: () -> Unit)
 // ui/transactions (CHANGED: + onOpenTransaction for linked transactions)
 @Composable fun TransactionDetailScreen(transactionId: String, onBack: () -> Unit, onEdit: (String) -> Unit,
     onDuplicate: (String) -> Unit, onOpenAccount: (String) -> Unit, onDeleted: () -> Unit, onOpenTransaction: (String) -> Unit)
@@ -891,7 +930,7 @@ Screen contracts (CHANGED and new):
 @Composable fun TemplatesScreen(onBack: () -> Unit, onUseTemplate: (TransactionTemplate) -> Unit)
 // ui/spending — initialMonth ISO "2026-12", null = this month
 @Composable fun SpendingCalendarScreen(initialMonth: String?, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit,
-    onOpenPlus: () -> Unit)
+    offers: PlusOffers)
 // ui/more — CHANGED: two entries
 @Composable fun MoreScreen(/* … as before … */, onOpenCashFlow: () -> Unit, onOpenTemplates: () -> Unit = {}, onOpenSpendingCalendar: () -> Unit = {})
 ```
@@ -933,9 +972,9 @@ no control characters in values, reserved: Authorization, Host, Accept, Content-
 Connection, Cookie and other hop-by-hop headers; `Proxy-Authorization` is allowed). `ApiClientFactory.createClient`
 adds them before its own headers and redacts them in the debug log; every remote repository and
 `ConnectionTester.test(baseUrl, token, headers)` pass them. Gemini builds its own client and never gets them.
-Onboarding has two steps (`OnboardingStep`): the choice, with a card of the same weight (`ChoiceCard`) for a server and for
-only this phone and the demo below them, and the form of the server, from which going back gives up a running connection
-test. In the form: "Pokročilé: vlastní hlavičky" under the token (`CustomHeadersEditor`, values hidden), a hint on
+Onboarding has two steps (`OnboardingStep`): the choice, with a card (`ChoiceCard`) for this phone (first, with the badge
+"Recommended"), one for a server and the demo below them, and the form of the server, from which going back gives up a
+running connection test. The question mark opens a sheet that helps to choose. In the form: "Pokročilé: vlastní hlavičky" under the token (`CustomHeadersEditor`, values hidden), a hint on
 `NotFireflyApi`. Settings → Vlastní hlavičky (`CustomHeadersSheet` + `CustomHeadersViewModel`) tests the stored server
 and token with the new headers before saving.
 
@@ -1092,15 +1131,16 @@ transaction list over another screen, not its tab, so Back returns to the table)
 
 **Year in review, payment monitor, emergency fund and balance outlook** (`YearRoute`, `RegularRoute`, `ReserveRoute`,
 `OutlookRoute`; `ui/year`, `ui/regular`, `ui/reserve`, `ui/outlook`, shared parts in `ui/history`): the rules and the
-examples of the tests are in `docs/OUTLOOK_NOTES.md`, the same for Lampyris web; change them there first. The `*Logic`,
-`PaymentSeries`, `RegularPayments` and `PaymentMonitor` files are pure. `TransactionHistoryStore` (one in `AppContainer`)
+examples of the tests are in `docs/OUTLOOK_NOTES.md`, the same for Lampyris web except for those marked there; change them
+there first. The `*Logic`,
+`PaymentSeries`, `SubscriptionPayments`, `Pairing`, `RegularPayments` and `PaymentMonitor` files are pure. `TransactionHistoryStore` (one in `AppContainer`)
 keeps the transactions of the last 400 days and the next 90 in memory for 10 minutes; `changes` emits after it was
 dropped, so these screens collect it instead of `repository.changes` and never reload the old history. `HistoryEntry` is
 one split; `effect` is what it does to a set of accounts. `regularPayments` lists every regular payment once (recurring
 transactions, subscriptions, series found by `findSeries`) as of any day, which is also how the outlook looks back.
 `InsightPreferences` (own DataStore, per data source, removed on sign-out) keeps the hidden payments, the unticked
-accounts, the goal, what the daily check found for the Overview and the cards closed there. `LineChart` has a `band` for the range. The picture of the year (`YearPicture`) is drawn on a
-Canvas from a `YearCard`, which has no amounts, accounts or merchants; it goes through `exportDirectory` like the other
+accounts, the goal, what was found for the Overview and the cards closed there. `LineChart` has a `band` for the range. The
+picture of the year (`YearPicture`) is drawn on a Canvas from a `YearCard`, which has no amounts, accounts or merchants; it goes through `exportDirectory` like the other
 exports. "Add" in the monitor opens `SubscriptionEditorRoute.forNew(SubscriptionPrefill)`; nothing is written before it
 is saved there.
 
@@ -1126,7 +1166,8 @@ beside the names.
     newAccount: NewAccount = NewAccount())
 @Composable fun MailSettingsScreen(onBack: () -> Unit)
 // ui/receipts
-@Composable fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit, newAccount: NewAccount = NewAccount())
+@Composable fun ReceiptsScreen(onBack: () -> Unit, onOpenTransaction: (String) -> Unit, onOpenPlus: () -> Unit,
+    newAccount: NewAccount = NewAccount())
 // ui/reconcile
 @Composable fun ReconcileScreen(accountId: String, onBack: () -> Unit, onOpenTransaction: (String) -> Unit,
     initialPeriod: Period? = null, initialClosing: BigDecimal? = null)
@@ -1135,14 +1176,14 @@ beside the names.
 @Composable fun BudgetPlanScreen(onBack: () -> Unit, onAddBudget: () -> Unit)
 // ui/months
 @Composable fun MonthlyScreen(onBack: () -> Unit, onOpenTransactions: (rows: MonthlyRows, row: MonthlyRow, period: Period) -> Unit,
-    onOpenPlus: () -> Unit)
+    offers: PlusOffers)
 // ui/year, ui/regular, ui/reserve, ui/outlook
 @Composable fun YearScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String, period: Period) -> Unit,
     onOpenMerchant: (merchant: NamedAmount, period: Period) -> Unit, onOpenTransaction: (transactionId: String) -> Unit,
-    onOpenPlus: () -> Unit)
-@Composable fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: (PaymentSeries) -> Unit, onOpenPlus: () -> Unit)
-@Composable fun ReserveScreen(onBack: () -> Unit, onOpenPlus: () -> Unit)
-@Composable fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, onOpenPlus: () -> Unit)
+    offers: PlusOffers)
+@Composable fun PaymentMonitorScreen(onBack: () -> Unit, onAddSubscription: ((PaymentSeries) -> Unit)?, offers: PlusOffers)
+@Composable fun ReserveScreen(onBack: () -> Unit, offers: PlusOffers)
+@Composable fun OutlookScreen(onBack: () -> Unit, onAddIncome: () -> Unit, offers: PlusOffers)
 // ui/plus
 @Composable internal fun PlusScreen(onBack: () -> Unit, links: PlusLinks)
 @Composable internal fun PlusAiScreen(onBack: () -> Unit, onReady: () -> Unit)

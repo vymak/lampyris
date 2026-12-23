@@ -56,7 +56,7 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
   and see how the outlook would have done in the past months. It needs 8 weeks of transactions; it is an estimate that
   counts one-off expenses and irregular income on average, and it says when it recognizes no regular income.
 - Payment monitor: price changes of regular payments with the difference per year, payments that did not come, and
-  payments that repeat without being a subscription, which you can add in one tap or hide.
+  payments that repeat without being a subscription, which you can add from a filled-in form or hide.
 - Emergency fund: how many months you would manage without an income, with all your expenses or with regular payments only,
   how far your goal is, and what share of your income you save. You choose the accounts that count.
 - All of this is calculated on the phone from your own data; nothing is written or sent anywhere.
@@ -66,19 +66,21 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 
 | | Free | With Plus |
 |---|---|---|
-| Balance outlook | 7 days | 30, 60 and 90 days, the lowest point, "What if I buy something?" |
-| Payment monitor | the cost per year, how many payments changed or did not come | which ones they are, payments missing among your subscriptions |
-| Emergency fund | how many months it lasts | the goal, the pace of saving, what your expenses consist of |
-| Year in review | the summary and the picture to share | months, categories, merchants and what changed |
+| Balance outlook | 7 days | 30, 60 and 90 days, the lowest point, "What if I buy something?", how accurate it would have been |
+| Payment monitor | the cost per year, which payments did not come, how many changed their price or are missing among your subscriptions | their names, the old and new prices, a filled-in subscription for those that are missing |
+| Emergency fund | how many months it lasts and what a month costs | the goal, the pace of saving, what your expenses consist of, how long it would last for regular payments only |
+| Year in review | the summary and the picture to share | months, categories, what changed the most against last year, merchants, the largest payment and other moments, net worth |
 | Monthly comparison | the last 3 months by categories | 6 and 12 months, budgets, merchants, tags, earlier periods, against last year, CSV |
 | Spending calendar | this month with the expenses of each day | all the earlier months |
 | AI features | – | all of them, with your own Google AI Studio key |
 
-- Everything else is free. No subscription, no ads. The demo has all but the AI open, so you can try them.
-- The price is shown in the app (More → Lampyris Plus). The purchase belongs to your Google account and comes back on a
-  new phone. Whoever bought the AI features earlier has Plus.
-- In a copy installed from GitHub the app offers the purchase when Google Play sells to it, otherwise a link to the
-  version on Google Play.
+- Everything else is free. No subscription, no ads. "See an example" below each function and "Example" on the Lampyris
+  Plus screen show it whole with sample data, and the demo has all but the AI open.
+- The price is shown in the app (More → Lampyris Plus). The purchase belongs to your Google account. Whoever bought the AI
+  features earlier has Plus.
+- Plus can only be bought through Google Play. A copy installed from GitHub offers the purchase when Google Play sells to
+  it, otherwise a link to [the version on Google Play](https://play.google.com/store/apps/details?id=cz.vymak.lampyris). On a phone without Google Play these details stay locked
+  and everything free works.
 
 **Transactions**
 - Withdrawals, deposits and transfers, including split transactions and foreign currency. You can create, edit,
@@ -142,7 +144,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 
 **Artificial intelligence (optional, part of Lampyris Plus, with your own Google AI Studio key)**
 - The AI features run on your own Google AI Studio key. Google charges for its use by its own price list; it is not
-  included in Plus.
+  included in Plus. In the EU, Switzerland and the UK, Google's terms require a key with billing turned on. The AI depends
+  on Google's service and terms, which may change.
 - A photo of a receipt fills in the amount, description and line items (the items go into the notes).
 - "Enter as a sentence": type or dictate a transaction, for example "yesterday gas 1,250 from card".
 - Rule suggestions based on transactions without a category. A new rule never overwrites a category or budget that a
@@ -215,20 +218,17 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 
 Requirements: Android 8.0 (API 26) or newer and, unless you use the app without a server, a Firefly III 6.x server.
 
-Build (Git Bash, JDK bundled with Android Studio):
+- **[Google Play](https://play.google.com/store/apps/details?id=cz.vymak.lampyris)**: updates by itself, and Lampyris Plus can be bought there.
+- **[GitHub releases](https://github.com/vymak/lampyris/releases)**: the signed `lampyris-X.Y.Z.apk` for phones without
+  Google Play. The version from Google Play can be installed over it; without a server make a backup first and never
+  uninstall the app, your data exists only in it.
 
-```bash
-export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
-./gradlew :app:assembleDebug
-adb install -r app/build/outputs/apk/debug/app-debug.apk
-```
-
-The debug build has the `applicationId` `cz.vymak.lampyris.debug`, so it can run alongside the release version.
+How to build the app yourself is in [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ### Watch app
 
-The watch app is `lampyris-wear-X.Y.Z.apk` in the same release; install the phone app of the same version first.
-Without Google Play it is installed over wireless debugging:
+The watch app is `lampyris-wear-X.Y.Z.apk` in the same GitHub release; install the phone app of the same version first.
+It is installed over wireless debugging:
 
 1. On the watch, open **Settings → About watch → Software information** and tap **Software version** seven times
    (the names differ slightly between watches).
@@ -247,7 +247,7 @@ Without Google Play it is installed over wireless debugging:
 
 ## Without a server
 
-Choose **Only on this phone** on the first screen and your main currency (it cannot be changed later). Everything
+Choose **Start on this phone** on the first screen and your main currency (it cannot be changed later). Everything
 described above works without the internet, except the AI features and the statements from e-mail.
 
 - What a Firefly III server does by itself, the app does the first time it reads your data on a new day, also in the
@@ -259,7 +259,7 @@ described above works without the internet, except the AI features and the state
 - The data is in one phone only and is not synchronized. **Settings → Back up** writes everything into one file
   encrypted with your password: the accounting with the attachments, and also templates, low balance limits, the
   default account, the planned income and your choices in the statistics. The other settings of the app (look, app
-  lock, notifications), the AI key and the mailbox with its passwords are not in it. **Restore from a backup** (in
+  lock, notifications), the AI key and the mailbox with its passwords are not in it. **Restore from backup** (in
   Settings or on the first screen) replaces the data in the phone with the file. Nobody can open the file without the
   password.
 
@@ -268,7 +268,7 @@ described above works without the internet, except the AI features and the state
 1. In Firefly III, open **Options → Profile → Remote access and tokens** (`/profile/oauth`; in older versions it's
    the OAuth tab).
 2. Under **Personal Access Tokens**, create a new token, for example "Lampyris", and copy it.
-3. In Lampyris, choose **With a Firefly III server**, enter the server address (such as
+3. In Lampyris, choose **Connect to Firefly III**, enter the server address (such as
    `http://192.168.0.10:8080`) and paste the token. The app checks the connection and stores the token encrypted.
 
 A server behind a gateway that lets apps in by HTTP headers (a Cloudflare Access service token:
@@ -277,8 +277,8 @@ later in **Settings → Custom headers**. A gateway that signs in through the `A
 app sends its token there; let the `/api/` path through instead.
 
 For the AI features (part of Lampyris Plus), create a key in
-[Google AI Studio](https://aistudio.google.com/app/apikey) and paste it in **Settings → Artificial intelligence**. The app checks the key and offers the models
-you can choose from.
+[Google AI Studio](https://aistudio.google.com/app/apikey) (in the EU, Switzerland and the UK with billing turned on) and
+paste it in **Settings → Artificial intelligence**. The app checks the key and offers the models you can choose from.
 
 ## Development
 
