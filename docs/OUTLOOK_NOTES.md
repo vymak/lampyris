@@ -22,11 +22,10 @@ the quick search; the payment monitor also opens from the subscriptions screen.
 Texts: Android `strings_year.xml`, `strings_regular.xml`, `strings_reserve.xml`, `strings_outlook.xml`, imported into the
 web by `tools/import-strings.mjs` (they are NOT in its `OWN_TEXTS`).
 
-**Android is ahead since 2026-12-23**: the rules marked with ▲ (payments of a subscription nobody linked, prices in a foreign
-currency, due payments in days nobody has entered yet, hidden payments that change their key) are not in Lampyris web yet.
-Until they are, the monitors of the two apps can differ; the outlook and the fund differ a little through the first two.
-`households.txt` has none of these cases, so its results stay the same in both. What belongs to Lampyris Plus is a matter
-of the Android app only (`PLUS_NOTES.md`).
+The rules marked with ▲ (payments of a subscription nobody linked, prices in a foreign currency, due payments in days nobody
+has entered yet, hidden payments that change their key) came with Android 0.20.0; Lampyris web has them since its sync with
+that version, not in 0.14.0. `households.txt` has none of these cases, so its results are the same in both. What belongs to
+Lampyris Plus is a matter of the Android app only (`PLUS_NOTES.md`).
 
 ## 1. Transaction history
 

@@ -289,6 +289,28 @@ class PaymentMonitorTest {
     }
 
     @Test
+    fun `a subscription just added is recognized however often it is paid`() {
+        val last = day("2026-12-15")
+        val ways = listOf(
+            Triple("weekly", 0, last.plusWeeks(1)) to List(10) { last.minusWeeks(it.toLong()) },
+            Triple("weekly", 1, last.plusWeeks(2)) to List(8) { last.minusWeeks(2L * it) },
+            Triple("monthly", 0, last.plusMonths(1)) to List(6) { last.minusMonths(it.toLong()) },
+            Triple("quarterly", 0, last.plusMonths(3)) to List(5) { last.minusMonths(3L * it) },
+            Triple("half-year", 0, last.plusMonths(6)) to List(4) { last.minusMonths(6L * it) },
+            Triple("yearly", 0, last.plusYears(1)) to List(3) { last.minusYears(it.toLong()) },
+        )
+        for ((way, days) in ways) {
+            val (frequency, skip, next) = way
+            val paid = days.map { entry("$it", "900", "Spolek") }
+            assertEquals(1, monitor(paid).found.size, "$frequency $skip: the payments repeat")
+            val added = subscription("s", "Členské", "$next", min = "900", frequency = frequency).copy(skip = skip)
+            val data = monitor(paid, listOf(added))
+            assertEquals(emptyList<PaymentSeries>(), data.found, "$frequency $skip")
+            assertAmount(monitor(paid).perYear.toPlainString(), data.perYear)
+        }
+    }
+
+    @Test
     fun `two contracts raised by the same part keep their own prices`() {
         val contracts = listOf(subscription("a", "Auto", "2026-01-10", min = "499"), subscription("d", "Domácnost", "2026-01-10", min = "599"))
         val paid = monthly("2026-08", 10, "499", "499", "499", "499", party = "Allianz", subscriptionId = "a") +

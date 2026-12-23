@@ -26,6 +26,7 @@ import cz.vymak.lampyris.ui.subscriptions.occurrences
 import cz.vymak.lampyris.ui.subscriptions.settledOccurrences
 import java.math.BigDecimal
 import java.math.MathContext
+import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import java.util.concurrent.ConcurrentHashMap
@@ -315,8 +316,12 @@ private fun PaymentSeries.toRegular(asOf: LocalDate, until: LocalDate) = Regular
 private fun List<LocalDate>.toDueDates(asOf: LocalDate, late: Boolean): List<DueDate> =
     listOfNotNull(DueDate(asOf.plusDays(1), late = true).takeIf { late }) + filter { it.isAfter(asOf) }.map { DueDate(it) }
 
-/** How many times a year it is paid; null for a frequency this app does not know. */
-internal fun Subscription.paymentsPerYear(): BigDecimal? = monthlyCost(BigDecimal.ONE)?.multiply(BigDecimal(12))
+/**
+ * How many times a year it is paid; null for a frequency this app does not know. Rounded, because the monthly part of a
+ * quarterly payment (0.33333333) times 12 is not quite 4.
+ */
+internal fun Subscription.paymentsPerYear(): BigDecimal? =
+    monthlyCost(BigDecimal.ONE)?.multiply(BigDecimal(12))?.setScale(6, RoundingMode.HALF_UP)
 
 /** The payments in the currency of the last one: a price in another currency says nothing. */
 private fun List<HistoryEntry>.comparable(): List<HistoryEntry> {
