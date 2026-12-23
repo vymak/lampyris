@@ -549,15 +549,11 @@ internal fun DemoLedger.deleteTag(id: String) {
 
 internal fun DemoLedger.tagTransactions(tagId: String, page: Int, start: LocalDate?, end: LocalDate?): Page<TransactionGroup> {
     val tag = requireTag(tagId)
-    return paginate(
-        index.newestFirst.filter { group ->
-            isOrdinary(group) && group.splits.any { split ->
-                split.tags.any { it.equals(tag.name, ignoreCase = true) } &&
-                    (start == null || end == null || split.date.toLocalDate() in start..end)
-            }
-        },
-        page,
-    )
+    val tagged = listed(index.newestFirst.filter(::isOrdinary)) { split ->
+        split.tags.any { it.equals(tag.name, ignoreCase = true) } &&
+            (start == null || end == null || split.date.toLocalDate() in start..end)
+    }
+    return paginate(tagged, page)
 }
 
 // =================================================================================================================

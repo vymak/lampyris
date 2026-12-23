@@ -359,6 +359,10 @@ runs and stores every write before reporting it as done.
 - **Search** (`DemoSearch.kt`, also in the demo): it only reads the query. The operators and aliases are those of the
   server and are evaluated by the conditions of the rules (`DemoLedger.conditionOf`), so a new condition is a new operator.
   Plain words are also looked for in the names, notes and tags, not only in the description as on the server.
+  Of a split transaction the search and every list (account, category, budget, tag, period) have only the splits that fit
+  (`DemoLedger.listed`), as on the server, so a list adds up to the figure it was opened from; the detail and the editor
+  read the whole transaction by its id. The AI chat looks for plain words only in descriptions (`DemoSearch.inDescriptions`),
+  or it could find out what is in the notes, which are never sent.
 - **Times:** `DemoLedger.groupTimes` has when every split was entered and last changed (rules `created_at_*`, `updated_at_*`,
   CSV export), stored as records of their own. Whatever writes a transaction calls `stamp` (`createGroup`, `updateGroup`
   and `replaceGroup` do), whatever deletes one goes through `removeGroups`. Unknown times match no condition.

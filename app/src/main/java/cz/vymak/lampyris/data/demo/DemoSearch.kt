@@ -15,8 +15,8 @@ import java.util.Locale
  *   names of both accounts, the notes and the tags, ignoring case. The server searches only description and title;
  * - a leading `-` negates the term.
  *
- * All terms must match the same split; a group is found when any of its splits is. Text with a colon that is no
- * operator (12:30) stays text. An operator whose value cannot be read (`amount_more:abc`) finds nothing.
+ * All terms must match the same split, and of a split transaction only the splits that match are found. Text with a
+ * colon that is no operator (12:30) stays text. An operator whose value cannot be read (`amount_more:abc`) finds nothing.
  */
 internal object DemoSearch {
 
@@ -87,6 +87,18 @@ internal object DemoSearch {
 
     /** The terms of [query]; none for a blank one. */
     fun parse(query: String): List<Term> = QueryReader(query).terms()
+
+    /**
+     * [query] with its plain words looked for only in the description and the title, as a server does. For the AI chat:
+     * what a word finds elsewhere would tell the model what is in the notes, and they are never sent.
+     */
+    fun inDescriptions(query: String): String = parse(query).joinToString(" ") { term ->
+        val (negated, type, value) = when (term) {
+            is Term.Text -> Triple(term.negated, "description_contains", term.needle)
+            is Term.Condition -> Triple(term.trigger.prohibited, term.trigger.type, term.trigger.value)
+        }
+        (if (negated) "-" else "") + "$type:$QUOTE${value.replace(QUOTE.toString(), "")}$QUOTE"
+    }
 
     /** Whether the split fits all [texts]. */
     fun matches(texts: List<Term.Text>, ref: DemoSplitRef): Boolean {
@@ -200,16 +212,13 @@ private val DATES = listOf(
     "date", "interest_date", "book_date", "process_date", "due_date", "payment_date", "invoice_date", "created_at", "updated_at",
 )
 
-/** The groups with a split that fits every term of [query], newest first; an empty page for a blank query. */
+/** The transactions with a split that fits every term of [query], newest first; an empty page for a blank query. */
 internal fun DemoLedger.search(query: String, page: Int, today: LocalDate): Page<TransactionGroup> {
     val terms = DemoSearch.parse(query)
     if (terms.isEmpty()) return Page(items = emptyList(), currentPage = page.coerceAtLeast(1), totalPages = 1, total = 0)
     val conditions = terms.filterIsInstance<DemoSearch.Term.Condition>().map { conditionOf(it.trigger, today) }
     val texts = terms.filterIsInstance<DemoSearch.Term.Text>()
-    val found = HashSet<String>()
-    for (ref in index.splits) {
-        // The conditions first: putting the texts of a split together costs the most.
-        if (conditions.all { it(ref) } && DemoSearch.matches(texts, ref)) found += ref.group.id
-    }
-    return paginate(index.newestFirst.filter { it.id in found }, page)
+    // The conditions first: putting the texts of a split together costs the most.
+    val found = index.splits.filter { ref -> conditions.all { it(ref) } && DemoSearch.matches(texts, ref) }
+    return paginate(groupsOf(found), page)
 }

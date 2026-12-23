@@ -4,6 +4,7 @@ import cz.vymak.lampyris.domain.Attachment
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.RuleTrigger
 import cz.vymak.lampyris.domain.model.TransactionSplit
+import cz.vymak.lampyris.domain.model.TransactionType
 import java.math.BigDecimal
 import java.time.Instant
 import java.time.LocalDate
@@ -60,9 +61,11 @@ private inline fun onAmount(value: String, crossinline check: (TransactionSplit,
 
 /** Null for conditions that can never match: unreadable values and data the app does not have. */
 private fun DemoLedger.checkOf(type: String, value: String, today: LocalDate, balances: BalanceBefore): RuleCheck? = when (type) {
-    "exists" -> onSplit { true }
-    "has_no_category" -> onSplit { it.categoryId == null }
-    "has_any_category" -> onSplit { it.categoryId != null }
+    // Neither this nor its opposite is an opening balance or a correction: "any transaction -> delete" must not take them.
+    "exists" -> onSplit { if (it.type in ORDINARY) true else null }
+    // As on the server, an opening balance does not count as one that lacks a category.
+    "has_no_category" -> onSplit { if (isBareOpening(it)) null else it.categoryId == null }
+    "has_any_category" -> onSplit { if (isBareOpening(it)) null else it.categoryId != null }
     "has_no_budget" -> onSplit { it.budgetId == null }
     "has_any_budget" -> onSplit { it.budgetId != null }
     "has_no_bill" -> onSplit { it.subscriptionId == null }
@@ -113,6 +116,16 @@ private fun DemoLedger.checkOf(type: String, value: String, today: LocalDate, ba
     else -> if ("_balance_" in type) balanceCheck(type, value, balances) else textCheck(type, value)
 }
 
+private fun isBareOpening(split: TransactionSplit) = split.type == TransactionType.OPENING_BALANCE && split.categoryId == null
+
+/**
+ * The name of one side of a transaction as conditions see it. The hidden accounts behind opening balances and corrections
+ * bear the name of the account they belong to, but money from them is not money from that account.
+ */
+private fun visibleName(name: String?, type: String?): String? = name.takeUnless { type in HIDDEN_ACCOUNT_TYPES }
+
+private val HIDDEN_ACCOUNT_TYPES = setOf("Initial balance account", "Reconciliation account")
+
 /** The conditions _is, _contains, _starts and _ends. */
 private fun DemoLedger.textCheck(type: String, value: String): RuleCheck? {
     val operator = DemoRuleCatalog.textSuffixes.firstOrNull { type.endsWith(it) } ?: return null
@@ -126,9 +139,11 @@ private fun DemoLedger.textCheck(type: String, value: String): RuleCheck? {
         // The title of a split transaction counts for each of its splits.
         "description" -> onRef { fitsExactly(it.split.description) || fitsExactly(it.group.title) }
         "notes" -> onSplit { fits(it.notes) }
-        "source_account" -> onSplit { fits(it.sourceName) }
-        "destination_account" -> onSplit { fits(it.destinationName) }
-        "account" -> onSplit { fits(it.sourceName) || fits(it.destinationName) }
+        "source_account" -> onSplit { fits(visibleName(it.sourceName, it.sourceType)) }
+        "destination_account" -> onSplit { fits(visibleName(it.destinationName, it.destinationType)) }
+        "account" -> onSplit {
+            fits(visibleName(it.sourceName, it.sourceType)) || fits(visibleName(it.destinationName, it.destinationType))
+        }
         "source_account_nr" -> onSplit { it.sourceId in numbered }
         "destination_account_nr" -> onSplit { it.destinationId in numbered }
         "account_nr" -> onSplit { it.sourceId in numbered || it.destinationId in numbered }

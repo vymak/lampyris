@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.ai
 
+import cz.vymak.lampyris.data.demo.DemoSearch
 import cz.vymak.lampyris.data.repository.ChartBuckets
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
@@ -40,8 +41,8 @@ import java.time.format.DateTimeParseException
  * other numbers (variable symbols, order numbers) stay, the user may ask about them. Lists are capped ([MAX_LIST]);
  * transaction lists are pages of the repository.
  *
- * @param localSearch true in the demo and in the offline mode, whose search is the app's own: the same operators as on a
- *   server, but plain words are looked for in more than the description, and the search tool says so.
+ * @param localSearch true in the demo and in the offline mode, whose search is the app's own. It would look for plain
+ *   words in the notes too, so the query is narrowed to what a server does ([DemoSearch.inDescriptions]).
  */
 class FireflyChatTools(
     private val repository: FireflyRepository,
@@ -381,7 +382,8 @@ class FireflyChatTools(
                 "Operator not allowed: ${refused.joinToString()}. Allowed: ${SEARCH_OPERATORS.sorted().joinToString()}.",
             )
         }
-        return transactionPage(repository.searchTransactions(query, args.page()))
+        val sent = if (localSearch) DemoSearch.inDescriptions(query) else query
+        return transactionPage(repository.searchTransactions(sent, args.page()))
     }
 
     private suspend fun subscriptions(start: LocalDate, end: LocalDate): JsonObject {
@@ -540,12 +542,7 @@ class FireflyChatTools(
     private fun BigDecimal.plain(): String = stripTrailingZeros().let { if (it.scale() < 0) it.setScale(0) else it }.toPlainString()
 
     private fun searchSyntax(): String {
-        val words = if (localSearch) {
-            "Plain words search the description, category, budget, names of both accounts, tags and notes together"
-        } else {
-            "Plain words search the description"
-        }
-        return "$words; use \"quoted phrases\" for spaces. All terms must match " +
+        return "Plain words search the description; use \"quoted phrases\" for spaces. All terms must match " +
             "(AND, there is no OR). Operators: type:withdrawal|deposit|transfer, amount_more:100, amount_less:100, " +
             "amount_is:100, category_is:\"Name\", category_contains:text, budget_is:\"Name\", tag_is:\"Name\", " +
             "description_contains:text, date_after:YYYY-MM-DD, date_before:YYYY-MM-DD, date_on:YYYY-MM-DD (dates " +

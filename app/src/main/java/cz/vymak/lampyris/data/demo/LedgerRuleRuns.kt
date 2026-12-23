@@ -55,13 +55,10 @@ private class RuleMatcher(ledger: DemoLedger, private val rule: DemoRule, today:
 private fun DemoLedger.matchingSplits(rule: DemoRule, start: LocalDate, end: LocalDate, today: LocalDate): List<DemoSplitRef> =
     RuleMatcher(this, rule, today, indexedBalances()).matching(index.splitsIn(start, end))
 
-/** The transactions with [splits], newest first, and of split ones only these: what the rule would touch. */
-private fun DemoLedger.groupsOf(splits: Collection<DemoSplitRef>): List<TransactionGroup> {
+/** The transactions with [splits], newest first, and of split ones only these. */
+internal fun DemoLedger.groupsOf(splits: Collection<DemoSplitRef>): List<TransactionGroup> {
     val journals = splits.mapTo(HashSet()) { it.split.journalId }
-    return index.newestFirst.mapNotNull { group ->
-        val found = group.splits.filter { it.journalId in journals }
-        if (found.size == group.splits.size) group else group.copy(splits = found).takeIf { found.isNotEmpty() }
-    }
+    return listed(index.newestFirst) { it.journalId in journals }
 }
 
 internal fun DemoLedger.testRule(id: String, start: LocalDate, end: LocalDate, today: LocalDate): List<TransactionGroup> =

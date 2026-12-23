@@ -22,6 +22,18 @@ private class GroupKey(val group: TransactionGroup) {
     val number: Long = group.id.toLongOrNull() ?: 0L
 }
 
+/** [groups] in the order of every transaction list, like [DemoIndex.newestFirst]. */
+internal fun sortedNewestFirst(groups: List<TransactionGroup>): List<TransactionGroup> =
+    groups.map(::GroupKey).sortedWith(NEWEST_FIRST_KEYS).map { it.group }
+
+private val NEWEST_FIRST_KEYS = Comparator<GroupKey> { a, b ->
+    when {
+        a.second != b.second -> b.second.compareTo(a.second)
+        a.nano != b.nano -> b.nano.compareTo(a.nano)
+        else -> b.number.compareTo(a.number)
+    }
+}
+
 /**
  * Running totals of dated amounts: the sum of everything up to a day, or between two days, in O(log n).
  */
@@ -216,14 +228,6 @@ internal class DemoIndex(ledger: DemoLedger) {
 
     companion object {
         /** Newest first by date, then by descending numeric id (same as the server's list order). */
-        private val NEWEST_FIRST_KEYS = Comparator<GroupKey> { a, b ->
-            when {
-                a.second != b.second -> b.second.compareTo(a.second)
-                a.nano != b.nano -> b.nano.compareTo(a.nano)
-                else -> b.number.compareTo(a.number)
-            }
-        }
-
         /** Ascending day, then time, then group id. */
         val OLDEST_FIRST_SPLITS = Comparator<DemoSplitRef> { a, b ->
             when {

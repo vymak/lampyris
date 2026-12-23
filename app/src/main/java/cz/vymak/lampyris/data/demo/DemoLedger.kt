@@ -446,39 +446,49 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         index.groupById[id] ?: throw FireflyException.NotFound(AppTexts.string(R.string.demo_transaction_not_found, id))
 
     fun transactions(page: Int, type: TransactionListType, start: LocalDate?, end: LocalDate?): Page<TransactionGroup> =
-        paginate(
-            index.newestFirst.filter { matchesType(it, type) && inRange(it.date.toLocalDate(), start, end) },
-            page,
-        )
+        paginate(listed(index.newestFirst.filter { matchesType(it, type) }) { inRange(it.date.toLocalDate(), start, end) }, page)
 
     fun accountTransactions(accountId: String, page: Int, start: LocalDate?, end: LocalDate?): Page<TransactionGroup> {
         requireAccount(accountId)
-        val touching = index.groupsByAccount[accountId].orEmpty()
-        return paginate(
-            if (start == null && end == null) touching else touching.filter { inRange(it.date.toLocalDate(), start, end) },
-            page,
-        )
+        val touching = listed(index.groupsByAccount[accountId].orEmpty()) { split ->
+            (split.sourceId == accountId || split.destinationId == accountId) && inRange(split.date.toLocalDate(), start, end)
+        }
+        return paginate(touching, page)
     }
 
     fun budgetTransactions(budgetId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup> {
         if (findBudget(budgetId) == null) throw FireflyException.NotFound(AppTexts.string(R.string.demo_budget_not_found, budgetId))
-        return paginate(
-            index.newestFirst.filter { group ->
-                inRange(group.date.toLocalDate(), start, end) && isOrdinary(group) && group.splits.any { it.budgetId == budgetId }
-            },
-            page,
-        )
+        val spent = listed(index.newestFirst.filter(::isOrdinary)) { split ->
+            split.budgetId == budgetId && inRange(split.date.toLocalDate(), start, end)
+        }
+        return paginate(spent, page)
     }
 
     fun categoryTransactions(categoryId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup> {
         if (findCategory(categoryId) == null) throw FireflyException.NotFound(AppTexts.string(R.string.demo_category_not_found, categoryId))
-        return paginate(
-            index.newestFirst.filter { group ->
-                inRange(group.date.toLocalDate(), start, end) && isOrdinary(group) &&
-                    group.splits.any { it.categoryId == categoryId }
-            },
-            page,
-        )
+        val inCategory = listed(index.newestFirst.filter(::isOrdinary)) { split ->
+            split.categoryId == categoryId && inRange(split.date.toLocalDate(), start, end)
+        }
+        return paginate(inCategory, page)
+    }
+
+    /**
+     * What a list of the server has of [groups] (newest first): the transactions with a split that [fits], and of split
+     * ones only these splits, because only they belong to the category, the day or the account. So a list adds up to the
+     * figure it was opened from. Whoever edits a transaction reads it whole by its id ([transaction]).
+     */
+    inline fun listed(groups: List<TransactionGroup>, fits: (TransactionSplit) -> Boolean): List<TransactionGroup> {
+        var moved = false
+        val result = groups.mapNotNull { group ->
+            val found = group.splits.filter(fits)
+            when (found.size) {
+                0 -> null
+                group.splits.size -> group
+                // Its first split gives a transaction its day, and a rule may have moved one alone to another day.
+                else -> group.copy(splits = found).also { if (it.date != group.date) moved = true }
+            }
+        }
+        return if (moved) sortedNewestFirst(result) else result
     }
 
     private fun matchesType(group: TransactionGroup, type: TransactionListType): Boolean = when (type) {

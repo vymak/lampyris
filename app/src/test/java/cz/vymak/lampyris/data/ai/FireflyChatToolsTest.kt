@@ -219,14 +219,13 @@ class FireflyChatToolsTest {
     }
 
     @Test
-    fun `the search tool describes the same operators for every source and where plain words are looked for`() {
+    fun `the search tool describes the same syntax for every source`() {
         fun description(localSearch: Boolean) = FireflyChatTools(unsupported<FireflyRepository>(), localSearch).tools
             .single { it.name == FireflyChatTools.SEARCH_TRANSACTIONS }.description
         val server = description(localSearch = false)
         val local = description(localSearch = true)
-        assertEquals(server.substringAfter("; use"), local.substringAfter("; use"))
+        assertEquals(server.substringAfter("at a time. "), local.substringAfter("at a time. "))
         assertTrue(server.contains("Plain words search the description;"), server)
-        assertTrue(local.contains("Plain words search the description, category, budget, names of both accounts, tags and notes"), local)
         assertFalse(local.contains("Firefly"), local)
         for (operator in FireflyChatTools.SEARCH_OPERATORS - "transaction_type") assertTrue(local.contains("$operator:"), operator)
     }
@@ -235,8 +234,6 @@ class FireflyChatToolsTest {
     fun `the operators a server knows work on the demo data too`() = runTest {
         suspend fun search(query: String) = tools.call(FireflyChatTools.SEARCH_TRANSACTIONS, args("query" to query))
             .also { assertNull(it["error"], query) }["transactions"]!!.jsonArray.map { it.jsonObject }
-            // A found split transaction comes with all its splits.
-            .filter { it["split_of"] == null }
         fun JsonObject.text(key: String) = this[key]?.jsonPrimitive?.content
         val euros = search("currency_is:EUR")
         assertTrue(euros.isNotEmpty() && euros.all { it.text("currency") == "EUR" || it.text("foreign_currency") == "EUR" }, "$euros")

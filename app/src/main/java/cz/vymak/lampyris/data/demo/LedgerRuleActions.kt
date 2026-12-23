@@ -16,12 +16,15 @@ import java.time.LocalDate
 internal sealed interface ActionResult {
     data object Unchanged : ActionResult
 
-    /** [split] is the same as before when the action changed only something else (a piggy bank). */
+    /**
+     * Done, which also lets "stop processing" of the action take effect. [split] is the same as before when it had the
+     * value already, for the actions where the server counts that as done, or when something else changed (a piggy bank).
+     */
     data class Changed(val split: TransactionSplit) : ActionResult
     data object Deleted : ActionResult
 }
 
-private val ORDINARY = setOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)
+internal val ORDINARY = setOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)
 
 private val LINE_BREAKS = Regex("[\\r\\n\\t]")
 
@@ -62,9 +65,9 @@ internal fun DemoLedger.perform(
         "remove_tag" -> changedIf(split, split.copy(tags = split.tags.filterNot { it.equals(value, ignoreCase = true) }))
         "remove_all_tags" -> changedIf(split, split.copy(tags = emptyList()))
         "set_description" -> value.replace(LINE_BREAKS, "").let { text ->
-            if (text.isEmpty()) ActionResult.Unchanged else changedIf(split, split.copy(description = text))
+            if (text.isEmpty()) ActionResult.Unchanged else ActionResult.Changed(split.copy(description = text))
         }
-        "set_notes" -> changedIf(split, split.copy(notes = value.ifEmpty { null }))
+        "set_notes" -> ActionResult.Changed(split.copy(notes = value.ifEmpty { null }))
         "clear_notes" -> changedIf(split, split.copy(notes = null))
         "link_to_bill" -> {
             val subscription = subscriptions.firstOrNull { it.name.equals(value, ignoreCase = true) }
@@ -100,13 +103,13 @@ internal fun DemoLedger.perform(
             if (amount == null || amount.signum() == 0 || isSplitGroup || split.reconciled || isBetweenCurrencies(split)) {
                 ActionResult.Unchanged
             } else {
-                changedIf(split, split.copy(amount = amount))
+                ActionResult.Changed(split.copy(amount = amount))
             }
         }
         "set_transaction_date" -> {
             // Without a time, like a transaction that has only a day.
             val date = dayNamed(value, today)?.atStartOfDay(clock.zone)?.toOffsetDateTime()
-            if (date == null) ActionResult.Unchanged else changedIf(split, split.copy(date = date))
+            if (date == null) ActionResult.Unchanged else ActionResult.Changed(split.copy(date = date))
         }
         "update_piggy" -> updatePiggyBank(split, value, balanceToday)
         "delete_transaction" -> ActionResult.Deleted
@@ -183,7 +186,7 @@ private fun DemoLedger.rebooked(
         subscriptionId = split.subscriptionId.takeIf { isWithdrawal },
         subscriptionName = split.subscriptionName.takeIf { isWithdrawal },
     )
-    return if (isSound(updated)) changedIf(split, updated) else ActionResult.Unchanged
+    return if (isSound(updated)) ActionResult.Changed(updated) else ActionResult.Unchanged
 }
 
 /**
@@ -290,7 +293,7 @@ private fun DemoLedger.updatePiggyBank(split: TransactionSplit, name: String, ba
         val fitting = if (target == null) amount else amount.min(target - total).max(BigDecimal.ZERO)
         if (fitting > balanceToday(account) - reservedOn(account)) BigDecimal.ZERO else fitting
     }
-    if (change.signum() == 0) return ActionResult.Unchanged
+    if (change.signum() == 0) return ActionResult.Changed(split) // tried, that is enough for the server
     piggyBanks[position] = piggyBank.copy(
         savedByAccount = LinkedHashMap(piggyBank.savedByAccount).apply { put(account.id, (saved + change).money()) },
     )
