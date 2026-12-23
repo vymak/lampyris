@@ -1,0 +1,8 @@
+New since 0.9.1:
+• Bank statement import from a file or your email (camt.053, GPC, KB+ and ČSOB CSV), card payments from bank emails
+• Account reconciliation with a PDF report and a PDF overview of your finances
+• Receipts in bulk and bulk edits of transactions
+• Quick search across accounts, transactions, templates and more
+• Budget planning for the months ahead and a monthly comparison
+• Your own accent color and an app lock delay
+• Security hardening and Firefly III up to v6.7.23

@@ -1,0 +1,8 @@
+Novinky od verze 0.9.1:
+• Import bankovních výpisů ze souboru i z e-mailu (camt.053, GPC, CSV z KB+ a ČSOB), platby kartou z e-mailů banky
+• Odsouhlasení účtu s protokolem v PDF a přehled financí v PDF
+• Účtenky hromadně a hromadné úpravy transakcí
+• Rychlé hledání napříč účty, transakcemi, šablonami a dalším
+• Plánování rozpočtů na další měsíce a měsíční srovnání
+• Vlastní barva aplikace a prodleva zámku aplikace
+• Zesílené zabezpečení a Firefly III až do v6.7.23

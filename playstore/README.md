@@ -136,6 +136,12 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
    ([answer/13295490](https://support.google.com/googleplay/android-developer/answer/13295490)). Kontrola Wear OS má
    vlastní stav (Pending / Approved / Not approved). Pozor: zamítnutý artefakt pro hodinky blokuje i zveřejnění změn
    listingu telefonu.
+   Hotovo 2026-12-21: Wear OS byl v Typ zařízení už přidaný, ale s nesplněnými úkoly. Doplněné snímky hodinek v en-US
+   i cs-CZ (české nahrané jako `cs-wear-1–6.png`, aby se v knihovně podkladů nepletly s anglickými), interní
+   testování „Pouze Wear OS“ s vydáním 1000016 (0.13.0) pro seznam „Interní“ a přihlášení k distribuci Wear OS
+   (bez zvláštního souhlasu se zásadami, jen potvrzovací dialog). Produkční vydání 1000016 ve stopě „Produkce
+   (Wear OS)“ odešlo ke kontrole 2026-12-22 spolu s telefonním vydáním 16 (do té doby odeslání padalo na „Precondition
+   check failed“, vyřešilo se samo čekáním). Země se dědí z telefonu (169).
 5. **Produkce:** telefonní AAB a po schválení Wear OS i hodinkové AAB. 2026-12-14 připravené vydání 11 (0.9.1) jen pro
    telefon (AAB z knihovny, poznámky z `changelogs/default.txt` bez řádku o hodinkách) ve 169 zemích: všechny země
    Google Play, kde funguje Gemini API ([seznam](https://aistudio.google.com/docs/available-regions)), tedy bez
