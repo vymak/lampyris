@@ -42,11 +42,14 @@ class OfflineTextsTest {
     }
 
     @Test
-    fun `the first screen no longer says that budgets need a server`() {
-        val (english, czech) = languages.map { it.strings.getValue("local_start_supporting") }
+    fun `the first screen says what works without a server, and its card speaks of no server at all`() {
+        val (english, czech) = languages.map { it.strings.getValue("onboarding_ways_phone") }
         for (word in listOf("budgets", "piggy banks", "subscriptions", "rules")) assertTrue(word in english, word)
         for (word in listOf("rozpočty", "pokladničky", "pravidelné platby", "pravidla")) assertTrue(word in czech, word)
-        assertFalse("Firefly" in english || "Firefly" in czech)
+        for (card in languages.map { it.strings.getValue("local_start_supporting") }) {
+            assertFalse(speaksOfServer(card), card)
+            assertTrue(card.length <= 70, "short: $card")
+        }
     }
 
     @Test
@@ -75,7 +78,7 @@ class OfflineTextsTest {
             "about_subtitle", "about_description", "about_unofficial_text", "about_firefly_link", "about_open_firefly_web",
             "about_privacy_server_text", "about_privacy_token_text", "about_privacy_notifications_text",
             "about_privacy_widget_text", "about_privacy_watch_text", "about_privacy_mail_text",
-            "local_start_supporting", "local_delete_supporting", "local_error_not_available", "plus_ai_why_text",
+            "local_delete_supporting", "local_error_not_available", "plus_ai_why_text",
             // The mail server or Google's.
             "imap_preset_custom", "imap_remove_text", "imap_error_tls", "ai_text_consent_text",
             // Only in the demo.

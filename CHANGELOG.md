@@ -16,7 +16,7 @@
   in figures is ready. Closing it is for good.
 - **The AI key explained:** a page says before the purchase what the key is, why it is needed and that Google charges for
   it; after the purchase a guide helps to add it.
-- **Lampyris without a server:** "Use only on this phone" on the first screen keeps all your data only in the phone,
+- **Lampyris without a server:** "Only on this phone" on the first screen keeps all your data only in the phone,
   encrypted with a key from the Android Keystore: accounts and transactions, budgets, piggy banks, subscriptions, rules,
   recurring transactions, attachments and links between transactions. Everything works as with a server; only the AI
   and the statements from e-mail need the internet. What a server does by itself (due recurring transactions, limits of
@@ -42,8 +42,9 @@
   the server where it makes no difference, and About → Privacy says where your data is with a server and without one.
 - **Empty screens** of the overview, the payment monitor and the year in review say what is missing when there is no data
   yet.
-- **First screen:** it asks first how you want to use Lampyris, with a Firefly III server or only on this phone. The form
-  for the server opens after that, and going back stops a connection that takes too long.
+- **First screen:** it asks first how you want to use Lampyris: only on this phone, which needs nothing to set up, or with
+  a Firefly III server. The question mark tells for whom each way is. The form for the server opens after that, and going
+  back stops a connection that takes too long.
 - **Demo:** it behaves more like a server. Rules run on new and edited transactions, and the search knows the same
   operators as Firefly III. The way out of it is now called "Start with your own data", because it leads also to the use
   without a server.

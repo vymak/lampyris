@@ -272,7 +272,7 @@ phones, navigation rail when the window is wide). The shell shows the bottom bar
   handed to another app when its type or file name says app package, web page or script
   (`MediaFiles.isViewableAttachment`, a deny list: both come from the server).
 
-## Offline mode (`ConnectionMode.LOCAL`, "Use only on this phone")
+## Offline mode (`ConnectionMode.LOCAL`, "Only on this phone")
 
 The user's own data kept only in the phone. `LocalFireflyRepository` holds the whole `DemoLedger` in memory while the app
 runs and stores every write before reporting it as done.
@@ -286,7 +286,7 @@ runs and stores every write before reporting it as done.
   When it fails, the write throws `FireflyException.LocalData(NOT_SAVED)` and the ledger is read again.
 - **Never lose data silently:** unreadable data gives `LocalData(UNREADABLE)` and is neither deleted nor replaced (the
   database has its own error handler, because Android's default one deletes a damaged file). `AppContainer.signOut` refuses
-  this mode; only `deleteLocalData`, after a confirmation in Settings, ends it. "Use only on this phone" goes on with data
+  this mode; only `deleteLocalData`, after a confirmation in Settings, ends it. "Only on this phone" goes on with data
   that is still there. A backup can be restored over a damaged file too: when nothing can be written into it,
   `SqliteLocalStore` writes a second file and renames it over the damaged one, so there is a file with data at every moment.
 - **Attachments** (`LocalAttachmentRepository`, `LocalFiles`, `SealedStreams`): one encrypted file each in

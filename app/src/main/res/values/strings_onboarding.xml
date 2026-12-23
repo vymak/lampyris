@@ -5,9 +5,18 @@
 
     <!-- The choice: a server or only the phone (the card of the phone is local_start) -->
     <string name="onboarding_choice_title">How do you want to use Lampyris?</string>
-    <string name="onboarding_choice_note">Data can\'t be moved between the two.</string>
-    <string name="onboarding_server">Connect to a Firefly III server</string>
-    <string name="onboarding_server_supporting">Your data is on your server and Lampyris works with it. You need the server address and an access token.</string>
+    <string name="onboarding_server">With a Firefly III server</string>
+    <string name="onboarding_server_supporting">For people who already use Firefly III.</string>
+
+    <!-- The question mark: for whom each way is -->
+    <string name="onboarding_ways_title">Which way is for you?</string>
+    <string name="onboarding_ways_phone_who">You want an overview of your money and nothing to set up.</string>
+    <string name="onboarding_ways_phone">Accounts, transactions, budgets, piggy banks, subscriptions and rules are stored encrypted on this phone and work without the internet. They are nowhere else, so make a backup from time to time (Settings → Back up). You won\'t see them on a computer.</string>
+    <string name="onboarding_ways_server_who">You already use Firefly III, or you can run a server of your own.</string>
+    <string name="onboarding_ways_server">Firefly III is a free program for personal finance that runs on your own server. Your data is there, so you can also see it on a computer and on more devices. You need the address of the server and an access token.</string>
+    <string name="onboarding_ways_demo_who">You just want to look around first.</string>
+    <string name="onboarding_ways_demo">Sample data that you can change as you like; nothing is kept. You leave the demo in Settings.</string>
+    <string name="onboarding_ways_note">Data can\'t be moved between the phone and a server later.</string>
 
     <!-- The form of the server -->
     <string name="onboarding_form_title">Connect to your server</string>

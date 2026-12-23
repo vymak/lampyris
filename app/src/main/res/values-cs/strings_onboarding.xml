@@ -5,9 +5,18 @@
 
     <!-- The choice: a server or only the phone (the card of the phone is local_start) -->
     <string name="onboarding_choice_title">Jak chcete Lampyris používat?</string>
-    <string name="onboarding_choice_note">Data mezi oběma způsoby převést nejde.</string>
-    <string name="onboarding_server">Připojit k serveru Firefly III</string>
-    <string name="onboarding_server_supporting">Data jsou na vašem serveru a Lampyris s nimi pracuje. Potřebujete adresu serveru a přístupový token.</string>
+    <string name="onboarding_server">Se serverem Firefly III</string>
+    <string name="onboarding_server_supporting">Pro ty, kdo už Firefly III používají.</string>
+
+    <!-- The question mark: for whom each way is -->
+    <string name="onboarding_ways_title">Který způsob je pro vás?</string>
+    <string name="onboarding_ways_phone_who">Chcete mít přehled o penězích a nic nenastavovat.</string>
+    <string name="onboarding_ways_phone">Účty, transakce, rozpočty, pokladničky, pravidelné platby i pravidla jsou zašifrované v tomto telefonu a fungují bez internetu. Nikde jinde nejsou, proto si je občas zálohujte (Nastavení → Zálohovat). Na počítači je neuvidíte.</string>
+    <string name="onboarding_ways_server_who">Firefly III už používáte, nebo si umíte provozovat vlastní server.</string>
+    <string name="onboarding_ways_server">Firefly III je bezplatný program pro osobní finance, který běží na vašem serveru. Data jsou na něm, takže je uvidíte i na počítači a ve více zařízeních. Potřebujete adresu serveru a přístupový token.</string>
+    <string name="onboarding_ways_demo_who">Chcete se nejdřív jen podívat.</string>
+    <string name="onboarding_ways_demo">Ukázková data, se kterými můžete dělat cokoli, nic se neuloží. Demo opustíte v Nastavení.</string>
+    <string name="onboarding_ways_note">Data z telefonu na server ani zpět později převést nejde.</string>
 
     <!-- The form of the server -->
     <string name="onboarding_form_title">Připojení k serveru</string>

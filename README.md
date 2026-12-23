@@ -247,7 +247,7 @@ Without Google Play it is installed over wireless debugging:
 
 ## Without a server
 
-Choose **Use only on this phone** on the first screen and your main currency (it cannot be changed later). Everything
+Choose **Only on this phone** on the first screen and your main currency (it cannot be changed later). Everything
 described above works without the internet, except the AI features and the statements from e-mail.
 
 - What a Firefly III server does by itself, the app does the first time it reads your data on a new day, also in the
@@ -268,7 +268,7 @@ described above works without the internet, except the AI features and the state
 1. In Firefly III, open **Options → Profile → Remote access and tokens** (`/profile/oauth`; in older versions it's
    the OAuth tab).
 2. Under **Personal Access Tokens**, create a new token, for example "Lampyris", and copy it.
-3. In Lampyris, choose **Connect to a Firefly III server**, enter the server address (such as
+3. In Lampyris, choose **With a Firefly III server**, enter the server address (such as
    `http://192.168.0.10:8080`) and paste the token. The app checks the connection and stores the token encrypted.
 
 A server behind a gateway that lets apps in by HTTP headers (a Cloudflare Access service token:

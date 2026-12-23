@@ -2,8 +2,8 @@
 <!-- Offline mode without a server, its backup and restore (prefix local_). -->
 <resources>
     <string name="local_title">Data jen v telefonu</string>
-    <string name="local_start">Používat jen v telefonu</string>
-    <string name="local_start_supporting">Bez serveru a bez registrace. Účty, rozpočty, pokladničky, pravidelné platby i pravidla zůstanou zašifrované v tomto telefonu.</string>
+    <string name="local_start">Jen v telefonu</string>
+    <string name="local_start_supporting">Začnete hned a bez registrace. Data zůstanou v telefonu.</string>
     <string name="local_restore">Obnovit ze zálohy</string>
     <string name="local_currency_title">Hlavní měna</string>
     <string name="local_currency_text">V této měně budou součty a grafy. Později ji nejde změnit.</string>

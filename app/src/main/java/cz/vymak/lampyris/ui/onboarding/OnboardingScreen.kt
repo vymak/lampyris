@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.onboarding
 
 import android.content.res.Configuration
 import androidx.activity.compose.BackHandler
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
@@ -40,6 +41,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.Login
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Close
@@ -49,6 +51,8 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Explore
 import androidx.compose.material.icons.rounded.Key
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.rounded.Warning
@@ -65,6 +69,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -73,6 +78,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -90,6 +96,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboard
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -371,18 +378,35 @@ private fun ChoiceStep(
     onDismissError: () -> Unit,
     localStart: @Composable () -> Unit,
 ) {
+    var showWays by rememberSaveable { mutableStateOf(false) }
     Scaffold { innerPadding ->
         StepColumn(innerPadding) {
             Hero()
 
-            Text(
-                text = stringResource(R.string.onboarding_choice_title),
-                style = MaterialTheme.typography.titleLarge,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .semantics { heading() },
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(R.string.onboarding_choice_title),
+                    style = MaterialTheme.typography.titleLarge,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .semantics { heading() },
+                )
+                IconButton(onClick = { showWays = true }) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.HelpOutline,
+                        contentDescription = stringResource(R.string.onboarding_ways_title),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
+
+            // First: it needs nothing, so it suits anybody who does not know what a server is.
+            localStart()
 
             ChoiceCard(
                 icon = Icons.Rounded.Dns,
@@ -390,16 +414,6 @@ private fun ChoiceStep(
                 text = stringResource(R.string.onboarding_server_supporting),
                 onClick = onChooseServer,
                 enabled = enabled,
-            )
-
-            localStart()
-
-            Text(
-                text = stringResource(R.string.onboarding_choice_note),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
             )
 
             // Only the demo can fail here; a connection fails in its form.
@@ -425,6 +439,59 @@ private fun ChoiceStep(
                     textAlign = TextAlign.Center,
                 )
             }
+        }
+    }
+    if (showWays) WaysSheet(onDismiss = { showWays = false })
+}
+
+/** For whom each way to use the app is, in words that need no knowledge of servers. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun WaysSheet(onDismiss: () -> Unit) {
+    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Ways()
+    }
+}
+
+@Composable
+private fun Ways() {
+    Column(
+        modifier = Modifier
+            .verticalScroll(rememberScrollState())
+            .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(20.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.onboarding_ways_title),
+            style = MaterialTheme.typography.headlineSmall,
+            modifier = Modifier.semantics { heading() },
+        )
+        Way(Icons.Rounded.PhoneAndroid, R.string.local_start, R.string.onboarding_ways_phone_who, R.string.onboarding_ways_phone)
+        Way(Icons.Rounded.Dns, R.string.onboarding_server, R.string.onboarding_ways_server_who, R.string.onboarding_ways_server)
+        Way(Icons.Rounded.Science, R.string.onboarding_demo, R.string.onboarding_ways_demo_who, R.string.onboarding_ways_demo)
+        InfoBanner(text = stringResource(R.string.onboarding_ways_note))
+    }
+}
+
+@Composable
+private fun Way(icon: ImageVector, @StringRes title: Int, @StringRes who: Int, @StringRes text: Int) {
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        CircleIcon(
+            icon = icon,
+            contentDescription = null,
+            size = 40.dp,
+            containerColor = MaterialTheme.colorScheme.primaryContainer,
+            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .semantics(mergeDescendants = true) {},
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(who), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.primary)
+            Text(stringResource(text), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
@@ -1083,6 +1150,12 @@ private fun OnboardingChoicePreview() {
             onDismissLocalNetwork = {},
         )
     }
+}
+
+@Preview(name = "Onboarding ways", showBackground = true, heightDp = 900)
+@Composable
+private fun OnboardingWaysPreview() {
+    LampyrisTheme(dynamicColor = false) { Ways() }
 }
 
 @Preview(name = "Onboarding", showBackground = true, heightDp = 1100)
