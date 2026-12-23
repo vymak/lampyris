@@ -189,12 +189,13 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
    - [ ] APK z GitHubu a účet, který není licenční tester: zjistit, jestli Play prodá, a výsledek zapsat do
      `docs/ARCHITECTURE.md`.
 4. **Snížený poplatek:** dokončit registraci (bod 1 níže) a zapsat sem datum. Zatím: neověřeno.
-5. **Pokyny pro recenzenty** (bod 7): nový text. Promo kód z promoakce „Kontrola Google Play (recenzenti)“ zůstává: 2026-12-23
+5. **Pokyny pro recenzenty** (bod 7): nový text uložený 2026-12-23. Promo kód z promoakce „Kontrola Google Play (recenzenti)“ zůstává: 2026-12-23
    ho ještě nikdo neuplatnil (0 z 1).
 6. **Řízené publikování** je zapnuté od 2026-12-23. V Přehledu publikování je připravených a neodeslaných 12 změn: telefon 20,
    hodinky 1000020 (poznámky `changelogs/1000020.txt`), texty a hlavní grafika v obou jazycích, snímky hodinek a typ zařízení
    Wear OS. V prohlášení o podkladech vytvořených pomocí AI jsou označené ikona a obě hlavní grafiky, snímky ne; po výměně
-   grafiky se musí označit znovu. Před odesláním počkat na rychlé kontroly a mít hotový krok 5. Novinky musí říct, že
+   grafiky se musí označit znovu. Připravené jsou i pokyny pro recenzenty a doplněné Zabezpečení údajů (bod 8). Před odesláním
+   počkat na rychlé kontroly. Novinky musí říct, že
    Kalendář výdajů má bez Plus jen tento měsíc (v 0.9.1 byl celý zdarma). Verze 0.13.0 ani 0.14.0 na Play nevydávat: další
    funkce by tam byly nejdřív zdarma.
 7. **Po schválení v jednom sezení:** klepnout na Publikovat a hned změnit produkt `ai_features`:
@@ -331,6 +332,10 @@ server uživatele Play nemá, proto doporučuji konzervativní vyplnění:
 - **Files and docs:** collected, optional, App functionality (přílohy, PDF faktury, export CSV).
 - **App activity → Other user-generated content:** collected, optional, App functionality (otázky v AI chatu, věta
   pro zadání transakce).
+- **Personal info → Email address:** collected, optional, App functionality (přihlášení ke schránce uživatele při importu
+  výpisů z e-mailu; import přibyl ve verzi 0.10.0, ve formuláři od 2026-12-23).
+- **Messages → Emails:** collected, optional, App functionality (text platebních e-mailů do Gemini, jen u pravidel „Jiná banka
+  (přes AI)“ a po souhlasu; ve formuláři od 2026-12-23).
 - **Encrypted in transit:** No. Aplikace povoluje `http://` k serveru v domácí síti; Gemini i Data Layer šifrují.
 - **Režim bez serveru:** data zůstávají zašifrovaná v telefonu a nikam se nepřenášejí, takže podle definice Play se
   neshromažďují. Formulář platí pro celou aplikaci, proto zůstává vyplněný podle režimu se serverem. Záloha je soubor
