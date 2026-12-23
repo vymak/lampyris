@@ -34,10 +34,10 @@ purchase, adds the details of six functions to the AI features.
   phone. It has all the data with the attachments, and also templates, low balance limits, the default account, the
   planned income and your choices in the statistics. Lampyris shows when the last backup was made and warns when it is
   missing or old. A restore can be cancelled, and it also works when the data in the phone is damaged.
-- **Instalments:** a loan, a debt or a mortgage can be chosen as what an expense pays off, also in recurring
+- **Installments:** a loan, a debt or a mortgage can be chosen as what an expense pays off, also in recurring
   transactions, and as the source of an income. "New transaction" on the detail of a debt you owe prepares an
-  instalment. "Enter as a sentence" makes one too: money sent to a loan is an expense and money taken from it an income,
-  no longer a transfer without its destination.
+  installment. "Enter as a sentence" makes one too: money sent to a loan is an expense and money taken from it an
+  income, no longer a transfer without its destination.
 
 ### Changes
 
