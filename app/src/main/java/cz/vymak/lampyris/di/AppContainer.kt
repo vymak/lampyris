@@ -41,6 +41,7 @@ import cz.vymak.lampyris.data.local.LocalFireflyRepository
 import cz.vymak.lampyris.data.local.LocalManagementRepository
 import cz.vymak.lampyris.data.local.SqliteLocalStore
 import cz.vymak.lampyris.data.notifications.DataStoreNotificationSettings
+import cz.vymak.lampyris.data.repository.NetWorthFlags
 import cz.vymak.lampyris.data.repository.RemoteConnectionTester
 import cz.vymak.lampyris.data.repository.RemoteFireflyRepository
 import cz.vymak.lampyris.data.repository.RemoteManagementRepository
@@ -125,9 +126,13 @@ class AppContainer(context: Context) {
 
     val settingsRepository: SettingsRepository = DataStoreSettingsRepository(appContext)
 
+    /** One for both: a change made by [management] has to be known to the lists of accounts. */
+    private val netWorthFlags = NetWorthFlags()
+
     private val remoteRepository = RemoteFireflyRepository(
         settings = settingsRepository,
         enableHttpLogging = BuildConfig.DEBUG,
+        netWorthFlags = netWorthFlags,
     )
 
     private val demoRepository = DemoFireflyRepository()
@@ -144,7 +149,7 @@ class AppContainer(context: Context) {
     /** Create/edit/delete of accounts, classification, budgets, subscriptions, piggy banks, rules, recurrences. */
     val management: ManagementRepository = RoutingManagementRepository(
         settings = settingsRepository,
-        remote = RemoteManagementRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG),
+        remote = RemoteManagementRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG, netWorthFlags = netWorthFlags),
         // Shares the demo ledger, so demo edits show up in every list.
         demo = DemoManagementRepository(demoRepository),
         local = LocalManagementRepository(localRepository),

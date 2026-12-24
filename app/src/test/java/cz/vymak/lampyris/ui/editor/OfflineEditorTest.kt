@@ -21,6 +21,7 @@ import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.domain.model.TransactionType
@@ -429,5 +430,32 @@ class OfflineEditorTest {
         assertFalse(vm.state.value.linksSubscriptions)
         assertTrue(vm.state.value.subscriptions.isEmpty())
         assertNull(vm.split.subscriptionId)
+    }
+
+    @Test
+    fun `a stored payment moved to an account in another currency tells the server both`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka", "10000")
+        val euros = phone.account("Eura", "1000", currency = "EUR")
+        val paid = phone.split(bank, "625").copy(foreignAmount = BigDecimal("25"), foreignCurrencyCode = "EUR")
+        val id = phone.repository.createTransaction(phone.expense(paid)).id
+        var sent: TransactionDraft? = null
+        val server = object : FireflyRepository by phone.repository {
+            override suspend fun updateTransaction(id: String, draft: TransactionDraft): TransactionGroup {
+                sent = draft
+                return phone.repository.updateTransaction(id, draft)
+            }
+        }
+        val vm = editor(id = id, server = server)
+        waitFor("the payment") { vm.state.value.isLoaded }
+        vm.onAccountPick(PickerTarget.ASSET, suggestion(euros, API_TYPE_ASSET))
+        vm.onAmountChange(vm.split.key, "25")
+        vm.onSave()
+        waitFor("the draft") { sent != null }
+        val split = sent!!.splits.single()
+        assertEquals(euros.id, split.sourceId)
+        assertEquals(0, BigDecimal("25").compareTo(split.amount))
+        assertEquals("EUR", split.currencyCode)
+        assertEquals("CZK", split.storedCurrencyCode)
     }
 }

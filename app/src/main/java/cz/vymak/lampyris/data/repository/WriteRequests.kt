@@ -35,11 +35,12 @@ internal object WriteRequests {
     /**
      * PUT transactions/{id}. Every split the editor keeps must be in [draft] (with its journal id): the server
      * deletes splits that are not listed. Empty optional values are sent as "" / [] so the server clears them
-     * (null would be omitted and keep the stored value). A missing foreign amount is sent as exactly "0" (without a
-     * foreign currency): JournalUpdateService::updateForeignAmount clears the foreign amount and currency of both
-     * legs only for the string "0" ("" becomes null and keeps them). The budget is sent as "" for every type but
-     * withdrawals, so a former withdrawal loses its budget. For system types (reconciliation, opening balance,
-     * liability credit) the type is omitted, so the server keeps the stored one.
+     * (null would be omitted and keep the stored value). A missing foreign amount is sent as exactly "0"
+     * (see [currencyToClearForeign] for its currency): JournalUpdateService::updateForeignAmount clears the foreign
+     * amount and currency of both legs only for the string "0" ("" becomes null and keeps them). The currency of the
+     * amount is always sent: the server keeps the old one when only the account changes. The budget is sent as "" for
+     * every type but withdrawals, so a former withdrawal loses its budget. For system types (reconciliation, opening
+     * balance, liability credit) the type and the currency are omitted, so the server keeps the stored ones.
      */
     fun updateTransaction(draft: TransactionDraft): TransactionWriteRequest =
         transactionRequest(draft, writeType(draft.type), update = true)
@@ -134,7 +135,12 @@ internal object WriteRequests {
         val source = sourceId.nonBlank()
         val destination = destinationId.nonBlank()
         val cleanTags = tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
-        val foreign = foreignAmount?.takeIf { it.signum() > 0 && !foreignCurrencyCode.isNullOrBlank() }
+        // System types (type == null) keep the currency they have.
+        val currency = currencyCode?.trim().nonBlank()?.takeIf { update && type != null }
+        val foreign = foreignAmount?.takeIf {
+            // In the currency of the amount it is none: a create drops it, an update would keep the stored one.
+            it.signum() > 0 && !foreignCurrencyCode.isNullOrBlank() && !foreignCurrencyCode?.trim().equals(currency, ignoreCase = true)
+        }
         return TransactionSplitWrite(
             transactionJournalId = if (update) journalId.nonBlank() else null,
             type = type,
@@ -146,6 +152,7 @@ internal object WriteRequests {
                 cz.vymak.lampyris.data.api.ServerClock.clampNearFuture(date).toApiDateTime()
             },
             amount = amount.toPlainString(),
+            currencyCode = currency,
             description = description,
             sourceId = source,
             // An omitted account keeps the stored one; "" makes it the cash account, as an omitted one does on create.
@@ -166,11 +173,21 @@ internal object WriteRequests {
             notes = notes.nonBlank() ?: clear,
             // Create: omitted = none. Update: exactly "0" clears a stored foreign amount (see updateTransaction).
             foreignAmount = foreign?.toPlainString() ?: if (update) CLEAR_FOREIGN_AMOUNT else null,
-            foreignCurrencyCode = if (foreign != null) foreignCurrencyCode?.trim() else null,
+            foreignCurrencyCode = if (foreign != null) foreignCurrencyCode?.trim() else currencyToClearForeign(currency),
             externalId = externalId.nonBlank(),
             reconciled = true.takeIf { !update && reconciled },
             order = order,
         )
+    }
+
+    /**
+     * What goes with [CLEAR_FOREIGN_AMOUNT] when the split changes to [currency]. The server compares the foreign
+     * currency with the new one before it clears anything, and without a code it takes the stored one: 625 CZK (25 EUR)
+     * changed to 25 EUR would keep its foreign 25 EUR. The currency the split leaves is always another one.
+     */
+    private fun SplitDraft.currencyToClearForeign(currency: String?): String? {
+        if (currency == null || journalId.nonBlank() == null) return null
+        return storedCurrencyCode?.trim().nonBlank()?.takeUnless { it.equals(currency, ignoreCase = true) }
     }
 
     enum class PiggyRetry { APPLY, ALREADY_APPLIED }

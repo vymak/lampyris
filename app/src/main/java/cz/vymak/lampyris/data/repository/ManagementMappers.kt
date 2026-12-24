@@ -86,6 +86,7 @@ internal fun Resource<AccountDetailAttributes>.toAccountDraft(): AccountDraft {
         virtualBalance = if (isAsset) a.virtualBalance.toDecimalOrNull()?.takeIf { it.signum() != 0 }?.scaledTo(decimals) else null,
         active = a.active ?: true,
         includeInNetWorth = a.includeNetWorth ?: true,
+        storedInNetWorth = a.includeNetWorth ?: true,
         notes = a.notes.textOrNull(),
         monthlyPaymentDate = if (role == AccountRole.CREDIT_CARD) parseLocalDate(a.monthlyPaymentDate) else null,
         liabilityType = if (isLiability) LiabilityType.fromApi(a.liabilityType) else null,

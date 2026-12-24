@@ -109,8 +109,8 @@ internal object ManagementWriteRequests {
      * are sent: an unchanged opening balance is not rewritten, a cleared one is deleted (`opening_balance: null`), a
      * cleared virtual balance is reset (`null`), an unchanged one is left out (the API refuses a negative one, which
      * the server's web form can store), cleared IBAN/BIC/number/notes are removed, the role (with the credit
-     * card fields) only when it changes. Never sends `type` (the family comes from [current], [AccountDraft.type] is
-     * ignored), `order`, location or `object_group_id`.
+     * card fields) and the net worth flag only when they change. Never sends `type` (the family comes from [current],
+     * [AccountDraft.type] is ignored), `order`, location or `object_group_id`.
      * For liabilities `liability_direction` is always sent, because the server needs it next to an opening balance.
      */
     fun updateAccount(draft: AccountDraft, current: AccountDetailAttributes): JsonObject {
@@ -121,7 +121,10 @@ internal object ManagementWriteRequests {
         return buildJsonObject {
             put("name", name)
             put("active", draft.active)
-            put("include_net_worth", draft.includeInNetWorth)
+            // Never echoed: `false` in [current] also stands for no value at all, and such an account counts. Sent back,
+            // the server would leave it out from then on.
+            val counted = draft.storedInNetWorth ?: current.includeNetWorth ?: true
+            if (draft.includeInNetWorth != counted) put("include_net_worth", draft.includeInNetWorth)
             putIfChanged("iban", draft.iban.text()?.let(::compactIban), current.iban.text()?.let(::compactIban), ignoreCase = true)
             putIfChanged("bic", draft.bic.text(), current.bic.text(), ignoreCase = true)
             putIfChanged("account_number", draft.accountNumber.text(), current.accountNumber.text())

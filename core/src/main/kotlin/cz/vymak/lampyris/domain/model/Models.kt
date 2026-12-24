@@ -165,7 +165,10 @@ data class SplitDraft(
     val budgetId: String? = null,
     val tags: List<String> = emptyList(),
     val notes: String? = null,
+    /** The currency of [amount], which is that of the own account. */
     val currencyCode: String? = null,
+    /** On an update the currency the stored split is in (null = not known): the user may have picked an account in another. */
+    val storedCurrencyCode: String? = null,
     val foreignAmount: BigDecimal? = null,
     val foreignCurrencyCode: String? = null,
     val subscriptionId: String? = null,

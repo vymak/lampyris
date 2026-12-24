@@ -45,6 +45,7 @@ import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.TagDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.WeekendHandling
 import cz.vymak.lampyris.ui.rules.ApplyOverwrite
@@ -143,13 +144,18 @@ class LiveServerWriteTest {
 
     private fun later(what: String, action: suspend () -> Unit) = cleanup.addLast(what to action)
 
-    private suspend fun asset(name: String, opening: String = "10000", role: AccountRole = AccountRole.DEFAULT): Account {
+    private suspend fun asset(
+        name: String,
+        opening: String = "10000",
+        role: AccountRole = AccountRole.DEFAULT,
+        currency: String = "CZK",
+    ): Account {
         val account = mgmt.createAccount(
             AccountDraft(
                 name = "$prefix $name",
                 type = AccountType.ASSET,
                 role = role,
-                currencyCode = "CZK",
+                currencyCode = currency,
                 openingBalance = BigDecimal(opening),
                 openingBalanceDate = today.minusDays(40),
             ),
@@ -331,6 +337,72 @@ class LiveServerWriteTest {
         } catch (e: FireflyException.Validation) {
             // expected
         }
+    }
+
+    /** As the editor sends it: [group] on another account, in its currency. */
+    private suspend fun moveTo(group: TransactionGroup, amount: String, change: (SplitDraft) -> SplitDraft): TransactionGroup {
+        val split = group.first
+        val draft = SplitDraft(
+            journalId = split.journalId, date = split.date, amount = BigDecimal(amount), description = split.description,
+            sourceId = split.sourceId, destinationId = split.destinationId, storedCurrencyCode = split.currency.code,
+        )
+        return repo.updateTransaction(group.id, TransactionDraft(type = split.type, splits = listOf(change(draft))))
+    }
+
+    @Test
+    fun `an edited transaction takes the currency of its new account`() = runBlocking<Unit> {
+        val crowns = asset("Koruny", opening = "10000")
+        val euros = asset("Eura", opening = "1000", currency = "EUR")
+
+        // 625 CZK (25 EUR) was paid from the other account: 25 EUR, and no foreign amount is left.
+        val hotel = repo.createTransaction(
+            TransactionDraft(
+                type = TransactionType.WITHDRAWAL,
+                splits = listOf(
+                    SplitDraft(date = now(), amount = BigDecimal("625"), description = "$prefix hotel", sourceId = crowns.id,
+                        destinationName = "$prefix Hotel", foreignAmount = BigDecimal("25"), foreignCurrencyCode = "EUR"),
+                ),
+            ),
+        )
+        later("transaction ${hotel.id}") { repo.deleteTransaction(hotel.id) }
+        hotel.first.destinationId?.let { id -> later("account $id") { mgmt.deleteAccount(id) } }
+        moveTo(hotel, "25") { it.copy(sourceId = euros.id, currencyCode = "EUR") }
+        val moved = repo.transaction(hotel.id).first
+        assertEquals("EUR", moved.currency.code)
+        assertAmount("25", moved.amount, "amount in euros")
+        assertNull(moved.foreignAmount, "foreign amount cleared")
+        assertAmount("975", repo.account(euros.id).balance, "euro account")
+        assertAmount("10000", repo.account(crowns.id).balance, "crown account")
+
+        // A transfer the other way round: 100 EUR arrive as 2500 CZK.
+        val transfer = repo.createTransaction(
+            TransactionDraft(
+                type = TransactionType.TRANSFER,
+                splits = listOf(
+                    SplitDraft(date = now(), amount = BigDecimal("2500"), description = "$prefix směna", sourceId = crowns.id,
+                        destinationId = euros.id, foreignAmount = BigDecimal("100"), foreignCurrencyCode = "EUR"),
+                ),
+            ),
+        )
+        later("transaction ${transfer.id}") { repo.deleteTransaction(transfer.id) }
+        assertAmount("1075", repo.account(euros.id).balance, "euros arrived")
+        moveTo(transfer, "100") {
+            it.copy(sourceId = euros.id, destinationId = crowns.id, currencyCode = "EUR", foreignAmount = BigDecimal("2500"), foreignCurrencyCode = "CZK")
+        }
+        assertAmount("875", repo.account(euros.id).balance, "euros left")
+        assertAmount("12500", repo.account(crowns.id).balance, "crowns arrived")
+    }
+
+    @Test
+    fun `an account left out of the net worth stays so after another edit`() = runBlocking<Unit> {
+        // The export of the accounts is read for this one: it has to be readable and to say "0".
+        val account = asset("Mimo jmění")
+        mgmt.updateAccount(account.id, mgmt.accountDraft(account.id).copy(includeInNetWorth = false))
+        assertFalse(repo.account(account.id).includeInNetWorth)
+        mgmt.updateAccount(account.id, mgmt.accountDraft(account.id).copy(notes = "poznámka"))
+        assertFalse(repo.accounts(AccountListType.ASSET).single { it.id == account.id }.includeInNetWorth)
+        mgmt.updateAccount(account.id, mgmt.accountDraft(account.id).copy(includeInNetWorth = true))
+        assertTrue(repo.account(account.id).includeInNetWorth)
     }
 
     @Test

@@ -128,6 +128,32 @@ class RemoteFireflyRepositoryTest {
     // ---- Accounts and headers ----
 
     @Test
+    fun `accounts without a net worth value count, those left out do not`() = runTest {
+        val left = Fixtures.read("accounts_asset_page2.json").replace("\"include_net_worth\": true", "\"include_net_worth\": false")
+        val exports = java.util.concurrent.atomic.AtomicInteger()
+        var value = ""
+        route { request ->
+            when {
+                request.endpoint() == "data/export/accounts" -> {
+                    exports.incrementAndGet()
+                    MockResponse().setHeader("Content-Type", "application/octet-stream").setBody("account_id,in_net_worth\n1,1\n3,$value\n")
+                }
+                request.query("page") == "2" -> json(left)
+                else -> fixture("accounts_asset_page1.json")
+            }
+        }
+        val repository = repository()
+        assertTrue(repository.accounts(AccountListType.ASSET).all { it.includeInNetWorth })
+        repository.accounts(AccountListType.ASSET)
+        assertEquals(1, exports.get(), "the answer is kept")
+
+        value = "0"
+        val other = repository()
+        assertEquals(listOf("3"), other.accounts(AccountListType.ASSET).filterNot { it.includeInNetWorth }.map { it.id })
+        assertEquals(2, exports.get())
+    }
+
+    @Test
     fun `accounts load every page through the sub-path with auth headers`() = runTest {
         server.enqueue(fixture("accounts_asset_page1.json"))
         server.enqueue(fixture("accounts_asset_page2.json"))

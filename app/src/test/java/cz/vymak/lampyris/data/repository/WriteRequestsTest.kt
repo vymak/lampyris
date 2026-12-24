@@ -217,6 +217,47 @@ class WriteRequestsTest {
         assertEquals("EUR", split.str("foreign_currency_code"))
     }
 
+    /** An expense the user edits; the stored one was in CZK. */
+    private fun edited(currency: String?, foreign: Pair<String, String>? = null, type: TransactionType = TransactionType.WITHDRAWAL, journalId: String? = "9") =
+        TransactionDraft(
+            type = type,
+            splits = listOf(
+                SplitDraft(journalId = journalId, date = date, amount = BigDecimal("25"), description = "Hotel", sourceId = "2", destinationId = "10",
+                    currencyCode = currency, storedCurrencyCode = "CZK",
+                    foreignAmount = foreign?.let { BigDecimal(it.first) }, foreignCurrencyCode = foreign?.second),
+            ),
+        )
+
+    @Test
+    fun `update sends the currency of the own account, a create leaves it to the server`() {
+        // Without it the server changes the account and the number and keeps 25 CZK.
+        val euros = json(WriteRequests.updateTransaction(edited("EUR"))).split(0)
+        assertEquals("25", euros.str("amount"))
+        assertEquals("EUR", euros.str("currency_code"))
+        assertEquals("CZK", json(WriteRequests.updateTransaction(edited("CZK"))).split(0).str("currency_code"))
+        assertFalse(json(WriteRequests.updateTransaction(edited(null))).split(0).containsKey("currency_code"))
+        assertFalse(json(WriteRequests.createTransaction(edited("EUR", journalId = null))).split(0).containsKey("currency_code"))
+        // A system type keeps what it has.
+        assertFalse(json(WriteRequests.updateTransaction(edited("EUR", type = TransactionType.RECONCILIATION))).split(0).containsKey("currency_code"))
+    }
+
+    @Test
+    fun `a foreign amount is cleared also when the split changes to its currency`() {
+        // The server compares the foreign currency (the stored one unless another is sent) with the new currency first
+        // and stops when they are equal: 625 CZK (25 EUR) changed to 25 EUR would keep its foreign 25 EUR.
+        for (foreign in listOf(null, "25" to "EUR", "25" to " eur ")) {
+            val split = json(WriteRequests.updateTransaction(edited("EUR", foreign))).split(0)
+            assertEquals("0", split.str("foreign_amount"), "$foreign")
+            assertEquals("CZK", split.str("foreign_currency_code"), "$foreign")
+        }
+        // Another foreign amount goes as it is.
+        val dollars = json(WriteRequests.updateTransaction(edited("EUR", "27" to "USD"))).split(0)
+        assertEquals("27" to "USD", dollars.str("foreign_amount") to dollars.str("foreign_currency_code"))
+        // The same currency as before: nothing in the way of clearing. A new split has nothing to clear.
+        assertFalse(json(WriteRequests.updateTransaction(edited("CZK"))).split(0).containsKey("foreign_currency_code"))
+        assertFalse(json(WriteRequests.updateTransaction(edited("EUR", journalId = null))).split(0).containsKey("foreign_currency_code"))
+    }
+
     @Test
     fun `foreign amount only together with its currency`() {
         val draft = TransactionDraft(

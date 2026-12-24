@@ -260,6 +260,7 @@ internal fun AccountForm.toDraft(original: AccountDraft?, fractionDigits: Int): 
         },
         active = active,
         includeInNetWorth = includeInNetWorth,
+        storedInNetWorth = original?.storedInNetWorth,
         notes = notes.trim().ifEmpty { null },
         monthlyPaymentDate = if (isCreditCard) monthlyPaymentDate else null,
         liabilityType = if (isLiability) liabilityType else null,

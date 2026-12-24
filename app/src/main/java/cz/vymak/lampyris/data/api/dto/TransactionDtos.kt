@@ -77,8 +77,9 @@ data class TransactionWriteRequest(
 )
 
 /**
- * One split of [TransactionWriteRequest]. Deliberately has NO `currency_id`/`currency_code` (the account decides the
- * currency), and [reconciled] only where it is meant: echoing `reconciled: true` would block edits of reconciled splits.
+ * One split of [TransactionWriteRequest]. [currencyCode] only on PUT: a create takes the currency of the own account
+ * whatever is sent, an update keeps the stored one unless it is told, also when the account changes to one in another
+ * currency. [reconciled] only where it is meant: echoing `reconciled: true` would block edits of reconciled splits.
  * `bill_id` is the subscription link (v6.7.15 ignores `subscription_id` on input).
  */
 @Serializable
@@ -87,6 +88,7 @@ data class TransactionSplitWrite(
     val type: String? = null,
     val date: String? = null,
     val amount: String? = null,
+    @SerialName("currency_code") val currencyCode: String? = null,
     val description: String? = null,
     @SerialName("source_id") val sourceId: String? = null,
     @SerialName("source_name") val sourceName: String? = null,

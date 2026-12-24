@@ -305,6 +305,66 @@ class RemoteManagementRepositoryTest {
         }
     }
 
+    /** Account 5 as the server sends it with `false`; [stored] is what its export says: "" = no value at all, "0" = left out. */
+    private fun accountLeftOut(stored: String) {
+        val account = Fixtures.read("mgmt_account_asset.json").replace("\"include_net_worth\": true", "\"include_net_worth\": false")
+        routes["GET accounts/5"] = { json(account) }
+        routes["PUT accounts/5"] = { json(account) }
+        routes["GET data/export/accounts"] = {
+            MockResponse().setHeader("Content-Type", "application/octet-stream").setBody(
+                "user_id,account_id,created_at,type,name,in_net_worth,interest\n" +
+                    "1,4,2025-01-01,\"Asset account\",\"Jiný, účet\",1,\n" +
+                    "1,5,2025-01-01,\"Asset account\",\"Běžný \"\"hlavní\"\"\",$stored,\n",
+            )
+        }
+    }
+
+    @Test
+    fun `an edit does not take an account of the server's wizard out of the net worth`() = runTest {
+        accountLeftOut(stored = "")
+        val repository = repository()
+        val draft = repository.accountDraft("5")
+        assertTrue(draft.includeInNetWorth, "it has no value on the server, so it counts")
+        requests()
+
+        val saved = repository.updateAccount("5", draft.copy(notes = "jen poznámka"))
+        assertFalse(requests().writes().single().jsonBody().containsKey("include_net_worth"))
+        assertTrue(saved.includeInNetWorth)
+
+        // The user's own choice is sent, and from then on the server's word is right.
+        val left = repository.updateAccount("5", draft.copy(includeInNetWorth = false))
+        assertEquals(JsonPrimitive(false), requests().writes().single().jsonBody()["include_net_worth"])
+        assertFalse(left.includeInNetWorth)
+    }
+
+    @Test
+    fun `an account left out by the user stays so and can be counted again`() = runTest {
+        accountLeftOut(stored = "0")
+        val repository = repository()
+        val draft = repository.accountDraft("5")
+        assertFalse(draft.includeInNetWorth)
+        requests()
+
+        repository.updateAccount("5", draft.copy(name = "Jiný název"))
+        assertFalse(requests().writes().single().jsonBody().containsKey("include_net_worth"))
+        repository.updateAccount("5", draft.copy(includeInNetWorth = true))
+        assertEquals(JsonPrimitive(true), requests().writes().single().jsonBody()["include_net_worth"])
+    }
+
+    @Test
+    fun `an edit leaves the net worth flag alone also when the export cannot be read`() = runTest {
+        accountLeftOut(stored = "")
+        routes["GET data/export/accounts"] = { json("""{"message":"boom"}""", 500) }
+        val repository = repository()
+        val draft = repository.accountDraft("5")
+        assertFalse(draft.includeInNetWorth) // the server's word is all there is
+        // It can be read again meanwhile: what counts is what the editor showed.
+        accountLeftOut(stored = "")
+        requests()
+        repository.updateAccount("5", draft.copy(notes = "x"))
+        assertFalse(requests().writes().single().jsonBody().containsKey("include_net_worth"))
+    }
+
     @Test
     fun `a new credit card role is sent with the card fields`() = runTest {
         on("GET", "accounts/5", "mgmt_account_asset.json")

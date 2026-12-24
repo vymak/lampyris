@@ -646,7 +646,7 @@ Accepted boolean values (`IsBoolean`): `true`/`false`, `0`/`1`, `"0"`, `"1"`, `"
 | `amount` | **string** | **yes** | `IsValidPositiveAmount`: non-empty, PHP `is_numeric` (dot decimal; no comma, spaces or thousands separators), no `E`/`e` notation, **> 0**, **< 10019092020**. | Always positive. Direction comes from `type`. A JSON number is accepted but cast with `(string)` (floats risk precision issues or `1.0E+20`). **Use `BigDecimal.toPlainString()`. Never use `String.format` with the cs locale, which produces a comma.** |
 | `description` | string | effectively yes | nullable, 1..1000 per split | At least one split must have a non-empty description, else 422 `transactions.0.description`. An empty split description is stored as `(empty description)`. The OpenAPI spec lists it as required. |
 | `order` | int | no | numeric, 0..16777216, nullable | Default 0. |
-| `currency_id` | string or int | no | numeric, `exists:transaction_currencies,id` | Optional. The account's currency **overrides** it: the source account for withdrawal/transfer, the destination account for deposit. Falls back to the administration primary currency (CZK). Source: SRC:app/Factory/TransactionJournalFactory.php (`getCurrencyByAccount`, `getCurrency`). |
+| `currency_id` | string or int | no | numeric, `exists:transaction_currencies,id` | Optional. The account's currency **overrides** it: the source account for withdrawal/transfer, the destination account for deposit. Falls back to the administration primary currency (CZK). Source: SRC:app/Factory/TransactionJournalFactory.php (`getCurrencyByAccount`, `getCurrency`). **POST only:** on PUT the account decides nothing, see §4.4. |
 | `currency_code` | string | no | 3..51 chars, `exists:transaction_currencies,code` | Same as above. |
 | `foreign_amount` | string | no | nullable, `IsValidZeroOrMoreAmount` (≥ 0) | `""` or null means "no foreign amount". If > 0, `foreign_currency_id` or `foreign_currency_code` **must be present**, else 422 `transactions.N.foreign_amount` (`require_currency_info`). |
 | `foreign_currency_id` / `foreign_currency_code` | string or int / string | no | must exist | A foreign currency with a non-null value but no `foreign_amount` gives 422 on all three keys (`require_currency_amount`). If it equals the main currency it is silently dropped. |
@@ -831,6 +831,8 @@ Server-side `""` becomes null, and an explicit key with null or `""` means "set 
 | bill/subscription | `"bill_id": null` / `"bill_name": ""` | Removed. Withdrawals only. |
 | notes | `"notes": ""` | Note deleted. |
 | tags | `"tags": []` | All tags removed. `"tags": null` leaves tags unchanged. |
+| currency of the amount | `"currency_code": "EUR"` | Changed. **Without it the stored one stays, also when the account changes to one in another currency** (v6.7.15 and v6.7.23, `updateCurrency`). |
+| foreign amount | `"foreign_amount": "0"` | Removed. **Not when the foreign currency equals the (new) main one:** `updateForeignAmount` returns before it clears. It takes the stored foreign currency unless another is sent, so for a split that changes to its foreign currency the app sends the currency the split leaves as `foreign_currency_code`. |
 | location | `latitude`, `longitude`, `zoom_level` all null | Location deleted. |
 | description, date, order | `""` | **Ignored.** These cannot be cleared. |
 | reconciled | `true` / `false` | Updates both legs. |
@@ -1071,7 +1073,7 @@ interface FireflyTxApi {
 - Withdrawal with an unknown destination_name auto-creates an Expense account. Deposit with an unknown source_name auto-creates a Revenue account. No counterpart at all maps to the special 'Cash account'. Asset accounts are never auto-created (transfer and withdrawal sources must exist).
 - Transfer Asset to Loan/Debt/Mortgage is invalid (422). Paying a liability is a withdrawal; borrowing is a deposit.
 - Transfers between accounts with different currencies require foreign_amount plus foreign_currency_* equal to the destination account's currency, else 422 on transactions.N.foreign_amount.
-- Submitted currency_id/currency_code is overridden by the account's currency (source for withdrawal/transfer, destination for deposit).
+- On POST a submitted currency_id/currency_code is overridden by the account's currency (source for withdrawal/transfer, destination for deposit). On PUT it is the only thing that changes the currency (JournalUpdateService::updateCurrency returns without it): a split moved to an account in another currency keeps its old one. Always send currency_code with the amount.
 - Reconciled protection on PUT triggers only if the item contains reconciled with a value that is not exactly false. Do not echo reconciled:true back together with amount, currency or account fields.
 - ConvertEmptyStringsToNull is global: any "" becomes null server-side. On PUT, use "" (or [] for tags) to clear category, budget, notes or bill. tags:null leaves tags unchanged. description, date and order cannot be cleared.
 - error_if_duplicate_hash defaults to false, so retries create duplicates. The hash covers the whole normalized split including the date and time. The duplicate message 'Duplicate of transaction #N.' is untranslated and parseable.
@@ -1440,7 +1442,7 @@ The spec's `AccountTypeFilter` enum omits `normal`, `Credit card` and the lowerc
 | `liability_direction` | string\|null | `credit`, `debit` |
 | `interest` | string\|null | Liabilities |
 | `interest_period` | string\|null | `daily`, `weekly`, `monthly`, `quarterly`, `half-year`, `yearly` |
-| `include_net_worth` | bool | |
+| `include_net_worth` | bool | **`false` also when the account has no value at all**, as those made by the first-run wizard (`CreateStuff`). Such an account counts: the net worth of `/summary/basic` and the web form take a missing value for yes. Only `GET /data/export/accounts` tells them apart: `in_net_worth` is empty for a missing value and `0` for an account left out (`data/repository/NetWorthFlags`). |
 | `is_payment_processor` | bool | Since v6.7.16 (meta `is_payment_processor`, meant for expense/revenue accounts); `false` when unset |
 | `longitude`, `latitude` | number\|null | |
 | `zoom_level` | int\|null | |

@@ -1054,7 +1054,7 @@ class TransactionEditorViewModel(
                     originalTime = baseline?.time,
                 )
                 val dateOnly = form.isDateOnly(originalDateTime, baseline?.date, baseline?.time)
-                val draft = form.toDraft(dateTime, state.assetCurrency, dateOnly)
+                val draft = form.toDraft(dateTime, state.assetCurrency, dateOnly, storedCurrency = baseline?.asset?.currency)
                 if (mode == EditorMode.EDIT) {
                     repository.updateTransaction(requireNotNull(transactionId), draft)
                 } else {

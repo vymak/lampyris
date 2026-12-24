@@ -26,6 +26,7 @@ import cz.vymak.lampyris.data.api.dto.TagAttributes
 import cz.vymak.lampyris.data.api.dto.TagDetailAttributes
 import cz.vymak.lampyris.data.api.dto.TransactionGroupAttributes
 import kotlinx.serialization.json.JsonObject
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -34,6 +35,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 /**
  * Write side of the Firefly III REST API v1 (phase 2: management), verified against v6.7.15; the server rules are in
@@ -60,6 +62,11 @@ interface ManagementApi {
 
     @GET("accounts/{id}")
     suspend fun accountDetail(@Path("id") id: String): SingleResponse<AccountDetailAttributes>
+
+    /** As [FireflyApi.exportAccounts]. */
+    @Streaming
+    @GET("data/export/accounts")
+    suspend fun exportAccounts(@Query("type") type: String = "csv"): Response<ResponseBody>
 
     @POST("accounts")
     suspend fun createAccount(@Body body: JsonObject): SingleResponse<AccountAttributes>

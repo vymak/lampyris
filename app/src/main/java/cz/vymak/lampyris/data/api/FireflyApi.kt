@@ -20,6 +20,7 @@ import cz.vymak.lampyris.data.api.dto.TransactionGroupAttributes
 import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
 import cz.vymak.lampyris.data.api.dto.UserAttributes
 import kotlinx.serialization.json.JsonElement
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.DELETE
@@ -28,6 +29,7 @@ import retrofit2.http.POST
 import retrofit2.http.PUT
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
 
 /**
  * Firefly III REST API v1 (verified against v6.7.15, see docs/API_NOTES.md).
@@ -66,6 +68,14 @@ interface FireflyApi {
 
     @GET("accounts/{id}")
     suspend fun account(@Path("id") id: String): SingleResponse<AccountAttributes>
+
+    /**
+     * The CSV of all accounts of all types (`application/octet-stream`). Read only for `in_net_worth`, which tells a
+     * missing value from "no" (see [cz.vymak.lampyris.data.repository.NetWorthFlags]).
+     */
+    @Streaming
+    @GET("data/export/accounts")
+    suspend fun exportAccounts(@Query("type") type: String = "csv"): Response<ResponseBody>
 
     /**
      * [start] and [end] must be sent together (required_with) and start must be strictly before end (else 422),

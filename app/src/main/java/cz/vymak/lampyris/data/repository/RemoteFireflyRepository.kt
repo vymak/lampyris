@@ -89,11 +89,13 @@ class RemoteFireflyRepository internal constructor(
     private val apiFactory: (Credentials) -> FireflyApi,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val netWorthFlags: NetWorthFlags = NetWorthFlags(),
 ) : FireflyRepository {
 
-    constructor(settings: SettingsRepository, enableHttpLogging: Boolean) : this(
+    constructor(settings: SettingsRepository, enableHttpLogging: Boolean, netWorthFlags: NetWorthFlags = NetWorthFlags()) : this(
         settings = settings,
         apiFactory = { credentials -> ApiClientFactory.create(credentials, enableHttpLogging) },
+        netWorthFlags = netWorthFlags,
     )
 
     private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
@@ -178,14 +180,19 @@ class RemoteFireflyRepository internal constructor(
 
     // ---- Accounts ----
 
-    override suspend fun accounts(type: AccountListType): List<Account> = call { s -> loadAccounts(s, type) }
+    override suspend fun accounts(type: AccountListType): List<Account> = call { s -> loadAccounts(s, type).withNetWorthFlags(s) }
+
+    private suspend fun List<Account>.withNetWorthFlags(s: Session): List<Account> =
+        netWorthFlags.correct(s.credentials, this) { s.api.exportAccounts() }
 
     private suspend fun loadAccounts(s: Session, type: AccountListType): List<Account> =
         allPages { page -> s.api.accounts(type.apiValue, page, PAGE_SIZE) }
             .filter { type != AccountListType.ALL || !isSystemAccountType(it.attributes.type) }
             .map { it.toAccount() }
 
-    override suspend fun account(id: String): Account = call { s -> s.api.account(id).data.toAccount() }
+    override suspend fun account(id: String): Account = call { s ->
+        listOf(s.api.account(id).data.toAccount()).withNetWorthFlags(s).single()
+    }
 
     /**
      * Whose account it is says its transactions: the server creates it with the first correction, between the two

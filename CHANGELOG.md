@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- **A transaction moved to an account in another currency:** the amount is now stored in the currency of the new account.
+  Until now the server kept the old one, so 25 € in the form became 25 Kč, and swapping the accounts of a transfer
+  between two currencies mixed its amounts up. Only with a server.
+- **Accounts made by the setup wizard of Firefly III** count again in the total balance, the balance outlook and the
+  emergency fund, and editing such an account in Lampyris no longer takes it out of your net worth on the server.
+
 ## 0.20.0 – 2026-12-23
 
 Lampyris can now be used without a server, with all your data encrypted only in the phone, and Lampyris Plus, a one-time

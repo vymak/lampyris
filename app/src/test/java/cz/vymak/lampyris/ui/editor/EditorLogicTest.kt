@@ -495,6 +495,18 @@ class EditorLogicTest {
     }
 
     @Test
+    fun aStoredTransactionMovedToAnAccountInAnotherCurrencySaysBothCurrencies() {
+        val loaded = withdrawalGroup().toEditorForm(keepJournalIds = true, date = date, time = null, nextKey = keys())
+        val moved = loaded.copy(asset = euroAccount)
+        val sent = moved.toDraft(stored, moved.asset.currency, storedCurrency = loaded.asset.currency).splits
+        assertTrue(sent.isNotEmpty())
+        assertTrue(sent.all { it.currencyCode == "EUR" && it.storedCurrencyCode == "CZK" }, sent.toString())
+        // A split added in the editor is not stored yet.
+        val added = moved.copy(splits = moved.splits + SplitForm(key = 99, amount = "1", description = "x"))
+        assertNull(added.toDraft(stored, moved.asset.currency, storedCurrency = loaded.asset.currency).splits.last().storedCurrencyCode)
+    }
+
+    @Test
     fun aTypedCurrencyWithThreeDecimalsIsNotReadAsThousands() {
         val form = form(
             splits = listOf(SplitForm(key = 1, amount = "100", description = "x", foreignAmount = "12,345", foreignCurrencyCode = "tnd")),

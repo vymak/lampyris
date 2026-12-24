@@ -606,9 +606,15 @@ internal fun EditorForm.isDateOnly(original: OffsetDateTime?, originalDate: Loca
 /**
  * The draft for the repository. Expects a form without [validate] errors. Accounts picked from suggestions are sent
  * by id, typed ones by name (the server finds or creates expense/revenue accounts); an empty counterparty of a stored
- * split is sent as "", so that a cleared one is really removed. Rules and webhooks run.
+ * split is sent as "", so that a cleared one is really removed. Rules and webhooks run. [storedCurrency]: the currency
+ * of the edited transaction as it was loaded.
  */
-internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currency?, dateOnly: Boolean = false): TransactionDraft {
+internal fun EditorForm.toDraft(
+    dateTime: OffsetDateTime,
+    assetCurrency: Currency?,
+    dateOnly: Boolean = false,
+    storedCurrency: Currency? = null,
+): TransactionDraft {
     val withdrawal = type == TransactionType.WITHDRAWAL
     return TransactionDraft(
         type = type,
@@ -637,6 +643,7 @@ internal fun EditorForm.toDraft(dateTime: OffsetDateTime, assetCurrency: Currenc
                 tags = mergeTags(split.tags, parseTagInput(split.tagInput)),
                 notes = split.notes.trim().ifEmpty { null },
                 currencyCode = assetCurrency?.code,
+                storedCurrencyCode = if (split.journalId != null) storedCurrency?.code else null,
                 foreignAmount = if (foreignCode != null) foreignAmount else null,
                 foreignCurrencyCode = if (foreignAmount != null) foreignCode else null,
                 subscriptionId = if (withdrawal) split.subscriptionId else null,

@@ -22,6 +22,7 @@ import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountDraft
 import cz.vymak.lampyris.domain.model.AccountListType
+import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.BudgetDraft
 import cz.vymak.lampyris.domain.model.BudgetLimit
@@ -49,6 +50,7 @@ import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -91,12 +93,14 @@ class RemoteManagementRepository internal constructor(
     private val slowApiFactory: (Credentials) -> ManagementApi = apiFactory,
     private val clock: Clock = Clock.systemDefaultZone(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
+    private val netWorthFlags: NetWorthFlags = NetWorthFlags(),
 ) : ManagementRepository {
 
-    constructor(settings: SettingsRepository, enableHttpLogging: Boolean) : this(
+    constructor(settings: SettingsRepository, enableHttpLogging: Boolean, netWorthFlags: NetWorthFlags = NetWorthFlags()) : this(
         settings = settings,
         apiFactory = { credentials -> createApi(credentials, enableHttpLogging, slow = false) },
         slowApiFactory = { credentials -> createApi(credentials, enableHttpLogging, slow = true) },
+        netWorthFlags = netWorthFlags,
     )
 
     private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
@@ -146,7 +150,14 @@ class RemoteManagementRepository internal constructor(
 
     // ---- Accounts ----
 
-    override suspend fun accountDraft(id: String): AccountDraft = call { s -> s.api.accountDetail(id).data.toAccountDraft() }
+    /** The net worth flag is asked for again: what the editor shows is what a change is measured against. */
+    override suspend fun accountDraft(id: String): AccountDraft = call { s ->
+        val draft = s.api.accountDetail(id).data.toAccountDraft()
+        val own = draft.type == AccountType.ASSET || draft.type == AccountType.LIABILITY
+        if (!own || draft.includeInNetWorth) return@call draft
+        val counts = id in netWorthFlags.countedAmong(s.credentials, setOf(id), fresh = true) { s.api.exportAccounts() }
+        if (counts) draft.copy(includeInNetWorth = true, storedInNetWorth = true) else draft
+    }
 
     override suspend fun createAccount(draft: AccountDraft): Account {
         val body = ManagementWriteRequests.createAccount(draft)
@@ -161,9 +172,17 @@ class RemoteManagementRepository internal constructor(
     override suspend fun updateAccount(id: String, draft: AccountDraft): Account = writing { s ->
         val current = s.api.accountDetail(id).data.attributes
         val body = ManagementWriteRequests.updateAccount(draft, current)
-        val response = s.api.updateAccount(id, body)
+        val hasFlag = "include_net_worth" in body
+        val response = try {
+            s.api.updateAccount(id, body)
+        } catch (e: Exception) {
+            // Without an answer it may have been stored.
+            if (hasFlag) withContext(NonCancellable) { netWorthFlags.written(s.credentials, id, stored = false) }
+            throw e
+        }
+        if (hasFlag) netWorthFlags.written(s.credentials, id, stored = true)
         notifyChanged()
-        response.data.toAccount()
+        netWorthFlags.correct(s.credentials, listOf(response.data.toAccount())) { s.api.exportAccounts() }.single()
     }
 
     override suspend fun deleteAccount(id: String) = writing { s ->

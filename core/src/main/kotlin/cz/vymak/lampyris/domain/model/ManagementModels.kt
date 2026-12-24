@@ -66,6 +66,8 @@ data class AccountDraft(
     val virtualBalance: BigDecimal? = null,
     val active: Boolean = true,
     val includeInNetWorth: Boolean = true,
+    /** On an update what [includeInNetWorth] was when the account was read (null = not known); only a change is sent. */
+    val storedInNetWorth: Boolean? = null,
     val notes: String? = null,
     /** ASSET with role CREDIT_CARD: the day the card is paid. */
     val monthlyPaymentDate: LocalDate? = null,

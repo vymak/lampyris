@@ -1001,7 +1001,7 @@ Field-by-field behaviour on PUT:
 | `bic`, `account_number` | null clears the meta (an empty string deletes it) [AMF crud] |
 | `interest` | must be numeric 0..100; null gives 422 |
 | `interest_period` | **only `daily`, `monthly`, `yearly`** [A-UR]. A liability saved with weekly, quarterly or half-year (allowed on POST) gives 422 if the client sends the field back. null gives 422 |
-| `include_net_worth` | bool |
+| `include_net_worth` | bool. Never echo what `GET /accounts` says: its `false` can mean "no value", which counts (API_NOTES, accounts), and sent back it takes the account out of the net worth. The app sends it only when the user changes it |
 | `account_role` | null keeps the current role [AST updateMetaData]. Setting `ccAsset` requires `credit_card_type` and `monthly_payment_date` **in the same body** |
 | `monthly_payment_date` | parsed with `convertDateTime` and stored as ATOM |
 | `liability_direction` | `credit` or `debit` (null gives 422); updates meta only. The existing opening balance is not re-signed unless `opening_balance` is sent too |
