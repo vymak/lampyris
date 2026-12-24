@@ -188,7 +188,7 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
    - [ ] promo kód uplatněný v Obchodě Play: Plus se odemkne po návratu do aplikace,
    - [ ] APK z GitHubu a účet, který není licenční tester: zjistit, jestli Play prodá, a výsledek zapsat do
      `docs/ARCHITECTURE.md`.
-4. **Snížený poplatek:** dokončit registraci (bod 1 níže) a zapsat sem datum. Zatím: neověřeno.
+4. **Snížený poplatek:** hotovo, Play Console 2026-12-16 oznámila, že skupina účtů je zaregistrovaná k poplatku 15 %.
 5. **Pokyny pro recenzenty** (bod 7): nový text uložený 2026-12-23. Promo kód z promoakce „Kontrola Google Play (recenzenti)“ zůstává: 2026-12-23
    ho ještě nikdo neuplatnil (0 z 1).
 6. **Řízené publikování** je zapnuté od 2026-12-23. Ke kontrole odesláno 2026-12-23, 13 změn: telefon 20,
@@ -197,6 +197,9 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
    grafiky se musí označit znovu. Do výsledku kontroly v Play Console nic neměnit. Novinky musí říct, že
    Kalendář výdajů má bez Plus jen tento měsíc (v 0.9.1 byl celý zdarma). Verze 0.13.0 ani 0.14.0 na Play nevydávat: další
    funkce by tam byly nejdřív zdarma.
+   **Zamítnuto 2026-12-24** z jediného důvodu: popis v obchodě nezmiňoval dlaždice hodinek (WO-G2, versionCode 1000020). Řádek
+   o nich vypadl 2026-12-23 při přepisu popisu. Opravené popisy cs i en jsou odeslané znovu 2026-12-24 se stejnými balíčky
+   (20 a 1000020); hlídá to `StoreListingTest` v modulu `wear`.
 7. **Po schválení v jednom sezení:** klepnout na Publikovat a hned změnit produkt `ai_features`:
    - **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, fund goal, year and earlier months in
      detail, AI features with your own Google AI Studio key.“ / „Delší výhled zůstatku, podrobnosti plateb, cíl rezervy, rok
@@ -355,10 +358,20 @@ tam, kde aplikace data nikdy nezpracovává, a Lampyris je zobrazuje, takže je 
 ### 9. Kontrola kvality Wear OS (časté důvody zamítnutí)
 
 - [x] Snímky z hodinek 1 : 1, min. 384 px, bez rámečku, masky a popisků; mezi nimi snímek dlaždice.
-- [x] Popis zmiňuje Wear OS, dlaždice a komplikace (WO-G2).
+- [x] Popis zmiňuje dlaždice a komplikace hodinek (WO-G2). Dlaždice Rychlého nastavení v telefonu se nepočítá. Kvůli
+  chybějící zmínce byla 0.20.0 poprvé zamítnuta; popis proti manifestu hlídá `StoreListingTest`.
 - [x] Černé pozadí aplikace i dlaždic, kulaté rozvržení, úvodní obrazovka s ikonou na černé.
 - [x] Náhledy dlaždic 400 × 400 (WO-V10), lokalizované.
 - [x] Stejný balíček a podpisový klíč jako telefon (WO-G7). Hodinky se nepřihlašují, data dostávají z telefonu.
 - [ ] Hodinky bez telefonní aplikace jen vyzvou k otevření Lampyris v telefonu. Dokumentace u ne-standalone aplikací
   doporučuje nabídnout instalaci telefonní aplikace (CapabilityClient + RemoteActivityHelper); není to povinné.
 - [ ] Ověřit na skutečných hodinkách build z Play (stopa Wear OS) se stejně podepsaným telefonem.
+
+Do příští verze (kontrola kódu 2026-12-24, spočítáno z rozměrů, na malých hodinkách neviděno; Google to nevytkl):
+
+- [ ] Detail rozpočtu a pokladničky na displeji 192 dp a s největším písmem: název zasahuje do prstence (WO-V1, WO-V16).
+- [ ] Přehled na 192 dp: anglický popisek a pětimístná částka se nevejdou na řádek a částka se uřízne.
+- [ ] Dlaždice účtů na 192 dp: třetí účet se nemusí vejít.
+- [ ] Dlaždice účtů bez dat z telefonu: „Otevřít“ vede na „Žádné aktivní účty“ místo na pokyny k nastavení (WO-V9).
+- [ ] Náhledy dlaždic (WO-V10): nezobrazovat v nich ikonu aplikace, kterou kreslí systém.
+- [ ] Anglický snímek hodinek č. 4 má starší znění „left to reach the goal“ (dnes „left to goal“); přefotit.

@@ -27,24 +27,24 @@ SPRÁVA VŠEHO
 • Pokladničky, pravidelné platby a opakované transakce
 • Pravidla a skupiny pravidel včetně testu na minulých transakcích
 
-WIDGET, SDÍLENÍ A OZNÁMENÍ
+WIDGET A OZNÁMENÍ
 • Widget na plochu s čísly měsíce a tlačítkem Nový výdaj
 • Dlaždice v rychlém nastavení a zkratky aplikace pro rychlé zadání
 • Volitelné platby z oznámení: když vybraná bankovní nebo peněženková aplikace ohlásí platbu kartou, Lampyris nabídne její přidání (rozpozná ji přímo v telefonu)
-• Volitelná upozornění na blížící se pravidelné platby, dosažení 80 % či překročení rozpočtu, nízký zůstatek a denní připomínku
+• Volitelná upozornění na blížící se pravidelné platby, dosažení 80 % či překročení rozpočtu, nízký zůstatek a denní připomínka
 
 APLIKACE PRO HODINKY WEAR OS
-• Čísla měsíce a dnešní útrata, zůstatky účtů a poslední transakce na zápěstí
-• Rozpočty a pokladničky s průběhem jako prstenec kolem displeje
-• Blížící se pravidelné platby
+• Čísla měsíce, dnešní útrata, zůstatky účtů, poslední transakce a blížící se pravidelné platby na zápěstí
+• Dvě dlaždice pro Wear OS: čísla měsíce a zůstatky prvních tří účtů
 • Komplikace na ciferník: zbývá utratit, jeden rozpočet, zůstatek jednoho účtu a dnešní útrata
+• Rozpočty a pokladničky s průběhem jako prstenec kolem displeje
 • Hodinky dostávají data z aplikace v telefonu a s vaším serverem nikdy nekomunikují; aplikaci v telefonu potřebují
 
 LAMPYRIS PLUS (VOLITELNĚ, JEDNORÁZOVÝ NÁKUP)
 • Výhled zůstatku na 30, 60 a 90 dní s nejnižším bodem a „Co když si něco koupím?“ (zdarma 7 dní; potřebuje 8 týdnů transakcí)
 • Které pravidelné platby zdražily a které mezi pravidelnými chybí (zdarma jejich počet)
 • Cíl finanční rezervy a podrobný rok v číslech (zdarma souhrn)
-• Měsíční srovnání až za 12 měsíců a dřívější měsíce v kalendáři výdajů (zdarma 3 měsíce a tento měsíc)
+• Měsíční srovnání až za 12 měsíců a dřívější měsíce v kalendáři výdajů (zdarma 3 měsíce podle kategorií a tento měsíc)
 • AI s vlastním klíčem Google AI Studio (jeho používání účtuje Google): účtenka z fotky, zadání větou, návrhy pravidel a chat, který data jen čte. Každá funkce se nejdřív zeptá na souhlas.
 Bez předplatného, nákup patří k vašemu účtu Google. Vše ostatní je v Lampyris zdarma.
 
