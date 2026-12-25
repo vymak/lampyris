@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.history
 
+import android.os.SystemClock
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.TransactionGroup
@@ -98,7 +99,7 @@ class TransactionHistoryStore(
     private val repository: FireflyRepository,
     private val scope: CoroutineScope,
     private val today: () -> LocalDate = LocalDate::now,
-    private val nowMillis: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val nowMillis: () -> Long = { SystemClock.elapsedRealtime() },
 ) {
     private class Kept(
         val load: Deferred<Result<TransactionHistory>>,
