@@ -130,6 +130,7 @@ import cz.vymak.lampyris.ui.theme.LampyrisTheme
 import cz.vymak.lampyris.ui.theme.amountHero
 import cz.vymak.lampyris.ui.theme.amountSmall
 import cz.vymak.lampyris.ui.theme.tabular
+import cz.vymak.lampyris.ui.transactions.unfinishedDay
 import kotlinx.coroutines.launch
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -342,6 +343,7 @@ private fun AccountDetailList(
 ) {
     val layoutDirection = LocalLayoutDirection.current
     val days = remember(state.transactions) { groupByDay(state.transactions) }
+    val unfinished = remember(state.transactions, state.endReached) { unfinishedDay(state.transactions, state.endReached) }
     val firstPageError = state.transactionsError
     val loadMoreError = state.loadMoreError
 
@@ -433,7 +435,7 @@ private fun AccountDetailList(
                 else -> {
                     days.forEach { (date, groups) ->
                         stickyHeader(key = "day:$date") {
-                            DayHeaderWithTotal(date = date, groups = groups, account = account)
+                            DayHeaderWithTotal(date = date, groups = groups.takeIf { date != unfinished }, account = account)
                         }
                         items(groups, key = { group -> "tx:${group.id}" }) { group ->
                             TransactionListItem(
@@ -474,11 +476,14 @@ private fun AccountDetailList(
     }
 }
 
-/** Day header with the day's net movement on this account (only when all its transactions use its currency). */
+/**
+ * Day header with the day's net movement on this account (only when all its transactions use its currency). [groups] null: the
+ * day is not loaded whole.
+ */
 @Composable
-private fun DayHeaderWithTotal(date: LocalDate, groups: List<TransactionGroup>, account: Account) {
+private fun DayHeaderWithTotal(date: LocalDate, groups: List<TransactionGroup>?, account: Account) {
     val currency = account.currency
-    val total = if (groups.all { it.first.currency.code == currency.code }) {
+    val total = if (groups != null && groups.all { it.first.currency.code == currency.code }) {
         groups.fold(BigDecimal.ZERO) { acc, group -> acc + group.signedAmount(account.id) }
     } else {
         null

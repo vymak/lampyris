@@ -31,7 +31,10 @@ import java.time.LocalDate
 data class TransactionDay(
     val date: LocalDate,
     val groups: List<TransactionGroup>,
-    /** Income minus expenses of the day per currency (deposits +, withdrawals -); transfers and other types ignored. */
+    /**
+     * Income minus expenses of the day per currency (deposits +, withdrawals -); transfers and other types ignored. Empty for
+     * a day that is not loaded whole ([unfinishedDay]).
+     */
     val net: List<Money>,
 )
 
@@ -230,11 +233,12 @@ class TransactionsViewModel(
                 // Merge, not dedupe: the splits of one group can arrive on several pages (see mergedWith).
                 page.items.forEach { group -> groups[group.id] = groups[group.id]?.mergedWith(group) ?: group }
                 loadedPages = nextPage
+                val endReached = !page.hasMore || page.items.isEmpty()
                 _state.update {
                     it.copy(
-                        days = groupByDay(groups.values.toList()),
+                        days = groupByDay(groups.values.toList(), endReached),
                         loadingMore = false,
-                        endReached = !page.hasMore || page.items.isEmpty(),
+                        endReached = endReached,
                     )
                 }
             } catch (e: CancellationException) {
@@ -304,7 +308,7 @@ class TransactionsViewModel(
                 _state.update {
                     it.copy(
                         shownQuery = filter.query,
-                        days = groupByDay(fresh.values.toList()),
+                        days = groupByDay(fresh.values.toList(), endReached),
                         loading = false,
                         error = null,
                         refreshing = false,
@@ -397,13 +401,24 @@ internal fun buildSearchQuery(text: String, type: TransactionListType, period: P
  */
 internal fun cutGroups(selected: List<TransactionGroup>): List<TransactionGroup> = selected.filter { !it.title.isNullOrBlank() }
 
-/** Groups transactions by their (server-local) date, keeping the order in which days first appear. */
-internal fun groupByDay(groups: List<TransactionGroup>): List<TransactionDay> {
+/**
+ * The oldest day of the loaded [groups] while the list goes on ([endReached] false): a page usually ends in the middle of a
+ * day, so the next one may bring more of it and a sum of what is loaded would be wrong. Null when every day is whole.
+ */
+internal fun unfinishedDay(groups: List<TransactionGroup>, endReached: Boolean): LocalDate? =
+    if (endReached) null else groups.minOfOrNull { it.date.toLocalDate() }
+
+/**
+ * Groups transactions by their (server-local) date, keeping the order in which days first appear. A day that is not loaded
+ * whole ([unfinishedDay]) has no net sum.
+ */
+internal fun groupByDay(groups: List<TransactionGroup>, endReached: Boolean = true): List<TransactionDay> {
+    val unfinished = unfinishedDay(groups, endReached)
     val byDate = LinkedHashMap<LocalDate, MutableList<TransactionGroup>>()
     for (group in groups) {
         byDate.getOrPut(group.date.toLocalDate()) { ArrayList() }.add(group)
     }
-    return byDate.map { (date, dayGroups) -> TransactionDay(date, dayGroups, dayNet(dayGroups)) }
+    return byDate.map { (date, dayGroups) -> TransactionDay(date, dayGroups, if (date == unfinished) emptyList() else dayNet(dayGroups)) }
 }
 
 /**

@@ -35,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.math.BigDecimal
 import java.time.LocalDate
 
 private val unsupportedRepository = Proxy.newProxyInstance(
@@ -108,6 +109,26 @@ class BulkSelectionTest {
     private fun TransactionsViewModel.selectedIds() = state.value.selectedGroups.map { it.id }
     private val TransactionsViewModel.dialog: BulkEditState? get() = bulkEditor.state.value
     private fun TransactionsViewModel.summary() = (dialog?.phase as BulkPhase.Result).summary
+
+    @Test
+    fun `a day has a balance only once it is loaded whole`() {
+        // All are of one day, two on a page.
+        val vm = TransactionsViewModel(repository)
+        val whole = listOf(BigDecimal(-100 * 12))
+        repeat(5) {
+            assertEquals(emptyList<BigDecimal>(), vm.state.value.days.single().net.map { it.amount }, "page ${it + 1}")
+            vm.loadMore()
+        }
+        assertTrue(vm.state.value.endReached)
+        assertEquals(whole, vm.state.value.days.single().net.map { it.amount.setScale(0) })
+
+        val days = listOf("2026-12-02" to "1", "2026-12-01" to "2").map { (day, id) -> testGroup(id, testSplit("j$id", date = "${day}T10:00:00+01:00")) }
+        fun nets(groups: List<TransactionGroup>, endReached: Boolean) = groupByDay(groups, endReached).map { "${it.date.dayOfMonth} ${it.net.size}" }
+        assertEquals(listOf("2 1", "1 0"), nets(days, endReached = false))
+        assertEquals(listOf("1 0", "2 1"), nets(days.reversed(), endReached = false))
+        assertEquals(listOf("2 1", "1 1"), nets(days, endReached = true))
+        assertEquals(listOf(LocalDate.of(2026, 12, 1), null, null), listOf(unfinishedDay(days, false), unfinishedDay(days, true), unfinishedDay(emptyList(), false)))
+    }
 
     // ---- Selection ----
 
