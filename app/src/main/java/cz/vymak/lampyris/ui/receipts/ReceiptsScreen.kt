@@ -434,8 +434,8 @@ private fun BusyRow(text: String, modifier: Modifier = Modifier) {
 /** "Select all", the number of receipts, the AI's progress and the actions for the whole list. */
 @Composable
 private fun ListHeader(state: ReceiptsUiState, actions: ReceiptsActions) {
-    val settled = state.rows.filter(state::isSettled)
-    val allSelected = settled.isNotEmpty() && settled.all(state::isSelected)
+    val plain = state.plainRows
+    val allSelected = plain.isNotEmpty() && plain.all(state::isSelected)
     val left = state.rows.count { it.isReading }
     val readable = state.unreadRows.size
     Column {
@@ -444,7 +444,7 @@ private fun ListHeader(state: ReceiptsUiState, actions: ReceiptsActions) {
             Checkbox(
                 checked = allSelected,
                 onCheckedChange = actions.onSelectAll,
-                enabled = !state.saving && settled.isNotEmpty(),
+                enabled = !state.saving && plain.isNotEmpty(),
                 modifier = Modifier.semantics { contentDescription = label },
             )
             Text(

@@ -545,13 +545,14 @@ internal class ReceiptsViewModel(
     fun setAllSelected(selected: Boolean) {
         if (_state.value.saving) return
         setState { state ->
+            // A row that is still read, may be a duplicate or needs a check is decided on its own.
+            val plain = state.plainRows.mapTo(HashSet()) { it.key }
             state.copy(
                 rows = state.rows.map { row ->
                     when {
                         row.saved != null -> row
                         !selected -> row.copy(selected = false)
-                        // A row that is still read or may be a duplicate is decided on its own.
-                        state.isSettled(row) && !state.isFlagged(row) -> row.copy(selected = true)
+                        row.key in plain -> row.copy(selected = true)
                         else -> row
                     }
                 },
@@ -563,9 +564,7 @@ internal class ReceiptsViewModel(
     fun setAsNew(key: Long, asNew: Boolean) {
         if (_state.value.saving) return
         val match = _state.value.matches[key]
-        updateRow(key) {
-            it.copy(asNew = asNew, selected = true, confirmedGroup = if (asNew) null else match?.group?.id)
-        }
+        updateRow(key) { it.withChoice(asNew, match) }
     }
 
     fun onEdit(key: Long, edit: ReceiptEdit) {
@@ -625,6 +624,8 @@ internal class ReceiptsViewModel(
         if (!state.canSave) return
         // Where each receipt goes is settled now, as confirmed: saving changes the matches.
         val targets = state.selectedRows.map { it.key to state.attachTo(it) }
+        // The transactions of other receipts: none of them is a lost creation.
+        val taken = state.rows.mapNotNullTo(HashSet()) { row -> state.attachTo(row)?.takeIf { row.isSettled(it) }?.group?.id }
         val knownId = highestGroupId(state.stored?.groups.orEmpty(), state.rows.mapNotNull { it.storedGroupId })
         unfinishedSaves += targets.map { it.first }
         setState { it.copy(progress = SaveProgress(0, targets.size), stopping = false, summary = null) }
@@ -639,7 +640,7 @@ internal class ReceiptsViewModel(
                     if (_state.value.stopping) break
                     setState { it.copy(savingKey = key, progress = SaveProgress(index, targets.size)) }
                     // A started row is finished even when the screen goes away: no transaction without its receipt.
-                    val ok = withContext(NonCancellable) { saveRow(key, match, knownId) }
+                    val ok = withContext(NonCancellable) { saveRow(key, match, knownId, taken) }
                     unfinishedSaves -= key
                     when {
                         !ok -> failed++
@@ -670,7 +671,7 @@ internal class ReceiptsViewModel(
     /** Stops after the row that is being saved. */
     fun onStopSaving() = setState { it.copy(stopping = it.saving) }
 
-    private suspend fun saveRow(key: Long, match: ReceiptMatch?, knownId: Long): Boolean {
+    private suspend fun saveRow(key: Long, match: ReceiptMatch?, knownId: Long, taken: Set<String>): Boolean {
         updateRow(key) { it.copy(saveError = null) }
         val row = row(key) ?: return false
         if (!row.file.isFile) {
@@ -678,11 +679,14 @@ internal class ReceiptsViewModel(
             return false
         }
         return try {
-            val saved = if (match != null) attachToStored(row, match) else attachToNew(row, knownId)
+            val saved = if (match != null) attachToStored(row, match) else attachToNew(row, knownId, taken)
             updateRow(key) { it.copy(saved = saved, created = null, attempt = null, selected = false) }
             true
         } catch (e: CancellationException) {
             throw e
+        } catch (_: PossibleCopyException) {
+            updateRow(key) { it.copy(saveError = SaveError.PossibleCopy, selected = true) }
+            false
         } catch (e: Exception) {
             updateRow(key) { current ->
                 val unknown = match == null && current.created == null && current.attempt != null &&
@@ -722,8 +726,8 @@ internal class ReceiptsViewModel(
         }
     }
 
-    private suspend fun attachToNew(row: ReceiptRow, knownId: Long): SavedReceipt {
-        val created = row.created ?: create(row, knownId)
+    private suspend fun attachToNew(row: ReceiptRow, knownId: Long, taken: Set<String>): SavedReceipt {
+        val created = row.created ?: create(row, knownId, taken)
         val journalId = created.journalId
             ?: attachmentTargetJournal(repository.transaction(created.groupId), firstFormJournalId = null)
             ?: throw FireflyException.NotFound()
@@ -733,14 +737,21 @@ internal class ReceiptsViewModel(
 
     /**
      * Creates the transaction of [row] and remembers it on the row before anything else can fail. The attempt itself is
-     * remembered before it is sent, so one whose answer never came (also because the process died) is looked up first.
+     * remembered before it is sent, so one whose answer never came (also because the process died) is looked up first:
+     * among the transactions that do not belong to another receipt ([taken]). One of another merchant is only offered.
      */
-    private suspend fun create(row: ReceiptRow, knownId: Long): CreatedTransaction {
+    private suspend fun create(row: ReceiptRow, knownId: Long, taken: Set<String>): CreatedTransaction {
         val earlier = row.attempt
         if (earlier != null) {
             val around = DateRange(earlier.date.minusDays(1), earlier.date.plusDays(1))
-            val used = _state.value.rows.mapNotNullTo(HashSet()) { it.storedGroupId }
-            findStoredCopy(earlier, withdrawals(around), used)?.let { return remember(row.key, it) }
+            val used = _state.value.rows.mapNotNullTo(HashSet(taken)) { it.storedGroupId }
+            val copy = findStoredCopy(row, withdrawals(around), used)
+            if (copy != null) {
+                if (row.isSimilar(copy)) return remember(row.key, copy)
+                // Asked about once: another receipt may be the one it is offered to.
+                updateRow(row.key) { it.copy(attempt = earlier.copy(asked = earlier.asked + copy.id)) }
+                throw PossibleCopyException()
+            }
         }
         // A payee or category typed by hand that differs from an existing one only in case must not become a second one.
         val account = if (row.merchantId == null) expenseAccount(row.merchant) else null
@@ -751,6 +762,7 @@ internal class ReceiptsViewModel(
             date = row.date,
             amount = draft.splits.single().amount,
             sourceId = row.accountId,
+            asked = earlier?.asked.orEmpty(),
         )
         updateRow(row.key) { it.copy(attempt = attempt) }
         val group = try {
@@ -790,6 +802,9 @@ internal class ReceiptsViewModel(
         // The row being saved still needs its file; the save deletes them when it ends.
         if (!_state.value.saving) deleteSessionFiles()
     }
+
+    /** An unanswered creation may be a transaction of another merchant ([SaveError.PossibleCopy]). */
+    private class PossibleCopyException : Exception()
 
     private companion object {
         const val JPEG_MIME = "image/jpeg"

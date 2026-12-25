@@ -45,6 +45,7 @@ internal data class RowSnapshot(
     val selected: Boolean? = null,
     val asNew: Boolean = false,
     val confirmedGroup: String? = null,
+    val refusedGroup: String? = null,
     val attempt: AttemptSnapshot? = null,
     val createdGroup: String? = null,
     val createdJournal: String? = null,
@@ -54,7 +55,13 @@ internal data class RowSnapshot(
 )
 
 @Serializable
-internal data class AttemptSnapshot(val newerThan: Long, val date: String, val amount: String, val sourceId: String)
+internal data class AttemptSnapshot(
+    val newerThan: Long,
+    val date: String,
+    val amount: String,
+    val sourceId: String,
+    val asked: Set<String> = emptySet(),
+)
 
 /** The saved state goes through a Binder transaction (1 MB for the whole app): a longer batch leaves out the notes. */
 private const val MAX_SNAPSHOT_LENGTH = 200_000
@@ -119,7 +126,8 @@ private fun ReceiptRow.toSnapshot(interrupted: Boolean) = RowSnapshot(
     selected = selected.takeUnless { interrupted },
     asNew = asNew,
     confirmedGroup = confirmedGroup,
-    attempt = attempt?.let { AttemptSnapshot(it.newerThan, it.date.toString(), it.amount.toPlainString(), it.sourceId) },
+    refusedGroup = refusedGroup,
+    attempt = attempt?.let { AttemptSnapshot(it.newerThan, it.date.toString(), it.amount.toPlainString(), it.sourceId, it.asked) },
     createdGroup = created?.groupId,
     createdJournal = created?.journalId,
     savedGroup = saved?.groupId,
@@ -155,6 +163,7 @@ private fun RowSnapshot.toRow(key: Long): ReceiptRow? {
         selected = selected,
         asNew = asNew,
         confirmedGroup = confirmedGroup,
+        refusedGroup = refusedGroup,
         attempt = attempt?.toAttempt(),
         created = createdGroup?.let { CreatedTransaction(it, createdJournal) },
         saved = savedGroup?.let { SavedReceipt(it, attached = savedAttached, fillFailed = fillFailed) },
@@ -163,7 +172,7 @@ private fun RowSnapshot.toRow(key: Long): ReceiptRow? {
 
 private fun AttemptSnapshot.toAttempt(): CreateAttempt? {
     val day = isoDate(date) ?: return null
-    return CreateAttempt(newerThan, day, amount.toBigDecimalOrNull() ?: return null, sourceId)
+    return CreateAttempt(newerThan, day, amount.toBigDecimalOrNull() ?: return null, sourceId, asked)
 }
 
 private fun isoDate(text: String): LocalDate? = runCatching { LocalDate.parse(text) }.getOrNull()

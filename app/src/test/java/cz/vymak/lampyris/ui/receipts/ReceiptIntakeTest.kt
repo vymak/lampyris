@@ -66,7 +66,7 @@ class ReceiptIntakeTest {
                 file = file, downscaled = true, scan = ScanState.DONE, warnings = listOf("w"), amount = "12,5",
                 foreignAmount = "1", foreignCurrency = "EUR", merchant = "Albert", merchantId = "20", description = "Nákup",
                 category = "Potraviny", budgetId = "7", notes = "n", selected = true, asNew = true, confirmedGroup = "3",
-                attempt = CreateAttempt(100, day("2026-12-10"), BigDecimal("12.5"), "1"),
+                refusedGroup = "4", attempt = CreateAttempt(100, day("2026-12-10"), BigDecimal("12.5"), "1", asked = setOf("101")),
             )
         }
         val restored = decodeBatch(encodeBatch(listOf(row), emptySet()), firstKey = 1).single()

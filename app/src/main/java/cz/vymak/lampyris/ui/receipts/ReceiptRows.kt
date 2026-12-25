@@ -210,6 +210,7 @@ private fun RowStatus(row: ReceiptRow, state: ReceiptsUiState, attachTo: Receipt
             row.scan == ScanState.ERROR ->
                 StatusPill(stringResource(R.string.receipts_status_not_read), scheme.errorContainer, scheme.onErrorContainer)
             attachTo != null -> Unit
+            !hasProblems && row.needsCheck -> warning(R.string.receipts_status_check)
             !hasProblems -> good(R.string.receipts_status_ready)
             !state.aiReady || row.scan == ScanState.IDLE -> neutral(R.string.receipts_status_manual)
         }
@@ -250,6 +251,7 @@ private fun BusyLabel(text: String) {
 @Composable
 private fun MatchChoice(row: ReceiptRow, match: ReceiptMatch, enabled: Boolean, actions: ReceiptRowActions) {
     val split = match.split
+    val matched = match.matched
     Column {
         TextButton(
             onClick = { actions.onOpenTransaction(match.group.id) },
@@ -260,8 +262,8 @@ private fun MatchChoice(row: ReceiptRow, match: ReceiptMatch, enabled: Boolean, 
             Text(
                 stringResource(
                     R.string.receipts_match_link,
-                    split.description,
-                    moneyString(split.amount, split.currency),
+                    matched.displayTitle,
+                    moneyString(matched.totalAmount, split.currency),
                     formatDate(split.date.toLocalDate()),
                     split.sourceName.orEmpty(),
                 ),
@@ -297,6 +299,7 @@ private fun RowMessages(row: ReceiptRow, attaching: Boolean, problems: List<RowP
             if (row.created != null) errorMessage(error.error) else stringResource(R.string.receipts_save_failed, errorMessage(error.error)),
         )
         SaveError.OutcomeUnknown -> ErrorText(stringResource(R.string.receipts_save_unknown))
+        SaveError.PossibleCopy -> ErrorText(stringResource(R.string.receipts_status_maybe))
         SaveError.FileMissing -> ErrorText(stringResource(R.string.receipts_file_missing))
     }
     if (row.saved?.fillFailed == true) WarningText(stringResource(R.string.receipts_fill_failed))
@@ -339,7 +342,7 @@ private fun RowButtons(row: ReceiptRow, state: ReceiptsUiState, editable: Boolea
             TextButton(onClick = { actions.onOpenTransaction(id) }) { Text(stringResource(R.string.receipts_open_transaction)) }
         }
         Spacer(Modifier.weight(1f))
-        if (state.aiReady && !row.isStored && (row.scan == ScanState.IDLE || row.scan == ScanState.ERROR)) {
+        if (state.aiReady && row.isReadable) {
             IconButton(onClick = { actions.onRead(row.key) }, enabled = !state.saving) {
                 Icon(Icons.Rounded.AutoAwesome, contentDescription = stringResource(R.string.receipts_read_row, row.name))
             }

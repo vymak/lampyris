@@ -198,8 +198,8 @@ internal object ReceiptParser {
         .toList()
 
     private fun readDate(element: JsonElement?, today: LocalDate, warnings: MutableList<String>): LocalDate? {
-        val raw = element.textOrNull(MAX_TEXT) ?: return null
-        val date = parseDate(raw)
+        // A missing one is told as well: the form or the row keeps the day it had.
+        val date = parseDate(element.textOrNull(MAX_TEXT).orEmpty())
         if (date == null) {
             warnings += WARNING_DATE_UNREADABLE
             return null

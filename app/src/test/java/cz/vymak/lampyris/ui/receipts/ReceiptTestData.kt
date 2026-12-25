@@ -40,6 +40,7 @@ internal fun testScan(
     description: String? = "Nákup potravin – Albert",
     categoryName: String? = "Potraviny",
     notes: String? = "Rohlík 2× 7,80",
+    warnings: List<String> = listOf(" Součet položek nesedí ", ""),
 ) = ReceiptScan(
     merchant = merchant,
     date = date,
@@ -49,7 +50,7 @@ internal fun testScan(
     description = description,
     categoryName = categoryName,
     notes = notes,
-    warnings = listOf(" Součet položek nesedí ", ""),
+    warnings = warnings,
 )
 
 internal fun testSplit(
@@ -71,6 +72,7 @@ internal fun testSplit(
     subscriptionId: String? = null,
     reconciled: Boolean = false,
     sourceId: String? = "1",
+    order: Int = 0,
 ) = TransactionSplit(
     journalId = journalId,
     type = type,
@@ -96,7 +98,7 @@ internal fun testSplit(
     notes = notes,
     reconciled = reconciled,
     hasAttachments = hasAttachments,
-    order = 0,
+    order = order,
 )
 
 internal fun testGroup(id: String, vararg splits: TransactionSplit, title: String? = null) =

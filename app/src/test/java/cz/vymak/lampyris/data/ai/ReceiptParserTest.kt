@@ -106,11 +106,16 @@ class ReceiptParserTest {
         val unreadable = dateOf("31.02.2026")
         assertNull(unreadable.date)
         assertEquals(listOf(ReceiptParser.WARNING_DATE_UNREADABLE), unreadable.warnings)
+        // Not found by the AI at all: today was used without a word.
+        for (missing in listOf(scan("""{"merchant":"Lidl","date":null,"total":10}"""), scan("""{"merchant":"Lidl","total":10}"""))) {
+            assertNull(missing.date)
+            assertEquals(listOf(ReceiptParser.WARNING_DATE_UNREADABLE), missing.warnings)
+        }
     }
 
     @Test
     fun `missing or non-positive total gives a warning, an empty answer is unreadable`() {
-        val zero = scan("""{"merchant":"Lidl","total":0,"items":[{"name":"Taška","quantity":1,"amount":0}]}""")
+        val zero = scan("""{"merchant":"Lidl","date":"2026-12-08","total":0,"items":[{"name":"Taška","quantity":1,"amount":0}]}""")
         assertNull(zero.total)
         assertEquals(listOf(ReceiptParser.WARNING_TOTAL), zero.warnings)
         assertThrows(AiException.Unreadable::class.java) {
@@ -120,9 +125,9 @@ class ReceiptParserTest {
 
     @Test
     fun `items sum within one unit of the total is fine, more gives a warning`() {
-        val ok = scan("""{"merchant":"Lidl","total":100,"items":[{"name":"A","amount":60},{"name":"B","amount":39.01}]}""")
+        val ok = scan("""{"merchant":"Lidl","date":"2026-12-08","total":100,"items":[{"name":"A","amount":60},{"name":"B","amount":39.01}]}""")
         assertEquals(emptyList<String>(), ok.warnings)
-        val off = scan("""{"merchant":"Lidl","total":100,"items":[{"name":"A","amount":60},{"name":"B","amount":38.99}]}""")
+        val off = scan("""{"merchant":"Lidl","date":"2026-12-08","total":100,"items":[{"name":"A","amount":60},{"name":"B","amount":38.99}]}""")
         assertEquals(1, off.warnings.size)
         assertTrue(off.warnings.single().startsWith("Součet položek (98,99 Kč)"))
     }
@@ -133,7 +138,7 @@ class ReceiptParserTest {
         assertNull(scan("""{"merchant":"Lidl","total":10,"category":"Elektronika"}""").categoryName)
         val noCurrency = scan("""{"merchant":"Lidl","total":10,"currency":null}""", currency = null)
         assertNull(noCurrency.currencyCode)
-        val invalid = scan("""{"merchant":"Lidl","total":10,"currency":"korun"}""")
+        val invalid = scan("""{"merchant":"Lidl","date":"2026-12-08","total":10,"currency":"korun"}""")
         assertEquals("CZK", invalid.currencyCode)
         assertEquals(listOf(ReceiptParser.WARNING_CURRENCY_UNREADABLE), invalid.warnings)
     }

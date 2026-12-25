@@ -42,6 +42,7 @@
     <string name="receipts_status_waiting">Waiting for AI</string>
     <string name="receipts_status_manual">Fill in manually</string>
     <string name="receipts_status_ready">Ready</string>
+    <string name="receipts_status_check">Check the details</string>
     <string name="receipts_status_not_read">Not read</string>
     <string name="receipts_status_stored_twin">May already be saved</string>
     <string name="receipts_status_batch_duplicate">The same receipt is in the list twice</string>

@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -67,6 +68,12 @@ private class FakeServer : FireflyRepository by unsupported<FireflyRepository>()
     /** Thrown by the next creation; [storeBeforeError] = the server stored it all the same (a lost answer). */
     var createError: Exception? = null
     var storeBeforeError = false
+
+    /** The next creations end without an answer: true = the server stored it all the same. */
+    val unanswered = ArrayDeque<Boolean>()
+
+    /** The stored transactions are answered only after it. */
+    var listGate: CompletableDeferred<Unit>? = null
     private var nextId = 1000
 
     override suspend fun accounts(type: AccountListType): List<Account> = listOf(testAccount("1"))
@@ -76,6 +83,7 @@ private class FakeServer : FireflyRepository by unsupported<FireflyRepository>()
         listOf(expense("20", "Albert"), expense("21", "Albert Hypermarket"))
 
     override suspend fun transactions(page: Int, type: TransactionListType, start: LocalDate?, end: LocalDate?): Page<TransactionGroup> {
+        listGate?.await()
         listError?.let { throw it }
         val found = groups.filter { it.date.toLocalDate() in start!!..end!! }
         return Page(listOfNotNull(found.getOrNull(page - 1)), currentPage = page, totalPages = found.size, total = found.size)
@@ -86,13 +94,19 @@ private class FakeServer : FireflyRepository by unsupported<FireflyRepository>()
     override suspend fun createTransaction(draft: TransactionDraft): TransactionGroup {
         created += draft
         val split = draft.splits.single()
-        val id = (nextId++).toString()
-        val group = testGroup(id, testSplit("j$id", split.amount.toPlainString(), split.date.toLocalDate().toString(), split.destinationName))
-        val error = createError
+        val lost = unanswered.removeFirstOrNull()
+        val error = createError ?: FireflyException.Network(IOException()).takeIf { lost != null }
         createError = null
-        if (error == null || storeBeforeError) groups += group
+        if (error != null && !storeBeforeError && lost != true) throw error
+        val group = store(split.destinationName, split.amount.toPlainString(), split.date.toLocalDate().toString())
         if (error != null) throw error
         return group
+    }
+
+    /** Also a transaction written elsewhere: nothing in the app tells about it. */
+    fun store(merchant: String?, amount: String, date: String = "2026-12-10"): TransactionGroup {
+        val id = (nextId++).toString()
+        return testGroup(id, testSplit("j$id", amount, date, merchant)).also { groups += it }
     }
 
     override suspend fun updateTransactions(ids: List<String>, change: BulkChange, options: BulkOptions): BulkResult {
@@ -396,14 +410,132 @@ class ReceiptsViewModelTest {
         advanceUntilIdle()
         assertEquals(SaveError.OutcomeUnknown, vm.row().saveError)
 
-        // The comparison finds it; even a user who insists on a new transaction gets the stored one.
+        // The comparison finds it.
         assertEquals("1000", vm.state.value.matches[1]?.group?.id)
-        vm.setAsNew(1, true)
         vm.save()
         advanceUntilIdle()
         assertEquals(1, server.created.size)
-        assertEquals(SavedReceipt("1000", attached = false), vm.row().saved)
+        assertEquals(SavedReceipt("1000", attached = true), vm.row().saved)
         assertEquals("j1000", attachments.uploads.single().first)
+    }
+
+    @Test
+    fun `a stored payment the user refused is not taken for the lost creation`() = runTest {
+        val vm = filled()
+        server.unanswered += true
+        vm.save()
+        advanceUntilIdle()
+        vm.setAsNew(1, true)
+        assertEquals("1000", vm.row().refusedGroup)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(2, server.created.size)
+        assertEquals(SavedReceipt("1001", attached = false), vm.row().saved)
+    }
+
+    /** Receipts of 40 Kč for [merchants], compared with the stored transactions. */
+    private fun TestScope.tickets(vararg merchants: String): ReceiptsViewModel {
+        val vm = viewModel()
+        vm.onShared(shared(*merchants.map { "$it.jpg" }.toTypedArray()))
+        merchants.forEachIndexed { i, merchant -> vm.onEdit(i + 1L, edit(merchant = merchant, amount = "40")) }
+        merchants.indices.forEach { vm.setSelected(it + 1L, true) }
+        advanceUntilIdle()
+        return vm
+    }
+
+    private fun merchantOf(row: ReceiptRow) = server.groups.first { it.id == row.saved?.groupId }.first.destinationName
+
+    /** The ticket went to the coffee and its own expense was missing. */
+    @Test
+    fun `a receipt does not take the transaction of another one for its own lost one`() = runTest {
+        val vm = tickets("Dopravní podnik", "Kavárna Slavia")
+        server.unanswered += listOf(false, true)
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.rows.all { it.saved == null && it.attempt != null })
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf("Dopravní podnik", "Kavárna Slavia"), vm.state.value.rows.map(::merchantOf))
+        assertEquals(2, server.groups.size)
+    }
+
+    @Test
+    fun `a payment to somebody else stored meanwhile is asked about, and the receipt created when it is not it`() = runTest {
+        val vm = tickets("Dopravní podnik")
+        server.unanswered += false
+        vm.save()
+        advanceUntilIdle()
+        // Written on another phone after the last comparison.
+        server.store("Kavárna Slavia", "40")
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(SaveError.PossibleCopy, vm.row().saveError)
+        assertTrue(attachments.uploads.isEmpty())
+        assertEquals("Kavárna Slavia", vm.state.value.attachTo(vm.row())?.split?.destinationName)
+        assertTrue(vm.state.value.selectedRows.isEmpty())
+        vm.setAsNew(1, true)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals("Dopravní podnik", merchantOf(vm.row()))
+    }
+
+    @Test
+    fun `a lost creation stored late is found also after its repetition was refused`() = runTest {
+        val vm = tickets("Lékárna U Lva")
+        server.unanswered += false
+        vm.save()
+        advanceUntilIdle()
+        server.createError = FireflyException.Validation("ne", emptyMap())
+        vm.save()
+        advanceUntilIdle()
+        assertInstanceOf(SaveError.Failure::class.java, vm.row().saveError)
+        assertNotNull(vm.row().attempt)
+        server.store("Lékárna U Lva", "40")
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(SavedReceipt("1000", attached = false), vm.row().saved)
+        assertEquals(1, server.groups.size)
+    }
+
+    @Test
+    fun `a date changed and changed back while its days were loading does not stop the saving`() = runTest {
+        val vm = filled()
+        server.listGate = CompletableDeferred()
+        vm.onEdit(1, edit().copy(date = LocalDate.of(2026, 11, 1)))
+        advanceTimeBy(1_000)
+        assertEquals(StoredCheck.Loading, vm.state.value.check)
+        vm.onEdit(1, edit())
+        assertEquals(StoredCheck.Ready, vm.state.value.check)
+        server.listGate?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(StoredCheck.Ready, vm.state.value.check)
+        assertTrue(vm.state.value.canSave)
+    }
+
+    @Test
+    fun `select all leaves a doubtful reading to the user`() = runTest {
+        val vm = viewModel(FakeAi(ready = true))
+        vm.onShared(shared("a.jpg"))
+        advanceUntilIdle()
+        assertTrue(vm.row().needsCheck)
+        vm.setAllSelected(true)
+        assertTrue(vm.state.value.selectedRows.isEmpty())
+        vm.setSelected(1, true)
+        assertEquals(1, vm.state.value.selectedRows.size)
+    }
+
+    @Test
+    fun `an unanswered receipt is not read again before it is looked up`() = runTest {
+        val vm = viewModel(FakeAi(ready = true, consent = false))
+        vm.onPhotoTaken(file("a.jpg"))
+        vm.onConsentDismissed()
+        vm.onEdit(1, edit())
+        advanceUntilIdle()
+        assertEquals(1, vm.state.value.readableRows.size)
+        server.unanswered += false
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.readableRows.isEmpty())
     }
 
     @Test

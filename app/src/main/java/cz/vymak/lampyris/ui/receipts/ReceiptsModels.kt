@@ -67,7 +67,7 @@ internal data class ReceiptsUiState(
 
     fun isSelectable(row: ReceiptRow): Boolean = row.canSave(attach = attachTo(row) != null)
 
-    /** Selectable without a decision of the user: "select all" leaves uncertain matches alone. */
+    /** Selectable without a decision about an uncertain match. */
     fun isSettled(row: ReceiptRow): Boolean {
         val match = attachTo(row)
         return isSelectable(row) && (match == null || row.isSettled(match))
@@ -82,15 +82,21 @@ internal data class ReceiptsUiState(
         return row.selected ?: !isFlagged(row)
     }
 
-    /** It may be a second copy of something: never selected without the user's own tick. */
+    /**
+     * It may be a second copy of something, or a new transaction with values the AI is not sure about: never selected
+     * without the user's own tick.
+     */
     fun isFlagged(row: ReceiptRow): Boolean =
-        attachTo(row)?.hasAttachments ?: (row.key in matches || row.key in duplicates)
+        attachTo(row)?.hasAttachments ?: (row.key in matches || row.key in duplicates || row.needsCheck)
+
+    /** Rows "select all" ticks: nothing about them waits for the user's decision. */
+    val plainRows: List<ReceiptRow> get() = rows.filter { isSettled(it) && !isFlagged(it) }
 
     val selectedRows: List<ReceiptRow> get() = rows.filter(::isSelected)
 
     /** Rows the AI could read now. */
     val readableRows: List<ReceiptRow>
-        get() = if (aiReady) rows.filter { !it.isStored && (it.scan == ScanState.IDLE || it.scan == ScanState.ERROR) } else emptyList()
+        get() = if (aiReady) rows.filter { it.isReadable } else emptyList()
 
     /** Rows "read all" reads: not the ones the user filled in by hand. */
     val unreadRows: List<ReceiptRow> get() = readableRows.filterNot { it.edited }

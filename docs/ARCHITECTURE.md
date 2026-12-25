@@ -1129,8 +1129,13 @@ store something in common, the formats must not diverge: `external_id` of import
 
 **Receipts** (`ReceiptsRoute`, `ui/receipts`): a batch of photos and PDFs, read two at a time. `ReceiptBatch` matches
 stored transactions (same amount and currency, the same shop, stored 0 to 2 days after the receipt: attached; before it,
-another counterparty or 3 to 7 days later: only offered). Several shared files arrive through `AppContainer.receiptInbox`. Rows survive process death
-(`ReceiptSnapshot`). Merchant names compare with `domain/matching/PartyMatching`, shared with the statement import.
+another counterparty or 3 to 7 days later: only offered). An amount of the receipt may be the amount or the foreign amount of
+the transaction (paid from an account in another currency), and of one split or of all of them together (a purchase
+divided into categories; not with more currencies). A new transaction the AI has warned about, also one without a date it
+could read, is not selected until the user corrects or ticks it (`needsCheck`). A creation without an answer
+(`CreateAttempt`) is looked for before another try, among newer transactions that no other receipt belongs to and that the
+user has not refused; one of another merchant is only offered (`SaveError.PossibleCopy`). Several shared files arrive
+through `AppContainer.receiptInbox`. Rows survive process death (`ReceiptSnapshot`). Merchant names compare with `domain/matching/PartyMatching`, shared with the statement import.
 
 **Bulk edits** (`core/.../BulkEdit.kt`, `ui/transactions/BulkEdit*.kt`): `FireflyRepository.updateTransactions` /
 `deleteTransactions`, one request per group (the API has no fitting bulk call), the full group loaded first, rules not

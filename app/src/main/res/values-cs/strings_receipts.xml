@@ -42,6 +42,7 @@
     <string name="receipts_status_waiting">Čeká na AI</string>
     <string name="receipts_status_manual">Vyplňte ručně</string>
     <string name="receipts_status_ready">Připraveno</string>
+    <string name="receipts_status_check">Zkontrolujte údaje</string>
     <string name="receipts_status_not_read">Nepřečteno</string>
     <string name="receipts_status_stored_twin">Možná už je uložená</string>
     <string name="receipts_status_batch_duplicate">Stejná účtenka je v seznamu dvakrát</string>

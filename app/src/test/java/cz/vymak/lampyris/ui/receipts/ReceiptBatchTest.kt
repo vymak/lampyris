@@ -1,6 +1,6 @@
 package cz.vymak.lampyris.ui.receipts
 
-import cz.vymak.lampyris.data.repository.WriteRequests
+import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.LoadState
@@ -78,6 +78,19 @@ class ReceiptBatchTest {
         assertEquals("", filled.description)
         assertEquals("Pečivo", filled.category)
         assertEquals(day("2026-12-10"), filled.date)
+    }
+
+    @Test
+    fun aDoubtfulReadingWaitsUntilTheUserCorrectsIt() {
+        val doubtful = testRow { copy(edited = true, selected = true) }.withScan(testScan(), null)
+        assertTrue(doubtful.needsCheck)
+        // What was ticked before says nothing about the new values; what was left out stays so.
+        assertNull(doubtful.selected)
+        assertEquals(false, testRow { copy(selected = false) }.withScan(testScan(warnings = emptyList()), null).selected)
+        assertFalse(doubtful.copy(edited = true).needsCheck)
+        assertFalse(testRow().withScan(testScan(warnings = listOf(" ")), null).needsCheck)
+        // Only the file is missing: there is nothing to correct any more.
+        assertFalse(doubtful.copy(created = CreatedTransaction("5", "6")).needsCheck)
     }
 
     // ---- Rows ----
@@ -235,6 +248,61 @@ class ReceiptBatchTest {
         assertEquals("y", found.getValue(1).journalId)
     }
 
+    /** It became a second expense. */
+    @Test
+    fun aPurchaseDividedIntoCategoriesIsKnownByItsTotal() {
+        fun part(id: String, amount: String, order: Int, type: TransactionType = TransactionType.WITHDRAWAL, currency: Currency = czk) =
+            testSplit(id, amount, destinationName = "Lidl", description = "Nákup", type = type, currency = currency, order = order)
+        // The server lists the newest split first; the file goes to the first one of the form.
+        val lidl = testGroup("9", part("12", "475.50", 1), part("11", "800", 0), title = "Velký nákup")
+        val row = receipt { copy(merchant = "Lidl") }
+        val found = findMatches(listOf(row), listOf(lidl)).getValue(1)
+        assertEquals(Triple("11", true, true), Triple(found.journalId, found.whole, found.sure))
+        assertEquals("Velký nákup" to BigDecimal("1275.50"), found.matched.displayTitle to found.matched.totalAmount)
+        assertNull(match(row.copy(currency = eur), listOf(lidl)))
+        // A receipt for one of the parts still belongs to that part.
+        val single = findMatches(listOf(row.copy(amount = "475,50")), listOf(lidl)).getValue(1)
+        assertEquals(Triple("12", false, true), Triple(single.journalId, single.whole, single.sure))
+        assertEquals("Nákup" to BigDecimal("475.50"), single.matched.displayTitle to single.matched.totalAmount)
+        // Another shop has to be confirmed, as with one split.
+        assertEquals("9?", match(receipt { copy(merchant = "Pekárna") }, listOf(lidl)))
+        assertNull(match(row, listOf(testGroup("9", part("11", "800", 0), part("12", "475.50", 1, currency = eur), title = "Velký nákup"))))
+        val refund = testGroup("9", part("11", "800", 0, TransactionType.DEPOSIT), part("12", "475.50", 1, TransactionType.DEPOSIT))
+        assertNull(match(row, listOf(refund)))
+    }
+
+    @Test
+    fun aDividedPurchaseIsKnownByTheTotalInTheCurrencyOfTheReceipt() {
+        fun part(id: String, foreign: String?) =
+            testSplit(id, "100", destinationName = "Trattoria Mare", foreignAmount = foreign, foreignCurrency = eur.takeIf { foreign != null })
+        val row = testRow { copy(foreignAmount = "12,40", foreignCurrency = "EUR", merchant = "Trattoria Mare") }
+        assertEquals("9", match(row, listOf(testGroup("9", part("1", "10"), part("2", "2.40"), title = "Večeře"))))
+        // One part without it: the total is not known.
+        assertNull(match(row, listOf(testGroup("9", part("1", "10"), part("2", null), part("3", "2.40"), title = "Večeře"))))
+    }
+
+    /** The receipt became a second expense. */
+    @Test
+    fun aPurchasePaidFromAnAccountInAnotherCurrencyIsKnown() {
+        // 250 Kč paid by the card of the euro account.
+        fun abroad(id: String, amount: String, foreign: String) =
+            testSplit(id, amount, currency = eur, foreignAmount = foreign, foreignCurrency = czk)
+        val stored = testGroup("1", abroad("j1", "10.2", "250"))
+        val row = receipt { copy(amount = "250", merchant = "Bistro", description = "") }
+        fun found(group: TransactionGroup = stored, change: ReceiptRow.() -> ReceiptRow = { this }) =
+            findMatches(listOf(row.change()), listOf(group))[1]?.sure
+        assertEquals(true, found())
+        assertEquals(true, found { copy(amount = "", foreignAmount = "250", foreignCurrency = "CZK", currency = eur) })
+        // A receipt in euro belongs to it by what the account has paid.
+        assertEquals(true, found { copy(amount = "", foreignAmount = "10,20", foreignCurrency = "EUR") })
+        // The same number in another currency is another purchase, and so it stays while the currency is not known.
+        assertNull(found { copy(amount = "10,20") })
+        assertNull(found { copy(currency = eur) })
+        assertNull(found { copy(currency = null) })
+        assertNull(found { copy(amount = "", foreignAmount = "250", foreignCurrency = "EUR") })
+        assertEquals(true, found(testGroup("9", abroad("11", "6.2", "152"), abroad("12", "4", "98"), title = "Oběd")))
+    }
+
     @Test
     fun aReceiptTwiceInTheBatchIsFlagged() {
         fun row(key: Long, amount: String, merchant: String, date: String = "2026-12-10") =
@@ -309,6 +377,8 @@ class ReceiptBatchTest {
     @Test
     fun theStoredCopyOfALostAnswerIsANewerTransaction() {
         val attempt = CreateAttempt(newerThan = 100, date = day("2026-12-10"), amount = BigDecimal("294.00"), sourceId = "1")
+        fun findStoredCopy(attempt: CreateAttempt, groups: List<TransactionGroup>, used: Set<String>) =
+            findStoredCopy(testRow { copy(merchant = "Dopravní podnik", attempt = attempt) }, groups, used)
         val old = payment("99", "2026-12-10", "Bistro")
         val copy = payment("101", "2026-12-10", "Přejmenovalo pravidlo")
         val twin = payment("102", "2026-12-10", "Bistro")
@@ -317,8 +387,33 @@ class ReceiptBatchTest {
         assertNull(findStoredCopy(attempt, listOf(old), emptySet()))
         assertNull(findStoredCopy(attempt.copy(sourceId = "2"), listOf(copy), emptySet()))
         assertNull(findStoredCopy(attempt.copy(date = day("2026-12-05")), listOf(copy), emptySet()))
+        // Written as one part of a purchase: a receipt never creates that.
+        assertNull(findStoredCopy(attempt, listOf(testGroup("103", testSplit("a", "294"), testSplit("b", "10"))), emptySet()))
+        assertNull(findStoredCopy(testRow(), listOf(copy), emptySet()))
+        // The one of the same merchant before one that only has the amount.
+        val same = payment("104", "2026-12-10", "DOPRAVNI PODNIK PRAHA")
+        assertEquals("104", findStoredCopy(attempt, listOf(copy, twin, same), emptySet())?.id)
+        assertEquals("102", findStoredCopy(attempt.copy(asked = setOf("101")), listOf(copy, twin), emptySet())?.id)
         assertEquals(102L, highestGroupId(listOf(old, twin), listOf("7", "demo")))
         assertEquals(0L, highestGroupId(emptyList(), emptyList()))
+    }
+
+    @Test
+    fun aPaymentTheUserDidNotWantIsNeverTheLostCreation() {
+        val coffee = payment("254", "2026-12-10", "Káva")
+        val row = testRow {
+            copy(
+                amount = "294",
+                merchant = "Dopravní podnik",
+                attempt = CreateAttempt(newerThan = 100, date = date, amount = BigDecimal("294"), sourceId = "1"),
+            )
+        }
+        val found = findMatches(listOf(row), listOf(coffee)).getValue(1)
+        assertEquals("254", findStoredCopy(row, listOf(coffee), emptySet())?.id)
+        val asNew = row.withChoice(asNew = true, match = found)
+        assertEquals(row.copy(asNew = true, selected = true, refusedGroup = "254"), asNew)
+        assertNull(findStoredCopy(asNew, listOf(coffee), emptySet()))
+        assertEquals(row.copy(selected = true, confirmedGroup = "254"), asNew.withChoice(asNew = false, match = found))
     }
 
     // ---- Selection ----
@@ -355,6 +450,22 @@ class ReceiptBatchTest {
         val asNew = state(bistro.copy(asNew = true, selected = true), groups = other)
         assertNull(asNew.attachTo(asNew.rows.single()))
         assertEquals(1, asNew.selectedRows.size)
+    }
+
+    /** Ten times the price was saved with "Save selected". */
+    @Test
+    fun aReceiptWithADoubtfulReadingIsLeftToTheUser() {
+        val doubtful = bistro.copy(scan = ScanState.DONE, warnings = listOf("Součet položek nesedí"))
+        val chemist = bistro.copy(key = 2, merchant = "Lékárna")
+        val both = state(doubtful, chemist)
+        assertEquals(listOf(2L), both.selectedRows.map { it.key })
+        assertEquals(listOf(2L), both.plainRows.map { it.key })
+        assertTrue(both.isSelectable(doubtful))
+        // The user ticks it, or corrects it.
+        assertEquals(2, state(doubtful.copy(selected = true), chemist).selectedRows.size)
+        assertEquals(2, state(doubtful.copy(edited = true), chemist).selectedRows.size)
+        // Nothing of it is written when it only goes to its stored payment.
+        assertEquals(1, state(doubtful, groups = listOf(payment("1", "2026-12-10", "Bistro"))).selectedRows.size)
     }
 
     @Test

@@ -16,6 +16,7 @@ import cz.vymak.lampyris.ui.editor.API_TYPE_CASH
 import cz.vymak.lampyris.ui.editor.EditorEvent
 import cz.vymak.lampyris.ui.editor.ScannableKind
 import cz.vymak.lampyris.ui.editor.appendNotes
+import cz.vymak.lampyris.ui.editor.attachmentTargetJournal
 import cz.vymak.lampyris.ui.editor.receiptAttachmentName
 import cz.vymak.lampyris.ui.editor.receiptCurrencyMismatch
 import cz.vymak.lampyris.ui.format.decimalsOfCode
@@ -64,7 +65,14 @@ internal data class CreatedTransaction(val groupId: String, val journalId: Strin
  * transaction id known before it was sent, so the stored copy is the one with a higher id ([findStoredCopy]).
  */
 @Immutable
-internal data class CreateAttempt(val newerThan: Long, val date: LocalDate, val amount: BigDecimal, val sourceId: String)
+internal data class CreateAttempt(
+    val newerThan: Long,
+    val date: LocalDate,
+    val amount: BigDecimal,
+    val sourceId: String,
+    /** Transactions of another merchant the user was already asked about. */
+    val asked: Set<String> = emptySet(),
+)
 
 /** The finished row: the receipt is in the transaction [groupId]. */
 @Immutable
@@ -83,6 +91,9 @@ internal sealed interface SaveError {
 
     /** The creation was sent but not answered; the next save checks whether it was stored ([CreateAttempt]). */
     data object OutcomeUnknown : SaveError
+
+    /** The unanswered creation may be a new transaction of another merchant: the list shows it and the user decides. */
+    data object PossibleCopy : SaveError
 
     /** The cache copy is gone (the system clears the cache when storage runs low). */
     data object FileMissing : SaveError
@@ -135,6 +146,8 @@ internal data class ReceiptRow(
     val asNew: Boolean = false,
     /** The stored transaction the user agreed to attach the receipt to (an uncertain match needs it). */
     val confirmedGroup: String? = null,
+    /** The stored transaction the user did not want the receipt attached to: it is another purchase. */
+    val refusedGroup: String? = null,
     val attempt: CreateAttempt? = null,
     val created: CreatedTransaction? = null,
     val saved: SavedReceipt? = null,
@@ -144,6 +157,12 @@ internal data class ReceiptRow(
 
     /** Its transaction exists: nothing about it can be edited here any more. */
     val isStored: Boolean get() = saved != null || created != null
+
+    /** The AI could read it now. An unanswered creation is looked for by the values it was sent with, so those stay. */
+    val isReadable: Boolean get() = !isStored && attempt == null && (scan == ScanState.IDLE || scan == ScanState.ERROR)
+
+    /** The AI is not sure about what it has read (or has not found the date) and the user has not corrected it since. */
+    val needsCheck: Boolean get() = !isStored && warnings.isNotEmpty() && !edited
 
     /** The transaction the receipt belongs to since it was saved (or created). */
     val storedGroupId: String? get() = saved?.groupId ?: created?.groupId
@@ -193,7 +212,8 @@ internal fun ReceiptRow.withAccountFrom(accounts: List<Account>, fallback: Accou
 /**
  * The row filled from what the AI read. Values the receipt does not have keep what the row had. A receipt in another
  * currency than the account puts its total into the foreign amount and leaves the amount to the user (it is not
- * converted); so does one read before the account is known ([withAccount] then decides). [match] is an existing expense account named like the merchant.
+ * converted); so does one read before the account is known ([withAccount] then decides). [match] is an existing expense
+ * account named like the merchant. What was edited or ticked before says nothing about what was read now.
  */
 internal fun ReceiptRow.withScan(result: ReceiptScan, match: AccountSuggestion?): ReceiptRow {
     val total = result.total?.abs()?.takeIf { it.signum() > 0 }
@@ -207,6 +227,8 @@ internal fun ReceiptRow.withScan(result: ReceiptScan, match: AccountSuggestion?)
         scan = ScanState.DONE,
         scanError = null,
         warnings = result.warnings.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+        edited = false,
+        selected = selected.takeIf { it == false },
         date = result.date ?: date,
         amount = when {
             foreign != null -> ""
@@ -295,12 +317,17 @@ internal fun totalOf(rows: List<ReceiptRow>): BigDecimal =
 @Immutable
 internal data class ReceiptMatch(
     val group: TransactionGroup,
-    /** The split with the receipt's amount: the file is attached to it. */
+    /** The split with the receipt's amount, or the first one of a [whole] purchase: the file is attached to it. */
     val journalId: String,
     /** Amount, day and counterparty agree; otherwise the user has to confirm it. */
     val sure: Boolean,
+    /** The receipt is for all the splits together: a purchase divided into categories. */
+    val whole: Boolean = false,
 ) {
     val split: TransactionSplit get() = group.splits.firstOrNull { it.journalId == journalId } ?: group.first
+
+    /** What the receipt was compared with: the whole purchase, or one split of it. */
+    val matched: TransactionGroup get() = if (whole) group else group.copy(splits = listOf(split))
 
     /** It may have this very receipt already. */
     val hasAttachments: Boolean get() = group.splits.any { it.hasAttachments }
@@ -312,20 +339,58 @@ private fun ReceiptRow.partyTexts(): List<String> = listOf(merchant.ifBlank { de
 private fun similarParty(own: List<String>, others: List<String?>): Boolean =
     own.any { text -> others.any { sameParty(text, it) } }
 
-private fun ReceiptRow.sameAmountAs(split: TransactionSplit, own: BigDecimal?, foreign: BigDecimal?): Boolean {
-    val sameOwn = own != null && split.amount.compareTo(own) == 0 &&
-        (currency == null || split.currency.code == currency.code)
-    if (sameOwn) return true
-    val storedForeign = split.foreignAmount ?: return false
-    val storedCurrency = split.foreignCurrency
-    return foreign != null && storedForeign.compareTo(foreign) == 0 &&
-        (storedCurrency == null || storedCurrency.code == foreignCurrency)
+/** What a receipt is compared with: a stored withdrawal, or all those of one group together ([whole], under [first]). */
+private class Purchase(
+    val first: TransactionSplit,
+    val amount: BigDecimal,
+    val foreignAmount: BigDecimal?,
+    val names: List<String?>,
+    val whole: Boolean,
+)
+
+/** What a receipt may be for in [group]: each of its withdrawals and, with more of them, all together. */
+private fun purchasesOf(group: TransactionGroup): List<Purchase> {
+    val parts = group.splits.filter { it.type == TransactionType.WITHDRAWAL }
+    val purchases = parts.map { Purchase(it, it.amount, it.foreignAmount, listOf(it.destinationName, it.description), whole = false) }
+    val target = attachmentTargetJournal(group.copy(splits = parts), firstFormJournalId = null)
+    val first = parts.firstOrNull { it.journalId == target }
+    // Amounts in more currencies have no total to compare.
+    if (first == null || parts.size < 2 || parts.any { it.currency.code != first.currency.code }) return purchases
+    val foreign = parts.mapNotNull { part ->
+        part.foreignAmount?.takeIf { part.foreignCurrency?.code == first.foreignCurrency?.code }
+    }
+    return purchases + Purchase(
+        first = first,
+        amount = parts.sumOf { it.amount },
+        foreignAmount = if (foreign.size == parts.size) foreign.sumOf { it } else null,
+        names = parts.flatMap { listOf(it.destinationName, it.description) },
+        whole = true,
+    )
 }
 
 /**
- * The stored withdrawal each row belongs to, by row key. Sure: the same amount (or foreign amount) and currency, at
- * most [DUPLICATE_DAYS] after the receipt, a similar counterparty. To confirm: the same without a similar counterparty,
- * stored before the day of the receipt (yesterday's equal lunch), or with a similar one up to [BOOKED_DAYS] after it. Every transaction goes to one row only,
+ * Whether [stored] has an amount of this receipt ([own] in the currency of its account, or [foreign]). A purchase paid
+ * from an account in another currency is stored with the total of the receipt as its foreign amount, so each amount is
+ * compared with both; one whose currency is not known only with the amount in its own place.
+ */
+private fun ReceiptRow.isSameAmount(stored: Purchase, own: BigDecimal?, foreign: BigDecimal?): Boolean {
+    fun same(amount: BigDecimal?, code: String?, storedAmount: BigDecimal?, storedCode: String?, samePlace: Boolean) =
+        amount != null && storedAmount != null && storedAmount.compareTo(amount) == 0 &&
+            (if (code != null && storedCode != null) code == storedCode else samePlace)
+
+    val main = stored.first.currency.code
+    val storedForeign = stored.first.foreignCurrency?.code
+    return same(own, currency?.code, stored.amount, main, samePlace = true) ||
+        same(foreign, foreignCurrency, stored.foreignAmount, storedForeign, samePlace = true) ||
+        same(own, currency?.code, stored.foreignAmount, storedForeign, samePlace = false) ||
+        same(foreign, foreignCurrency, stored.amount, main, samePlace = false)
+}
+
+/**
+ * The stored withdrawal each row belongs to, by row key: one split of it, or all of them (a purchase divided into
+ * categories). Sure: the same amount in the same currency ([isSameAmount]), at most [DUPLICATE_DAYS] after the receipt, a
+ * similar counterparty. To confirm: the same without a similar counterparty, stored before the day of the receipt
+ * (yesterday's equal lunch), or with a similar one up to [BOOKED_DAYS] after it. Every transaction goes to one row only,
  * the best matches first. Transactions this batch has already used are left out.
  */
 internal fun findMatches(rows: List<ReceiptRow>, groups: List<TransactionGroup>): Map<Long, ReceiptMatch> {
@@ -341,13 +406,14 @@ internal fun findMatches(rows: List<ReceiptRow>, groups: List<TransactionGroup>)
         val texts = row.partyTexts()
         for (group in groups) {
             if (group.id in used) continue
-            for (split in group.splits) {
-                if (split.type != TransactionType.WITHDRAWAL || !row.sameAmountAs(split, own, foreign)) continue
-                val after = ChronoUnit.DAYS.between(row.date, split.date.toLocalDate())
+            for (stored in purchasesOf(group)) {
+                if (!row.isSameAmount(stored, own, foreign)) continue
+                val after = ChronoUnit.DAYS.between(row.date, stored.first.date.toLocalDate())
                 val near = abs(after) <= DUPLICATE_DAYS
-                val similar = similarParty(texts, listOf(split.destinationName, split.description, group.title))
+                val similar = similarParty(texts, stored.names + group.title)
                 if (!near && !(similar && after in 1..BOOKED_DAYS)) continue
-                candidates += Candidate(row.key, ReceiptMatch(group, split.journalId, sure = near && similar && after >= 0), abs(after))
+                val match = ReceiptMatch(group, stored.first.journalId, sure = near && similar && after >= 0, whole = stored.whole)
+                candidates += Candidate(row.key, match, abs(after))
             }
         }
     }
@@ -361,6 +427,12 @@ internal fun findMatches(rows: List<ReceiptRow>, groups: List<TransactionGroup>)
 
 /** Whether the receipt may be attached to [match] without asking: a sure one, or one the user agreed to. */
 internal fun ReceiptRow.isSettled(match: ReceiptMatch): Boolean = match.sure || confirmedGroup == match.group.id
+
+/** The row after the user's choice between its [match] and a new transaction; choosing also selects the row. */
+internal fun ReceiptRow.withChoice(asNew: Boolean, match: ReceiptMatch?): ReceiptRow {
+    val id = match?.group?.id
+    return copy(asNew = asNew, selected = true, confirmedGroup = id.takeUnless { asNew }, refusedGroup = id.takeIf { asNew })
+}
 
 /**
  * Rows that repeat another row of the batch (the same receipt twice): row key to the key of the other row, which is
@@ -434,18 +506,27 @@ internal fun ReceiptRow.missingFields(group: TransactionGroup): MissingFields {
 internal fun highestGroupId(groups: List<TransactionGroup>, alsoKnown: Collection<String>): Long =
     (groups.map { it.id } + alsoKnown).mapNotNull { it.toLongOrNull() }.maxOrNull() ?: 0L
 
+/** Whether [group] names the merchant of this row. */
+internal fun ReceiptRow.isSimilar(group: TransactionGroup): Boolean =
+    similarParty(partyTexts(), group.splits.flatMap { listOf(it.destinationName, it.description) } + group.title)
+
 /**
- * The transaction a lost answer was about: a withdrawal of the same amount, account and day that is newer than what
- * was known before [attempt] and not [used] by another row. Its description is not compared, a rule may have changed it.
+ * The transaction the lost answer of [row] was about: a withdrawal of the same amount, account and day that is newer than
+ * what was known before its attempt, does not belong to another row ([used]) and was not refused by the user. One of the
+ * same merchant comes first; another one may be the lost one renamed by a rule, or a payment stored elsewhere meanwhile
+ * (see [isSimilar]).
  */
-internal fun findStoredCopy(attempt: CreateAttempt, groups: List<TransactionGroup>, used: Set<String>): TransactionGroup? =
-    groups.filter { group ->
+internal fun findStoredCopy(row: ReceiptRow, groups: List<TransactionGroup>, used: Set<String>): TransactionGroup? {
+    val attempt = row.attempt ?: return null
+    val found = groups.filter { group ->
         val id = group.id.toLongOrNull()
-        id != null && id > attempt.newerThan && group.id !in used && group.splits.any { split ->
-            split.type == TransactionType.WITHDRAWAL && split.sourceId == attempt.sourceId &&
-                split.amount.compareTo(attempt.amount) == 0 && sameDay(split.date, attempt.date)
-        }
-    }.minByOrNull { it.id.toLong() }
+        val split = group.splits.singleOrNull()
+        id != null && id > attempt.newerThan && group.id !in used && group.id !in attempt.asked && group.id != row.refusedGroup &&
+            split != null && split.type == TransactionType.WITHDRAWAL && split.sourceId == attempt.sourceId &&
+            split.amount.compareTo(attempt.amount) == 0 && sameDay(split.date, attempt.date)
+    }.sortedBy { it.id.toLong() }
+    return found.firstOrNull { row.isSimilar(it) } ?: found.firstOrNull()
+}
 
 /** The server may answer in another time zone than the phone's, where local midnight is the day before or after. */
 private fun sameDay(stored: OffsetDateTime, date: LocalDate): Boolean =
