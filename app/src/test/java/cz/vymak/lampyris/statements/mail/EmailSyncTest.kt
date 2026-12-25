@@ -4,6 +4,7 @@ import cz.vymak.lampyris.domain.ai.MailPayment
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.statements.AccountNumbers
 import cz.vymak.lampyris.statements.Candidate
 import cz.vymak.lampyris.statements.Duplicate
 import cz.vymak.lampyris.statements.DuplicateReason
@@ -422,6 +423,29 @@ class EmailSyncTest {
         val first = xml("x", 12, LocalDate.of(2026, 12, 10)..LocalDate.of(2026, 12, 12))
         fun repeatsWith(period: ClosedRange<LocalDate>?) = EmailBatch.repeats(listOf(first, xml("y", 13, period))).size
         assertEquals(listOf(0, 1, 1), listOf(LocalDate.of(2026, 12, 13)..LocalDate.of(2026, 12, 13), december, null).map(::repeatsWith))
+    }
+
+    @Test
+    fun `statements of two bank accounts never have the same payment, also when both are one account in Firefly III`() {
+        fun PlannedFile.on(number: String?) = copy(accountNumber = AccountNumbers.normalize(number))
+        fun repeats(format: StatementFormat, first: String?, second: String?): Int {
+            val a = numbered("a", listOf("-10", 1, 10, "Kiosek")).on(first)
+            val b = numbered("b", listOf("-10", 2, 10, "Kiosek")).of(format).on(second)
+            return EmailBatch.repeats(listOf(a, b)).size
+        }
+        for (format in listOf(StatementFormat.GPC, StatementFormat.CAMT053)) {
+            assertEquals(0, repeats(format, "283746519", "555555555"))
+            // Without the code of the bank, or without a number, it may be the same account.
+            for (number in listOf("283746519/0300", null, "SK31 1200 0000 1987 4263 7541")) assertEquals(1, repeats(format, "283746519", number))
+        }
+        // A number some banks give is not even unique among their accounts.
+        fun entry(key: String, number: String) = file(key, "1", row(0, "-10", id = "1").weak()).of(StatementFormat.CAMT053).on(number)
+        val three = listOf(entry("a", "283746519"), entry("b", "555555555"), entry("c", "555555555"))
+        assertEquals(mapOf(id("c") to id("b")), EmailBatch.repeats(three))
+        // Without any id the text and the day are not enough either.
+        fun plain(key: String, number: String) = file(key, "1", row(0, "-10", id = null)).on(number)
+        assertEquals(0, EmailBatch.repeats(listOf(plain("a", "283746519"), plain("b", "555555555"))).size)
+        assertEquals(1, EmailBatch.repeats(listOf(plain("a", "283746519"), plain("b", "283746519"))).size)
     }
 
     @Test

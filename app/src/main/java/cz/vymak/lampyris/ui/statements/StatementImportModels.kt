@@ -8,6 +8,7 @@ import cz.vymak.lampyris.data.imap.ScanResult
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.statements.AccountNumbers
 import cz.vymak.lampyris.statements.DuplicateReason
 import cz.vymak.lampyris.statements.ImportRow
 import cz.vymak.lampyris.statements.ParsedStatement
@@ -82,6 +83,7 @@ data class ReviewFile(
         format = statement?.format,
         period = statement?.let { it.start..it.end },
         covers = statement?.covers,
+        accountNumber = statement?.let { it.accountNumber ?: AccountNumbers.normalize(it.iban) },
     )
 
     /** Another target account: everything planned for the old one is dropped. */

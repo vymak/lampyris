@@ -825,6 +825,11 @@ class ImportPlanTest {
         assertEquals("1", AccountNumbers.find("123456789/0100", accounts)?.id)
         assertEquals("2", AccountNumbers.find("283746519/0300", accounts)?.id)
         assertEquals("3", AccountNumbers.find("2801234567/2010", accounts)?.id)
+        assertTrue(AccountNumbers.differ("283746519", "555555555/0300"))
+        assertTrue(AccountNumbers.differ("283746519/0300", "283746519/0100"))
+        // One without its bank may be the other, and those of two kinds cannot be compared.
+        assertFalse(AccountNumbers.differ("283746519", "283746519/0300"))
+        assertFalse(AccountNumbers.differ(null, "283746519") || AccountNumbers.differ("SK3112000000198742637541", "283746519"))
         // Two candidates without a bank code: the user decides.
         assertNull(AccountNumbers.find("2801234567", accounts))
         assertNull(AccountNumbers.find(null, accounts))

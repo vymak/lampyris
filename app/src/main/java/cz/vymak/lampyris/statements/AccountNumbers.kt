@@ -54,6 +54,15 @@ internal object AccountNumbers {
         }
     }
 
+    /**
+     * Whether the canonical keys [a] and [b] are surely two accounts. One without a bank code may be the other with it, and a
+     * foreign IBAN cannot be compared with a national number.
+     */
+    fun differ(a: String?, b: String?): Boolean {
+        if (a == null || b == null || IBAN_START.containsMatchIn(a) != IBAN_START.containsMatchIn(b)) return false
+        return if ('/' in a && '/' in b) a != b else withoutBank(a) != withoutBank(b)
+    }
+
     private fun withoutBank(key: String) = key.substringBefore('/')
 
     /**

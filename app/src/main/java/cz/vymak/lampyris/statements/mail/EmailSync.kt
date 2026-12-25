@@ -5,6 +5,7 @@ import cz.vymak.lampyris.domain.matching.sameParty
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.statements.AccountNumbers
 import cz.vymak.lampyris.statements.Duplicate
 import cz.vymak.lampyris.statements.DuplicateReason
 import cz.vymak.lampyris.statements.ImportPlan
@@ -154,7 +155,12 @@ data class PlannedFile(
     val period: ClosedRange<LocalDate>? = null,
     /** The days it is for, when they are other than [period], which reaches to its first row ([ParsedStatement.covers]). */
     val covers: ClosedRange<LocalDate>? = null,
+    /** The number of the bank account in the statement, when it has one: the user may import two of them into one account. */
+    val accountNumber: String? = null,
 ) {
+    /** Statements of two accounts of the bank have no payment in common, also when they are imported into the same one. */
+    fun isOtherStatementThan(other: PlannedFile): Boolean = AccountNumbers.differ(accountNumber, other.accountNumber)
+
     /** Whether the two statements have a day in common; one that does not say its days may be for any. */
     fun overlaps(other: PlannedFile): Boolean {
         val mine = covers ?: period ?: return true
@@ -181,18 +187,6 @@ internal object EmailBatch {
                 ImportPlan.daysBetween(row.date, side.row.date) <= ImportPlan.DAY_TOLERANCE
     }
 
-    /** The rows seen so far by what they have in common and, within their file, by how many equal ones came before. */
-    private class Occurrences {
-        private val first = HashMap<Pair<List<Any?>, Int>, RowId>()
-        private val counts = HashMap<Pair<List<Any?>, String>, Int>()
-
-        /** The row of an earlier file that [id] repeats, or null when it is new. */
-        fun add(id: RowId, signature: List<Any?>): RowId? {
-            val number = counts.merge(signature to id.file, 1, Int::plus) ?: 1
-            return first.putIfAbsent(signature to number, id)
-        }
-    }
-
     /** A row of the sync with its file and target account. */
     private class Entry(val file: PlannedFile, val account: String, val row: ImportRow) {
         val id = RowId(file.key, row.key)
@@ -204,7 +198,7 @@ internal object EmailBatch {
         fun maybeSameAs(other: Entry): Boolean {
             val mine = file.period ?: return false
             val theirs = other.file.period ?: return false
-            return account == other.account && file.key != other.file.key &&
+            return account == other.account && file.key != other.file.key && !file.isOtherStatementThan(other.file) &&
                 file.format != null && other.file.format != null && file.format != other.file.format &&
                 row.row.currency == other.row.row.currency && row.row.amount.sameAs(other.row.row.amount) &&
                 // Otherwise the other statement cannot contain it: two payments.
@@ -219,7 +213,8 @@ internal object EmailBatch {
          * date payments in both to the same weekend.
          */
         fun isRenumbered(other: Entry): Boolean =
-            account == other.account && file.format != null && file.format == other.file.format &&
+            account == other.account && !file.isOtherStatementThan(other.file) &&
+                file.format != null && file.format == other.file.format &&
                 (row.row.isWeakId || other.row.row.isWeakId) && row.row.date == other.row.row.date &&
                 row.row.currency == other.row.row.currency && row.row.amount.sameAs(other.row.row.amount) &&
                 file.overlaps(other.file)
@@ -235,6 +230,21 @@ internal object EmailBatch {
         val bothAmounts = card.foreignAmount != null && foreignAmount != null
         val bought = valueDate?.takeIf { it < date } ?: return bothAmounts || sameParty(card.description, description)
         return ImportPlan.daysBetween(bought, card.date) <= if (bothAmounts) VALUE_DATE_TOLERANCE else 0
+    }
+
+    /** The rows seen so far by what they have in common and, within their file, by how many equal ones came before. */
+    private class Occurrences {
+        private val first = HashMap<Pair<List<Any?>, Int>, MutableList<Entry>>()
+        private val counts = HashMap<Pair<List<Any?>, String>, Int>()
+
+        /** The row of an earlier file that [entry] repeats, or null when it is new. */
+        fun add(entry: Entry, signature: List<Any?>): RowId? {
+            val number = counts.merge(signature to entry.id.file, 1, Int::plus) ?: 1
+            val known = first.getOrPut(signature to number) { mutableListOf() }
+            val same = known.firstOrNull { entry.isCard || !it.file.isOtherStatementThan(entry.file) }
+            if (same == null) known += entry
+            return same?.id
+        }
     }
 
     /** [repeats]: id of the later row → id of the first one; [maybe]: those of them that are only a guess. */
@@ -280,7 +290,7 @@ internal object EmailBatch {
             val amount = row.amount.stripTrailingZeros()
             val bankId = row.externalId.orNullIfBlank()
             val first = seen.add(
-                entry.id,
+                entry,
                 listOf(entry.account, amount, bankId ?: row.description, row.date.takeIf { bankId == null || row.isWeakId }),
             )
             if (first != null) repeats[entry.id] = first
@@ -348,7 +358,7 @@ internal object EmailBatch {
 
         for (card in cards) {
             val row = card.row.row
-            seen.add(card.id, listOf(card.account, row.cardStamp, row.amount.stripTrailingZeros(), row.description))?.let { repeats[card.id] = it }
+            seen.add(card, listOf(card.account, row.cardStamp, row.amount.stripTrailingZeros(), row.description))?.let { repeats[card.id] = it }
         }
         val paired = HashSet<RowId>()
         /** Pairs the cards with the statement rows that [fit], the closest days first; [sure] or only a guess. */
