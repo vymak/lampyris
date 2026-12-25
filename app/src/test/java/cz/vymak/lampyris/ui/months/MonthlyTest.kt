@@ -387,7 +387,7 @@ class MonthlyViewModelTest {
     fun `nothing is loaded before it is known whether Plus is open`() {
         val viewModel = viewModel(plus = emptyFlow())
         viewModel.refresh()
-        viewModel.onShown()
+        viewModel.changeGate.setVisible(true)
         assertEquals(0, server.asked.size)
         assertTrue(viewModel.now.content is LoadState.Loading)
         assertFalse(viewModel.now.refreshing)
@@ -440,11 +440,12 @@ class MonthlyViewModelTest {
     @Test
     fun `a new month is noticed when the screen is shown again`() {
         val viewModel = viewModel()
-        viewModel.onShown()
+        viewModel.changeGate.setVisible(true)
         assertEquals(3, server.asked.size)
         today = LocalDate.of(2027, 1, 1)
-        viewModel.onShown()
+        viewModel.changeGate.setVisible(true)
         assertEquals(YearMonth.of(2027, 1), viewModel.now.months.last().month)
-        assertEquals(4, server.asked.size)
+        // What December had yesterday may not be all of it.
+        assertEquals(6, server.asked.size)
     }
 }

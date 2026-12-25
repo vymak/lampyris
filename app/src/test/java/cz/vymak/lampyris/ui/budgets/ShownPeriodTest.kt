@@ -10,6 +10,7 @@ import cz.vymak.lampyris.domain.model.Category
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.SpentAndEarned
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.categories.CategoriesViewModel
 import cz.vymak.lampyris.ui.categories.CategoryDetailViewModel
@@ -64,6 +65,8 @@ class ShownPeriodTest {
             load(start)
             return listOf(Category("1", "Jídlo", emptyList(), emptyList(), null))
         }
+
+        override suspend fun withoutCategory(start: LocalDate, end: LocalDate) = SpentAndEarned(emptyList(), emptyList())
 
         override suspend fun expensesByBudget(start: LocalDate, end: LocalDate) = emptyList<NamedAmount>()
 

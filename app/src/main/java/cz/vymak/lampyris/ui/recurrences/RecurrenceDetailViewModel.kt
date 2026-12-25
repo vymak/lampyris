@@ -97,8 +97,8 @@ class RecurrenceDetailViewModel(
     internal val changeGate: ChangeGate
 
     init {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today) { if (!deleted && actionJob?.isActive != true) load(LoadMode.SILENT) }
         load(LoadMode.INITIAL)
-        changeGate = ChangeGate(viewModelScope, repository.changes) { if (!deleted && actionJob?.isActive != true) load(LoadMode.SILENT) }
     }
 
     fun refresh() = load(LoadMode.PULL)
@@ -238,6 +238,7 @@ class RecurrenceDetailViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 val hasContent = _state.value.content is LoadState.Success
                 _state.update { state ->
                     when {

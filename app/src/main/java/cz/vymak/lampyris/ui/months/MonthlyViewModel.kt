@@ -176,6 +176,11 @@ class MonthlyViewModel(
     internal val changeGate: ChangeGate
 
     init {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today) {
+            // Also on a new day: the running month has more in it, or is over.
+            cache = MonthlyCache()
+            load()
+        }
         viewModelScope.launch {
             plus.collect { open ->
                 if (open == plusOpen) return@collect
@@ -184,10 +189,6 @@ class MonthlyViewModel(
                 _state.update { it.chosen(open).copy(cell = null) }
                 load()
             }
-        }
-        changeGate = ChangeGate(viewModelScope, repository.changes) {
-            cache = MonthlyCache()
-            load()
         }
     }
 
@@ -270,12 +271,6 @@ class MonthlyViewModel(
         load()
     }
 
-    /** The running month may have ended while the app was in the background. */
-    fun onShown() {
-        val shown = _state.value
-        if (shown.withMonths().months != shown.months) load()
-    }
-
     fun onNoticeShown() = _state.update { it.copy(notice = null) }
 
     // ---- Loading ----
@@ -316,6 +311,7 @@ class MonthlyViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 _state.update {
                     // A table of other months must not stay on screen as if it were this one.
                     val keep = it.content is LoadState.Success && !it.updating

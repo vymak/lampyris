@@ -158,9 +158,13 @@ fun BudgetDetailScreen(
             budget = budget,
             start = state.period.start,
             end = state.period.end,
-            onDismiss = { showLimit = false },
+            onDismiss = {
+                showLimit = false
+                viewModel.onLimitClosed()
+            },
             onSaved = {
                 showLimit = false
+                viewModel.onLimitClosed()
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.budgets_limit_changed)) }
             },
         )

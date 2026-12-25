@@ -23,6 +23,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.time.LocalDate
 
 @Immutable
 data class PaymentMonitorUiState(
@@ -70,7 +71,7 @@ class PaymentMonitorViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, PaymentMonitorUiState())
 
     /** Reloads on changes while the screen is visible, else once when it is shown again. */
-    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes) { load() }
+    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes, LocalDate::now) { load() }
 
     init {
         load()
@@ -116,6 +117,7 @@ class PaymentMonitorViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 if (loaded.value is LoadState.Success) screen.update { it.copy(reloadError = e) } else loaded.value = LoadState.Error(e)
             }
             screen.update { it.copy(refreshing = false) }

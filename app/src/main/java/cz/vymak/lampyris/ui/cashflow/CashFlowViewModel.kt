@@ -44,8 +44,8 @@ internal enum class CashFlowLoadMode { INITIAL, REFRESH, UPDATE, SILENT }
  * Loads the river of the selected period: the income/expense totals (required) and, in parallel, the income sources,
  * both spending breakdowns, the budgets and, for the current period, the subscriptions (each optional: a failure
  * marks the river incomplete instead of failing it). A future period loads nothing. Rivers are cached per period;
- * the cache is dropped on pull-to-refresh and whenever [FireflyRepository.changes] emits, which also reloads the
- * visible river silently.
+ * the cache is dropped on pull-to-refresh, on a new day and whenever [FireflyRepository.changes] emits, which also reloads
+ * the visible river silently.
  */
 class CashFlowViewModel(
     private val repository: FireflyRepository,
@@ -62,21 +62,34 @@ class CashFlowViewModel(
     /** Period of the river in [CashFlowUiState.content] when it is a success. */
     private var shownPeriod: Period? = null
 
+    /** The user has picked the period; else it is the current month and goes on with it. */
+    private var chosen = false
+
     private var loadJob: Job? = null
 
     /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
     internal val changeGate: ChangeGate
 
     init {
-        load(CashFlowLoadMode.INITIAL)
-        changeGate = ChangeGate(viewModelScope, repository.changes) {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today, ::onNewDay) {
             cache.clear()
             load(CashFlowLoadMode.SILENT)
         }
+        load(CashFlowLoadMode.INITIAL)
+    }
+
+    /** The current month goes on; a river the user has picked stays, but what is left of it is another one. */
+    private fun onNewDay() {
+        cache.clear()
+        val month = Period.thisMonth(today())
+        if (chosen || month == _state.value.period) return load(CashFlowLoadMode.SILENT)
+        _state.update { it.copy(period = month) }
+        load(CashFlowLoadMode.UPDATE)
     }
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
+        chosen = true
         _state.update { it.copy(period = period) }
         val cached = cache[period]
         if (cached != null) {
@@ -125,6 +138,7 @@ class CashFlowViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 _state.update { s ->
                     // A river of another period (UPDATE in flight) must not stay on screen as if it were this one.
                     val keepData = s.content is LoadState.Success && shownPeriod == period &&

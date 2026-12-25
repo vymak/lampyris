@@ -67,6 +67,9 @@ class BudgetDetailViewModel(
     /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
     private var shownPeriod: Period? = null
 
+    /** The user has picked the period or came with one; else it is the current month and goes on with it. */
+    private var chosen = savedState.keptPeriod() != null || initialPeriod != null
+
     private var loadJob: Job? = null
     private var chartJob: Job? = null
     private var moreJob: Job? = null
@@ -78,12 +81,13 @@ class BudgetDetailViewModel(
     internal val changeGate: ChangeGate
 
     init {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today, ::onNewDay) { load(LoadMode.SILENT) }
         load(LoadMode.INITIAL)
-        changeGate = ChangeGate(viewModelScope, repository.changes) { load(LoadMode.SILENT) }
     }
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
+        chosen = true
         savedState.keep(period)
         _state.update { it.copy(period = period) }
         load(LoadMode.UPDATE)
@@ -91,6 +95,21 @@ class BudgetDetailViewModel(
 
     /** The limit sheet opens for the shown period, which may be the current month nobody has chosen. */
     fun onEditLimit() = savedState.keep(_state.value.period)
+
+    /** Without the sheet the current month goes on with the days again. */
+    fun onLimitClosed() {
+        if (chosen) return
+        savedState.forgetPeriod()
+        if (Period.thisMonth(today()) != _state.value.period) onNewDay()
+    }
+
+    /** The current month goes on, unless a limit is just being typed for it. */
+    private fun onNewDay() {
+        val month = Period.thisMonth(today())
+        if (chosen || savedState.keptPeriod() != null || month == _state.value.period) return load(LoadMode.SILENT)
+        _state.update { it.copy(period = month) }
+        load(LoadMode.UPDATE)
+    }
 
     fun refresh() = load(LoadMode.REFRESH)
 
@@ -198,6 +217,7 @@ class BudgetDetailViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 _state.update { s ->
                     val keepData = s.content is LoadState.Success && shownPeriod == period &&
                         (mode == LoadMode.REFRESH || mode == LoadMode.SILENT)

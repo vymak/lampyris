@@ -62,7 +62,7 @@ class InsightsViewModel(
     private val extras: ExtrasRepository,
     private val repository: FireflyRepository,
     private val management: ManagementRepository,
-    today: () -> LocalDate = { LocalDate.now() },
+    private val today: () -> LocalDate = { LocalDate.now() },
     private val savedState: SavedStateHandle? = null,
     initialMode: InsightsMode? = null,
     initialPeriod: Period? = null,
@@ -88,6 +88,9 @@ class InsightsViewModel(
     /** Mode and period of the breakdown in [InsightsUiState.content] when it is a success. */
     private var shownKey: CacheKey? = null
 
+    /** The user has picked the period or came with one; else it is the current month and goes on with it. */
+    private var chosen = initialPeriod != null || restoredPeriod() != null
+
     private var loadJob: Job? = null
 
     /** Loads a page of [InsightsUiState.transactions]. */
@@ -97,15 +100,26 @@ class InsightsViewModel(
     internal val changeGate: ChangeGate
 
     init {
-        load(InsightsLoadMode.INITIAL)
-        changeGate = ChangeGate(viewModelScope, repository.changes) {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today, ::onNewDay) {
             cache.clear()
             load(InsightsLoadMode.SILENT)
         }
+        load(InsightsLoadMode.INITIAL)
+    }
+
+    /** The current month goes on; a period the user has picked stays, but its sums may have grown. */
+    private fun onNewDay() {
+        cache.clear()
+        val month = Period.thisMonth(today())
+        if (chosen || month == _state.value.period) return load(InsightsLoadMode.SILENT)
+        listJob?.cancel()
+        _state.update { it.copy(period = month, transactions = it.transactions?.copy(loadingMore = false)) }
+        load(InsightsLoadMode.UPDATE)
     }
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
+        chosen = true
         savedState?.set(KEY_START, period.start.toString())
         savedState?.set(KEY_END, period.end.toString())
         listJob?.cancel()
@@ -271,6 +285,7 @@ class InsightsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 _state.update { s ->
                     // Data of another period or mode (UPDATE in flight) must not stay on screen as if it were this one.
                     val keepData = s.content is LoadState.Success && shownKey == key &&

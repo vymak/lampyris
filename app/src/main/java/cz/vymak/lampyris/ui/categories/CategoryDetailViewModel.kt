@@ -59,7 +59,7 @@ class CategoryDetailViewModel(
     private val repository: FireflyRepository,
     private val management: ManagementRepository,
     private val categoryId: String,
-    today: () -> LocalDate = { LocalDate.now() },
+    private val today: () -> LocalDate = { LocalDate.now() },
     /** The period to open on (e.g. the one of the cash flow river); null = the current month. */
     initialPeriod: Period? = null,
 ) : ViewModel() {
@@ -83,6 +83,9 @@ class CategoryDetailViewModel(
     /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
     private var shownPeriod: Period? = null
 
+    /** The user has picked the period or came with one; else it is the current month and goes on with it. */
+    private var chosen = initialPeriod != null
+
     private var loadJob: Job? = null
     private var historyJob: Job? = null
     private var moreJob: Job? = null
@@ -97,13 +100,22 @@ class CategoryDetailViewModel(
     internal val changeGate: ChangeGate
 
     init {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today, ::onNewDay) { load(CategoryLoadMode.SILENT) }
         load(CategoryLoadMode.INITIAL)
-        changeGate = ChangeGate(viewModelScope, repository.changes) { load(CategoryLoadMode.SILENT) }
     }
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
+        chosen = true
         _state.update { it.copy(period = period) }
+        load(CategoryLoadMode.UPDATE)
+    }
+
+    /** The current month goes on; a period the user has picked stays. */
+    private fun onNewDay() {
+        val month = Period.thisMonth(today())
+        if (chosen || month == _state.value.period) return load(CategoryLoadMode.SILENT)
+        _state.update { it.copy(period = month) }
         load(CategoryLoadMode.UPDATE)
     }
 
@@ -240,6 +252,7 @@ class CategoryDetailViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 _state.update { s ->
                     val keepData = s.content is LoadState.Success && shownPeriod == period &&
                         (mode == CategoryLoadMode.REFRESH || mode == CategoryLoadMode.SILENT)

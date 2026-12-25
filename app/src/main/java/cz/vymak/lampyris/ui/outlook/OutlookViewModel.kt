@@ -111,7 +111,7 @@ class OutlookViewModel(
     private var computeJob: Job? = null
 
     /** Reloads on changes while the screen is visible, else once when it is shown again. */
-    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes) { load() }
+    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes, LocalDate::now) { load() }
 
     init {
         load()
@@ -164,6 +164,7 @@ class OutlookViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 _state.update {
                     if (it.content is LoadState.Success) it.copy(reloadError = e, refreshing = false) else it.copy(content = LoadState.Error(e), refreshing = false)
                 }

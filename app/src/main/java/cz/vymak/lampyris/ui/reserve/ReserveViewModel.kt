@@ -80,7 +80,7 @@ class ReserveViewModel(
     }.stateIn(viewModelScope, SharingStarted.Eagerly, ReserveUiState())
 
     /** Reloads on changes while the screen is visible, else once when it is shown again. */
-    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes) { load() }
+    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes, today) { load() }
 
     init {
         load()
@@ -147,6 +147,7 @@ class ReserveViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 if (loaded.value is LoadState.Success) screen.update { it.copy(reloadError = e) } else loaded.value = LoadState.Error(e)
             }
             screen.update { it.copy(refreshing = false) }

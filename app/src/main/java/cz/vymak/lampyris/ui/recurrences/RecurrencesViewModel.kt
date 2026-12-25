@@ -53,8 +53,8 @@ class RecurrencesViewModel(
     internal val changeGate: ChangeGate
 
     init {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today) { load(LoadMode.SILENT) }
         load(LoadMode.INITIAL)
-        changeGate = ChangeGate(viewModelScope, repository.changes) { load(LoadMode.SILENT) }
     }
 
     /** Pull-to-refresh. */
@@ -83,6 +83,7 @@ class RecurrencesViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 val hasContent = _state.value.content is LoadState.Success
                 _state.update {
                     if (hasContent) it.copy(isRefreshing = false) else it.copy(content = LoadState.Error(e), isRefreshing = false)

@@ -92,7 +92,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -173,10 +172,6 @@ fun MonthlyScreen(
         )
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
-    LifecycleStartEffect(viewModel) {
-        viewModel.onShown()
-        onStopOrDispose { }
-    }
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     // Remembered, because the picker's result may come after process death.

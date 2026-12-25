@@ -34,7 +34,7 @@ data class SpendingCalendarUiState(
 
 /**
  * Loads the withdrawals of one month at a time (every page, merged) for the spending calendar. A month that was shown
- * once is kept until something is saved ([FireflyRepository.changes]). Nothing is loaded before [plus] says whether
+ * once is kept until something is saved ([FireflyRepository.changes]) or a new day begins. Nothing is loaded before [plus] says whether
  * Lampyris Plus is open.
  */
 class SpendingCalendarViewModel(
@@ -53,9 +53,19 @@ class SpendingCalendarViewModel(
     private var loadJob: Job? = null
     private var plusOpen: Boolean? = null
 
-    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, repository.changes) {
+    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, repository.changes, clock, ::onNewDay) {
         cache.clear()
         load(showLoading = false)
+    }
+
+    /** The running month goes on. */
+    private fun onNewDay() {
+        cache.clear()
+        val month = YearMonth.from(clock())
+        val shown = mutableState.value
+        if (shown.month == month || shown.month != YearMonth.from(shown.today)) return load(showLoading = false)
+        mutableState.update { it.copy(month = month, selectedDay = null) }
+        load(showLoading = true)
     }
 
     init {
@@ -126,7 +136,9 @@ class SpendingCalendarViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                mutableState.update { if (it.month == month) it.copy(data = LoadState.Error(e)) else it }
+                changeGate.onFailed()
+                // What was loaded for this month before is better than an error in its place.
+                mutableState.update { if (it.month == month && it.data !is LoadState.Success) it.copy(data = LoadState.Error(e)) else it }
             }
         }
     }

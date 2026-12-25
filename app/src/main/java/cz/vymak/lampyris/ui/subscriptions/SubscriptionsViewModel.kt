@@ -46,18 +46,30 @@ class SubscriptionsViewModel(
     /** Failures of background reloads while content is shown (for a snackbar). */
     val errors: Flow<Throwable> = _errors.receiveAsFlow()
 
+    /** The user has picked the period; else it is the current month and goes on with it. */
+    private var chosen = false
+
     private var loadJob: Job? = null
 
     /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
     internal val changeGate: ChangeGate
 
     init {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today, ::onNewDay) { load(LoadMode.SILENT) }
         load(LoadMode.INITIAL)
-        changeGate = ChangeGate(viewModelScope, repository.changes) { load(LoadMode.SILENT) }
+    }
+
+    /** The current month goes on; a period the user has picked stays, but more of it may be overdue. */
+    private fun onNewDay() {
+        val month = Period.thisMonth(today())
+        if (chosen || month == _uiState.value.period) return load(LoadMode.SILENT)
+        _uiState.update { it.copy(period = month) }
+        load(LoadMode.INITIAL)
     }
 
     fun setPeriod(period: Period) {
         if (period == _uiState.value.period) return
+        chosen = true
         _uiState.update { it.copy(period = period) }
         load(LoadMode.INITIAL)
     }
@@ -103,6 +115,7 @@ class SubscriptionsViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 val hasContent = _uiState.value.content is LoadState.Success
                 _uiState.update {
                     if (hasContent) it.copy(isRefreshing = false) else it.copy(content = LoadState.Error(e), isRefreshing = false)

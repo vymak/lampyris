@@ -83,8 +83,16 @@ class YearViewModel(
     private var loadJob: Job? = null
 
     /** Reloads on changes while the screen is visible, else once when it is shown again. */
-    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes) {
+    internal val changeGate: ChangeGate = ChangeGate(viewModelScope, history.changes, today, ::onNewDay) {
         forget()
+        load()
+    }
+
+    /** The running year has a day more; from March on it opens instead of the last one. */
+    private fun onNewDay() {
+        forget()
+        val first = firstYear(today())
+        if (KEY_YEAR !in savedState && first != _state.value.year) _state.update { it.copy(year = first, content = LoadState.Loading, picture = null) }
         load()
     }
 
@@ -136,6 +144,7 @@ class YearViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 _state.update {
                     if (it.content is LoadState.Success) {
                         it.copy(notice = YearNotice.NotReloaded(e), refreshing = false)

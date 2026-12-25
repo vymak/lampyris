@@ -179,15 +179,22 @@ fun BudgetsScreen(
             budget = limitBudget,
             start = state.period.start,
             end = state.period.end,
-            onDismiss = { limitBudgetId = null },
+            onDismiss = {
+                limitBudgetId = null
+                viewModel.onLimitClosed()
+            },
             onSaved = {
                 limitBudgetId = null
+                viewModel.onLimitClosed()
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.budgets_limit_changed)) }
             },
         )
     } else if (limitBudgetId != null && data != null && !state.isUpdating) {
         // The budget is gone (deleted elsewhere): forget the request instead of keeping it for later.
-        LaunchedEffect(limitBudgetId) { limitBudgetId = null }
+        LaunchedEffect(limitBudgetId) {
+            limitBudgetId = null
+            viewModel.onLimitClosed()
+        }
     }
 }
 

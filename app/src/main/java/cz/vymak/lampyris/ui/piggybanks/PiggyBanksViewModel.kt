@@ -154,8 +154,8 @@ class PiggyBanksViewModel(
     internal val changeGate: ChangeGate
 
     init {
+        changeGate = ChangeGate(viewModelScope, repository.changes, today) { load(LoadMode.SILENT) }
         load(LoadMode.INITIAL)
-        changeGate = ChangeGate(viewModelScope, repository.changes) { load(LoadMode.SILENT) }
     }
 
     /** Pull-to-refresh. */
@@ -268,6 +268,7 @@ class PiggyBanksViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
+                changeGate.onFailed()
                 val hasContent = _uiState.value.content is LoadState.Success
                 _uiState.update {
                     if (hasContent) it.copy(isRefreshing = false) else it.copy(content = LoadState.Error(e), isRefreshing = false)

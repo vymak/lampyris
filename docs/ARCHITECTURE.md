@@ -107,6 +107,10 @@ notifications/             channels and sink, NotificationRules + NotificationCh
   `internal val changeGate = ChangeGate(viewModelScope, repository.changes) { load(SILENT) }` (ui/common) and call
   `ReloadOnChangesWhileVisible(viewModel.changeGate)` in the screen. A change while the screen is hidden (other tab,
   below an editor or detail, app in background or locked) marks it stale; it reloads once when shown again.
+  A screen that counts with the current day gives the gate its `today` and, when it keeps figures or shows the current
+  month by default, `onNewDay`: on another day it drops what is kept and goes on to the new month, unless the user has picked
+  the period (or a limit is being typed for it). Create the gate before the first load, whose failure tells it
+  `onFailed()`: yesterday's data stay and load again when the screen is shown the next time.
 - Errors: catch `FireflyException` (and `CancellationException` must be rethrown), show them with
   `ErrorState`/snackbar and the localized text from `errorMessage(throwable)` (ui/components).
 - Money: `BigDecimal` everywhere; format only through `ui/format` (`formatMoney`). Never use Double for amounts
@@ -1187,6 +1191,9 @@ payments from 140 days before to 45 days after the days in question, and the dat
 the totals of the month it was made in (`paidDates`); `paidAround` only says why the month is paid. The totals add up
 what was really paid (`PaidDate.amount`); a payment yet to come costs `expectedPayment`: the average of the range, or as
 much as the parts of the last one together. The monitor and the outlook have rules of their own (docs/OUTLOOK_NOTES.md).
+
+**Day headers** of the transactions and the account detail have no sum for the oldest loaded day while the list goes on
+(`unfinishedDay`): a page usually ends in the middle of a day.
 
 **What is left of the budgets** (`ui/budgets/BudgetModels.kt`, the same rules as Lampyris web's `budgetModels.ts`): in a
 period that contains today only the limits that end today or later count, and with them the ended ones that lie inside
