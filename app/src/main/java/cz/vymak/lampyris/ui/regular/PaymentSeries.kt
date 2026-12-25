@@ -479,7 +479,7 @@ private fun series(key: String, payments: List<HistoryEntry>, asOf: LocalDate, f
         type = payments.last().type,
         frequency = frequency,
         payments = payments,
-        expected = expectedAmount(payments.map { it.amount }, change),
+        expected = expectedAmount(payments, change),
         next = next,
         typicalDay = typicalDay,
         active = !asOf.isAfter(next.plusDays(frequency.grace)),
@@ -526,10 +526,13 @@ private fun HistoryEntry.foreignPrice(): Pair<BigDecimal, Currency>? {
 }
 
 /** The last amount when the price is steady or has just changed, else the usual one. */
-internal fun expectedAmount(amounts: List<BigDecimal>, change: PriceChange?): BigDecimal {
-    val last = amounts.last()
-    val before = amounts.getOrNull(amounts.size - 2)
-    return if (before == null || change != null || samePrice(before, last)) last else amounts.takeLast(6).lowerMedian()
+internal fun expectedAmount(payments: List<HistoryEntry>, change: PriceChange?): BigDecimal {
+    val last = payments.last()
+    val before = payments.getOrNull(payments.size - 2)
+    if (before == null || change != null || samePrice(before.amount, last.amount)) return last.amount
+    // Those from before something else began to come with the payment every time say nothing about it.
+    val since = payments.takeLastWhile { it.splits.size >= last.splits.size }.takeIf { it.size > 1 } ?: payments
+    return since.takeLast(6).map { it.amount }.lowerMedian()
 }
 
 /**

@@ -14,6 +14,7 @@ import cz.vymak.lampyris.ui.history.amountIn
 import cz.vymak.lampyris.ui.history.effect
 import cz.vymak.lampyris.ui.insights.sameAs
 import cz.vymak.lampyris.ui.regular.Fit
+import cz.vymak.lampyris.ui.regular.Kept
 import cz.vymak.lampyris.ui.regular.LinkedParts
 import cz.vymak.lampyris.ui.regular.RegularPayment
 import cz.vymak.lampyris.ui.regular.RegularPayments
@@ -406,7 +407,7 @@ internal fun outlookEvents(
     val end = asOf.plusDays(horizon.toLong())
     // Also those behind the end: a payment due just before it may have been entered for a day after it.
     fun isRegular(entry: HistoryEntry) = regular.any { it.partyId == entry.partyId && samePrice(it.amount, entry.amount) }
-    val planned = entries.asPayments(completed) { splits, together -> splits.any(::isRegular) && !isRegular(together) }.filter { it.date.isAfter(asOf) }
+    val planned = entries.asPayments(completed) { splits, together -> Kept.APART.takeIf { splits.any(::isRegular) && !isRegular(together) } }.filter { it.date.isAfter(asOf) }
     val entered = enteredAhead(regular, planned)
     val events = ArrayList<OutlookEvent>()
     var unassigned = 0

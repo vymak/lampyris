@@ -152,7 +152,7 @@ internal fun Findings.checkedAgainst(subscriptions: List<Subscription>, today: L
  */
 private fun Findings.paidBy(recent: List<HistoryEntry>): Set<String> {
     fun isExpected(entry: HistoryEntry) = expected.any { one -> one.partyId == entry.partyId && one.amount?.let { samePrice(it, entry.amount) } == true }
-    val withdrawals = recent.asPayments { splits, together -> splits.any(::isExpected) && !isExpected(together) }
+    val withdrawals = recent.asPayments { splits, together -> Kept.APART.takeIf { splits.any(::isExpected) && !isExpected(together) } }
         .filter { it.type == TransactionType.WITHDRAWAL }
     val linked = withdrawals.filter { it.subscriptionId != null }.groupBy { it.subscriptionId }
     val (paid, open) = expected.partition { one -> one.subscriptionId != null && linked[one.subscriptionId].orEmpty().any { it.date.isAfter(one.lastPaid) } }

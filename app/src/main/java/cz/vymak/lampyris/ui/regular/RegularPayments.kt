@@ -156,7 +156,7 @@ internal fun regularPayments(
     val linked = subscriptionPayments(subscriptions, known.filter { it.type == TransactionType.WITHDRAWAL }, asOf)
 
     // What repeats, and which of it has only not been entered yet.
-    val found = findSeries(known, asOf).flatMap { it.byDay(asOf) }
+    val found = findSeries(known.filter { !it.isBought }, asOf).flatMap { it.byDay(asOf) }
     val knownUntil = if (asOf.isBefore(today)) {
         KnownUntil(asOf, emptyMap(), emptyList(), complete = true)
     } else {
@@ -205,17 +205,18 @@ internal fun regularPayments(
 }
 
 /**
- * Whether splits to one payee are contracts paid at once: the user keeps a recurring transaction for one of them, or there is a
- * subscription for the price of each, and there is none for all of them together. What a subscription costs says something only
- * while nobody knows whom it pays, and less than a recurring transaction to that payee that is nearer to the whole.
+ * How the user keeps splits to one payee: together, by a recurring transaction or a subscription for all of them, or as contracts
+ * paid at once, when there is a recurring transaction for one of them, or a subscription for the price of each. Null when nothing
+ * says so. What a subscription costs says something only while nobody knows whom it pays, and less than a recurring transaction to
+ * that payee that is nearer to the whole.
  */
 private fun keptContracts(
     entries: List<HistoryEntry>,
     subscriptions: List<Subscription>,
     recurrences: List<Recurrence>,
-): (List<HistoryEntry>, HistoryEntry) -> Boolean {
+): (List<HistoryEntry>, HistoryEntry) -> Kept? {
     val linked = entries.mapNotNullTo(HashSet()) { it.subscriptionId }
-    val prices = subscriptions.filter { it.id !in linked }.map { aboutPrice(it.amountMin, it.amountMax) }
+    val prices = subscriptions.filter { it.id !in linked }.map { it.currency to aboutPrice(it.amountMin, it.amountMax) }
     val parts = recurrences.flatMap { it.parts() }
     // Names are compared once for each payee, not for each of thousands of receipts.
     val toPayee = HashMap<List<Any?>, List<RecurrencePart>>()
@@ -223,12 +224,13 @@ private fun keptContracts(
         val own = toPayee.getOrPut(listOf(together.type, together.sourceId, together.destinationId, if (together.hasParty) together.partyName else together.description)) {
             parts.filter { it.isTo(together) }
         }
-        fun hasPrice(entry: HistoryEntry) = prices.any { entry.amount in it }
+        fun hasPrice(entry: HistoryEntry) = prices.any { (currency, price) -> currency.sameAs(entry.currency) && entry.amount in price }
         fun RecurrencePart.isNearerTo(one: HistoryEntry, other: HistoryEntry) = (one.amount - amount).abs() < (other.amount - amount).abs()
         when {
-            hasPrice(together) || own.any { it.hasWholePriceOf(together) } -> false
-            splits.any { split -> own.any { it.hasWholePriceOf(split) } } -> true
-            else -> splits.all(::hasPrice) && own.none { part -> splits.all { part.isNearerTo(together, it) } }
+            hasPrice(together) || own.any { it.hasWholePriceOf(together) } -> Kept.TOGETHER
+            splits.any { split -> own.any { it.hasWholePriceOf(split) } } -> Kept.APART
+            splits.all(::hasPrice) && own.none { part -> splits.all { part.isNearerTo(together, it) } } -> Kept.APART
+            else -> null
         }
     }
 }
@@ -545,9 +547,8 @@ private fun Subscription.toRegular(history: SubscriptionPayments, asOf: LocalDat
     // One that did not come is waited for once; each of those nobody can know about has yet to be entered.
     val late = maxOf(overdue.count { settled == null || it.isAfter(settled) }, if (overdue.any { !it.isBefore(asOf.minusDays(SUBSCRIPTION_LATE_DAYS)) }) 1 else 0)
     val comparable = payments.comparable()
-    val amounts = comparable.map { it.amount }
     val change = priceChange(payments, asOf)
-    val amount = if (payments.isEmpty()) averageAmount() else expectedAmount(amounts, change)
+    val amount = if (payments.isEmpty()) averageAmount() else expectedAmount(comparable, change)
     return RegularPayment(
         source = RegularSource.SUBSCRIPTION,
         id = id,
@@ -563,7 +564,7 @@ private fun Subscription.toRegular(history: SubscriptionPayments, asOf: LocalDat
         partyName = last?.destinationName ?: name,
         foreignAmount = comparable.foreignAmountOf(amount),
         foreignCurrency = last?.foreignCurrency,
-        deviation = usualDeviation(amounts, change),
+        deviation = usualDeviation(comparable.map { it.amount }, change),
         description = last?.description,
         subscriptionIds = setOf(id),
     )

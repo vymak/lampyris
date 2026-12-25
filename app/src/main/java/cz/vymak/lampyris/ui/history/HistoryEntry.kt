@@ -36,8 +36,12 @@ data class HistoryEntry(
     val parts: List<HistoryEntry> = emptyList(),
     /** What it counts for in the sums, when the server converts them to the primary currency. */
     val inPrimary: Money? = null,
+    /** It was only bought or paid with a bill, so it has no rhythm. */
+    val isBought: Boolean = false,
 ) {
-    val journalIds: List<String> get() = if (parts.isEmpty()) listOf(journalId) else parts.map { it.journalId }
+    /** The entries of the history behind this payment. */
+    val splits: List<HistoryEntry> get() = parts.ifEmpty { listOf(this) }
+    val journalIds: List<String> get() = splits.map { it.journalId }
 
     /** Who was paid, or who paid: the source of a deposit, else the destination. */
     val partyId: String? get() = if (type == TransactionType.DEPOSIT) sourceId else destinationId
