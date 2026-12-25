@@ -757,6 +757,34 @@ class ImportPlanTest {
     }
 
     @Test
+    fun `a row ticked although it looks stored is the payment written by hand after that`() {
+        val old = stored("old", W, "2026-12-04", "320")
+        val (first, _, third) = plan(*reviewed, existing = listOf(old))
+        val row = third.copy(duplicate = Duplicate(old, DuplicateReason.AMOUNT_DATE))
+        val written = stored("written", W, "2026-12-08", "320")
+        fun again(selected: Boolean) = again(listOf(first, row.copy(selected = selected)), old, written, known = setOf("old")).last()
+        assertEquals("written" to false, again(selected = true).let { it.duplicate?.group?.id to it.selected })
+        assertEquals("old" to false, again(selected = false).let { it.duplicate?.group?.id to it.selected })
+        // The refused one is no candidate any more, or the e-mail sync would give it back.
+        val candidates = again(listOf(row.copy(selected = true, candidates = listOf(Candidate(old, 0.0)))), old, written, known = setOf("old")).single().candidates
+        assertEquals(listOf("written"), candidates.map { it.group.id })
+        // Another payment changes nothing.
+        val other = listOf(row.copy(selected = true))
+        assertSame(other, again(other, stored("other", W, "2026-12-08", "321", party = "Albert")))
+    }
+
+    @Test
+    fun `completing a row asks for its import, unless it is stored by then`() {
+        val row = plan(statementRow(0, "2026-12-02", "-10").copy(currency = "EUR")).single().copy(selected = false)
+        val amount = BigDecimal("247")
+        assertTrue(row.completed(amount).willImport)
+        val group = stored("s", W, "2026-12-02", "247")
+        assertFalse(row.copy(duplicate = Duplicate(group, DuplicateReason.AMOUNT_DATE)).completed(amount).selected)
+        // A changed amount decides nothing about a row the user has unticked.
+        assertFalse(row.copy(enteredAmount = amount).completed(BigDecimal("248")).selected)
+    }
+
+    @Test
     fun `another look asks about a transaction only once and never takes the imported ones`() {
         val imported = stored("imported", W, "2026-12-05", "65")
         val (first, second, third) = plan(*reviewed)

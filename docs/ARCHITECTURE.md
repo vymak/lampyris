@@ -1091,20 +1091,21 @@ store something in common, the formats must not diverge: `external_id` of import
   `StatementParser` (encoding and format) → `CsvStatements` (KB+, ČSOB), `Gpc`, `Camt053` (own `Xml` reader, no DTD
   entities) → `ParsedStatement`. **Nothing is guessed:** an unknown record, an unreadable amount or sums that do not
   match the balances throw `StatementException` with the line and the reason.
-- `ImportPlan.plan` gives an `ImportRow` per statement row: duplicates by external id AND amount (some ids are only document numbers), then by signed amount and day
-  (±3, the closest pairs first), near matches only flagged; transfers by own account numbers (`AccountNumbers`), also of
-  a closed account when no open one has the number; a row in another currency than the account, and a
-  transfer or a payment of a liability between currencies, needs the missing amount from the user (`missingCurrency`,
-  `enteredAmount`); between three currencies it cannot be imported (`threeCurrencies`);
-  loans, debts and mortgages of the user are the other side of a withdrawal or a deposit (`liability`, sent by its id): by
-  their number, by the very same text of earlier instalments (a loan or a mortgage without a number), or by their name,
-  because a server looks for a mere name among the liabilities first. A payee is therefore sent by its id too. When two
-  liabilities, or a liability and a payee of the same name, are possible, the one that had this amount before is taken;
-  otherwise the row is only marked (`isUnsureLiability`) and the user decides;
-  suggestions from the store rules of active groups (`RuleHints`: what they leave on the stored transaction, so the last
-  match wins) and history (`HistoryIndex`: an earlier payment that only had the same text gives its category and budget,
-  never its payee when the bank names one). `ImportData` loads the context and writes one
-  transaction at a time.
+- `ImportPlan.plan` gives an `ImportRow` per statement row: duplicates by external id AND amount (some ids are only
+  document numbers), then by signed amount and day (±3, the closest pairs first), near matches only flagged (also the
+  same amount abroad, which the bank books at another rate); transfers by own account numbers (`AccountNumbers`), also
+  of a closed account when no open one has the number; a row in another currency than the account, and a transfer or a
+  payment of a liability between currencies, needs the missing amount from the user (`missingCurrency`,
+  `enteredAmount`); between three currencies it cannot be imported (`threeCurrencies`); loans, debts and mortgages of
+  the user are the other side of a withdrawal or a deposit (`liability`, sent by its id): by their number, by the very
+  same text of earlier instalments (a loan or a mortgage; not when it has a number and the row names another account),
+  or by their name, because a server looks for a mere name among the liabilities first. A payee is therefore sent by its
+  id too. When two liabilities, or a liability and a payee of the same name, are possible, the one that had this amount
+  before is taken; otherwise the row is only marked (`isUnsureLiability`) and the user decides, as about a closed one
+  not known by its number and a debt known only by the text of a row without a name; suggestions from the store rules of
+  active groups (`RuleHints`: what they leave on the stored transaction, so the last match wins) and history
+  (`HistoryIndex`: an earlier payment that only had the same text gives its category and budget, never its payee when
+  the bank names one). `ImportData` loads the context and writes one transaction at a time.
 - `StatementImportViewModel` does not reload on `changes` (that would lose the review). Another write of the app may be one
   of its rows, though (a payment written by hand over the review, a captured one): `compareAgain` reads the accounts once
   more and `ImportPlan.withStored` marks only the rows that new transactions fit; the import waits until that has ended well.
@@ -1113,14 +1114,17 @@ store something in common, the formats must not diverge: `external_id` of import
   got lost (`writeOutcomeUnknown`) is looked up among the transactions that were not there before, never repeated blindly: an uncertain row is unticked and looked up again
   before another try. "Select all" never ticks what the plan left for the user to decide (`isPlain`).
 - `statements/mail/`: `MailRules`, `ZipReader` (ZipCrypto and WinZip AES in memory), `CsobCardMail`, `AiCardMail`,
-  `EmailFiles` and `EmailBatch` (repeats between the files of a sync, never within one file, which e-mails are completely in Firefly III).
-  Without a common id a repeat is a guess the user can tick: another format of the statement (±3 days), the daily and the
-  monthly statement of one format that only number their payments (`isWeakId`; the same day, and only when the statements have
-  a day in common: `ParsedStatement.covers`), a card payment abroad by the amount in the other currency (`mayBook`: booked no
-  sooner, the day of the purchase within ±2 days; when the e-mail names only the amount abroad, the very day or the same shop). A sure match of a card
-  payment needs the same amount AND currency. `EmailBatch.settle` gives each stored transaction to one payment of the whole
-  sync; when a row of that payment has another bank id, nobody gets it and the user decides, and a card payment authorised
-  at another time than the stored one is new. These rules are the ones of Lampyris web (`emailSync.ts`); equal payments on
+  `EmailFiles` and `EmailBatch` (repeats between the files of a sync, never within one file, which e-mails are
+  completely in Firefly III). Statements with two different own numbers never share a payment, also when both go to one
+  account in Firefly III (`isOtherStatementThan`). Without a common id a repeat is a guess the user can tick: another
+  format of the statement (±3 days), the daily and the monthly statement of one format that only number their payments
+  (`isWeakId`; the same day, and only when the statements have a day in common: `ParsedStatement.covers`), a card
+  payment abroad by the amount in the other currency (`mayBook`: booked no sooner, the day of the purchase within ±2
+  days; when the e-mail names only the amount abroad, the very day or the same shop). A sure match of a card payment
+  needs the same amount AND currency. `EmailBatch.settle` gives each stored transaction to one payment of the whole
+  sync. It runs after every planned file and starts from the plan each time, so the order of the files does not matter;
+  when a row of that payment has another bank id, nobody gets it and the user decides, and a card payment authorised at
+  another time than the stored one is new. These rules are the ones of Lampyris web (`emailSync.ts`); equal payments on
   near days break easily, so change them in both and measure lost and doubled payments on random mailboxes first.
 - `data/imap/`: our own small IMAP client (no library). `ImapConnection` is always TLS or STARTTLS with the host name
   checked and has size limits for everything it reads; `ImapClient` adds timeouts and closes the socket on

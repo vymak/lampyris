@@ -50,10 +50,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -87,17 +89,19 @@ class StatementImportViewModel internal constructor(
     private var aiJob: Job? = null
     private var compareJob: Job? = null
 
-    /** Other writes of the app, such as a payment by hand over the review, may be one of its rows. */
-    val changeGate = ChangeGate(viewModelScope, repository.changes) {
+    /** Changes of the data so far. */
+    private val changes = MutableStateFlow(0)
+
+    /**
+     * Other writes of the app, such as a payment by hand over the review, may be one of its rows. Each is counted first: a
+     * plan that is just being finished is either planned again or already there to be compared.
+     */
+    val changeGate = ChangeGate(viewModelScope, repository.changes.onEach { changes.update { it + 1 } }) {
         // The writes of a running import come here too; it looks again itself when there were others.
         if (_state.value.progress == null) compareAgain()
     }
 
-    /** Changes of the data so far. Counted after [changeGate] has heard of them. */
-    private val changes = MutableStateFlow(0)
-
     init {
-        viewModelScope.launch { repository.changes.collect { changes.update { it + 1 } } }
         loadAccounts()
         viewModelScope.launch {
             ai.settings.collect { settings ->
@@ -547,6 +551,8 @@ class StatementImportViewModel internal constructor(
             val written = chosen.count { (file, row) -> isImported(file.key, row.key) }
             // The last writes may be announced a moment after they have ended.
             val heard = withTimeoutOrNull(ANNOUNCED_WITHIN_MS) { changes.first { it - before >= announced } }
+            // The gate hears of the last one while the import is still running.
+            yield()
             _state.update {
                 it.copy(progress = null, summary = ImportSummary(only, written, chosen.size - written))
             }

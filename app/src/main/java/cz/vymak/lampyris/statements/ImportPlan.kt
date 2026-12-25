@@ -175,6 +175,13 @@ data class ImportRow(
     /** Ticked without the user: new, and nothing the user has to decide about. */
     private val isOffered: Boolean get() = isFresh && !toDecide
 
+    /**
+     * With the [amount] the user typed for [missingCurrency]. Completing a row is asking for its import, unless it has turned
+     * out to be stored meanwhile.
+     */
+    fun completed(amount: BigDecimal?): ImportRow =
+        copy(enteredAmount = amount, selected = selected || (enteredAmount == null && amount != null && duplicate == null))
+
     /** With the tick the plan gives. */
     fun preselected(): ImportRow = copy(selected = isOffered)
 
@@ -468,13 +475,18 @@ internal object ImportPlan {
         val imported = rows.mapNotNull { it.duplicate }.filter { it.reason == DuplicateReason.IMPORTED }.map { it.group.id }
         val new = stored.filter { it.id !in known && it.id !in imported }
         if (new.isEmpty()) return rows
-        val matches = Matches(rows.filter { it.duplicate == null }.map { it.row }, new.map { Existing(it, accountId) })
+        // Ticked although it looks like a stored transaction: for the user it is another payment, which may be written by now.
+        fun isAnother(row: ImportRow) = row.selected && row.duplicate?.reason == DuplicateReason.AMOUNT_DATE
+        val matches = Matches(rows.filter { it.duplicate == null || isAnother(it) }.map { it.row }, new.map { Existing(it, accountId) })
         val compared = rows.map { row ->
-            if (row.duplicate != null) return@map row
+            if (row.duplicate != null && !isAnother(row)) return@map row
             val duplicate = matches.duplicates[row.row.index]
-            val near = if (duplicate == null) matches.near(row.row, row.type, row.liability) else null
+            // One that is only similar says nothing new about a row the user has decided about.
+            val near = if (duplicate == null && row.duplicate == null) matches.near(row.row, row.type, row.liability) else null
             val more = matches.candidates[row.row.index].orEmpty()
-            val candidates = row.candidates + more
+            // Not the transaction the user has refused: the e-mail sync would give it back.
+            val refused = row.duplicate?.group?.id.takeIf { duplicate != null }
+            val candidates = row.candidates.filter { it.group.id != refused } + more
             if (duplicate == null && near == null) return@map if (more.isEmpty()) row else row.copy(candidates = candidates)
             val planned = near ?: row.plannedNearMatch
             row.copy(

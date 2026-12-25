@@ -713,9 +713,6 @@ internal fun RowEditSheet(
                             val changed = category.trim() != stored.categoryName || budget != stored.budget
                             stored.copy(
                                 type = type,
-                                enteredAmount = enteredAmount.takeIf { missingCurrency != null },
-                                // Completing a row is asking for its import.
-                                selected = stored.selected || (stored.enteredAmount == null && enteredAmount != null),
                                 transferAccount = transferAccount,
                                 liability = liability,
                                 // A changed category or note decides nothing about it.
@@ -729,7 +726,7 @@ internal fun RowEditSheet(
                                 notes = notes,
                                 // What the user decided is no longer a suggestion.
                                 suggestedBy = stored.suggestedBy.takeIf { !changed },
-                            )
+                            ).completed(enteredAmount)
                         }
                     },
                 ) { Text(stringResource(R.string.import_apply)) }

@@ -36,15 +36,20 @@ import cz.vymak.lampyris.statements.StatementFixtures
 import cz.vymak.lampyris.statements.SuggestedBy
 import cz.vymak.lampyris.statements.assetAccount
 import cz.vymak.lampyris.statements.liability
+import cz.vymak.lampyris.statements.mail.CardPayments
 import cz.vymak.lampyris.statements.mail.MailAttachment
+import cz.vymak.lampyris.statements.mail.MailBody
 import cz.vymak.lampyris.statements.mail.MailMessage
 import cz.vymak.lampyris.statements.mail.MailRule
 import cz.vymak.lampyris.statements.stored
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.ExperimentalForInheritanceCoroutinesApi
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -73,6 +78,9 @@ private val OTHER = assetAccount("2", "KB+", number = "123456789/0100")
 
 private class FakeFirefly : FireflyRepository by unsupported<FireflyRepository>() {
     override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
+
+    /** Called after each part of the app has heard of a change. */
+    var onHeard: () -> Unit = {}
     val groups = mutableListOf<TransactionGroup>()
 
     /** Reads of an account's transactions; [onRead] may throw or wait. */
@@ -219,9 +227,9 @@ class StatementImportViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(mailbox: MailboxClient = FakeMailbox(emptyList())) = StatementImportViewModel(
-        repository = firefly,
-        data = ImportData(firefly, NoRules, ai),
+    private fun viewModel(mailbox: MailboxClient = FakeMailbox(emptyList()), repository: FireflyRepository = firefly) = StatementImportViewModel(
+        repository = repository,
+        data = ImportData(repository, NoRules, ai),
         ai = ai,
         mailStore = store,
         mailbox = mailbox,
@@ -576,6 +584,81 @@ class StatementImportViewModelTest {
         firefly.writeByHand("2026-12-09", "127.30", "Pekárna")
         gate.complete(Unit)
         assertEquals(listOf(false, true), vm.ticks())
+    }
+
+    /** The review hears of the write just when the plan ends: nothing may stay between the two. */
+    @Test
+    fun `a payment written in the moment the plan is finished is known`() = runTest {
+        val source = firefly
+        val heard = object : FireflyRepository by source {
+            @OptIn(ExperimentalForInheritanceCoroutinesApi::class)
+            override val changes = object : SharedFlow<Unit> by source.changes {
+                override suspend fun collect(collector: FlowCollector<Unit>): Nothing = source.changes.collect {
+                    collector.emit(it)
+                    source.onHeard()
+                }
+            }
+        }
+        val gate = CompletableDeferred<Unit>()
+        source.onRead = { gate.await() }
+        val vm = viewModel(repository = heard)
+        vm.openFile { PickedFile("vypis.csv", statementOf(bakery, cafe)) }
+        source.onHeard = { gate.complete(Unit) }
+        source.writeByHand("2026-12-09", "127.30", "Pekárna")
+        assertEquals(listOf(false, true), vm.ticks())
+    }
+
+    @Test
+    fun `a payment ticked although it looks stored and then written by hand is not imported`() = runTest {
+        firefly.groups += stored("old", TransactionType.WITHDRAWAL, "2026-12-08", "127.30", party = "Pekárna")
+        val vm = reviewOfFile()
+        vm.toggle("file", "0", true)
+        firefly.writeByHand("2026-12-09", "127.30", "Pekárna")
+        assertEquals(listOf(false, true), vm.ticks())
+        assertEquals("hand1", vm.file.shown.first().duplicate?.group?.id)
+    }
+
+    @Test
+    fun `the e-mail of a stored payment is known, also when its statement comes after another equal payment`() = runTest {
+        // The payment of the 13th is stored from its statement of the 14th; that of the 14th is new.
+        val stored = stored("G", TransactionType.WITHDRAWAL, "2026-12-14", "149", party = "Pekarna", externalId = "T-1")
+        store.setup.update { s -> s.copy(rules = s.rules.map { it.copy(cardPayments = CardPayments.CSOB) }) }
+        fun card(day: Int) = MailMessage(
+            folder = "INBOX", uid = day.toLong(), uidValidity = "1", trackingId = "c$day", from = "v@csob.cz", subject = "Moje info", date = null, ruleId = "r",
+            attachments = emptyList(), wantsBody = true,
+            body = MailBody(
+                html = false,
+                text = StatementFixtures.text("card_mail.txt").substringBefore("dne 15.12.2026 17:07:27").replace("15.12.2026 17:02:05", "$day.12.2026 12:00:00")
+                    .replace("294,00 CZK", "149,00 CZK").replace("2801234567/2010", "283746519/0300"),
+            ),
+        )
+        val line = "283746519/0300;14.12.2026;-149,00;CZK;;;;;Platba kartou;;;Místo: Pekarna, Částka: 149 CZK 13.12.2026;;;;;T-1;"
+        val statement = MailMessage(
+            folder = "INBOX", uid = 1, uidValidity = "1", trackingId = "s", from = "v@csob.cz", subject = "Výpis", date = null, ruleId = "r",
+            attachments = listOf(MailAttachment("vypis.csv", "$header\n$line".toByteArray(Charset.forName("windows-1250")))),
+        )
+        for (mails in listOf(listOf(card(13), card(14), statement), listOf(statement, card(13), card(14)))) {
+            firefly = FakeFirefly().apply { groups += stored }
+            val vm = viewModel(FakeMailbox(mails))
+            vm.syncMail()
+            assertEquals(listOf("c14"), vm.state.value.selected().map { it.first.messageKey })
+        }
+    }
+
+    @Test
+    fun `equal payments of two bank accounts kept as one account are both imported`() = runTest {
+        fun gpc(own: String): ByteArray {
+            val number = own.padStart(16, '0')
+            val header = "074$number${"".padEnd(20)}30112600000000001000+00000000000000+00000000001000-00000000000000+001311226"
+            val item = "075$number${"".padEnd(16, '0')}00000000000010000000010001${"".padEnd(30, '0')}101226${"Kiosek".padEnd(20)}00203101226"
+            return "$header\r\n$item\r\n".toByteArray()
+        }
+        val vm = viewModel(mailOf(gpc("283746519"), gpc("555555555")))
+        vm.syncMail()
+        for (file in vm.state.value.files) vm.setAccount(file.key, "1")
+        assertEquals(listOf(true, true), vm.ticks())
+        vm.setAccount(vm.state.value.files.last().key, "2")
+        assertEquals(listOf(true, true), vm.ticks())
     }
 
     @Test
