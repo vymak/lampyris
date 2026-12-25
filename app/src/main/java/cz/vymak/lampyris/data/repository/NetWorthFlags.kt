@@ -9,6 +9,15 @@ import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountType
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -29,15 +38,38 @@ import java.io.Reader
  * on the server's word is right; one without a value may be left out on the web meanwhile, so that answer is kept for
  * [KEEP_MILLIS] only. When the export cannot be read, the accounts stay as the server sent them. One instance is shared
  * by the repositories.
+ *
+ * The export covers every account of every type and can take long, so it is read in the background ([scope]). The lists
+ * wait for it shortly, and once it has proven slow not at all; the last answer stays until a newer one. When a late answer
+ * changes what the screens were told, they load again ([changes]).
  */
-class NetWorthFlags(private val nowMillis: () -> Long = { SystemClock.elapsedRealtime() }) {
+class NetWorthFlags(
+    private val scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
+    private val nowMillis: () -> Long = { SystemClock.elapsedRealtime() },
+) {
 
-    /** [missing]: account id to whether it has no value. */
-    private class Known(val credentials: Credentials, val missing: Map<String, Boolean>, val readAt: Long)
+    /** What is known of one server. */
+    private class Known(val credentials: Credentials) {
+        /** Account id to whether it has no value; null = not read yet. */
+        var missing: Map<String, Boolean>? = null
+        var readAt = 0L
+        var failedAt: Long? = null
+
+        /** The read whose answer counts. */
+        var reading: Job? = null
+        var isSlow = false
+
+        /** Account id to whether the screens were told that it counts, for those that come with `false`. */
+        val told = HashMap<String, Boolean>()
+    }
 
     private val lock = Mutex()
     private var known: Known? = null
-    private var failedAt: Pair<Credentials, Long>? = null
+
+    private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The screens were told something else than what is known now. */
+    val changes: SharedFlow<Unit> = mutableChanges.asSharedFlow()
 
     /** [accounts] with the right [Account.includeInNetWorth]. */
     internal suspend fun correct(
@@ -50,7 +82,10 @@ class NetWorthFlags(private val nowMillis: () -> Long = { SystemClock.elapsedRea
         return if (counted.isEmpty()) accounts else accounts.map { if (it.id in counted) it.copy(includeInNetWorth = true) else it }
     }
 
-    /** The accounts of [ids] (all sent with `false`) that count all the same. [fresh]: ask the server again. */
+    /**
+     * The accounts of [ids] (all sent with `false`) that count all the same. [fresh]: ask the server again, and wait longer
+     * when nothing is known yet.
+     */
     internal suspend fun countedAmong(
         credentials: Credentials,
         ids: Set<String>,
@@ -58,46 +93,73 @@ class NetWorthFlags(private val nowMillis: () -> Long = { SystemClock.elapsedRea
         export: suspend () -> Response<ResponseBody>,
     ): Set<String> {
         if (ids.isEmpty()) return emptySet()
+        var reading: Job? = null
+        var wait = 0L
+        val known = lock.withLock {
+            knownOf(credentials).also {
+                if (it.reading == null && !it.isSettled(ids, fresh)) it.reading = read(it, ids, export)
+                reading = it.reading
+                wait = when {
+                    fresh && it.missing?.keys?.containsAll(ids) != true -> FRESH_WAIT_MILLIS
+                    it.isSlow -> 0L
+                    else -> WAIT_MILLIS
+                }
+            }
+        }
+        val isLate = reading?.let { withTimeoutOrNull(wait) { it.join() } == null } == true
         return lock.withLock {
-            if (!isKnown(credentials, ids, fresh)) read(credentials, ids, export)
-            val missing = known?.takeIf { it.credentials == credentials }?.missing.orEmpty()
-            ids.filterTo(HashSet()) { missing[it] == true }
+            if (isLate) known.isSlow = true
+            ids.filterTo(HashSet()) { known.missing?.get(it) == true }.also { counted -> ids.forEach { known.told[it] = it in counted } }
         }
     }
 
     /** The app has sent a value for the account [id]; when it is not sure to be [stored], the server has to be asked again. */
     internal suspend fun written(credentials: Credentials, id: String, stored: Boolean) = lock.withLock {
-        known = known?.takeIf { it.credentials == credentials }?.let {
-            Known(credentials, if (stored) it.missing + (id to false) else it.missing - id, it.readAt)
-        } ?: known
+        val known = known?.takeIf { it.credentials == credentials } ?: return@withLock
+        // A read that has already started may not know it.
+        known.reading?.cancel()
+        known.reading = null
+        known.missing = known.missing?.let { if (stored) it + (id to false) else it - id }
+        known.told -= id
     }
 
-    private fun isKnown(credentials: Credentials, ids: Set<String>, fresh: Boolean): Boolean {
+    private fun knownOf(credentials: Credentials): Known {
+        known?.let { if (it.credentials == credentials) return it else it.reading?.cancel() }
+        return Known(credentials).also { known = it }
+    }
+
+    private fun Known.isSettled(ids: Set<String>, fresh: Boolean): Boolean {
         val now = nowMillis()
-        if (failedAt?.let { (server, at) -> server == credentials && now - at < RETRY_MILLIS } == true) return true
-        val last = known?.takeIf { it.credentials == credentials } ?: return false
-        if (fresh || ids.any { it !in last.missing }) return false
-        return now - last.readAt < KEEP_MILLIS || ids.none { last.missing[it] == true }
+        if (failedAt?.let { now - it < RETRY_MILLIS } == true) return true
+        val missing = missing ?: return false
+        if (fresh || ids.any { it !in missing }) return false
+        return now - readAt < KEEP_MILLIS || ids.none { missing[it] == true }
     }
 
-    private suspend fun read(credentials: Credentials, ids: Set<String>, export: suspend () -> Response<ResponseBody>) {
-        val missing = withTimeoutOrNull(WAIT_MILLIS) {
-            try {
-                val response = export()
-                runInterruptible { parse(response) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                null
-            }
+    private fun read(known: Known, ids: Set<String>, export: suspend () -> Response<ResponseBody>): Job = scope.launch {
+        val missing = try {
+            val response = export()
+            runInterruptible { parse(response) }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            null
         }
-        val now = nowMillis()
-        if (missing == null) {
-            failedAt = credentials to now
-        } else {
-            failedAt = null
+        lock.withLock {
+            if (known.reading !== coroutineContext.job) return@launch
+            known.reading = null
             // One that is not in the export has no other word than the server's.
-            known = Known(credentials, ids.associateWith { false } + missing, now)
+            if (missing == null) known.failedAt = nowMillis() else known.accept(ids.associateWith { false } + missing)
+        }
+    }
+
+    private fun Known.accept(answer: Map<String, Boolean>) {
+        missing = answer
+        readAt = nowMillis()
+        failedAt = null
+        if (told.any { (id, counted) -> (answer[id] == true) != counted }) {
+            told.clear()
+            mutableChanges.tryEmit(Unit)
         }
     }
 
@@ -112,8 +174,11 @@ class NetWorthFlags(private val nowMillis: () -> Long = { SystemClock.elapsedRea
         const val KEEP_MILLIS = 30 * 60_000L
         const val RETRY_MILLIS = 5 * 60_000L
 
-        /** The accounts are on the screen without this, so nobody waits long for it. */
-        private const val WAIT_MILLIS = 5_000L
+        /** How long the lists wait, so that a usual server shows the right total at once. */
+        const val WAIT_MILLIS = 1_500L
+
+        /** The account editor shows the flag as a switch: a wrong one could not be told from the user's own choice. */
+        const val FRESH_WAIT_MILLIS = 5_000L
         private const val MAX_BYTES = 20L * 1024 * 1024
 
         /** Account id to whether it has no value, from the CSV of `data/export/accounts`. */

@@ -1443,7 +1443,7 @@ The spec's `AccountTypeFilter` enum omits `normal`, `Credit card` and the lowerc
 | `liability_direction` | string\|null | `credit`, `debit` |
 | `interest` | string\|null | Liabilities |
 | `interest_period` | string\|null | `daily`, `weekly`, `monthly`, `quarterly`, `half-year`, `yearly` |
-| `include_net_worth` | bool | **`false` also when the account has no value at all**, as those made by the first-run wizard (`CreateStuff`). Such an account counts: the net worth of `/summary/basic` and the web form take a missing value for yes. Only `GET /data/export/accounts` tells them apart: `in_net_worth` is empty for a missing value and `0` for an account left out (`data/repository/NetWorthFlags`). |
+| `include_net_worth` | bool | **`false` also when the account has no value at all**, as those made by the first-run wizard (`CreateStuff`). Such an account counts: the net worth of `/summary/basic` and the web form take a missing value for yes. Only `GET /data/export/accounts` tells them apart: `in_net_worth` is empty for a missing value and `0` for an account left out (`data/repository/NetWorthFlags`). The export goes through every account of every type and can take many seconds, so the app reads it in the background: the first lists wait 1.5 s for it, and the screens load again when a late answer changes them. |
 | `is_payment_processor` | bool | Since v6.7.16 (meta `is_payment_processor`, meant for expense/revenue accounts); `false` when unset |
 | `longitude`, `latitude` | number\|null | |
 | `zoom_level` | int\|null | |

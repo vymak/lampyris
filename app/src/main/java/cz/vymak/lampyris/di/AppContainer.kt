@@ -210,14 +210,17 @@ class AppContainer(context: Context) {
 
     /**
      * Routes every call to the server or to demo data, by the current [cz.vymak.lampyris.domain.ConnectionMode].
-     * Its [FireflyRepository.changes] also fires after management writes, so every screen reloads.
+     * Its [FireflyRepository.changes] also fires after management writes and when [netWorthFlags] knows more than what the
+     * screens show, so every screen reloads.
      */
     val repository: FireflyRepository = RoutingFireflyRepository(
         settings = settingsRepository,
         remote = remoteRepository,
         demo = demoRepository,
         local = localRepository,
-        additionalChanges = listOf(management.changes, attachments.changes, extras.changes, languageChanges.asSharedFlow()),
+        additionalChanges = listOf(
+            management.changes, attachments.changes, extras.changes, netWorthFlags.changes, languageChanges.asSharedFlow(),
+        ),
     )
 
     /**
