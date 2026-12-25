@@ -8,6 +8,7 @@ import cz.vymak.lampyris.data.imap.ScanResult
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.statements.DuplicateReason
 import cz.vymak.lampyris.statements.ImportRow
 import cz.vymak.lampyris.statements.ParsedStatement
 import cz.vymak.lampyris.statements.StatementFormat
@@ -62,6 +63,14 @@ data class ReviewFile(
             RowFilter.FRESH -> shown.filter { it.isFresh }
             RowFilter.DUPLICATES -> shown.filterNot { it.isFresh }
         }
+
+    /** An import has written (or tried to write) some of the rows. */
+    private val wasImported: Boolean
+        get() = rowErrors.isNotEmpty() || uncertain.isNotEmpty() ||
+            rows.orEmpty().any { it.duplicate?.reason == DuplicateReason.IMPORTED }
+
+    /** Whether leaving the review would lose something the user did in this file; [imported]: everything was imported. */
+    fun hasWork(imported: Boolean): Boolean = isPlanned && shown.any { it.hasWork(imported || wasImported) }
 
     fun planned() = PlannedFile(
         key = key,
@@ -150,6 +159,9 @@ data class StatementImportUiState(
     val progress: ImportProgress? = null,
     val summary: ImportSummary? = null,
     val balance: BalanceCheck? = null,
+    /** The rows are being compared with what was written over the review; nothing is imported until that has ended well. */
+    val comparing: Boolean = false,
+    val compareError: Throwable? = null,
     val aiReady: Boolean = false,
     val aiConsent: Boolean = false,
     val aiBusy: Boolean = false,
@@ -157,9 +169,19 @@ data class StatementImportUiState(
 ) {
     val isBusy: Boolean get() = progress != null || aiBusy || mail?.acknowledging == true
     val isPlanning: Boolean get() = files.any { it.needsPlan && it.contextError == null }
+    val canImport: Boolean get() = !isBusy && !isPlanning && !comparing && compareError == null
     val rowsForAi: Int get() = files.sumOf { file -> file.shown.count { it.needsCategory } }
 
     fun account(id: String?): Account? = id?.let { accounts?.firstOrNull { account -> account.id == it } }
+
+    /** Whether another account for [file] would lose something the user did in it. */
+    fun hasWork(file: ReviewFile): Boolean =
+        mail?.acknowledged.orEmpty().none { it == file.messageKey } && file.hasWork(imported = summary != null && summary.file == null)
+
+    /** Whether leaving the review would lose something the user did. */
+    val hasWork: Boolean
+        // A payment chosen over the row of a statement may have been ticked before that row came.
+        get() = files.any(::hasWork) || (takenOver.isNotEmpty() && summary == null)
 
     /** The rows an import writes: of one file, or (null) of all. */
     fun selected(file: String? = null): List<Pair<ReviewFile, ImportRow>> =

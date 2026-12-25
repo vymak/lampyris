@@ -29,11 +29,16 @@ internal class ImportData(
     private val ai: AiRepository,
 ) {
 
+    /** The transactions of [account] around the period of [statement], for the duplicate checks. */
+    suspend fun stored(account: Account, statement: ParsedStatement): List<TransactionGroup> {
+        val (from, to) = ImportPlan.existingRange(statement.start, statement.end)
+        return pages(MAX_EXISTING_PAGES) { repository.accountTransactions(account.id, it, from, to) }
+    }
+
     /** Everything [ImportPlan.plan] needs for [account] and the period of [statement]. */
     suspend fun context(account: Account, ownAccounts: List<Account>, statement: ParsedStatement): ImportContext =
         coroutineScope {
-            val (from, to) = ImportPlan.existingRange(statement.start, statement.end)
-            val existing = async { pages(MAX_EXISTING_PAGES) { repository.accountTransactions(account.id, it, from, to) } }
+            val existing = async { stored(account, statement) }
             val history = async {
                 val since = statement.end.minusDays(HISTORY_DAYS)
                 pages(MAX_HISTORY_PAGES) { repository.transactions(it, TransactionListType.ALL, since, statement.end) }

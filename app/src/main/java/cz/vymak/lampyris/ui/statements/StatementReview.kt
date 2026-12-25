@@ -141,7 +141,7 @@ internal fun LazyListScope.reviewItems(
         item(key = "import:${file.key}") {
             OutlinedButton(
                 onClick = { actions.onImport(file.key) },
-                enabled = !state.isBusy && !state.isPlanning,
+                enabled = state.canImport,
                 modifier = Modifier.fillMaxWidth(),
             ) {
                 Text(stringResource(R.string.imap_import_file, selected))

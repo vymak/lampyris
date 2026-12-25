@@ -19,6 +19,7 @@ import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.refusedByRestore
 import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.i18n.AppTexts
@@ -38,6 +39,7 @@ import cz.vymak.lampyris.statements.mail.EmailBatch
 import cz.vymak.lampyris.statements.mail.EmailFiles
 import cz.vymak.lampyris.statements.mail.RowId
 import cz.vymak.lampyris.statements.mail.statementProblem
+import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.reconcile.balanceAt
 import kotlinx.coroutines.CancellationException
@@ -51,6 +53,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -61,8 +64,9 @@ class PickedFile(val name: String, val bytes: ByteArray)
 /**
  * The statement import: one file from the phone, or the statements found in the mailbox. Every file is planned against
  * the target account's transactions, reviewed, and written only after the user's confirmation, one transaction at a
- * time. The review does not reload on data changes: its own writes would reset it. Only an account created from it
- * ([onAccountCreated]) loads the accounts again and keeps the files.
+ * time. The review does not reload on data changes, that would lose the user's work: only its rows are compared with what
+ * was written meanwhile ([compareAgain]). An account created from it ([onAccountCreated]) loads the accounts again and keeps
+ * the files.
  */
 class StatementImportViewModel internal constructor(
     private val repository: FireflyRepository,
@@ -81,8 +85,19 @@ class StatementImportViewModel internal constructor(
     private var planJob: Job? = null
     private var sourceJob: Job? = null
     private var aiJob: Job? = null
+    private var compareJob: Job? = null
+
+    /** Other writes of the app, such as a payment by hand over the review, may be one of its rows. */
+    val changeGate = ChangeGate(viewModelScope, repository.changes) {
+        // The writes of a running import come here too; it looks again itself when there were others.
+        if (_state.value.progress == null) compareAgain()
+    }
+
+    /** Changes of the data so far. Counted after [changeGate] has heard of them. */
+    private val changes = MutableStateFlow(0)
 
     init {
+        viewModelScope.launch { repository.changes.collect { changes.update { it + 1 } } }
         loadAccounts()
         viewModelScope.launch {
             ai.settings.collect { settings ->
@@ -139,6 +154,7 @@ class StatementImportViewModel internal constructor(
         sourceJob?.cancel()
         planJob?.cancel()
         aiJob?.cancel()
+        compareJob?.cancel()
         _state.update {
             StatementImportUiState(
                 accounts = it.accounts,
@@ -280,6 +296,7 @@ class StatementImportViewModel internal constructor(
 
     private suspend fun plan(file: ReviewFile, account: Account, ownAccounts: List<Account>) {
         val statement = file.statement ?: return
+        val before = changes.value
         val result = try {
             val context = data.context(account, ownAccounts, statement)
             val rows = withContext(worker) { ImportPlan.plan(statement.rows, context) }
@@ -293,6 +310,8 @@ class StatementImportViewModel internal constructor(
         } catch (e: FireflyException) {
             file.copy(contextError = e)
         }
+        // It may not have what was written meanwhile: the same file again.
+        if (changes.value != before) return
         updateDerived { s ->
             val files = s.files.map { current ->
                 // The user may have chosen another account meanwhile.
@@ -305,6 +324,57 @@ class StatementImportViewModel internal constructor(
     /** Every transaction in Firefly III stands for one payment of the whole sync, not of each file. */
     private fun List<ReviewFile>.settled(): List<ReviewFile> =
         zip(EmailBatch.settle(map { it.planned() })) { file, settled -> settled.rows?.let { file.copy(rows = it) } ?: file }
+
+    /**
+     * Compares the planned files with the transactions once more: one written over the review may be one of the rows, and the
+     * import would store it a second time.
+     */
+    fun compareAgain() {
+        compareJob?.cancel()
+        val open = _state.value.files.filter { it.isPlanned }
+        _state.update { it.copy(comparing = open.isNotEmpty(), compareError = null) }
+        if (open.isEmpty()) return
+        compareJob = viewModelScope.launch {
+            try {
+                val stored = HashMap<Pair<String, String?>, List<TransactionGroup>>()
+                for (file in open) {
+                    val account = _state.value.account(file.accountId) ?: continue
+                    stored[file.key to file.accountId] = data.stored(account, file.statement ?: continue)
+                }
+                updateDerived { s -> s.copy(files = s.comparedWith(stored), comparing = false) }
+            } catch (e: FireflyException) {
+                _state.update { it.copy(comparing = false, compareError = e) }
+            }
+        }
+    }
+
+    /** The files after a look at the [stored] transactions, by the key of the file and its account. */
+    private fun StatementImportUiState.comparedWith(stored: Map<Pair<String, String?>, List<TransactionGroup>>): List<ReviewFile> {
+        // One that only a row of another file was taken for may be this one's: settled() decides between them.
+        val imported = files.flatMap { it.rows.orEmpty() }.mapNotNull { it.duplicate }
+            .filter { it.reason == DuplicateReason.IMPORTED }.map { it.group.id }
+        val compared = files.map { file ->
+            val groups = stored[file.key to file.accountId]
+            val rows = file.rows
+            // The user may have chosen another account meanwhile.
+            if (groups == null || rows == null || file.accountId == null || !file.isPlanned) return@map file
+            file.copy(
+                rows = ImportPlan.withStored(rows, file.accountId, groups, file.knownGroups + imported),
+                knownGroups = file.knownGroups + groups.map { it.id },
+            )
+        }
+        // Nothing new for any row, something else has changed: no other row gets a transaction that an imported one was not.
+        if (mail == null || compared.zip(files).all { (new, old) -> new.rows === old.rows }) return compared
+        // Where nothing was found the user has decided about the tick.
+        return compared.settled().zip(files) { file, reviewed ->
+            file.copy(
+                rows = file.rows?.zip(reviewed.rows.orEmpty()) { row, old ->
+                    val same = row.duplicate?.group?.id == old.duplicate?.group?.id && row.nearMatch?.id == old.nearMatch?.id
+                    if (same) row.copy(selected = old.selected) else row
+                },
+            )
+        }
+    }
 
     fun retryPlan(file: String) {
         updateFile(file) { it.copy(contextError = null, plannedFor = null) }
@@ -352,7 +422,9 @@ class StatementImportViewModel internal constructor(
     }
 
     /** [change] gets the stored row, so nothing that only the view adds is written back. */
-    fun edit(file: String, row: String, change: (ImportRow) -> ImportRow) = updateFile(file) { it.withRow(row, change) }
+    fun edit(file: String, row: String, change: (ImportRow) -> ImportRow) = updateFile(file) { f ->
+        f.withRow(row) { stored -> change(stored).let { if (it == stored) stored else it.copy(isEdited = true) } }
+    }
 
     suspend fun categoryNames(): List<Suggestion> = suggestions { repository.autocompleteCategories("") }
 
@@ -429,7 +501,8 @@ class StatementImportViewModel internal constructor(
     fun import(only: String?) {
         val start = _state.value
         val chosen = start.selected(only)
-        if (start.isBusy || chosen.isEmpty()) return
+        if (!start.canImport || chosen.isEmpty()) return
+        val before = changes.value
         _state.update {
             it.copy(
                 progress = ImportProgress(0, chosen.size),
@@ -453,12 +526,15 @@ class StatementImportViewModel internal constructor(
             val unknown = mutableListOf<Pair<String, ImportRow>>()
             /** A backup is being restored: the rows that are left would get the same answer. */
             var refused: RowResult? = null
+            /** How many writes were announced as changes of the data. */
+            var announced = 0
             chosen.forEachIndexed { i, (file, row) ->
                 val account = start.account(file.accountId) ?: return@forEachIndexed
                 if (RowId(file.key, row.key) in blocked || isImported(file.key, row.key)) return@forEachIndexed
                 val result = refused ?: data.write(row, account)
                 if (result.error?.refusedByRestore == true) refused = result
                 val group = result.group
+                if (group != null || result.error?.writeOutcomeUnknown == true) announced++
                 if (group != null) {
                     updateFile(file.key) { it.imported(row.key, Duplicate(group, DuplicateReason.IMPORTED)) }
                 } else if (result.error != null) {
@@ -469,9 +545,13 @@ class StatementImportViewModel internal constructor(
             }
             for ((file, rows) in unknown.groupBy({ it.first }, { it.second })) resolveUnknown(file, rows)
             val written = chosen.count { (file, row) -> isImported(file.key, row.key) }
+            // The last writes may be announced a moment after they have ended.
+            val heard = withTimeoutOrNull(ANNOUNCED_WITHIN_MS) { changes.first { it - before >= announced } }
             _state.update {
                 it.copy(progress = null, summary = ImportSummary(only, written, chosen.size - written))
             }
+            // More than its own writes: a payment written by hand meanwhile.
+            if (heard == null || heard > before + announced) compareAgain()
             if (start.mail == null) checkBalance() else acknowledgeImported(only)
         }
     }
@@ -501,7 +581,9 @@ class StatementImportViewModel internal constructor(
         val keys = rows.map { it.key }.toSet()
         return try {
             val context = data.context(account, state.ownAccounts, statement)
-            val new = context.existing.filter { it.id !in file.knownGroups }
+            // What this sync has stored, in any file, is no lost write either.
+            val known = file.knownGroups + state.files.flatMap { it.rows.orEmpty() }.mapNotNull { it.duplicate?.group?.id }
+            val new = context.existing.filter { it.id !in known }
             val found = ImportPlan.plan(rows.map { it.row }, context.copy(existing = new)).associateBy { it.key }
             updateFile(fileKey) { current ->
                 rows.fold(current.uncertain(keys)) { f, row ->
@@ -584,6 +666,7 @@ class StatementImportViewModel internal constructor(
 
     private companion object {
         const val FILE_KEY = "file"
+        const val ANNOUNCED_WITHIN_MS = 1_000L
     }
 }
 

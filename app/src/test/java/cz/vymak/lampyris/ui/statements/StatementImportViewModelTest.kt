@@ -29,6 +29,7 @@ import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.statements.DuplicateReason
 import cz.vymak.lampyris.statements.ImportData
 import cz.vymak.lampyris.statements.StatementFixtures
@@ -39,8 +40,10 @@ import cz.vymak.lampyris.statements.mail.MailAttachment
 import cz.vymak.lampyris.statements.mail.MailMessage
 import cz.vymak.lampyris.statements.mail.MailRule
 import cz.vymak.lampyris.statements.stored
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -57,6 +60,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.nio.charset.Charset
 import java.time.LocalDate
 
 private inline fun <reified T : Any> unsupported(): T =
@@ -68,12 +72,20 @@ private val OWN = assetAccount("1", "ČSOB osobní", number = "283746519/0300")
 private val OTHER = assetAccount("2", "KB+", number = "123456789/0100")
 
 private class FakeFirefly : FireflyRepository by unsupported<FireflyRepository>() {
+    override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 64)
     val groups = mutableListOf<TransactionGroup>()
+
+    /** Reads of an account's transactions; [onRead] may throw or wait. */
+    var reads = 0
+    var onRead: suspend () -> Unit = {}
     val drafts = mutableListOf<TransactionDraft>()
 
     /** Called before a write is stored; may throw. [storedAnyway] keeps it as a server whose answer got lost would. */
     var onWrite: (TransactionDraft) -> Unit = {}
     var storedAnyway = false
+
+    /** Whether a write is announced; one a slow server finishes on its own is not. */
+    var announces = true
 
     var assets = listOf(OWN, OTHER)
     var liabilities = emptyList<Account>()
@@ -86,7 +98,18 @@ private class FakeFirefly : FireflyRepository by unsupported<FireflyRepository>(
         page: Int,
         start: LocalDate?,
         end: LocalDate?,
-    ): Page<TransactionGroup> = Page(groups.toList(), 1, 1, groups.size)
+    ): Page<TransactionGroup> {
+        reads++
+        val answer = groups.filter { it.date.toLocalDate() in (start ?: LocalDate.MIN)..(end ?: LocalDate.MAX) }
+        onRead()
+        return Page(answer, 1, 1, answer.size)
+    }
+
+    /** Another write of the app. */
+    fun writeByHand(date: String, amount: String, party: String) {
+        groups += stored("hand${groups.size}", TransactionType.WITHDRAWAL, date, amount, party = party, description = party)
+        changes.tryEmit(Unit)
+    }
 
     override suspend fun transactions(
         page: Int,
@@ -110,9 +133,11 @@ private class FakeFirefly : FireflyRepository by unsupported<FireflyRepository>(
             onWrite(draft)
         } catch (e: FireflyException) {
             if (storedAnyway) groups += group
+            if (e.writeOutcomeUnknown) changes.tryEmit(Unit)
             throw e
         }
         groups += group
+        if (announces) changes.tryEmit(Unit)
         return group
     }
 }
@@ -184,7 +209,7 @@ private class FakeMailbox(private val messages: List<MailMessage>) : MailboxClie
 class StatementImportViewModelTest {
 
     private val dispatcher = UnconfinedTestDispatcher()
-    private val firefly = FakeFirefly()
+    private var firefly = FakeFirefly()
     private val ai = FakeAi()
     private val store = FakeStore()
 
@@ -356,7 +381,9 @@ class StatementImportViewModelTest {
         assertEquals(1, late.size)
         // The slow server stores it now.
         firefly.onWrite = {}
+        firefly.announces = false
         firefly.createTransaction(late.single())
+        firefly.announces = true
         val before = firefly.groups.size
         vm.toggle("file", "0", true)
         vm.import(null)
@@ -433,6 +460,235 @@ class StatementImportViewModelTest {
         vm.close()
         assertNull(vm.state.value.mail)
         assertFalse(vm.state.value.isBusy)
+    }
+
+    // ---- A payment written by hand over the review ----
+
+    private val header = StatementFixtures.text("csob_cp1250.csv").lines().first()
+
+    /** A ČSOB statement of [OWN]: the day, the amount, the bank's id and the shop of each payment. */
+    private fun statementOf(vararg payments: List<String>) = payments.joinToString("\n", prefix = "$header\n") { (day, amount, id, shop) ->
+        "283746519/0300;$day.12.2026;$amount;CZK;;;;;Platba kartou;;;Místo: $shop, Částka: ${amount.removePrefix("-")} CZK $day.12.2026;;;;;$id;"
+    }.toByteArray(Charset.forName("windows-1250"))
+
+    private val bakery = listOf("09", "-127,30", "T-1", "Pekárna")
+    private val cafe = listOf("10", "-89,00", "T-2", "Kavárna")
+    private val florist = listOf("10", "-127,30", "T-3", "Květinářství")
+
+    private fun mailOf(vararg statements: ByteArray) = FakeMailbox(
+        statements.mapIndexed { i, content ->
+            MailMessage(
+                folder = "INBOX", uid = i + 1L, uidValidity = "1", trackingId = "m$i", from = "v@csob.cz", subject = "Výpis",
+                date = null, ruleId = "r", attachments = listOf(MailAttachment("vypis.csv", content)),
+            )
+        },
+    )
+
+    private fun reviewOfFile() = viewModel().apply { openFile { PickedFile("vypis.csv", statementOf(bakery, cafe)) } }
+
+    /** Runs [test] with the review of the same two payments from a file and from the mailbox. */
+    private suspend fun inBothReviews(test: suspend (StatementImportViewModel) -> Unit) {
+        val fromMail = { viewModel(mailOf(statementOf(bakery, cafe))).apply { syncMail() } }
+        for (open in listOf(::reviewOfFile, fromMail)) {
+            firefly = FakeFirefly()
+            test(open())
+        }
+    }
+
+    private fun StatementImportViewModel.ticks() = state.value.files.flatMap { f -> f.shown.map { it.willImport } }
+
+    @Test
+    fun `a payment written by hand over the review is not imported again`() = runTest {
+        inBothReviews { vm ->
+            assertEquals(listOf(true, true), vm.ticks())
+            firefly.writeByHand("2026-12-09", "127.30", "Pekárna")
+            assertEquals(listOf(false, true), vm.ticks())
+            val reads = firefly.reads
+            vm.import(null)
+            assertEquals(listOf("T-2"), firefly.drafts.map { it.splits.single().externalId })
+            // The own writes of the import do not start another look.
+            assertEquals(reads, firefly.reads)
+            assertFalse(vm.state.value.hasWork)
+        }
+    }
+
+    @Test
+    fun `another payment leaves the rows with the changes of the user alone`() = runTest {
+        inBothReviews { vm ->
+            val file = vm.file.key
+            vm.edit(file, "0") { it.copy(categoryName = "Jídlo") }
+            vm.toggle(file, "1", false)
+            val reads = firefly.reads
+            firefly.writeByHand("2026-12-10", "1500", "Kino Lucerna")
+            assertTrue(firefly.reads > reads)
+            assertEquals(listOf(true, false), vm.ticks())
+            assertEquals("Jídlo", vm.file.shown.first().categoryName)
+            assertTrue(vm.state.value.canImport)
+        }
+    }
+
+    @Test
+    fun `nothing is imported until the rows were compared`() = runTest {
+        inBothReviews { vm ->
+            firefly.onRead = { throw FireflyException.Network(IOException("offline")) }
+            firefly.writeByHand("2026-12-09", "127.30", "Pekárna")
+            assertNotNull(vm.state.value.compareError)
+            vm.import(null)
+            assertEquals(0, firefly.drafts.size)
+            firefly.onRead = {}
+            vm.compareAgain()
+            assertEquals(null to true, vm.state.value.compareError to vm.state.value.canImport)
+            assertEquals(listOf(false, true), vm.ticks())
+        }
+    }
+
+    @Test
+    fun `a hidden review is compared once it is shown again`() = runTest {
+        val vm = reviewOfFile()
+        vm.changeGate.setVisible(false)
+        firefly.writeByHand("2026-12-09", "127.30", "Pekárna")
+        firefly.writeByHand("2026-12-10", "89", "Kavárna")
+        assertEquals(listOf(true, true), vm.ticks())
+        vm.changeGate.setVisible(true)
+        assertEquals(listOf(false, false), vm.ticks())
+    }
+
+    @Test
+    fun `a payment written by hand during an import is found after it`() = runTest {
+        inBothReviews { vm ->
+            vm.toggle(vm.file.key, "1", false)
+            firefly.onWrite = {
+                firefly.onWrite = {}
+                firefly.writeByHand("2026-12-10", "89", "Kavárna")
+            }
+            vm.import(null)
+            assertEquals(listOf(DuplicateReason.IMPORTED, DuplicateReason.AMOUNT_DATE), vm.file.rows?.map { it.duplicate?.reason })
+        }
+    }
+
+    @Test
+    fun `a payment written while the statement is being planned is known`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        firefly.onRead = { gate.await() }
+        val vm = viewModel()
+        vm.openFile { PickedFile("vypis.csv", statementOf(bakery, cafe)) }
+        assertFalse(vm.file.isPlanned)
+        firefly.writeByHand("2026-12-09", "127.30", "Pekárna")
+        gate.complete(Unit)
+        assertEquals(listOf(false, true), vm.ticks())
+    }
+
+    @Test
+    fun `a comparison that failed does not hold up another file or another sync`() = runTest {
+        inBothReviews { vm ->
+            firefly.onRead = { throw FireflyException.Network(IOException("offline")) }
+            firefly.writeByHand("2026-12-20", "1", "Kiosek")
+            assertFalse(vm.state.value.canImport)
+            firefly.onRead = {}
+            if (vm.state.value.mail == null) vm.openFile { PickedFile("druhy.csv", statementOf(cafe)) } else vm.syncMail()
+            assertTrue(vm.state.value.canImport)
+        }
+    }
+
+    @Test
+    fun `of equal payments in two e-mails the closer one is the written one, with the ticks of the user`() = runTest {
+        val vm = viewModel(mailOf(statementOf(bakery), statementOf(florist)))
+        vm.syncMail()
+        firefly.writeByHand("2026-12-09", "127.30", "Pekárna")
+        assertEquals(listOf(false, true), vm.ticks())
+        // The written one is neither of them: both are imported, the second one later.
+        val (first, second) = vm.state.value.files.map { it.key }
+        vm.toggle(second, "0", false)
+        vm.toggle(first, "0", true)
+        vm.import(null)
+        assertEquals(listOf("T-1"), firefly.drafts.map { it.splits.single().externalId })
+        vm.toggle(second, "0", true)
+        for (change in listOf({ firefly.changes.tryEmit(Unit) }, { firefly.writeByHand("2026-12-10", "1500", "Kino Lucerna") })) {
+            val reads = firefly.reads
+            change()
+            assertEquals(reads + 2, firefly.reads)
+            assertEquals(listOf(false, true), vm.ticks())
+        }
+    }
+
+    @Test
+    fun `a row the user has unticked stays so when a payment is written for an equal one`() = runTest {
+        val vm = viewModel(mailOf(statementOf(bakery), statementOf(florist)))
+        vm.syncMail()
+        vm.toggle(vm.state.value.files[1].key, "0", false)
+        firefly.writeByHand("2026-12-09", "127.30", "Pekárna")
+        assertEquals(listOf(false, false), vm.ticks())
+    }
+
+    @Test
+    fun `a lost write is not found in what another e-mail has just stored`() = runTest {
+        firefly.onWrite = { if (it.splits.single().externalId == "T-3") throw FireflyException.Network(IOException("timeout")) }
+        val vm = viewModel(mailOf(statementOf(bakery), statementOf(florist)))
+        vm.syncMail()
+        vm.import(null)
+        assertEquals(ImportSummary(null, ok = 1, failed = 1), vm.state.value.summary)
+        assertEquals(setOf("0"), vm.state.value.files[1].uncertain)
+    }
+
+    // ---- What leaving the review would lose ----
+
+    @Test
+    fun `leaving the review asks only when changes of the user would be lost`() = runTest {
+        inBothReviews { vm ->
+            fun hasWork() = vm.state.value.hasWork
+            assertFalse(hasWork())
+            vm.toggle(vm.file.key, "0", false)
+            assertTrue(hasWork())
+            vm.toggle(vm.file.key, "0", true)
+            assertFalse(hasWork())
+            vm.edit(vm.file.key, "0") { it }
+            assertFalse(hasWork())
+            vm.edit(vm.file.key, "0") { it.copy(notes = "moje") }
+            assertTrue(hasWork())
+            assertTrue(vm.state.value.hasWork(vm.file))
+            vm.import(null)
+            assertFalse(hasWork())
+        }
+        firefly = FakeFirefly()
+        val byAi = reviewOfFile()
+        byAi.agreeAndFillWithAi()
+        assertTrue(byAi.state.value.hasWork)
+    }
+
+    @Test
+    fun `a failed row with changes still counts, one that was left out does not`() = runTest {
+        firefly.onWrite = { if (it.splits.single().externalId == "T-1") throw FireflyException.Validation("ne", emptyMap()) }
+        val vm = reviewOfFile()
+        vm.toggle("file", "1", false)
+        vm.edit("file", "0") { it.copy(categoryName = "Jídlo") }
+        vm.import(null)
+        assertTrue(vm.state.value.hasWork)
+        vm.toggle("file", "0", false)
+        assertFalse(vm.state.value.hasWork)
+    }
+
+    @Test
+    fun `a repeat ticked and unticked again is no change`() = runTest {
+        // The same statement of the bank in another format has other ids.
+        val vm = viewModel(FakeMailbox(listOf(message("a", "csob_cp1250.csv"), message("b", "statement_cp1250.gpc"))))
+        vm.syncMail()
+        val file = vm.state.value.files.first { f -> f.shown.any { it.maybeRepeat } }
+        val row = file.shown.first { it.maybeRepeat }
+        assertFalse(vm.state.value.hasWork)
+        vm.toggle(file.key, row.key, true)
+        assertTrue(vm.state.value.hasWork)
+        vm.toggle(file.key, row.key, false)
+        assertFalse(vm.state.value.hasWork)
+    }
+
+    @Test
+    fun `an e-mail that was skipped has nothing to lose`() = runTest {
+        val vm = viewModel(mailOf(statementOf(bakery)))
+        vm.syncMail()
+        vm.toggle(vm.file.key, "0", false)
+        assertTrue(vm.state.value.hasWork)
+        vm.skip("m0")
+        assertFalse(vm.state.value.hasWork)
     }
 
     @Test

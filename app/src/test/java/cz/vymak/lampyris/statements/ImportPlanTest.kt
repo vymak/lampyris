@@ -656,6 +656,67 @@ class ImportPlanTest {
         assertEquals("" to null, suggested(rule("1", shop, *food), rule("1", shop, RuleAction("clear_category", ""), RuleAction("clear_budget", ""))))
     }
 
+    // ---- Another look at what is stored ----
+
+    private val reviewed = arrayOf(
+        statementRow(0, "2026-12-05", "-65"), statementRow(1, "2026-12-05", "-65"), statementRow(2, "2026-12-08", "-320", party = "Albert"),
+    )
+
+    private fun again(rows: List<ImportRow>, vararg stored: TransactionGroup, known: Set<String> = emptySet()) =
+        ImportPlan.withStored(rows, CHECKING.id, stored.toList(), known)
+
+    @Test
+    fun `each transaction written meanwhile marks one row and the changes of the others stay`() {
+        val (first, second, third) = plan(*reviewed)
+        val rows = again(
+            listOf(first, second.copy(categoryName = "Knihy"), third.copy(selected = false, notes = "my own")),
+            stored("written", W, "2026-12-05", "65"),
+        )
+        assertEquals(listOf("written" to false, null to true, null to false), rows.map { it.duplicate?.group?.id to it.selected })
+        assertEquals("Knihy" to "my own", rows[1].categoryName to rows[2].notes)
+    }
+
+    @Test
+    fun `a transaction written meanwhile that only looks similar is left to the user`() {
+        val rows = again(plan(*reviewed), stored("written", W, "2026-12-08", "300", party = "Albert"))
+        assertEquals(listOf(null to true, null to true, "written" to false), rows.map { it.nearMatch?.id to it.selected })
+    }
+
+    @Test
+    fun `a transaction another row has from another file of the sync is offered to the row it fits`() {
+        val written = stored("written", W, "2026-12-05", "65")
+        val (first, second, third) = plan(*reviewed)
+        val taken = first.copy(duplicate = Duplicate(written, DuplicateReason.AMOUNT_DATE), selected = false)
+        val rows = again(listOf(taken, second, third), written)
+        assertEquals(listOf(emptyList(), listOf("written" to 0.0), emptyList()), rows.map { row -> row.candidates.map { it.group.id to it.distance } })
+    }
+
+    @Test
+    fun `another look asks about a transaction only once and never takes the imported ones`() {
+        val imported = stored("imported", W, "2026-12-05", "65")
+        val (first, second, third) = plan(*reviewed)
+        val rows = listOf(first.copy(duplicate = Duplicate(imported, DuplicateReason.IMPORTED), selected = false), second, third)
+        assertSame(rows, again(rows, stored("known", W, "2026-12-05", "65"), imported, known = setOf("known")))
+    }
+
+    @Test
+    fun `the review knows what of it would be lost`() {
+        val offered = plan(statementRow(0, "2026-12-08", "-99")).single()
+        val group = stored("n", W, "2026-12-08", "99")
+        assertFalse(offered.hasWork(imported = false))
+        assertTrue(offered.copy(selected = false).hasWork(imported = false))
+        assertTrue(offered.copy(isEdited = true).hasWork(imported = false))
+        assertTrue(offered.copy(suggestedBy = SuggestedBy.AI).hasWork(imported = false))
+        // One to decide about waits unticked.
+        assertFalse(offered.copy(nearMatch = group, selected = false).hasWork(imported = false))
+        assertTrue(offered.copy(nearMatch = group).hasWork(imported = false))
+        // A row that is stored needs nothing more, a failed one does.
+        assertFalse(offered.copy(isEdited = true, selected = false, duplicate = Duplicate(group, DuplicateReason.IMPORTED)).hasWork(imported = true))
+        assertFalse(offered.copy(isEdited = true, selected = false).hasWork(imported = true))
+        assertFalse(offered.copy(selected = false).hasWork(imported = true))
+        assertTrue(offered.copy(isEdited = true).hasWork(imported = true))
+    }
+
     @Test
     fun `the AI fills only empty fields of chosen rows`() {
         val row = plan(statementRow(0, "2026-12-02", "-50")).single()

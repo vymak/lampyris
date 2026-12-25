@@ -114,4 +114,7 @@
     <string name="import_field_amount_in">Amount in %1$s</string>
     <string name="import_unsure_liability">Check which of your liabilities this payment belongs to. You can choose it by editing the row.</string>
     <string name="import_three_currencies">The payment is in %1$s, the account in %2$s and the other account in %3$s. Enter such a payment by hand.</string>
+    <string name="import_discard_title">Discard changes?</string>
+    <string name="import_discard_text">Your changes in the statement review aren\'t saved anywhere.</string>
+    <string name="import_discard_confirm">Discard</string>
 </resources>

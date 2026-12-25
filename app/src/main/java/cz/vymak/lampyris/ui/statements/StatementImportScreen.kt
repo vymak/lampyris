@@ -82,6 +82,7 @@ import cz.vymak.lampyris.statements.mail.MailMessage
 import cz.vymak.lampyris.ui.accounts.NewAccount
 import cz.vymak.lampyris.ui.accounts.NewAccountEffect
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ConfirmDialog
 import cz.vymak.lampyris.ui.components.ErrorState
@@ -127,6 +128,7 @@ fun StatementImportScreen(
         )
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    ReloadOnChangesWhileVisible(viewModel.changeGate)
     val setup by container.mailImport.setup.collectAsStateWithLifecycle(initialValue = null)
     val settings by container.settingsRepository.settings.collectAsStateWithLifecycle(initialValue = null)
 
@@ -160,8 +162,13 @@ fun StatementImportScreen(
     var skipping by rememberSaveable { mutableStateOf<String?>(null) }
     var askConsent by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    /** What throws the user's changes in the review away, until it is confirmed. */
+    var discarding by remember { mutableStateOf<(() -> Unit)?>(null) }
+    fun leaveReview(hasWork: Boolean = state.hasWork, action: () -> Unit) {
+        if (hasWork && !state.isBusy) discarding = action else action()
+    }
     val hasReview = state.files.isNotEmpty() || state.mail != null
-    BackHandler(enabled = hasReview || state.isBusy) { viewModel.close() }
+    BackHandler(enabled = hasReview || state.isBusy) { leaveReview(action = viewModel::close) }
 
     Scaffold(
         topBar = {
@@ -170,7 +177,10 @@ fun StatementImportScreen(
                     Text(stringResource(if (state.mail != null) R.string.imap_sync_title else R.string.import_title))
                 },
                 navigationIcon = {
-                    IconButton(onClick = { if (hasReview) viewModel.close() else onBack() }, enabled = !state.isBusy) {
+                    IconButton(
+                        onClick = { if (hasReview) leaveReview(action = viewModel::close) else onBack() },
+                        enabled = !state.isBusy,
+                    ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                             contentDescription = stringResource(R.string.common_back),
@@ -180,7 +190,7 @@ fun StatementImportScreen(
                 actions = {
                     if (state.mail != null) {
                         IconButton(
-                            onClick = viewModel::syncMail,
+                            onClick = { leaveReview(action = viewModel::syncMail) },
                             enabled = !state.isBusy && state.mail?.phase !is MailPhase.Scanning,
                         ) {
                             Icon(Icons.Rounded.Sync, contentDescription = stringResource(R.string.imap_sync_again))
@@ -230,6 +240,17 @@ fun StatementImportScreen(
                     )
                 }
                 state.mail?.let { mailStatusItems(it, onRetry = viewModel::syncMail) }
+                if (state.comparing) {
+                    item(key = "comparing") {
+                        ImportCard {
+                            Text(stringResource(R.string.import_loading_context), style = MaterialTheme.typography.bodyMedium)
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        }
+                    }
+                }
+                state.compareError?.let { error ->
+                    item(key = "compare_error") { ErrorState(error = error, onRetry = viewModel::compareAgain) }
+                }
                 if (state.aiReady && (state.rowsForAi > 0 || state.aiResult != null)) {
                     item(key = "ai") {
                         AiCard(
@@ -239,7 +260,12 @@ fun StatementImportScreen(
                     }
                 }
                 val actions = ReviewActions(
-                    onAccount = viewModel::setAccount,
+                    onAccount = { file, accountId ->
+                        val chosen = state.files.firstOrNull { it.key == file }
+                        // The rows are planned anew for another account.
+                        val hasWork = chosen != null && chosen.accountId != accountId && state.hasWork(chosen)
+                        leaveReview(hasWork) { viewModel.setAccount(file, accountId) }
+                    },
                     onNewAccount = { file ->
                         newAccountFor = file
                         newAccount.open(listOf(AccountType.ASSET))
@@ -276,7 +302,20 @@ fun StatementImportScreen(
         }
     }
 
-    confirming?.let { request ->
+    discarding?.let { discard ->
+        ConfirmDialog(
+            title = stringResource(R.string.import_discard_title),
+            text = stringResource(R.string.import_discard_text),
+            confirmLabel = stringResource(R.string.import_discard_confirm),
+            onConfirm = {
+                discarding = null
+                discard()
+            },
+            onDismiss = { discarding = null },
+            destructive = true,
+        )
+    }
+    confirming?.takeIf { state.canImport }?.let { request ->
         ConfirmDialog(
             title = stringResource(R.string.import_confirm_title),
             text = confirmText(state, request.file),
@@ -681,7 +720,7 @@ private fun ImportBar(state: StatementImportUiState, onImport: () -> Unit, onMar
             } else {
                 Button(
                     onClick = onImport,
-                    enabled = selected > 0 && !state.isBusy && !state.isPlanning,
+                    enabled = selected > 0 && state.canImport,
                     modifier = Modifier.fillMaxWidth(),
                 ) {
                     Text(stringResource(R.string.import_import_button, selected))

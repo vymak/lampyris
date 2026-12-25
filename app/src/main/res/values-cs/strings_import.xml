@@ -114,4 +114,7 @@
     <string name="import_field_amount_in">Částka v %1$s</string>
     <string name="import_unsure_liability">Zkontrolujte, ke kterému vašemu závazku platba patří. Vybrat ho můžete v úpravě řádku.</string>
     <string name="import_three_currencies">Platba je v měně %1$s, účet v %2$s a protiúčet v %3$s. Takovou platbu zapište ručně.</string>
+    <string name="import_discard_title">Zahodit změny?</string>
+    <string name="import_discard_text">Úpravy v kontrole výpisu nejsou nikde uložené.</string>
+    <string name="import_discard_confirm">Zahodit</string>
 </resources>

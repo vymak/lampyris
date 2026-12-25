@@ -74,6 +74,8 @@ data class ImportRow(
     val budget: Suggestion? = null,
     val notes: String = "",
     val suggestedBy: SuggestedBy? = null,
+    /** Changed in the row editor. */
+    val isEdited: Boolean = false,
     val selected: Boolean = true,
     /** E-mail sync: the same payment is in another statement of this sync and is imported from there. */
     val batchDuplicate: Boolean = false,
@@ -170,8 +172,21 @@ data class ImportRow(
     /** Ticked by "select all": new, complete, and nothing the user has to decide about. */
     val isPlain: Boolean get() = isFresh && canImport && !toDecide
 
-    /** With the tick the plan gives: new, and nothing the user has to decide about. */
-    fun preselected(): ImportRow = copy(selected = duplicate == null && !toDecide)
+    /** Ticked without the user: new, and nothing the user has to decide about. */
+    private val isOffered: Boolean get() = isFresh && !toDecide
+
+    /** With the tick the plan gives. */
+    fun preselected(): ImportRow = copy(selected = isOffered)
+
+    /**
+     * Whether leaving the review would lose something the user did with the row: changed values (or a category from the AI)
+     * or another tick than offered. After the import ([imported]) only what still waits for it: the rest was left out.
+     */
+    fun hasWork(imported: Boolean): Boolean = when {
+        duplicate != null && !selected -> false
+        isEdited || suggestedBy == SuggestedBy.AI -> selected || !imported
+        else -> !imported && selected != isOffered
+    }
 
     /** The transaction to create on [account]. Only for a row that [canImport]. */
     fun draft(account: Account, zone: ZoneId = ZoneId.systemDefault()): TransactionDraft {
@@ -425,6 +440,37 @@ internal object ImportPlan {
                 accountCurrency = context.account.currency.code,
             ).preselected()
         }
+    }
+
+    /**
+     * The reviewed [rows] on [accountId] after another look at the [stored] transactions: one that is not among the [known]
+     * ones, such as a payment written by hand over the review, may be a row of the statement. That row is marked as in a new
+     * plan and unticked. The others stay as they are, with the changes of the user; when none is one, [rows] themselves are
+     * returned.
+     */
+    fun withStored(rows: List<ImportRow>, accountId: String, stored: List<TransactionGroup>, known: Set<String>): List<ImportRow> {
+        // One that a row has only from another file of an e-mail sync may be another row's.
+        val imported = rows.mapNotNull { it.duplicate }.filter { it.reason == DuplicateReason.IMPORTED }.map { it.group.id }
+        val new = stored.filter { it.id !in known && it.id !in imported }
+        if (new.isEmpty()) return rows
+        val matches = Matches(rows.filter { it.duplicate == null }.map { it.row }, new.map { Existing(it, accountId) })
+        val compared = rows.map { row ->
+            if (row.duplicate != null) return@map row
+            val duplicate = matches.duplicates[row.row.index]
+            val near = if (duplicate == null) matches.near(row.row, row.type, row.liability) else null
+            val more = matches.candidates[row.row.index].orEmpty()
+            val candidates = row.candidates + more
+            if (duplicate == null && near == null) return@map if (more.isEmpty()) row else row.copy(candidates = candidates)
+            val planned = near ?: row.plannedNearMatch
+            row.copy(
+                duplicate = duplicate,
+                candidates = candidates,
+                nearMatch = planned.takeIf { duplicate == null },
+                plannedNearMatch = planned,
+                selected = false,
+            )
+        }
+        return if (compared.zip(rows).all { (new, old) -> new === old }) rows else compared
     }
 
     /** The [existing] transactions that are or may be the payments of [rows]; each stands for one row. */

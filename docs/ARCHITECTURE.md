@@ -1100,7 +1100,11 @@ store something in common, the formats must not diverge: `external_id` of import
   match wins) and history (`HistoryIndex`: an earlier payment that only had the same text gives its category and budget,
   never its payee when the bank names one). `ImportData` loads the context and writes one
   transaction at a time.
-- `StatementImportViewModel` does not reload on `changes` (its own writes would reset the review). A write whose answer
+- `StatementImportViewModel` does not reload on `changes` (that would lose the review). Another write of the app may be one
+  of its rows, though (a payment written by hand over the review, a captured one): `compareAgain` reads the accounts once
+  more and `ImportPlan.withStored` marks only the rows that new transactions fit; the import waits until that has ended well.
+  The writes of the import itself do not count. Leaving the review, another sync or another account asks first when changed
+  values or ticks would be lost (`hasWork`). A write whose answer
   got lost (`writeOutcomeUnknown`) is looked up among the transactions that were not there before, never repeated blindly: an uncertain row is unticked and looked up again
   before another try. "Select all" never ticks what the plan left for the user to decide (`isPlain`).
 - `statements/mail/`: `MailRules`, `ZipReader` (ZipCrypto and WinZip AES in memory), `CsobCardMail`, `AiCardMail`,
