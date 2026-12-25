@@ -43,6 +43,13 @@ class EditorSnapshotTest {
                     knownForeignCurrency = eur,
                 ),
             ),
+            SplitForm(
+                key = 7, amount = "12,40", description = "Oběd",
+                replaced = ReplacedAmount(
+                    filled = "12,40", currencyCode = null, amount = "", templateAmount = null, foreignAmount = "12,40",
+                    foreignCurrencyCode = "EUR", knownForeignCurrency = null,
+                ),
+            ),
         ),
     )
 

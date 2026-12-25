@@ -189,12 +189,17 @@ internal fun receiptCurrencyMismatch(receiptCurrency: String?, accountCurrency: 
 }
 
 /** What the result card shows after [scan] was applied to [form], a transaction in [accountCurrency]. */
-internal fun receiptResultOf(scan: ReceiptScan, form: EditorForm, accountCurrency: String?): ReceiptResult {
+internal fun receiptResultOf(scan: ReceiptScan, form: EditorForm, accountCurrency: String?): ReceiptResult = ReceiptResult(
+    warnings = scan.warnings.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+    readCurrency = scan.currencyCode,
+).forAccount(form, accountCurrency)
+
+/** What the card says about the currencies in [form], a transaction in [accountCurrency]: also after another account was picked. */
+internal fun ReceiptResult.forAccount(form: EditorForm, accountCurrency: String?): ReceiptResult {
     val first = form.splits.first()
-    val otherCurrency = receiptCurrencyMismatch(scan.currencyCode, accountCurrency)
+    val otherCurrency = receiptCurrencyMismatch(readCurrency, accountCurrency)
     val foreignFilled = first.isForeignFilled(otherCurrency)
-    return ReceiptResult(
-        warnings = scan.warnings.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+    return copy(
         // With both amounts there is nothing to add.
         receiptCurrency = otherCurrency.takeUnless { foreignFilled && first.amount.isNotBlank() },
         accountCurrency = accountCurrency,

@@ -62,8 +62,8 @@ data class AccountField(
 @Immutable
 data class ReplacedAmount(
     val filled: String,
-    /** Currency of the own account at that time. */
-    val currencyCode: String,
+    /** Currency of the own account at that time; null = there was none yet. */
+    val currencyCode: String?,
     val amount: String,
     val templateAmount: String?,
     val foreignAmount: String,
@@ -232,6 +232,8 @@ data class ReceiptResult(
     val skippedTags: List<String> = emptyList(),
     /** The amount in [receiptCurrency] was put into the foreign amount and the amount was left empty. */
     val foreignFilled: Boolean = false,
+    /** Currency on the receipt or in the sentence as the AI read it, whatever the account's is. */
+    val readCurrency: String? = null,
 )
 
 /** Uploading the pending attachments after a save: file [current] of [total] (1-based). */

@@ -491,9 +491,10 @@ class TransactionEditorViewModel(
                 AccountType.ASSET, AccountType.LIABILITY -> when {
                     owed && form.type == TransactionType.WITHDRAWAL && !form.asset.isLiability -> {
                         val instalment = form.withFirstCounterparty(field)
-                        if (payer != null && form.asset.isBlank) instalment.copy(asset = payer) else instalment
+                        if (payer != null && form.asset.isBlank) instalment.withPickedAccount(PickerTarget.ASSET, payer) else instalment
                     }
-                    form.asset.isBlank -> form.copy(asset = field)
+                    // A receipt may have been read meanwhile: its total can be what this account pays.
+                    form.asset.isBlank -> form.withPickedAccount(PickerTarget.ASSET, field)
                     else -> form
                 }
                 AccountType.EXPENSE ->
@@ -574,7 +575,14 @@ class TransactionEditorViewModel(
 
     /** Applies [transform] and recomputes the derived fields (dirty, visible errors, canSave). */
     private fun setState(transform: (EditorUiState) -> EditorUiState) {
-        _state.update { derive(transform(it)) }
+        _state.update { old -> derive(transform(old).withResultForAccount(old)) }
+    }
+
+    /** The card of a receipt or a sentence speaks of the account there is now, not of the one it was read with. */
+    private fun EditorUiState.withResultForAccount(old: EditorUiState): EditorUiState {
+        val result = receiptResult?.takeIf { it === old.receiptResult } ?: return this
+        if (assetCurrency?.code == old.assetCurrency?.code) return this
+        return copy(receiptResult = result.forAccount(form, assetCurrency?.code))
     }
 
     private fun derive(state: EditorUiState): EditorUiState {

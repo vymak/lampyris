@@ -69,7 +69,7 @@ internal data class CurrencySnapshot(
 @Serializable
 internal data class ReplacedSnapshot(
     val filled: String,
-    val currencyCode: String,
+    val currencyCode: String? = null,
     val amount: String = "",
     val templateAmount: String? = null,
     val foreignAmount: String = "",

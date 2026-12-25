@@ -251,6 +251,7 @@ internal fun sentenceResultOf(
         source = AiFillSource.SENTENCE,
         skippedTags = skippedTags,
         foreignFilled = form.splits.first().isForeignFilled(otherCurrency),
+        readCurrency = parsed.currencyCode,
     )
 }
 

@@ -128,17 +128,18 @@ internal fun EditorForm.foreignAmountOf(split: SplitForm): BigDecimal? =
 /**
  * [split] of this form for an own account in [currency]: a foreign amount in that currency is what the account pays, so it
  * becomes the amount (100 Kč with 4 € abroad, moved to the account in euros). Money from a liability keeps the amount of the
- * liability.
+ * liability. When no account was picked before, only an empty amount waits for it (a receipt read before the account).
  */
 private fun EditorForm.withAmountIn(split: SplitForm, currency: Currency?): SplitForm {
-    val before = asset.currency ?: return split
-    if (currency == null || before.code.equals(currency.code, ignoreCase = true)) return split
+    val before = asset.currency
+    if (before == null && split.amount.isNotBlank()) return split
+    if (currency == null || before?.code.equals(currency.code, ignoreCase = true)) return split
     val foreign = otherOwnCurrency(split)?.code ?: split.foreignCurrencyCode.trim()
     if (split.foreignAmount.isBlank() || !foreign.equals(currency.code, ignoreCase = true)) return split
     if (type == TransactionType.DEPOSIT && split.counterparty.isLiability) return split
     val replaced = ReplacedAmount(
         filled = split.foreignAmount,
-        currencyCode = before.code,
+        currencyCode = before?.code,
         amount = split.amount,
         templateAmount = split.templateAmount,
         foreignAmount = split.foreignAmount,
@@ -162,7 +163,13 @@ private fun EditorForm.withAmountIn(split: SplitForm, currency: Currency?): Spli
  */
 private fun EditorForm.withReplacedAmount(split: SplitForm, currency: Currency?): SplitForm? {
     val replaced = split.replaced ?: return null
-    if (!replaced.currencyCode.equals(currency?.code, ignoreCase = true)) return null
+    val isFormer = if (replaced.currencyCode == null) {
+        // There was none: what the receipt says is no amount of an account in any other currency.
+        !replaced.foreignCurrencyCode.equals(currency?.code, ignoreCase = true)
+    } else {
+        replaced.currencyCode.equals(currency?.code, ignoreCase = true)
+    }
+    if (!isFormer) return null
     if (split.amount != replaced.filled || split.foreignAmount.isNotBlank()) return null
     val other = if (type == TransactionType.TRANSFER) destination.currency else split.counterparty.takeIf { it.isLiability }?.currency
     val fits = other == null || other.code.equals(replaced.foreignCurrencyCode, ignoreCase = true)

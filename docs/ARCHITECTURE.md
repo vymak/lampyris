@@ -828,7 +828,10 @@ attached and goes to the AI on "Vytěžit", so no other app can make Lampyris se
 categories, currency, mimeType)`, `inlineData` of `generateContent`, at most 12 MB; for a PDF the prompt adds the
 invoice rule: amount due, issue date, supplier) and fills the form like a receipt (`fillFromScan`, "Vrátit" undoes it)
 without touching the attachments. A total in another currency than the account's is the foreign amount and the amount stays
-empty, so saving asks for it (`foreignAmountToFill`, shared with the sentence). The receipt consent and the privacy texts name photos and PDFs; the consent is
+empty, so saving asks for it (`foreignAmountToFill`, shared with the sentence); a stored payment keeps the amount it was
+booked as. An account that is picked, or loads as the default one, only after the receipt was read takes the total when it is
+in its currency, and gives it back to one in another currency (`ReplacedAmount.currencyCode` null). The card speaks of the
+account picked now (`ReceiptResult.forAccount`). The receipt consent and the privacy texts name photos and PDFs; the consent is
 stored as version 2 (`receipt_consent_v2`), so a consent given before (photos only, `consent_given`) is asked again.
 
 **Quick Settings tile** `tile/NewExpenseTileService`: the launcher shortcut's intent (`AppShortcuts.intentFor`), label
