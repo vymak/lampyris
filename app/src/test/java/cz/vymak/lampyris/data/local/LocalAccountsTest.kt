@@ -739,6 +739,34 @@ class LocalAccountsTest {
     }
 
     @Test
+    fun `an imported instalment pays off the loan and borrowed money comes from it, also in another currency`() = runBlocking<Unit> {
+        repository.create("CZK")
+        val bank = account("Banka", opening = "10000")
+        val loan = liability("Půjčka", opening = "5000")
+        val euros = liability("Eurová půjčka", opening = "100", currency = "EUR")
+        suspend fun import(amount: String, liability: Account, entered: String? = null) {
+            val row = StatementRow(
+                index = 0, date = today, valueDate = today, amount = money(amount), currency = "CZK",
+                description = "Platba", counterpartyName = liability.name,
+            )
+            val planned = ImportPlan.plan(
+                listOf(row), ImportContext(bank, listOf(bank), listOf(loan, euros), emptyList(), emptyList(), emptyList(), emptyList()),
+            ).single()
+            repository.createTransaction(planned.copy(enteredAmount = entered?.let(::money)).draft(bank, zone))
+        }
+        import("-1000", loan)
+        import("-500", euros, entered = "20")
+        import("2500", euros, entered = "100")
+        restart()
+        assertMoney("11000", balance(bank))
+        assertMoney("-4000", balance(loan))
+        assertMoney("-180", balance(euros))
+        val borrowed = list(euros).first { it.type == TransactionType.DEPOSIT }.first
+        assertEquals("2500.00 CZK 100.00 EUR", borrowed.run { "$amount ${currency.code} $foreignAmount ${foreignCurrency?.code}" })
+        assertEquals(0, repository.accounts(AccountListType.EXPENSE).size + repository.accounts(AccountListType.REVENUE).size)
+    }
+
+    @Test
     fun `a payment abroad is kept with its own currency`() = runBlocking<Unit> {
         repository.create("CZK")
         val bank = account("Banka")
@@ -747,7 +775,7 @@ class LocalAccountsTest {
             description = "Káhira", foreignAmount = money("1000"), foreignCurrency = "EGP",
         )
         suspend fun plan() =
-            ImportPlan.plan(listOf(row), ImportContext(bank, listOf(bank), list(bank), emptyList(), emptyList(), emptyList())).single()
+            ImportPlan.plan(listOf(row), ImportContext(bank, listOf(bank), emptyList(), list(bank), emptyList(), emptyList(), emptyList())).single()
         val draft = plan().also { assertNull(it.duplicate) }.draft(bank, zone)
         val saved = repository.createTransaction(draft)
         val dinar = pay(bank, "100", foreign = "12.345" to "TND")

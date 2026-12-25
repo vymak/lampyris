@@ -17,6 +17,7 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertSame
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.ZoneId
@@ -33,6 +34,11 @@ internal fun assetAccount(id: String, name: String, number: String? = null, iban
 internal val CHECKING = assetAccount("1", "Běžný účet", number = "123456789/0100")
 internal val SAVINGS = assetAccount("2", "Spořicí účet", iban = "CZ9203000000000283746519")
 
+internal val EUR = Currency(id = "2", code = "EUR", symbol = "€")
+
+internal fun liability(id: String, name: String, number: String? = null, iban: String? = null, type: String = "loan") =
+    assetAccount(id, name, number, iban).copy(type = AccountType.LIABILITY, role = null, liabilityType = type)
+
 internal fun day(text: String): LocalDate = LocalDate.parse(text)
 
 /** A stored transaction of [CHECKING]. */
@@ -47,14 +53,15 @@ internal fun stored(
     notes: String? = null,
     category: String? = null,
     budgetId: String? = null,
+    partyId: String? = null,
 ): TransactionGroup {
     val out = type != TransactionType.DEPOSIT
     val transfer = type == TransactionType.TRANSFER
     val split = TransactionSplit(
         journalId = "j$id", type = type, date = day(date).atStartOfDay().atOffset(ZoneOffset.ofHours(1)),
         amount = BigDecimal(amount), currency = CZK, foreignAmount = null, foreignCurrency = null, description = description,
-        sourceId = if (out) CHECKING.id else "50", sourceName = if (out) CHECKING.name else party, sourceType = null,
-        destinationId = if (transfer) SAVINGS.id else if (out) "60" else CHECKING.id,
+        sourceId = if (out) CHECKING.id else partyId ?: "50", sourceName = if (out) CHECKING.name else party, sourceType = null,
+        destinationId = if (transfer) SAVINGS.id else if (out) partyId ?: "60" else CHECKING.id,
         destinationName = if (transfer) SAVINGS.name else if (out) party else CHECKING.name, destinationType = null,
         categoryId = null, categoryName = category, budgetId = budgetId, budgetName = null, subscriptionId = null,
         subscriptionName = null, tags = emptyList(), notes = notes, reconciled = false, hasAttachments = false, order = 0,
@@ -62,6 +69,8 @@ internal fun stored(
     )
     return TransactionGroup(id = id, title = null, splits = listOf(split))
 }
+
+internal fun TransactionGroup.with(change: (TransactionSplit) -> TransactionSplit) = copy(splits = splits.map(change))
 
 internal fun statementRow(
     index: Int,
@@ -90,10 +99,14 @@ class ImportPlanTest {
         existing: List<TransactionGroup> = emptyList(),
         history: List<TransactionGroup> = emptyList(),
         rules: List<Rule> = emptyList(),
+        liabilities: List<Account> = emptyList(),
+        ownAccounts: List<Account> = listOf(CHECKING, SAVINGS),
     ) = ImportPlan.plan(
         rows.toList(),
-        ImportContext(CHECKING, listOf(CHECKING, SAVINGS), existing, history, rules, listOf(household, fun_)),
+        ImportContext(CHECKING, ownAccounts, liabilities, existing, history, rules, listOf(household, fun_)),
     )
+
+    private fun ImportRow.split() = draft(CHECKING).splits.single()
 
     private val W = TransactionType.WITHDRAWAL
 
@@ -154,11 +167,9 @@ class ImportPlanTest {
 
     @Test
     fun `a transfer between currencies sends the source amount and the destination's as foreign`() {
-        val euro = SAVINGS.copy(currency = Currency(id = "2", code = "EUR", symbol = "€"))
-        fun planned(amount: String) = ImportPlan.plan(
-            listOf(statementRow(0, "2026-12-05", amount, partyAccount = "283746519/0300")),
-            ImportContext(CHECKING, listOf(CHECKING, euro), emptyList(), emptyList(), emptyList(), emptyList()),
-        ).single()
+        val euro = SAVINGS.copy(currency = EUR)
+        fun planned(amount: String) =
+            plan(statementRow(0, "2026-12-05", amount, partyAccount = "283746519/0300"), ownAccounts = listOf(CHECKING, euro)).single()
         assertEquals("EUR", planned("-2500").missingCurrency)
         assertFalse(planned("-2500").canImport)
         val out = planned("-2500").copy(enteredAmount = BigDecimal("100")).draft(CHECKING).splits.single()
@@ -248,6 +259,246 @@ class ImportPlanTest {
     }
 
     @Test
+    fun `a transfer to an account that is closed now stays a transfer`() {
+        val row = statementRow(0, "2026-12-05", "-5000", partyAccount = "283746519/0300")
+        val closed = SAVINGS.copy(active = false)
+        val planned = plan(row, ownAccounts = listOf(CHECKING, closed)).single()
+        assertEquals(listOf(TransactionType.TRANSFER, SAVINGS.id), listOf(planned.type, planned.split().destinationId))
+        // The account that replaced it goes first, also when neither has the code of the bank.
+        for (number in listOf("283746519/0300", "283746519")) {
+            val old = assetAccount("4", "Starý", number = number).copy(active = false)
+            val new = assetAccount("5", "Nový", number = number)
+            assertEquals("5", plan(row, ownAccounts = listOf(CHECKING, old, new)).single().transferAccount?.id)
+        }
+    }
+
+    // ---- Loans, debts and mortgages ----
+
+    private val loan = liability("9", "Půjčka na auto", number = "1234567890/0800")
+
+    private fun instalment(
+        index: Int = 0,
+        amount: String = "-4990",
+        account: String = "1234567890/0800",
+        party: String = "SPLATKA UVERU CS",
+        description: String = "SPLATKA UVERU CS",
+        externalId: String? = null,
+    ) = statementRow(index, "2026-12-05", amount, partyAccount = account, party = party, description = description, externalId = externalId)
+
+    @Test
+    fun `a liability is the other side of its instalment and of borrowed money, by number or IBAN`() {
+        val friend = liability("8", "Dluh kamaráda", iban = "CZ65 0800 0000 1920 0014 5399", type = "debt")
+        val (paid, back) = plan(
+            instalment(),
+            statementRow(1, "2026-12-06", "500", partyAccount = "19-2000145399/0800", party = "Petr"),
+            liabilities = listOf(loan, friend),
+        )
+        assertEquals(listOf(TransactionType.WITHDRAWAL, "9", "Půjčka na auto"), listOf(paid.type, paid.liability?.id, paid.counterparty))
+        assertTrue(paid.selected)
+        assertEquals(TransactionType.DEPOSIT to "8", back.type to back.liability?.id)
+        val out = paid.copy(categoryName = "Splátky", budget = household).split()
+        assertEquals(listOf(CHECKING.id, "9", null), listOf(out.sourceId, out.destinationId, out.destinationName))
+        assertEquals("Splátky" to "7", out.categoryName to out.budgetId)
+        val into = back.split()
+        assertEquals(listOf("8", null, CHECKING.id), listOf(into.sourceId, into.sourceName, into.destinationId))
+        // An own asset account with the number stays a transfer.
+        val own = plan(instalment(account = "283746519/0300"), liabilities = listOf(loan.copy(accountNumber = "283746519/0300"))).single()
+        assertEquals(TransactionType.TRANSFER to null, own.type to own.liability)
+    }
+
+    @Test
+    fun `two liabilities with one number are not guessed, unless the other one is closed`() {
+        val second = liability("10", "Půjčka na kuchyň", number = "1234567890/0800")
+        fun planned(vararg liabilities: Account) = plan(instalment(), liabilities = liabilities.toList()).single()
+        assertEquals(null to "SPLATKA UVERU CS", planned(loan, second).let { it.liability to it.counterparty })
+        assertEquals("10", planned(loan.copy(active = false), second).liability?.id)
+        assertEquals("9", planned(loan.copy(active = false)).liability?.id)
+    }
+
+    @Test
+    fun `liabilities with one number are told apart by the amounts paid before, otherwise the user decides`() {
+        val second = liability("10", "Půjčka na kuchyň", number = "1234567890/0800")
+        fun paid(id: String, amount: String) = stored(
+            "p$id$amount", W, "2026-11-05", amount, party = if (id == "9") loan.name else second.name, partyId = id,
+            description = "SPLATKA UVERU CS", category = "Splátky",
+        )
+        fun planned(vararg history: TransactionGroup) =
+            plan(instalment(), instalment(1, "-2500"), liabilities = listOf(loan, second), history = history.toList())
+                .map { listOf(it.liability?.id, it.counterparty, it.selected, it.isPlain) }
+        val car = listOf("9", "Půjčka na auto", true, true)
+        assertEquals(listOf(car, listOf("10", "Půjčka na kuchyň", true, true)), planned(paid("9", "4990"), paid("10", "2500")))
+        // Only one was paid so far, both had the amount, or the amounts change: nothing is guessed and nothing is ticked.
+        val unknown = listOf(null, "SPLATKA UVERU CS", false, false)
+        assertEquals(listOf(car, unknown), planned(paid("9", "4990")))
+        assertEquals(listOf(unknown, unknown), planned(paid("9", "4990"), paid("10", "4990")))
+        assertEquals(listOf(unknown, unknown), planned(paid("9", "4988"), paid("9", "4989"), paid("10", "2501")))
+        val first = plan(instalment(), liabilities = listOf(loan, second), history = listOf(paid("9", "1"))).single()
+        assertEquals("Splátky" to true, first.categoryName to first.isUnsureLiability)
+    }
+
+    @Test
+    fun `a payment to a payee named like a loan stays with the payee, which is sent by its id`() {
+        val credit = liability("9", "Home Credit")
+        val insurance = listOf(
+            stored("i1", W, "2026-11-05", "99", party = "Home Credit"),
+            stored("i2", TransactionType.DEPOSIT, "2026-11-06", "20", party = "Home Credit"),
+        )
+        val paid = statementRow(0, "2026-12-05", "-99", party = "Home Credit")
+        val (out, back) = plan(paid, statementRow(1, "2026-12-06", "20", party = "Home Credit"), liabilities = listOf(credit), history = insurance)
+        assertEquals(listOf(null, null), listOf(out.liability, back.liability))
+        assertEquals(listOf(true, true), listOf(out.selected, back.selected))
+        assertEquals(listOf(CHECKING.id, "60", null), out.split().let { listOf(it.sourceId, it.destinationId, it.destinationName) })
+        assertEquals(listOf("50", null, CHECKING.id), back.split().let { listOf(it.sourceId, it.sourceName, it.destinationId) })
+        // With the instalments of the loan among the earlier payments the amount tells which of the two it is.
+        val instalments = listOf("10", "11").map { stored("l$it", W, "2026-$it-15", "4990", party = "Home Credit", partyId = "9") }
+        val both = plan(
+            paid, statementRow(1, "2026-12-15", "-4990", party = "Home Credit"),
+            liabilities = listOf(credit), history = instalments + insurance,
+        )
+        assertEquals(listOf("60", "9"), both.map { it.split().destinationId })
+    }
+
+    @Test
+    fun `a new amount is left to the user when a payee has the name of a loan`() {
+        val credit = liability("9", "Home Credit")
+        fun planned(loan: Account, vararg paid: Pair<String, String>) = plan(
+            statementRow(0, "2026-12-05", "-5200", party = "Home Credit"),
+            liabilities = listOf(loan),
+            history = paid.mapIndexed { i, (id, amount) -> stored("h$i", W, "2026-11-05", amount, party = "Home Credit", partyId = id) },
+        ).single().let { listOf(it.split().destinationId, it.selected, it.toDecide) }
+        assertEquals(listOf("60", false, true), planned(credit, "60" to "99"))
+        assertEquals(listOf("60", false, true), planned(credit, "60" to "99", "60" to "99", "9" to "4990"))
+        assertEquals(listOf("9", false, true), planned(credit, "60" to "99", "9" to "4990", "9" to "4990"))
+        // Only one of them was ever paid, or the loan is over.
+        assertEquals(listOf("9", true, false), planned(credit, "9" to "4990"))
+        assertEquals(listOf("60", true, false), planned(credit.copy(active = false), "60" to "99"))
+    }
+
+    @Test
+    fun `a payment to the mere name of a loan goes to the loan, as on the server`() {
+        fun planned(name: String, active: Boolean = true) =
+            plan(statementRow(0, "2026-12-05", "-99", party = name), liabilities = listOf(liability("9", "Home Credit").copy(active = active))).single()
+        assertEquals("9" to true, planned("Home Credit").let { it.split().destinationId to it.selected })
+        // Some databases tell these two apart, and a closed one is hardly paid: the user has a look.
+        for (row in listOf(planned("HOME CREDIT"), planned("Home Credit", active = false))) {
+            assertEquals(listOf("9", false, true, true), listOf(row.liability?.id, row.selected, row.toDecide, row.canImport))
+        }
+        assertNull(planned("Home Credit pojištění").liability)
+    }
+
+    @Test
+    fun `a loan without a number is known from its earlier payments, but not from a payee of the same name`() {
+        fun before(partyId: String, description: String = "SPLATKA UVERU CS") =
+            stored("b", W, "2026-11-05", "4990", party = "Půjčka na auto", partyId = partyId, description = description, category = "Auto", budgetId = "7")
+        fun planned(history: TransactionGroup, liability: Account = loan.copy(accountNumber = null)) =
+            plan(instalment(), liabilities = listOf(liability), history = listOf(history)).single()
+        assertEquals(listOf("9", "Auto", "7"), planned(before("9")).let { listOf(it.liability?.id, it.categoryName, it.budget?.id) })
+        assertEquals(null to "Půjčka na auto", planned(before("60")).let { it.liability to it.counterparty })
+        // Entered by hand before: the bank's name is new, the category comes from the loan.
+        assertEquals("9" to "Auto", planned(before("9", "Splátka auta"), loan).let { it.liability?.id to it.categoryName })
+    }
+
+    @Test
+    fun `a mortgage is known by the very same text when the bank names the lender, which earlier payments do not have`() {
+        val mortgage = liability("9", "Hypotéka", type = "mortgage")
+        fun paid(id: String = "9", party: String = "Hypotéka") =
+            stored("m$id", W, "2026-11-05", "4991", party = party, partyId = id, description = "Splátka hypotéky", category = "Bydlení", budgetId = "7")
+        val fee = stored("fee", W, "2026-11-30", "50", party = "Komerční banka", partyId = "61", description = "Poplatek", category = "Poplatky")
+        fun planned(vararg history: TransactionGroup, liability: Account = mortgage, text: String = "SPLATKA HYPOTEKY") = plan(
+            instalment(account = "555/0100", party = "KOMERCNI BANKA", description = text), liabilities = listOf(liability), history = history.toList(),
+        ).single().let { listOf(it.liability?.id, it.counterparty, it.categoryName, it.budget?.id, it.selected) }
+        val found = listOf("9", "Hypotéka", "Bydlení", "7", true)
+        assertEquals(found, planned(paid()))
+        // The lender is known as a shop too.
+        assertEquals(found, planned(fee, paid()))
+        fun assertBank(row: List<Any?>) = assertEquals(listOf(null, "KOMERCNI BANKA"), row.take(2))
+        // Somebody else was paid with the text as well, or nobody was named, or it is only a similar one.
+        assertBank(planned(paid(), paid("60", "Jana")))
+        assertBank(planned(paid(), paid("3", "Cash account")))
+        assertBank(planned(paid(), text = "Splátka hypotéky sestře"))
+        // It is closed, or it is a debt to a person, or an ordinary payee.
+        assertBank(planned(paid(), liability = mortgage.copy(active = false)))
+        assertBank(planned(paid(), liability = mortgage.copy(liabilityType = "debt")))
+        assertBank(planned(paid("60")))
+    }
+
+    @Test
+    fun `a stored instalment is found again`() {
+        fun existing(date: String, amount: String = "4990", id: String = "9", party: String = "Půjčka na auto", externalId: String? = null) =
+            stored("s", W, date, amount, party = party, partyId = id, description = "Splátka", externalId = externalId)
+        fun planned(group: TransactionGroup, row: StatementRow = instalment()) = plan(row, liabilities = listOf(loan), existing = listOf(group)).single()
+        assertEquals("s" to false, planned(existing("2026-12-04")).let { it.duplicate?.group?.id to it.selected })
+        assertEquals(DuplicateReason.EXTERNAL_ID, planned(existing("2026-12-05", externalId = "B-1"), instalment(externalId = "B-1")).duplicate?.reason)
+        // Entered five days ago or with another amount: the names have nothing in common, the loan has.
+        for (group in listOf(existing("2026-11-30"), existing("2026-12-05", amount = "5000"))) {
+            assertEquals(listOf(null, "s", false), planned(group).let { listOf(it.duplicate, it.nearMatch?.id, it.selected) })
+        }
+        // Imported before as an ordinary expense.
+        assertEquals("s", planned(existing("2026-12-05", id = "60", party = "SPLATKA UVERU CS")).duplicate?.group?.id)
+    }
+
+    private fun ImportRow.amounts() = split().let { listOf(it.amount.toPlainString(), it.foreignAmount?.toPlainString(), it.foreignCurrencyCode) }
+
+    @Test
+    fun `an instalment in another currency needs the amount in it, for both directions as the server wants it`() {
+        val euro = loan.copy(currency = EUR)
+        fun planned(row: StatementRow) = plan(row, liabilities = listOf(euro)).single()
+        val out = planned(instalment(amount = "-2500"))
+        assertEquals("EUR" to false, out.missingCurrency to out.canImport)
+        assertEquals(listOf("2500", "100", "EUR"), out.copy(enteredAmount = BigDecimal("100")).amounts())
+        assertEquals(listOf("100", "2500", "CZK"), planned(instalment(amount = "2500")).copy(enteredAmount = BigDecimal("100")).amounts())
+        val given = planned(instalment(amount = "-2500").copy(foreignAmount = BigDecimal("100"), foreignCurrency = "EUR"))
+        assertEquals(null to listOf("2500", "100", "EUR"), given.missingCurrency to given.amounts())
+        // Borrowed money is stored in the currency of the loan and still found.
+        val borrowed = stored("b", TransactionType.DEPOSIT, "2026-12-05", "100", partyId = "9", party = loan.name)
+            .with { it.copy(currency = EUR, foreignAmount = BigDecimal("2500"), foreignCurrency = CZK) }
+        assertEquals("b", plan(instalment(amount = "2500"), liabilities = listOf(euro), existing = listOf(borrowed)).single().duplicate?.group?.id)
+    }
+
+    @Test
+    fun `the row editor offers the open liabilities`() {
+        val closed = liability("10", "Půjčka na kuchyň").copy(active = false)
+        assertEquals(listOf("9"), ImportPlan.matchingLiabilities(listOf(loan, closed), " pujcka").map { it.id })
+        assertEquals(emptyList<Account>(), ImportPlan.matchingLiabilities(listOf(loan), "hypotéka"))
+    }
+
+    @Test
+    fun `a payment between three currencies cannot be imported`() {
+        val dollars = loan.copy(currency = Currency(id = "3", code = "USD", symbol = "$"))
+        for (amount in listOf("-100", "100")) {
+            val row = plan(instalment(amount = amount).copy(currency = "EUR"), liabilities = listOf(dollars)).single()
+            val entered = row.copy(enteredAmount = BigDecimal("2500"))
+            assertEquals(Triple("EUR", "CZK", "USD"), row.threeCurrencies)
+            assertEquals(listOf(true, false, false), listOf(entered.canEdit, entered.canImport, entered.willImport))
+            assertThrows<IllegalArgumentException> { entered.draft(CHECKING) }
+        }
+        // Two of them the same: one amount is enough.
+        val same = plan(instalment(amount = "-100").copy(currency = "USD"), liabilities = listOf(dollars)).single()
+        assertEquals(listOf("2500", "100", "USD"), same.copy(enteredAmount = BigDecimal("2500")).amounts())
+    }
+
+    @Test
+    fun `the missing amount has the decimals of the account it is on`() {
+        val bitcoin = Currency(id = "9", code = "BTC", symbol = "₿", decimals = 8)
+        val wallet = CHECKING.copy(currency = bitcoin)
+        val paid = ImportPlan.plan(
+            listOf(statementRow(0, "2026-12-02", "-10").copy(currency = "EUR")),
+            ImportContext(wallet, listOf(wallet), emptyList(), emptyList(), emptyList(), emptyList(), emptyList()),
+        ).single()
+        assertEquals(bitcoin, paid.missingCurrencyOf(wallet))
+        val moved = plan(
+            statementRow(0, "2026-12-05", "-2500", partyAccount = "283746519/0300"),
+            ownAccounts = listOf(CHECKING, SAVINGS.copy(currency = bitcoin)),
+        ).single()
+        assertEquals(bitcoin, moved.missingCurrencyOf(CHECKING))
+        val expense = moved.copy(type = W, transferAccount = null)
+        assertNull(expense.missingCurrencyOf(CHECKING))
+        assertEquals(bitcoin, expense.copy(liability = loan.copy(currency = bitcoin)).missingCurrencyOf(CHECKING))
+    }
+
+    // ---- Suggestions ----
+
+    @Test
     fun `earlier transactions suggest the category, the budget and the account name`() {
         val history = listOf(
             stored("a", W, "2026-10-01", "400", party = "Rohlik.cz", category = "Potraviny", budgetId = "7"),
@@ -265,6 +516,50 @@ class ImportPlanTest {
         assertEquals(SuggestedBy.HISTORY, shop.suggestedBy)
         assertEquals(listOf("Mzda", null, "ACME Servis s.r.o."), listOf(salary.categoryName, salary.budget, salary.counterparty))
         assertEquals("" to null, unknown.categoryName to unknown.suggestedBy)
+    }
+
+    @Test
+    fun `the payee the bank names stays when only the text of an earlier payment is the same`() {
+        val history = listOf(
+            stored("a", W, "2026-11-05", "320", party = "Petr Dlouhý", description = "Oběd", category = "Restaurace", budgetId = "8"),
+            stored("b", TransactionType.DEPOSIT, "2026-11-06", "200", party = "Petr Dlouhý", description = "Pizza"),
+            stored("c", W, "2026-11-07", "200", party = "Petr Dlouhý", description = "Pizza"),
+        )
+        val rows = plan(
+            statementRow(0, "2026-12-02", "-350", party = "Jana Nováková", description = "Oběd"),
+            statementRow(1, "2026-12-03", "-700", party = "Eva Malá", description = "záloha oběd firma"),
+            statementRow(2, "2026-12-04", "350", party = "Jana Nováková", description = "pizza"),
+            // The word is in the name of the shop.
+            statementRow(3, "2026-12-05", "-240", party = "PIZZA COLOSSEUM", description = "PIZZA COLOSSEUM"),
+            // Only without a name from the bank the text has to do.
+            statementRow(4, "2026-12-06", "-150", description = "Oběd"),
+            statementRow(5, "2026-12-07", "-150", party = "DLOUHÝ PETR", description = "oběd"),
+            history = history,
+        )
+        assertEquals(
+            listOf("Jana Nováková", "Eva Malá", "Jana Nováková", "PIZZA COLOSSEUM", "Petr Dlouhý", "DLOUHÝ PETR"),
+            rows.map { it.counterparty },
+        )
+        // The category and the budget are as good as any.
+        val lunch = listOf("Restaurace", "8", SuggestedBy.HISTORY)
+        assertEquals(listOf(lunch, lunch), rows.take(2).map { listOf(it.categoryName, it.budget?.id, it.suggestedBy) })
+    }
+
+    @Test
+    fun `an account keeps the name the user has given it when the bank calls it otherwise`() {
+        val rows = plan(
+            statementRow(0, "2026-12-02", "-350", party = "Nováková Jana", description = "na nákup"),
+            statementRow(1, "2026-12-03", "-700", party = "Malý Karel"),
+            history = listOf(
+                stored("a", W, "2026-11-05", "320", party = "Máma", description = "NOVÁKOVÁ JANA"),
+                stored("b", W, "2026-11-06", "500", party = "Děda", description = "Malý Karel – dárek"),
+            ),
+        )
+        assertEquals(listOf("Máma", "Děda"), rows.map { it.counterparty })
+        // The shop is only a word of what the user has written about a payment to somebody else.
+        val shared = stored("s", W, "2026-11-05", "120", party = "Petr Dlouhý", description = "Netflix podíl", category = "Zábava")
+        val shop = plan(statementRow(0, "2026-12-02", "-239", party = "NETFLIX"), history = listOf(shared)).single()
+        assertEquals("NETFLIX" to "Zábava", shop.counterparty to shop.categoryName)
     }
 
     @Test

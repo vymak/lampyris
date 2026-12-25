@@ -806,7 +806,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
 
     private fun planSplit(index: Int, type: TransactionType, split: SplitDraft, errors: Errors): SplitPlan {
         val prefix = "transactions.$index"
-        val amount = checkTextAndAmount(prefix, split, errors)
+        var amount = checkTextAndAmount(prefix, split, errors)
         val (source, destination) = resolveSides(index, type, split)
         if (source is Resolved.Invalid) errors.add(source.field, source.message)
         if (destination is Resolved.Invalid) errors.add(destination.field, destination.message)
@@ -824,9 +824,19 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
 
         var foreignAmount: BigDecimal? = null
         var foreignCurrency: Currency? = null
-        val requestedForeign = split.foreignAmount
+        var requestedForeign = split.foreignAmount
+        var code = split.foreignCurrencyCode.clean()
+        val borrowedIn = sourceAccount?.currency?.takeIf { type == TransactionType.DEPOSIT && sourceAccount.type == AccountType.LIABILITY }
+        if (requestedForeign != null && requestedForeign.signum() > 0 &&
+            borrowedIn != null && borrowedIn.code != currency.code && currency.code.equals(code, ignoreCase = true)
+        ) {
+            // Money borrowed in another currency the way a server wants it: the amount in the currency of the liability,
+            // ours is the foreign one.
+            amount = requestedForeign.money()
+            requestedForeign = split.amount
+            code = borrowedIn.code
+        }
         if (requestedForeign != null) {
-            val code = split.foreignCurrencyCode.clean()
             val requestedCurrency = if (code != null) {
                 currencies.foreignByCode(code)
             } else {

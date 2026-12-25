@@ -34,6 +34,7 @@ import cz.vymak.lampyris.statements.ImportData
 import cz.vymak.lampyris.statements.StatementFixtures
 import cz.vymak.lampyris.statements.SuggestedBy
 import cz.vymak.lampyris.statements.assetAccount
+import cz.vymak.lampyris.statements.liability
 import cz.vymak.lampyris.statements.mail.MailAttachment
 import cz.vymak.lampyris.statements.mail.MailMessage
 import cz.vymak.lampyris.statements.mail.MailRule
@@ -75,8 +76,10 @@ private class FakeFirefly : FireflyRepository by unsupported<FireflyRepository>(
     var storedAnyway = false
 
     var assets = listOf(OWN, OTHER)
+    var liabilities = emptyList<Account>()
 
-    override suspend fun accounts(type: AccountListType): List<Account> = assets
+    override suspend fun accounts(type: AccountListType): List<Account> =
+        if (type == AccountListType.LIABILITIES) liabilities else assets
     override suspend fun account(id: String): Account = OWN
     override suspend fun accountTransactions(
         accountId: String,
@@ -260,6 +263,22 @@ class StatementImportViewModelTest {
         vm.onAccountCreated("file", "9")
         assertEquals("9" to false, vm.file.accountId to vm.file.matched)
         assertTrue(vm.file.isPlanned)
+    }
+
+    @Test
+    fun `a transfer to a closed account and an instalment of a loan are known, only an open account can be chosen`() = runTest {
+        firefly.assets = listOf(OWN, OTHER.copy(active = false))
+        firefly.liabilities = listOf(liability("9", "Elektrárna na splátky", number = "2001234567/2010"))
+        val vm = viewModel()
+        vm.openFile { picked("csob_cp1250.csv") }
+        assertEquals(listOf("1"), vm.state.value.accounts?.map { it.id })
+        assertEquals("2", vm.file.shown[1].transferAccount?.id)
+        assertEquals("9", vm.file.shown[2].liability?.id)
+        vm.import(null)
+        assertEquals(
+            listOf(TransactionType.WITHDRAWAL to null, TransactionType.TRANSFER to "1", TransactionType.WITHDRAWAL to "9"),
+            firefly.drafts.map { it.type to it.splits.single().destinationId },
+        )
     }
 
     @Test

@@ -1087,11 +1087,18 @@ store something in common, the formats must not diverge: `external_id` of import
   entities) → `ParsedStatement`. **Nothing is guessed:** an unknown record, an unreadable amount or sums that do not
   match the balances throw `StatementException` with the line and the reason.
 - `ImportPlan.plan` gives an `ImportRow` per statement row: duplicates by external id AND amount (some ids are only document numbers), then by signed amount and day
-  (±3, the closest pairs first), near matches only flagged; transfers by own account numbers (`AccountNumbers`);
-  a row in another currency than the account, and a
-  transfer between currencies, needs the missing amount from the user (`missingCurrency`, `enteredAmount`);
+  (±3, the closest pairs first), near matches only flagged; transfers by own account numbers (`AccountNumbers`), also of
+  a closed account when no open one has the number; a row in another currency than the account, and a
+  transfer or a payment of a liability between currencies, needs the missing amount from the user (`missingCurrency`,
+  `enteredAmount`); between three currencies it cannot be imported (`threeCurrencies`);
+  loans, debts and mortgages of the user are the other side of a withdrawal or a deposit (`liability`, sent by its id): by
+  their number, by the very same text of earlier instalments (a loan or a mortgage without a number), or by their name,
+  because a server looks for a mere name among the liabilities first. A payee is therefore sent by its id too. When two
+  liabilities, or a liability and a payee of the same name, are possible, the one that had this amount before is taken;
+  otherwise the row is only marked (`isUnsureLiability`) and the user decides;
   suggestions from the store rules of active groups (`RuleHints`: what they leave on the stored transaction, so the last
-  match wins) and history (`HistoryIndex`). `ImportData` loads the context and writes one
+  match wins) and history (`HistoryIndex`: an earlier payment that only had the same text gives its category and budget,
+  never its payee when the bank names one). `ImportData` loads the context and writes one
   transaction at a time.
 - `StatementImportViewModel` does not reload on `changes` (its own writes would reset the review). A write whose answer
   got lost (`writeOutcomeUnknown`) is looked up among the transactions that were not there before, never repeated blindly: an uncertain row is unticked and looked up again

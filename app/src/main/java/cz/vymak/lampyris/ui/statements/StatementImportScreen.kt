@@ -314,10 +314,14 @@ fun StatementImportScreen(
     editing?.let { (fileKey, rowKey) ->
         val file = state.files.firstOrNull { it.key == fileKey }
         val row = file?.shown?.firstOrNull { it.key == rowKey }
-        if (file != null && row != null) {
+        val account = state.account(file?.accountId)
+        if (file != null && row != null && account != null) {
             RowEditSheet(
                 row = row,
-                accounts = state.accounts.orEmpty().filter { it.id != file.accountId },
+                account = account,
+                // A transfer to an account that is closed now stays one.
+                accounts = (state.accounts.orEmpty() + listOfNotNull(row.transferAccount)).distinctBy { it.id } - account,
+                liabilities = file.liabilities,
                 budgets = file.budgets,
                 loadCategories = viewModel::categoryNames,
                 loadCounterparties = viewModel::counterparties,

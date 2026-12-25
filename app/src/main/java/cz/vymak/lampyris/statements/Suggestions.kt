@@ -19,11 +19,16 @@ import java.util.Locale
  *   existing expense or revenue account name, so the import does not create a near-duplicate account.
  */
 
+/** An existing account by its id and name: a payee and a loan may have the same name. */
+internal data class Party(val id: String?, val name: String)
+
 internal data class Hint(
     val categoryName: String? = null,
     val budgetId: String? = null,
-    /** Existing account name of the counterparty. */
-    val counterparty: String? = null,
+    /** The existing account of the counterparty. */
+    val counterparty: Party? = null,
+    /** The accounts of all those transactions, the most frequent first. */
+    val parties: List<Party> = emptyList(),
 )
 
 /** What earlier transactions say about a counterparty or a description. */
@@ -32,15 +37,19 @@ internal class HistoryIndex(groups: List<TransactionGroup>) {
     private class Tally {
         val categories = LinkedHashMap<String, Int>()
         val budgets = LinkedHashMap<String, Int>()
-        val parties = LinkedHashMap<String, Int>()
+        val parties = LinkedHashMap<Party, Int>()
+
+        /** The bank's names in descriptions like "name – note", the way the ČSOB statement is read. */
+        val named = HashSet<String>()
 
         /** The name of the cash account, when a payment without a payee is among them. */
         var cash: String? = null
 
-        fun add(other: Tally) {
+        /** Only the parties that count as [isNamed]. */
+        fun add(other: Tally, isNamed: (Party) -> Boolean) {
             other.categories.forEach { (name, count) -> categories.bump(name, count) }
             other.budgets.forEach { (id, count) -> budgets.bump(id, count) }
-            other.parties.forEach { (name, count) -> parties.bump(name, count) }
+            other.parties.forEach { (party, count) -> if (isNamed(party)) parties.bump(party, count) }
         }
     }
 
@@ -49,19 +58,21 @@ internal class HistoryIndex(groups: List<TransactionGroup>) {
     init {
         val byType = HashMap<TransactionType, LinkedHashMap<String, Tally>>()
         for (split in groups.flatMap { it.splits }) {
-            val name = when (split.type) {
-                TransactionType.WITHDRAWAL -> split.destinationName
-                TransactionType.DEPOSIT -> split.sourceName
+            val (id, name) = when (split.type) {
+                TransactionType.WITHDRAWAL -> split.destinationId to split.destinationName
+                TransactionType.DEPOSIT -> split.sourceId to split.sourceName
                 else -> continue
             }
             // Entered without a payee: that says nothing about a shop, see [lookup].
             val party = name.takeUnless(::isCashAccountName)
+            val bankName = split.description.substringBefore(" – ", missingDelimiterValue = "").let(::simplifyParty)
             for (text in setOf(simplifyParty(party), simplifyParty(split.description))) {
                 if (text.isEmpty()) continue
                 val tally = byType.getOrPut(split.type) { LinkedHashMap() }.getOrPut(text) { Tally() }
-                tally.categories.bump(split.categoryName)
-                tally.budgets.bump(split.budgetId)
-                tally.parties.bump(party.orNullIfBlank())
+                tally.categories.bump(split.categoryName?.ifEmpty { null })
+                tally.budgets.bump(split.budgetId?.ifEmpty { null })
+                tally.parties.bump(party.orNullIfBlank()?.let { Party(id, it) })
+                if (bankName.isNotEmpty()) tally.named += bankName
                 if (party == null) tally.cash = name.orNullIfBlank()
             }
         }
@@ -69,30 +80,48 @@ internal class HistoryIndex(groups: List<TransactionGroup>) {
     }
 
     /**
-     * The hint for a row of [type] whose [counterparty] or else [description] is known. The cash account is one only for a
-     * row without a counterparty and with the very same description, like a withdrawal from a cash machine: a payment that
-     * somebody has once entered without a payee must not turn a shop into cash.
+     * The hint for a row of [type] whose [counterparty] or else [description] is known. A payment that only had the same
+     * text gives its category and budget but not its payee: whom I paid back for a lunch says nothing about whom the bank
+     * names now. Its payee counts for a row without a counterparty, or when the bank's name was its description (alone or
+     * before a note) and the user has given the account another name. The cash account is one only for a row without a
+     * counterparty and with the very same description, like a withdrawal from a cash machine: a payment that somebody has
+     * once entered without a payee must not turn a shop into cash.
      */
     fun lookup(type: TransactionType, counterparty: String?, description: String?): Hint? {
         val known = tallies[type] ?: return null
+        val bankName = simplifyParty(counterparty)
         for (text in listOf(counterparty, description)) {
             val query = simplifyParty(text)
             if (query.isEmpty()) continue
-            val found = known[query]?.let(::listOf) ?: known.filterKeys { sameParty(it, query) }.values
+            val found = known[query]?.let { mapOf(query to it) } ?: known.filterKeys { sameParty(it, query) }
             if (found.isEmpty()) continue
-            val sum = Tally().apply { found.forEach(::add) }
+            val sum = Tally()
+            for ((key, tally) in found) {
+                val isNamed = bankName.isEmpty() || key == bankName || bankName in tally.named
+                sum.add(tally) { isNamed || sameParty(it.name, bankName) }
+            }
+            val parties = sum.parties.byCount()
             val cash = if (counterparty.isNullOrBlank()) known[query]?.cash else null
-            return Hint(sum.categories.top(), sum.budgets.top(), sum.parties.top() ?: cash)
+            return Hint(sum.categories.top(), sum.budgets.top(), parties.firstOrNull() ?: cash?.let { Party(null, it) }, parties)
         }
         return null
     }
 
+    /**
+     * The id of the account that every payment of [type] with the very same [description] went to (or came from), if there
+     * is just one.
+     */
+    fun onlyPartyOf(type: TransactionType, description: String?): String? =
+        tallies[type]?.get(simplifyParty(description))?.takeIf { it.cash == null }?.parties?.keys?.singleOrNull()?.id
+
     private companion object {
-        fun MutableMap<String, Int>.bump(key: String?, by: Int = 1) {
-            if (!key.isNullOrEmpty()) this[key] = (this[key] ?: 0) + by
+        fun <K : Any> MutableMap<K, Int>.bump(key: K?, by: Int = 1) {
+            if (key != null) this[key] = (this[key] ?: 0) + by
         }
 
-        fun Map<String, Int>.top(): String? = maxByOrNull { it.value }?.key
+        fun <K> Map<K, Int>.byCount(): List<K> = entries.sortedByDescending { it.value }.map { it.key }
+
+        fun <K> Map<K, Int>.top(): K? = byCount().firstOrNull()
     }
 }
 

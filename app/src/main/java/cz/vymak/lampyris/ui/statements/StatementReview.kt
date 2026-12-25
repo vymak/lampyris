@@ -66,6 +66,7 @@ import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.statements.DuplicateReason
+import cz.vymak.lampyris.statements.ImportPlan
 import cz.vymak.lampyris.statements.ImportRow
 import cz.vymak.lampyris.statements.StatementFormat
 import cz.vymak.lampyris.statements.SuggestedBy
@@ -74,13 +75,15 @@ import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.ErrorState
 import cz.vymak.lampyris.ui.components.InfoBanner
 import cz.vymak.lampyris.ui.components.MoneyText
+import cz.vymak.lampyris.ui.components.accountIcon
+import cz.vymak.lampyris.ui.components.accountSubtitle
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.moneyString
 import cz.vymak.lampyris.ui.editor.AutocompleteField
 import cz.vymak.lampyris.ui.editor.BudgetField
 import cz.vymak.lampyris.ui.editor.SuggestionItem
+import cz.vymak.lampyris.ui.editor.apiType
 import cz.vymak.lampyris.ui.format.amountInputFilter
-import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatPeriod
@@ -245,7 +248,7 @@ private fun FileCard(state: StatementImportUiState, file: ReviewFile, actions: R
 private fun ReviewSummary(file: ReviewFile, enabled: Boolean, actions: ReviewActions) {
     val fresh = file.shown.filter { it.isFresh }
     val transfers = fresh.count { it.type == TransactionType.TRANSFER }
-    val check = fresh.count { it.nearMatch != null }
+    val check = fresh.count { it.toDecide }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         StatusBadge(stringResource(R.string.import_count_new, fresh.size), BannerTone.Success)
         StatusBadge(stringResource(R.string.import_count_duplicates, file.shown.size - fresh.size))
@@ -316,7 +319,7 @@ private fun ReviewRow(
     val selectLabel = stringResource(R.string.import_select_row, row.description)
     val editLabel = stringResource(R.string.import_edit_row, row.description)
     // A row that misses an amount is completed in the edit sheet.
-    val editable = enabled && (row.canImport || (row.isFresh && row.missingCurrency != null))
+    val editable = enabled && row.canEdit
     Column {
         Row(
             modifier = Modifier
@@ -362,12 +365,14 @@ private fun ReviewRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) { RowBadges(row) }
-                row.missingCurrency?.takeIf { row.isFresh && row.enteredAmount == null }?.let { currency ->
-                    Text(
-                        text = stringResource(R.string.import_missing_amount, currency),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+                val currencies = row.threeCurrencies?.takeIf { row.isFresh }
+                if (currencies != null) {
+                    ProblemText(stringResource(R.string.import_three_currencies, currencies.first, currencies.second, currencies.third))
+                } else if (row.isFresh && row.enteredAmount == null) {
+                    row.missingCurrency?.let { ProblemText(stringResource(R.string.import_missing_amount, it)) }
+                }
+                if (row.isUnsureLiability && row.isFresh) {
+                    Text(stringResource(R.string.import_unsure_liability), style = MaterialTheme.typography.bodyMedium)
                 }
                 val match = row.duplicate?.takeIf { it.reason != DuplicateReason.IMPORTED }?.group
                 if (match != null) {
@@ -381,17 +386,17 @@ private fun ReviewRow(
                         onOpenTransaction,
                     )
                 }
-                if (error != null) {
-                    Text(
-                        text = stringResource(R.string.import_status_failed, errorMessage(error)),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.error,
-                    )
-                }
+                if (error != null) ProblemText(stringResource(R.string.import_status_failed, errorMessage(error)))
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
+}
+
+/** Why a row cannot be imported, or was not. */
+@Composable
+private fun ProblemText(text: String) {
+    Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
 }
 
 /** A currency known only by its code. */
@@ -414,7 +419,8 @@ private fun rowDetails(row: ImportRow): String {
             stringResource(if (out) R.string.import_status_transfer_out else R.string.import_status_transfer_in, it.name)
         }
     } else {
-        row.counterparty.takeIf { it != row.description && it.isNotBlank() }
+        row.liability?.let { "${it.name} · ${accountSubtitle(it)}" }
+            ?: row.counterparty.takeIf { it != row.description && it.isNotBlank() }
     }
     val first = listOfNotNull(formatDate(row.row.date), party).joinToString(" · ")
     if (row.type == TransactionType.TRANSFER) return first
@@ -534,7 +540,10 @@ private const val SUGGESTION_DELAY_MS = 250L
 @Composable
 internal fun RowEditSheet(
     row: ImportRow,
+    /** The account of the statement. */
+    account: Account,
     accounts: List<Account>,
+    liabilities: List<Account>,
     budgets: List<Suggestion>,
     loadCategories: suspend () -> List<Suggestion>,
     loadCounterparties: suspend (query: String, income: Boolean) -> List<Suggestion>,
@@ -545,6 +554,8 @@ internal fun RowEditSheet(
     var transferId by rememberSaveable { mutableStateOf(row.transferAccount?.id) }
     var description by rememberSaveable { mutableStateOf(row.description) }
     var counterparty by rememberSaveable { mutableStateOf(row.counterparty) }
+    // The one that was picked: a payee may have the same name as a liability.
+    var counterpartyId by rememberSaveable { mutableStateOf(row.liability?.id ?: row.counterpartyId) }
     var category by rememberSaveable { mutableStateOf(row.categoryName) }
     var budgetId by rememberSaveable { mutableStateOf(row.budget?.id) }
     var notes by rememberSaveable { mutableStateOf(row.notes) }
@@ -555,11 +566,23 @@ internal fun RowEditSheet(
         income -> TransactionType.DEPOSIT
         else -> TransactionType.WITHDRAWAL
     }
-    val missingCurrency = row.copy(type = type, transferAccount = transferAccount).missingCurrency
-    val enteredAmount = evaluateAmount(entered, decimalsOfCode(missingCurrency))?.takeIf { it.signum() > 0 }
+    // A typed name of a liability is stored on it, so it is shown.
+    val liability = when {
+        type == TransactionType.TRANSFER -> null
+        counterpartyId != null -> liabilities.firstOrNull { it.id == counterpartyId }
+        else -> ImportPlan.liabilityNamed(counterparty.trim().ifEmpty { description }, liabilities)
+    }
+    val changedRow = row.copy(type = type, transferAccount = transferAccount, liability = liability)
+    val threeCurrencies = changedRow.threeCurrencies
+    val missing = if (threeCurrencies == null) changedRow.missingCurrencyOf(account) else null
+    val missingCurrency = missing?.code
+    // An amount typed for another currency (another transfer account) does not count.
+    var enteredIn by rememberSaveable { mutableStateOf(row.missingCurrency) }
+    val enteredText = if (enteredIn == missingCurrency) entered else ""
+    val enteredAmount = missing?.let { evaluateAmount(enteredText, it.decimals) }?.takeIf { it.signum() > 0 }
 
     val categories by produceState(emptyList<Suggestion>()) { value = loadCategories() }
-    var parties by remember { mutableStateOf(emptyList<Suggestion>()) }
+    var parties by remember { mutableStateOf(emptyList<SuggestionItem>()) }
     var partyFocused by remember { mutableStateOf(false) }
     LaunchedEffect(counterparty, partyFocused) {
         if (!partyFocused || counterparty.isBlank()) {
@@ -567,7 +590,8 @@ internal fun RowEditSheet(
             return@LaunchedEffect
         }
         delay(SUGGESTION_DELAY_MS)
-        parties = loadCounterparties(counterparty.trim(), income)
+        parties = loadCounterparties(counterparty.trim(), income).map { SuggestionItem(it.id, it.name) } +
+            ImportPlan.matchingLiabilities(liabilities, counterparty).map { SuggestionItem(it.id, it.name, accountType = it.apiType()) }
     }
     val focusManager = LocalFocusManager.current
 
@@ -609,28 +633,41 @@ internal fun RowEditSheet(
             )
             if (missingCurrency != null) {
                 OutlinedTextField(
-                    value = entered,
-                    onValueChange = { entered = amountInputFilter(it) },
+                    value = enteredText,
+                    onValueChange = {
+                        entered = amountInputFilter(it)
+                        enteredIn = missingCurrency
+                    },
                     label = { Text(stringResource(R.string.import_field_amount_in, missingCurrency)) },
                     supportingText = { Text(stringResource(R.string.import_missing_amount, missingCurrency)) },
-                    isError = entered.isNotBlank() && enteredAmount == null,
+                    isError = enteredText.isNotBlank() && enteredAmount == null,
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
             }
+            if (threeCurrencies != null) {
+                ProblemText(
+                    stringResource(R.string.import_three_currencies, threeCurrencies.first, threeCurrencies.second, threeCurrencies.third),
+                )
+            }
             if (transferAccount == null) {
                 AutocompleteField(
                     value = counterparty,
-                    onValueChange = { counterparty = it },
+                    onValueChange = {
+                        counterparty = it
+                        counterpartyId = null
+                    },
                     label = stringResource(R.string.import_field_counterparty),
-                    suggestions = parties.filter { it.name != counterparty }.map { SuggestionItem(it.id, it.name) },
+                    suggestions = parties.filter { it.id != counterpartyId || it.name != counterparty },
                     onSuggestionPick = {
                         counterparty = it.name
+                        counterpartyId = it.id
                         focusManager.clearFocus()
                     },
                     onFocusChange = { partyFocused = it },
-                    leadingIcon = Icons.Rounded.Store,
+                    leadingIcon = liability?.let { accountIcon(it) } ?: Icons.Rounded.Store,
+                    supportingText = liability?.let { accountSubtitle(it) },
                 )
                 val query = category.trim()
                 AutocompleteField(
@@ -680,6 +717,11 @@ internal fun RowEditSheet(
                                 // Completing a row is asking for its import.
                                 selected = stored.selected || (stored.enteredAmount == null && enteredAmount != null),
                                 transferAccount = transferAccount,
+                                liability = liability,
+                                // A changed category or note decides nothing about it.
+                                isUnsureLiability = stored.isUnsureLiability && type != TransactionType.TRANSFER &&
+                                    liability == null && counterparty.trim() == stored.counterparty.trim(),
+                                counterpartyId = counterpartyId.takeIf { liability == null },
                                 description = description.trim().ifEmpty { stored.row.description },
                                 counterparty = counterparty.trim(),
                                 categoryName = category.trim(),

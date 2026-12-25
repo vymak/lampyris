@@ -109,7 +109,8 @@ class StatementImportViewModel internal constructor(
         viewModelScope.launch {
             _state.update { it.copy(accountsError = null) }
             try {
-                val accounts = repository.accounts(AccountListType.ASSET).filter { it.active }
+                val own = repository.accounts(AccountListType.ASSET)
+                val accounts = own.filter { it.active }
                 updateDerived { s ->
                     val files = s.files.map { f ->
                         val found = f.matchedWith(accounts)
@@ -117,7 +118,7 @@ class StatementImportViewModel internal constructor(
                             accounts.any { it.id == createdId }
                         if (usable) found.withAccount(createdId, matched = false) else found
                     }
-                    s.copy(accounts = accounts, files = files)
+                    s.copy(accounts = accounts, ownAccounts = own, files = files)
                 }
                 planAll()
             } catch (e: FireflyException) {
@@ -141,6 +142,7 @@ class StatementImportViewModel internal constructor(
         _state.update {
             StatementImportUiState(
                 accounts = it.accounts,
+                ownAccounts = it.ownAccounts,
                 accountsError = it.accountsError,
                 mail = mail,
                 aiReady = it.aiReady,
@@ -271,20 +273,21 @@ class StatementImportViewModel internal constructor(
                 val state = _state.value
                 val file = state.files.firstOrNull { it.needsPlan && it.contextError == null } ?: break
                 val account = state.account(file.accountId) ?: break
-                plan(file, account, state.accounts.orEmpty())
+                plan(file, account, state.ownAccounts)
             }
         }
     }
 
-    private suspend fun plan(file: ReviewFile, account: Account, accounts: List<Account>) {
+    private suspend fun plan(file: ReviewFile, account: Account, ownAccounts: List<Account>) {
         val statement = file.statement ?: return
         val result = try {
-            val context = data.context(account, accounts, statement)
+            val context = data.context(account, ownAccounts, statement)
             val rows = withContext(worker) { ImportPlan.plan(statement.rows, context) }
             file.copy(
                 plannedFor = account.id,
                 rows = rows,
                 budgets = context.budgets.filter { it.id != null },
+                liabilities = context.liabilities,
                 knownGroups = context.existing.map { it.id }.toSet(),
             )
         } catch (e: FireflyException) {
@@ -497,7 +500,7 @@ class StatementImportViewModel internal constructor(
         val statement = file.statement ?: return false
         val keys = rows.map { it.key }.toSet()
         return try {
-            val context = data.context(account, state.accounts.orEmpty(), statement)
+            val context = data.context(account, state.ownAccounts, statement)
             val new = context.existing.filter { it.id !in file.knownGroups }
             val found = ImportPlan.plan(rows.map { it.row }, context.copy(existing = new)).associateBy { it.key }
             updateFile(fileKey) { current ->

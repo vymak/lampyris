@@ -40,6 +40,8 @@ data class ReviewFile(
     val plannedFor: String? = null,
     val rows: List<ImportRow>? = null,
     val budgets: List<Suggestion> = emptyList(),
+    /** The user's loans, debts and mortgages, the closed ones too. */
+    val liabilities: List<Account> = emptyList(),
     /** Transactions known before this import or written by it: tells a write whose answer got lost from the others. */
     val knownGroups: Set<String> = emptySet(),
     val contextError: Throwable? = null,
@@ -132,6 +134,8 @@ sealed interface AiFillResult {
 data class StatementImportUiState(
     /** Active asset accounts; null while loading. */
     val accounts: List<Account>? = null,
+    /** Every asset account: a transfer in an older statement may have gone to one that is closed now. */
+    val ownAccounts: List<Account> = emptyList(),
     val accountsError: Throwable? = null,
     val reading: Boolean = false,
     /** Why the picked file could not be read (a UI text). */

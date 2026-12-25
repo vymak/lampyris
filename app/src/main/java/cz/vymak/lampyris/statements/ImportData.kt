@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.RuleCandidate
 import cz.vymak.lampyris.domain.model.Account
+import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.TransactionGroup
@@ -48,7 +49,16 @@ internal class ImportData(
                 }
             }
             val budgets = async { repository.autocompleteBudgets("") }
-            ImportContext(account, ownAccounts, existing.await(), history.await(), rules.await(), budgets.await())
+            val liabilities = async { repository.accounts(AccountListType.LIABILITIES) }
+            ImportContext(
+                account = account,
+                ownAccounts = ownAccounts,
+                liabilities = liabilities.await(),
+                existing = existing.await(),
+                history = history.await(),
+                rules = rules.await(),
+                budgets = budgets.await(),
+            )
         }
 
     private suspend fun pages(max: Int, load: suspend (Int) -> Page<TransactionGroup>): List<TransactionGroup> {
