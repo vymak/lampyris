@@ -39,8 +39,9 @@ is a matter of the Android app only (`PLUS_NOTES.md`).
 - Kept in memory only, one per process, for 10 minutes or until `repository.changes` fires (a write, another server,
   sign-out, another language). Concurrent callers share one load. A failed load is not kept.
 - An **entry** is one split: date of its group (`date.toLocalDate()`), type, positive amount and currency, foreign
-  amount and currency, source and destination id and name, category id and name, subscription id, description, journal and
-  group id.
+  amount and currency, what it counts for where Firefly III converts to the primary currency (`inPrimary`), source and
+  destination id and name and whether each is a liability (a loan, a debt, a mortgage), category id and name, subscription id,
+  description, journal and group id.
 - `effect(entry, accounts, currency)`: minus the amount when the source is in `accounts`, plus when the destination is;
   both can apply. The amount of a side is the split's own amount when its currency is `currency`, else the foreign
   amount when its currency is, else the side counts as zero.
@@ -60,11 +61,19 @@ has not stopped spending. So every calculation asks for each own account until w
   account is that of its last evidence.
 - A really used account **is behind** when its last day is more than 7 days ago and more than 4 times its usual spacing
   (these up to 56 days, but at least 28, divided by the days with a payment); 6 times beside another account that goes on,
-  because a card may just be out of use for a while. Then it is known until its last day, else until today. Never behind,
-  only quiet, is an account that
-  - was **left**: a series (2.1) has at least 2 payments from it and its last one from another account after that day;
-  - has **no money** (balance without the virtual one is 0, no credit card; the outlook and the fund know it, the monitor
-    does not);
+  because a card may just be out of use for a while. Then it is known until its last day, else until today.
+- Beside another account that goes on it is behind also when its **regular payments are missing together**, however few
+  purchases it has: two series (2.1) of different payees or payers whose next date is after the last day have not come, 2 days
+  after the second one, but more than 7 days after the last day at least. They have to be a deposit and a withdrawal, or the
+  account has three or more payees with a series that goes on: one contract that stops has ended, but the rent and the salary
+  never end at once. The payments of a flat somebody leaves end one after another, so what is missing has to be more money than
+  the series that had stopped (next date 2 to 28 days before the last payment). What a server makes itself is not waited for.
+- Never behind, only quiet, is an account that
+  - was **left**: more than half of the money of its last 56 days, and at least half of its regular withdrawals, is of series
+    that have at least 2 payments from it and their last one from another account after that day. One service moved to another
+    card says nothing about the rent and the salary, and the salary often moves some months before the rent;
+  - has **no money** (balance without the virtual one is 0, no credit card, which has nothing on it after every repayment; the
+    outlook and the fund know it, the monitor does not);
   - is **closed**: another really used account has gone on for more than 45 days (a statement comes every month).
 - A payment due on day `d` **would be known by now** when its account has evidence on `d + 2` or later (a weekend moves a
   payment), or, unless the account is behind, when any account has it on `d + 7` or later.
@@ -285,7 +294,7 @@ One list for the outlook, the emergency fund and the monitor, in this order of p
    withdrawals with their `subscriptionId` and ▲ those nobody linked (below). Amount: the last payment's by 2.1 "Expected
    amount", without payments the average of minimum and maximum. Own account: the source of the last payment, null without
    one. ◆ Dates: those of the subscription plus the median delay of the last 6 payments (0 when they come at most 5 days
-   sooner); of one that takes a series (below) everything is from the series. ◆ One that was paid and then not for more
+   sooner), without those a payment entered ahead and linked to it settles; of one that takes a series (below) everything is from the series. ◆ One that was paid and then not for more
    than 3.5 periods (6.5 weekly, 5.5 every 2 weeks), all of them known (1.1), has ended although the user has left it on:
    it costs nothing and owns no series. A payment that goes on elsewhere needs as many payments to be found there.
 3. **Found series**: active ones, ◆ unless they are the payment of one of the above or of something that is over (below).
@@ -452,6 +461,9 @@ On purpose, because each way is right for other households. Everything else is m
   payment for any price from half to twice and also some days apart, unless the history shows two. The web asks for about the same
   day, and for a price the subscription has or had, a small correction, or that the recurrence has made its last payment.
 
+- **An income the user enters** in the outlook, when none is found, is there only in the web. In Android the same button opens a new
+  recurring transaction.
+
 ### 2.4 Payment monitor
 
 Only withdrawals. Three sections, hidden when empty:
@@ -476,7 +488,9 @@ A hidden series disappears from all three sections, but still counts in the tota
 out to be two monthly payments. Both change the key (2.1), so a hidden key hides also its parts (their keys begin with it and
 `|`), and a hidden part the whole.
 
-Above them the total: yearly cost of all regular withdrawals of 2.3 in the primary currency, and per month.
+Above them the total: yearly cost of all regular withdrawals of 2.3 in the primary currency, and per month. ◆ What is bought on
+credit (from a liability, also the interest it charges) and the instalments that pay it off are the same money: when regular
+instalments go to that liability, only the larger of the two sums counts, else what was bought.
 
 **How good it is** (Android `MonitorAccuracyTest`, 400 made-up households with a known truth: rents, services with and
 without a subscription, linked by a rule that takes only the old price, charged from 5 days before to two weeks after the
@@ -494,14 +508,18 @@ Made-up households prove no more than that the rules work on what they contain. 
 
 ## 3. Emergency fund
 
-- **Accounts**: active asset accounts in the primary currency that count into net worth, each `balance - virtualBalance`.
-  All are ticked at first; the unticked ones are kept on the device per data source.
+- **Accounts**: active asset accounts that count into net worth, each `balance - virtualBalance` in the primary currency. ◆ Those
+  in other currencies count when Firefly III converts them, because then it converts the expenses too, else they are left out and
+  the screen says so. (A server that converts has no virtual balance in what it says about these.) All are ticked at first; the
+  unticked ones are kept on the device per data source.
 - **Months**: the 12 whole months before the running one from `incomeExpenseHistory(MONTH)`, the series in the primary
   currency; months before the first one with any money do not count (`countedMonths`). Without a counted month or without
-  any expenses in the last 6 there is an empty state.
+  any expenses in the last 6 there is an empty state. ◆ Withdrawals from a liability (interest charged to a loan, a purchase on
+  credit) are taken off the expenses of their month: nothing has left the accounts, the instalment does.
 - **Expenses a month**: the average of the last 6 counted months. **Lasts** = fund / that, one decimal, not below 0.
-- **Regular part**: the monthly cost of the regular withdrawals of 2.3 in the primary currency (amount × per year / 12),
-  at most the expenses a month. "With regular payments only" = fund / that.
+- **Regular part**: the total of the payment monitor (2.4) / 12, ◆ with the payments in other currencies the server converts, at the
+  rate of the last converted payment in them, else of the largest account; a currency without either is named on the screen. At
+  most the expenses a month. "With regular payments only" = fund / that.
 - **Savings rate** per month: `(income - expenses) / income`, none without income. Over all counted months: from the sums.
 - **Goal** 3, 6 or 12 months (6 at first, kept on the device): missing = goal × expenses - fund. Reached at 0 or less.
   Else months to go = `ceil(missing / average monthly saving of the last 6 counted months)`, or "not growing" when that
@@ -540,19 +558,36 @@ Made-up households prove no more than that the rules work on what they contain. 
   account says how many were left out.
 - ◆ **Unknown days**: for every account of the scope that is behind, its own `m` (of its own weeks) × days ÷ 7 is one more
   event on `asOf + 1`, "usual spending of the days not entered yet", and its variance (below) adds to the range. The
-  screen names these accounts and their last days. Nothing for an account when the others have spent more in the middle
-  one of these weeks than they usually did before, by at least half of that: the shopping goes from another card now. And
-  no more than the money of the account with the late incomes it should have got, unless it is a credit card: a wallet
-  nobody keeps up loses only what is in it.
-- ◆ **Payments entered ahead** stand for the regular ones: each for one due date at most, of all payments together by the
-  smallest distance (2.3). They have the same type and party (cash: also the same description), or are linked to a
-  subscription of that payment; both days are at most 5 days apart (half a period when it comes more often than every 10
-  days), or up to half a period when the difference of the price and the days ÷ 31 are together at most 0.55. The price is
-  from half to twice when the description is the same (without numbers), else at most 1.35 times more or less: a bonus is
-  not the salary. An income may be more without a limit, because the bonus may be in it, and the price does not matter for
-  a transfer, a linked payment and the transaction the app has made for that very date. A late date counts as tomorrow.
-  Dates up to 15 days behind the horizon take part, so that a payment due later does not take the place of one due before
-  the end.
+  screen names these accounts and their last days. When a transfer from or to the account in these days is known from the
+  other side, `m` is without transfers: what is put aside has nothing missing. Nothing for an account when the others have had
+  more purchases a week in these days than before, by at least half of its own number: the shopping goes from another card
+  now. Purchases are counted, not added up, because a television is only one of them, and the weeks before the others were used
+  at all do not count, unless fewer than 8 are left. And no more than the money of the account with the late incomes it should
+  have got, unless it is a credit card: a wallet nobody keeps up loses only what is in it.
+- ◆ **An archived account**: a found transfer from or to it does not come any more. A recurrence goes on until the user stops it,
+  and the look back is about days before that.
+- ◆ **Payments entered ahead** stand for the regular ones: each transaction for one due date of a payment at most, of all together
+  by the smallest distance (2.3). To count a rent twice is worse than to miss a bonus.
+  - **Whose it is.** The same type and party (cash: also the same description, or the name of the subscription in it), or linked to
+    a subscription of that payment. What is linked to a subscription stands for no other one, and it settles its date by the rule
+    of 2.3 whatever it costs. Each split may be a payment by itself; when none is, all splits to that party together (of a
+    recurrence all splits, because it costs what all its payees get).
+  - **The price** is at most 1.35 times more or less, or from half to twice when it is called the same: like the description of the
+    last payment, the subscription or the recurrence, apart from the numbers and the month ("Mzda prosinec", "Mzda leden"), or an
+    income called a wage. An income may be more without a limit, because the bonus may be in it. The price does not matter for a
+    transfer, a linked payment and the transaction the app has made for that very date.
+  - **The day** is at most 5 days off. Further (up to half a period, the difference of the price and the days ÷ 31 together at most
+    0.55) only what is linked, called the same, or a withdrawal for the same price (2 %) with a month in its name. When it names a
+    month, that of the date may be paid up to a whole period sooner, and one of the next six months is another one. A late date
+    counts as tomorrow. Dates up to 15 days behind the horizon take part (the web: 5), so that a payment due later does not take
+    the place of one due before the end.
+  - **What comes beside it** for whatever price: a 13th salary, a bonus, a settlement, arrears, a deposit. Only when it is called
+    nothing else: besides words like "yearly", what a settlement is for, months and numbers no other word, because "Nájem a
+    doplatek", "Odměna z dohody" or the name of the payer may well be the payment itself; and not when the regular one is called so
+    too. A plain reward only beside what is called a wage. With a month and more money it is the wage with a bonus. A deposit and a
+    settlement for a year come beside any bill; another settlement, arrears, the rest or an advance for services, for another price
+    and without a month, only beside a rent, and all but an advance beside an advance: elsewhere the bill itself is called so. The
+    words are in `EnteredAhead.kt` (web: `outlookLogic.ts`).
 - **Balance** of day `d` (1..horizon): `start + events up to d - m × w`, `w = d / 7`, rounded to the currency's decimals.
   **Range**: ± `1.28 × sqrt(s² × (w + w² / n) + v)`, in floating point and rounded likewise; `w² / n` is how little is
   known about the average itself, `v` the sum of the squared deviations (2.1, ◆ in the currency of the scope) of the
@@ -633,7 +668,8 @@ Known weak spots:
 - a subscription switched off while its payments go on is known to go on only from the next payment after the switch;
 - two contracts for one price on one day at one company that nobody keeps count as usual spending; a kept one whose price
   is more than twice what is paid counts beside it;
-- a payment entered ahead only in part, and a company whose name has fewer than 4 letters or has changed;
+- a payment entered ahead only in part, a company whose name has fewer than 4 letters or has changed, and a bonus or a settlement
+  entered ahead with any other word in its name, which stands for the salary or the rent;
 - a payment in parts that loses all its links in the very month one of its parts ends, or one of them more than doubles
   and the parts go to several payees: the rest is not recognized, as before.
 
@@ -701,7 +737,8 @@ Amounts in CZK. `asOf` = 2026-12-22 unless given.
     2026-11-05 and 146000 on 2026-12-11 and three small refunds → 8 weeks, a regular income of 128000; the first version
     had 51 weeks, no usual spending and no regular income.
 
-◆ In the Android tests `RegularPaymentsTest`, `OutlookLogicTest` and `PaymentSeriesTest`:
+◆ In the Android tests `RegularPaymentsTest`, `OutlookLogicTest`, `PaymentSeriesTest`, `KnownUntilTest`, `EnteredAheadTest`,
+`YearlyCostTest` and `ReserveLogicTest`:
 
 18. Payments of 300 on the 5th of Aug–Nov, `asOf` 2027-01-03, shopping on every other day until 2026-12-16 → the series
     goes on, until 2026-12-17 → ended; shopping only from another account until 2026-12-21 → goes on, until today → ended.
@@ -722,3 +759,10 @@ Amounts in CZK. `asOf` = 2026-12-22 unless given.
     weeks → one. A salary of 40000 with 80000 in December → 40000, with 42000 → 42000.
 25. 300 spent every third day until 2026-11-30, a salary of 42000 on the 10th and a rent of 12000 on the 5th, `asOf`
     2026-12-22 → December's rent and salary and about 2200 of spending come tomorrow.
+26. A salary "Mzda" of 42000 on the 10th and "13. plat" for 42000 or "Prémie" for 35000 entered ahead for 2027-01-12 → both come;
+    "Mzda leden" for 30000 → only that one. A rent "Nájem" of 12000 on the 5th and "Vyúčtování" for 10000 on 2027-01-07 → both;
+    "Nájem + záloha na služby leden" for 12500 → only that one; "Nájem únor" for 12000 on 2027-01-20 → the rent of January too.
+27. A salary, a rent and other bills on an account entered until 2026-11-25, and a card entered every day → behind from 2026-12-12,
+    2 days after the salary that did not come. Only Netflix has moved to the card since → still behind.
+28. An instalment of 14850 to a mortgage and interest of 8990 charged to it every month → 178200 a year. Netflix 239 from a debt
+    repaid by irregular sums → 2868, by 2000 every month → 24000.

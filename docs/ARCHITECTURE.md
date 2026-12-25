@@ -1250,7 +1250,7 @@ transaction list over another screen, not its tab, so Back returns to the table)
 examples of the tests are in `docs/OUTLOOK_NOTES.md`, the same for Lampyris web except for those marked there; change them
 there first. The `*Logic`,
 `PaymentSeries`, `SubscriptionPayments`, `SubscriptionSeries`, `RecurrencePayments`, `SplitPayments`, `LinkedParts`, `KnownUntil`, `Pairing`,
-`RegularPayments` and `PaymentMonitor` files are pure. `TransactionHistoryStore` (one in `AppContainer`)
+`RegularPayments`, `YearlyCost`, `EnteredAhead` and `PaymentMonitor` files are pure. `TransactionHistoryStore` (one in `AppContainer`)
 keeps the transactions of the last 400 days and the next 90 in memory for 10 minutes; `changes` emits after it was
 dropped, so these screens collect it instead of `repository.changes` and never reload the old history. `HistoryEntry` is
 one split; `effect` is what it does to a set of accounts, `asPayments` puts the splits of one payment together.
