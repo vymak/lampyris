@@ -110,8 +110,8 @@ import cz.vymak.lampyris.ui.components.liabilityTypeLabel
 import cz.vymak.lampyris.ui.components.rememberAmountFieldState
 import cz.vymak.lampyris.ui.format.NBSP
 import cz.vymak.lampyris.ui.format.amountExpressionPreview
+import cz.vymak.lampyris.ui.format.calculatorResult
 import cz.vymak.lampyris.ui.format.currencySymbol
-import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.evaluateAmount
 import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.format.formatTime
@@ -790,6 +790,7 @@ private fun ChoiceMenuItem(name: String, selected: Boolean, onClick: () -> Unit)
 /**
  * "Cizí měna": an expandable foreign amount + currency code. Between two accounts of my own in different currencies it
  * is always open, the currency is fixed to the other account's ([lockedCurrency]) and [requiredHint] says why.
+ * [decimals]: what the form reads the amount with, null until a currency is typed.
  */
 @Composable
 internal fun ForeignAmountSection(
@@ -800,6 +801,7 @@ internal fun ForeignAmountSection(
     onAmountFocusChange: (Boolean) -> Unit,
     required: Boolean,
     lockedCurrency: Currency?,
+    decimals: Int?,
     @StringRes requiredHint: Int,
     modifier: Modifier = Modifier,
     amountError: String? = null,
@@ -852,11 +854,8 @@ internal fun ForeignAmountSection(
                 }
                 val fieldState = rememberAmountFieldState(amount)
                 var amountFocused by remember { mutableStateOf(false) }
-                val amountSupporting = amountError ?: amountExpressionPreview(
-                    amount,
-                    evaluateAmount(amount, lockedCurrency?.let(::calculatorDecimals) ?: decimalsOfCode(currencyCode)),
-                    lockedCurrency,
-                )
+                val amountSupporting = amountError
+                    ?: amountExpressionPreview(amount, calculatorResult(amount, decimals), lockedCurrency)
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
                         value = fieldState.valueFor(amount),
@@ -900,6 +899,7 @@ internal fun ForeignAmountSection(
                         text = amount,
                         onValueChange = onAmountChange,
                         currency = lockedCurrency,
+                        decimals = decimals,
                         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }

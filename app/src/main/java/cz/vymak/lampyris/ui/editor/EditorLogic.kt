@@ -114,6 +114,13 @@ internal fun EditorForm.foreignCurrencyOf(split: SplitForm): Currency? =
 internal fun EditorForm.foreignDecimalsOf(split: SplitForm): Int =
     foreignCurrencyOf(split)?.decimals ?: decimalsOfCode(split.foreignCurrencyCode)
 
+/**
+ * [foreignDecimalsOf] for the calculator; null until the currency is known, which comes after the amount in the form
+ * (see [calculatorResult][cz.vymak.lampyris.ui.format.calculatorResult]).
+ */
+internal fun EditorForm.foreignCalculatorDecimalsOf(split: SplitForm): Int? =
+    if (foreignCurrencyOf(split) == null && split.foreignCurrencyCode.isBlank()) null else foreignDecimalsOf(split)
+
 /** The foreign amount of [split]; null when it is empty or malformed. */
 internal fun EditorForm.foreignAmountOf(split: SplitForm): BigDecimal? =
     evaluateAmount(split.foreignAmount, maxFractionDigits = foreignDecimalsOf(split))

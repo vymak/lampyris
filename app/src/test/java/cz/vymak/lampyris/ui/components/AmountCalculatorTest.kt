@@ -3,8 +3,13 @@ package cz.vymak.lampyris.ui.components
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.editor.EditorForm
+import cz.vymak.lampyris.ui.editor.SplitForm
+import cz.vymak.lampyris.ui.editor.foreignCalculatorDecimalsOf
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
+import java.time.LocalDate
 
 class AmountCalculatorTest {
 
@@ -56,6 +61,28 @@ class AmountCalculatorTest {
         text = "120+"
         state.evaluate(text, 2) { text = it }
         assertEquals("120+", text) // malformed: nothing changes
+    }
+
+    /** With two decimals "1,250" is a thousand: 1,625 dinars became 1 250,38. */
+    @Test
+    fun `equals reads a foreign amount like the form does`() {
+        fun result(text: String, code: String): String {
+            val split = SplitForm(key = 1, foreignAmount = text, foreignCurrencyCode = code)
+            val form = EditorForm(
+                type = TransactionType.WITHDRAWAL,
+                date = LocalDate.of(2026, 12, 10),
+                time = null,
+                splits = listOf(split),
+            )
+            var field = text
+            AmountFieldState("").evaluate(text, form.foreignCalculatorDecimalsOf(split)) { field = it }
+            return field
+        }
+        assertEquals("1,625", result("1,250+0,375", "KWD"))
+        assertEquals("1250,38", result("1,250+0,38", "EUR"))
+        // The currency comes after the amount in the form: only what it does not change.
+        assertEquals("1,250+0,38", result("1,250+0,38", ""))
+        assertEquals("149,70", result("3×49,90", ""))
     }
 
     @Test

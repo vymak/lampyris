@@ -112,7 +112,7 @@ notifications/             channels and sink, NotificationRules + NotificationCh
 - Money: `BigDecimal` everywhere; format only through `ui/format` (`formatMoney`). Never use Double for amounts
   except to feed chart geometry.
 - Amount input: user-typed amounts that may hold a calculation go through `evaluateAmount` (`ui/format/AmountExpression.kt`;
-  a plain number gives exactly `parseAmount`), the field text through `amountInputFilter`. Fields with the calculator
+  a plain number gives exactly `parseAmount`; one beside × or ÷ may be a rate or a weight with more decimals), the field text through `amountInputFilter`. Fields with the calculator
   (transaction editor amount, split and foreign amount, recurrence amount, piggy bank sheet, budget limit dialog) show
   `amountExpressionPreview` under the field; the editors also show `AmountOperatorKeys` (`ui/components/AmountCalculator.kt`)
   while focused, with `AmountFieldState` keeping the caret of a ViewModel-held String. An unfinished calculation is

@@ -29,7 +29,7 @@ import androidx.compose.ui.unit.dp
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.ui.format.MAX_AMOUNT_EXPRESSION_LENGTH
-import cz.vymak.lampyris.ui.format.evaluateAmount
+import cz.vymak.lampyris.ui.format.calculatorResult
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import cz.vymak.lampyris.ui.format.isAmountExpression
 
@@ -68,10 +68,10 @@ internal class AmountFieldState(initial: String) {
     fun insert(symbol: String, text: String, onValueChange: (String) -> Unit) =
         onEdit(insertAtSelection(valueFor(text), symbol), text, onValueChange)
 
-    /** The "=" key: replace a calculation with its result, rounded to [decimals]. */
-    fun evaluate(text: String, decimals: Int, onValueChange: (String) -> Unit) {
-        val result = evaluateAmount(text, decimals) ?: return
-        val plain = formatAmountPlain(result, decimals)
+    /** The "=" key: replace a calculation with its result, rounded to [decimals] (null: see [calculatorResult]). */
+    fun evaluate(text: String, decimals: Int?, onValueChange: (String) -> Unit) {
+        val result = calculatorResult(text, decimals) ?: return
+        val plain = formatAmountPlain(result, decimals ?: 2)
         // A result too long for the field would be cut by its input filter into another number.
         if (plain.length > MAX_AMOUNT_EXPRESSION_LENGTH) return
         onEdit(TextFieldValue(plain, TextRange(plain.length)), text, onValueChange)
@@ -86,7 +86,8 @@ internal fun calculatorDecimals(currency: Currency?): Int = currency?.decimals?.
 
 /**
  * The operator keys + − × ÷ = shown under a focused amount field. "=" is enabled only while the field holds a
- * calculation. [contentColor] matches the field's container (the tinted amount hero or the plain surface).
+ * calculation. [decimals]: what the field reads the amount with when that is not simply its [currency]'s; null = not known
+ * yet. [contentColor] matches the field's container (the tinted amount hero or the plain surface).
  */
 @Composable
 internal fun AmountOperatorKeys(
@@ -95,6 +96,7 @@ internal fun AmountOperatorKeys(
     onValueChange: (String) -> Unit,
     currency: Currency?,
     modifier: Modifier = Modifier,
+    decimals: Int? = calculatorDecimals(currency),
     contentColor: Color = LocalContentColor.current,
 ) {
     val keys = listOf(
@@ -104,7 +106,7 @@ internal fun AmountOperatorKeys(
         "÷" to stringResource(R.string.common_calc_divide),
     )
     val equalsLabel = stringResource(R.string.common_calc_equals)
-    val canEvaluate = isAmountExpression(text) && evaluateAmount(text, calculatorDecimals(currency)) != null
+    val canEvaluate = isAmountExpression(text) && calculatorResult(text, decimals) != null
     Row(
         modifier = modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
@@ -113,7 +115,7 @@ internal fun AmountOperatorKeys(
             OperatorKey(symbol, label, contentColor, enabled = true) { state.insert(symbol, text, onValueChange) }
         }
         OperatorKey("=", equalsLabel, contentColor, enabled = canEvaluate) {
-            state.evaluate(text, calculatorDecimals(currency), onValueChange)
+            state.evaluate(text, decimals, onValueChange)
         }
     }
 }

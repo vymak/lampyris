@@ -1295,6 +1295,7 @@ private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: Transa
         onAmountFocusChange = { actions.onFieldFocus(FieldKey(EditorField.FOREIGN_AMOUNT, split.key), it) },
         required = otherCurrency != null,
         lockedCurrency = otherCurrency,
+        decimals = form.foreignCalculatorDecimalsOf(split),
         requiredHint = if (form.type == TransactionType.TRANSFER) {
             R.string.editor_foreign_transfer_hint
         } else {

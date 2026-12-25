@@ -1,6 +1,8 @@
 package cz.vymak.lampyris.ui.format
 
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.i18n.UiLanguage
+import cz.vymak.lampyris.i18n.XmlTexts
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -38,6 +40,41 @@ class AmountExpressionTest {
         assertEquals("250.00", eval("1000÷4"))
         assertEquals("15.00", eval("10+20/4"))
         assertEquals("1.00", eval("10/4*2-4"))
+    }
+
+    /** They were read as thousands. */
+    @Test
+    fun `three decimals of a rate or a weight beside × and ÷ are decimals`() {
+        fun values(vararg texts: String, decimals: Int = 2) =
+            texts.map { evaluateAmount(it, decimals)?.stripTrailingZeros()?.toPlainString() }
+        assertEquals(
+            listOf("2431.5", "290.93", "101.03", "100", "-3.06"),
+            values("100×24,315", "1,532×189,90", "0,532×189,90", "2431,50÷24,315", "-1,532*2"),
+        )
+        assertEquals(listOf("5.5", "1256", "1253", "120", "1250"), values("2×1,250+3", "1,250+2×3", "1,250+3", "10÷0,125×1,5", "1,250"))
+        // Not the decimal separator of the language, so thousands where they can be.
+        assertEquals(
+            listOf("2468", "53.2", "2500", "2469.13", "2469134"),
+            values("1.234×2", "0.532×100", "1 250×2", "1.234,567×2", "1.234.567×2"),
+        )
+        XmlTexts.withLanguage(UiLanguage.EN) {
+            assertEquals(listOf("2431.5", "101.03", "5.5", "4"), values("100×24.315", "0.532×189.90", "2×1.250+3", "5÷1.250"))
+            assertEquals(
+                listOf("2468", "2503", "1253", "53.2", "2469.13", null),
+                values("1,234×2", "2×1,250+3", "1.250+3", "0,532×100", "1,234.567×2", "1,234.5.6×2"),
+            )
+            assertEquals(listOf("2.468", "2.234"), values("1,234×2", "1,234+1", decimals = 3))
+        }
+    }
+
+    /** 0,0005×3 became 0 and 1,125+0,5 became 1125,50. */
+    @Test
+    fun `there is no result that depends on a currency not known yet`() {
+        fun values(decimals: Int?) = listOf("0,0005×3", "0,5×0,005", "0,00125×2", "1,125+0,5", "1,5×0,75", "3×49,90", "10+2")
+            .map { calculatorResult(it, decimals)?.stripTrailingZeros()?.toPlainString() }
+        assertEquals(listOf(null, null, null, null, null, "149.7", "12"), values(null))
+        assertEquals(listOf("0.0015", "0.0025", "0.0025", "1.625", "1.125", "149.7", "12"), values(8))
+        assertEquals(listOf("0", "0", "0", "1125.5", "1.13", "149.7", "12"), values(2))
     }
 
     @Test
