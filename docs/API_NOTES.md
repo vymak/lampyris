@@ -1428,7 +1428,7 @@ The spec's `AccountTypeFilter` enum omits `normal`, `Credit card` and the lowerc
 | `primary_currency_id` | string | |
 | `primary_currency_name`, `primary_currency_code`, `primary_currency_symbol` | string | |
 | `primary_currency_decimal_places` | int | |
-| `current_balance` | string | In the account currency, rounded to its decimals. Includes `virtual_balance` [code Steam]. Expense accounts are positive (total spent there) [sample]; revenue accounts are expected to be negative (UNVERIFIED in sample). |
+| `current_balance` | string | In the account currency, rounded to its decimals. Includes `virtual_balance` [code Steam]. With conversion to the primary currency on it leaves it out for an account in another currency, and `pc_current_balance` is that number converted [code v6.7.23, Steam::accountsBalancesOptimized]. Expense accounts are positive (total spent there) [sample]; revenue accounts are expected to be negative (UNVERIFIED in sample). |
 | `pc_current_balance` | string\|null | See §1 |
 | `opening_balance` | string\|null | null if the account has no opening-balance transaction |
 | `pc_opening_balance` | string\|null | |
