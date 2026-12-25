@@ -158,6 +158,26 @@ class ReconcileLogicTest {
         assertTrue(sums.fits && sums.hasGap)
     }
 
+    /** It was reported as an older difference, although the account was right. */
+    @Test
+    fun `the opening balance of a new account is the one of the statement`() {
+        val own = reconcileRows(
+            listOf(
+                testGroup("g1", testSplit("shop", date = day("2026-12-10"), amount = "1500")),
+                testGroup("g2", testSplit("opening", TransactionType.OPENING_BALANCE, day("2026-12-01"), "10000", sourceId = "70", destinationId = "1")),
+            ),
+            CHECKING,
+            PERIOD,
+        )
+        val left = mapOf("opening" to false)
+        // Copied from the statement, where it is no movement: nothing is wrong.
+        assertEquals(listOf("0", "0"), sums(left, "10000", "8500", before = "0", rows = own).texts())
+        // Left ticked with the zero Firefly III had the day before, it fits as well.
+        assertEquals(listOf("0", "0"), sums(emptyMap(), "0", "8500", before = "0", rows = own).texts())
+        // A statement that opens with something else still shows by how much.
+        assertEquals(listOf("0", "1000"), sums(left, "9000", "7500", before = "0", rows = own).texts())
+    }
+
     @Test
     fun `the next statement starts clean`() {
         val marked = GROUPS.map { g -> g.copy(splits = g.splits.map { it.copy(reconciled = it.journalId != "after") }) }

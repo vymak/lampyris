@@ -116,8 +116,11 @@ internal fun reconcileSums(
     val computed = opening + ticked
     // Made before the period and booked in it: in Firefly III's balance, not in the statement's.
     val late = rows.filter { it.place == StatementPlace.BEFORE && it.isTicked(ticks) }.total()
-    // Dated in the period but on the statement before: the other way round.
-    val early = rows.filter { it.place == StatementPlace.IN && it.reconciled && !it.isTicked(ticks) }.total()
+    // Dated in the period but on the statement before: the other way round. So is the account's own opening balance: a
+    // statement never lists it, its opening balance starts with it.
+    val early = rows.filter {
+        it.place == StatementPlace.IN && (it.reconciled || it.type == TransactionType.OPENING_BALANCE) && !it.isTicked(ticks)
+    }.total()
     return ReconcileSums(ticked, computed, closing - computed, storedBefore - opening - late + early)
 }
 

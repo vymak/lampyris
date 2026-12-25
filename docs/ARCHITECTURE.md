@@ -1154,7 +1154,7 @@ rules have run (`appliedRuleIds`), so later ones can be applied too.
 
 **Reconciliation** (`ReconcileRoute`, `ui/reconcile`): `ReconcileLogic` (pure) has the sum, the hint and the correction. A
 tick means only "this is on the statement", also for a transaction reconciled before; `difference` belongs to this
-statement, `gap` is older. `ReconcileViewModel` reads the statement again right before it writes and stops when the
+statement, `gap` is older (the opening balance of the account, dated in the period and left out, is no older difference). `ReconcileViewModel` reads the statement again right before it writes and stops when the
 difference or the transactions changed (balances without the account's virtual balance); it marks with `BulkChange.SetReconciled` and only then creates the correction. The correction is a
 `reconciliation` when `reconciliationAccountId` finds the server's account, otherwise an ordinary withdrawal or deposit
 (see docs/API_NOTES.md). Reached from the account detail and from the balance check after an import.
