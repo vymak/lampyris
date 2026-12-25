@@ -31,10 +31,10 @@
     <!-- The budgets have a different number of days left: the amount is for today only -->
     <string name="budgets_per_day">Teď vychází %1$s na den</string>
     <plurals name="budgets_days_left_exhausted">
-        <item quantity="one">Limit je vyčerpaný a do konce období zbývá %1$d den</item>
-        <item quantity="few">Limit je vyčerpaný a do konce období zbývají %1$d dny</item>
-        <item quantity="many">Limit je vyčerpaný a do konce období zbývá %1$d dne</item>
-        <item quantity="other">Limit je vyčerpaný a do konce období zbývá %1$d dní</item>
+        <item quantity="one">Limit je vyčerpaný a platí ještě %1$d den</item>
+        <item quantity="few">Limit je vyčerpaný a platí ještě %1$d dny</item>
+        <item quantity="many">Limit je vyčerpaný a platí ještě %1$d dne</item>
+        <item quantity="other">Limit je vyčerpaný a platí ještě %1$d dní</item>
     </plurals>
 
     <!-- Budget detail -->

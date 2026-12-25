@@ -5,6 +5,7 @@ import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.i18n.StringResources
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.history.unsupported
 import kotlinx.coroutines.test.runTest
@@ -224,6 +225,16 @@ class LimitRulesTest {
             assertTrue(perDay.signum() > 0 && promised <= left, "set $i: $promised of $left")
             // To the haléř for every day.
             told.daysLeft?.let { assertTrue(left - promised < BigDecimal(it).movePointLeft(2), "set $i") }
+        }
+    }
+
+    @Test
+    fun `the days of a used-up limit are those of the limit, not of the period on the screen`() {
+        // A week of December used up on its last day; the month has 12 days left.
+        assertEquals(1L to null, spread(sunday, row("0", sunday)))
+        for (lang in StringResources.LANGUAGES) {
+            val texts = StringResources.load(lang).plurals.getValue("budgets_days_left_exhausted").values
+            assertTrue(texts.none { "period" in it || "obdob" in it }, "$texts")
         }
     }
 }

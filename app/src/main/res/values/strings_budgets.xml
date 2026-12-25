@@ -29,8 +29,8 @@
     <!-- The budgets have a different number of days left: the amount is for today only -->
     <string name="budgets_per_day">%1$s per day for now</string>
     <plurals name="budgets_days_left_exhausted">
-        <item quantity="one">The limit is used up and %1$d day is left in the period</item>
-        <item quantity="other">The limit is used up and %1$d days are left in the period</item>
+        <item quantity="one">The limit is used up and runs for %1$d more day</item>
+        <item quantity="other">The limit is used up and runs for %1$d more days</item>
     </plurals>
 
     <!-- Budget detail -->
