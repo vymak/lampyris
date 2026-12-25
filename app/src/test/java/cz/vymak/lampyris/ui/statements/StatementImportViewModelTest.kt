@@ -622,8 +622,9 @@ class StatementImportViewModelTest {
 
     @Test
     fun `a lost write is not found in what another e-mail has just stored`() = runTest {
-        firefly.onWrite = { if (it.splits.single().externalId == "T-3") throw FireflyException.Network(IOException("timeout")) }
-        val vm = viewModel(mailOf(statementOf(bakery), statementOf(florist)))
+        firefly.onWrite = { if (it.splits.single().externalId == null) throw FireflyException.Network(IOException("timeout")) }
+        // Without an id of the bank only the amount and the day tell them apart.
+        val vm = viewModel(mailOf(statementOf(bakery), statementOf(listOf("10", "-127,30", "", "Květinářství"))))
         vm.syncMail()
         vm.import(null)
         assertEquals(ImportSummary(null, ok = 1, failed = 1), vm.state.value.summary)
