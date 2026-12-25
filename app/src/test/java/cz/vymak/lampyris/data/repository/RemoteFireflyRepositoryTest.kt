@@ -1286,12 +1286,20 @@ class RemoteFireflyRepositoryTest {
     @Test
     fun `piggy bank retry after a lost answer does not apply the change twice`() = runTest {
         val repository = repository()
-        // The account holds 5000.00: an earlier +500 from 4500 was stored, only its answer was lost.
+        // The user started from 4500 on account 2 and added 500: stored, but the answer got lost.
+        val lost = mutableListOf<BigDecimal>()
+        suspend fun add() = repository.changePiggyBankAmount("1", "2", BigDecimal("500"), BigDecimal("4500"), lost.toList()) { lost += BigDecimal("500") }
+        server.enqueue(savedOnSecond("4500.00"))
+        server.enqueue(json("{}", 504))
+        expectThrows(FireflyException::class.java) { add() }
+        assertEquals(1, lost.size)
+        assertEquals(listOf("GET", "PUT"), listOf(take().method, take().method))
+        // The account holds 5000.00 now.
         server.enqueue(fixture("piggy_bank_single.json"))
         val changed = watchChanges(repository)
-        val piggy = repository.changePiggyBankAmount("1", "2", BigDecimal("500"), expectedCurrent = BigDecimal("4500"))
-        assertEquals("1", piggy.id)
-        assertEquals(1, server.requestCount) // no second PUT
+        assertEquals("1", add().id)
+        assertEquals("GET", take().method)
+        assertEquals(3, server.requestCount) // no second PUT
         advanceUntilIdle()
         assertTrue(changed.isCompleted)
 
@@ -1300,13 +1308,48 @@ class RemoteFireflyRepositoryTest {
         expectThrows(FireflyException.Validation::class.java) {
             repository.changePiggyBankAmount("1", "2", BigDecimal("500"), expectedCurrent = BigDecimal("4000"))
         }
-        assertEquals(2, server.requestCount)
+        assertEquals(4, server.requestCount)
 
         // Unchanged since the start: the change is applied.
         server.enqueue(fixture("piggy_bank_single.json"))
         server.enqueue(fixture("piggy_bank_single.json"))
         repository.changePiggyBankAmount("1", "2", BigDecimal("500"), expectedCurrent = BigDecimal("5000.0"))
-        assertEquals(4, server.requestCount)
+        assertEquals(6, server.requestCount)
+    }
+
+    /** The piggy bank of the fixture with [amount] saved on account 2. */
+    private fun savedOnSecond(amount: String) = json(Fixtures.read("piggy_bank_single.json").replace("5000.00", amount))
+
+    @Test
+    fun `a piggy bank change is not applied twice after an answer that cannot be read either`() = runTest {
+        val repository = repository()
+        val lost = mutableListOf<BigDecimal>()
+        server.enqueue(savedOnSecond("4500.00"))
+        server.enqueue(json(""))
+        expectThrows(FireflyException::class.java) {
+            repository.changePiggyBankAmount("1", "2", BigDecimal("500"), BigDecimal("4500")) { lost += BigDecimal("500") }
+        }
+        assertEquals(1, lost.size)
+        server.enqueue(fixture("piggy_bank_single.json"))
+        repository.changePiggyBankAmount("1", "2", BigDecimal("500"), BigDecimal("4500"), lost)
+        assertEquals(listOf("GET", "PUT", "GET"), List(server.requestCount) { take().method })
+    }
+
+    @Test
+    fun `a piggy bank change is refused when the same amount was added elsewhere`() = runTest {
+        val repository = repository()
+        var lost = 0
+        suspend fun add() = repository.changePiggyBankAmount("1", "2", BigDecimal("500"), BigDecimal("4500")) { lost++ }
+        // The list shows 4500, 500 were added on the web meanwhile.
+        server.enqueue(fixture("piggy_bank_single.json"))
+        expectThrows(FireflyException.Validation::class.java) { add() }
+        // Neither does an attempt count that failed before anything was sent.
+        server.enqueue(json("{}", 504))
+        expectThrows(FireflyException::class.java) { add() }
+        server.enqueue(fixture("piggy_bank_single.json"))
+        expectThrows(FireflyException.Validation::class.java) { add() }
+        assertEquals(0, lost)
+        assertEquals(listOf("GET", "GET", "GET"), List(server.requestCount) { take().method })
     }
 
     @Test

@@ -2118,6 +2118,7 @@ PUT /api/v1/piggy-banks/7
    - new ≥ 0;
    - if Δ > 0, Δ ≤ `left_to_save` (when a target exists) AND Δ ≤ (account balance at today 23:59:59 − the sum of all piggy-bank amounts on that account).
    - Removing money (Δ < 0) has no balance check.
+   - The app refuses the change itself when the fresh amount is not the one the user started from. When it is that amount + Δ, this can be the change whose answer was lost a moment ago; the app takes it for stored only when the same sheet has really sent it (`changePiggyBankAmount(lost, onLost)`), because people save the same amounts regularly.
 5. The response is the updated PiggyBankSingle.
 6. The server fires `PiggyBankAmountIsChanged(diff)`. A **queued** listener then creates a PiggyBankEvent with `transaction_journal_id = null` (SRC `app/Listeners/Model/PiggyBank/CreatesPiggyBankEventForChangedAmount.php`, `ShouldQueue`).
 

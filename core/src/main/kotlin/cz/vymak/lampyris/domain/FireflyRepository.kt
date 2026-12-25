@@ -193,16 +193,18 @@ interface FireflyRepository {
      * Adds (positive [delta]) or removes (negative) money in a piggy bank, on the given linked account.
      * Throws [FireflyException.Validation] if the result would be below zero or above the target.
      *
-     * [expectedCurrent] is the account's saved amount the user started from. With it, a retry after a lost answer is
-     * safe: when the stored amount already is [expectedCurrent] + [delta], the earlier attempt was stored and the
-     * piggy bank is returned without a second write; when it is neither, a [FireflyException.Validation] says that
-     * the amount changed meanwhile (nothing is written).
+     * [expectedCurrent] is the account's saved amount the user started from. With it a change made elsewhere meanwhile is
+     * refused with a [FireflyException.Validation] (nothing is written). [lost] are the changes sent since then whose
+     * answer was lost: sending one of them again is safe, when it was stored the piggy bank is returned without a second
+     * write. [onLost] says that this change is such a one now: it was sent and nobody knows whether it was stored.
      */
     suspend fun changePiggyBankAmount(
         piggyBankId: String,
         accountId: String,
         delta: BigDecimal,
         expectedCurrent: BigDecimal? = null,
+        lost: List<BigDecimal> = emptyList(),
+        onLost: () -> Unit = {},
     ): PiggyBank
 
     /**

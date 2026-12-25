@@ -379,4 +379,26 @@ class WriteRequestsTest {
         // Exactly reaching the target is fine.
         assertEquals("18000.00", WriteRequests.piggyBankAmount(piggyBank, "2", BigDecimal("13000")).accounts[1].currentAmount)
     }
+
+    @Test
+    fun `only a change whose answer was lost passes for one that is stored already`() {
+        fun check(accountId: String, delta: String, expected: String?, vararg lost: String) =
+            WriteRequests.piggyBankRetryCheck(piggyBank, accountId, BigDecimal(delta), expected?.let(::BigDecimal), lost.map(::BigDecimal))
+
+        fun refused(delta: String, expected: String, vararg lost: String) =
+            assertThrows(FireflyException.Validation::class.java) { check("2", delta, expected, *lost) }.fieldErrors.keys
+        assertEquals(WriteRequests.PiggyRetry.APPLY, check("2", "500", null))
+        // Unchanged since the user started.
+        assertEquals(WriteRequests.PiggyRetry.APPLY, check("2", "500", "5000"))
+        assertEquals(WriteRequests.PiggyRetry.APPLY, check("2", "500", "5000", "500"))
+        // An earlier attempt whose answer was lost was stored.
+        assertEquals(WriteRequests.PiggyRetry.ALREADY_APPLIED, check("2", "500", "4500", "500"))
+        assertEquals(WriteRequests.PiggyRetry.ALREADY_APPLIED, check("1", "-500", "2500", "-300", "-500.00"))
+        // The same without such an attempt: somebody else added the same amount. Another amount: changed meanwhile.
+        assertEquals(setOf("accounts.1.current_amount"), refused("500", "4500"))
+        assertEquals(setOf("accounts.1.current_amount"), refused("500", "4500", "300"))
+        assertEquals(setOf("accounts.1.current_amount"), refused("500", "4000", "500"))
+        // An unknown account is reported by the body builder.
+        assertEquals(WriteRequests.PiggyRetry.APPLY, check("99", "500", "1"))
+    }
 }

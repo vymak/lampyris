@@ -647,8 +647,11 @@ class LiveServerWriteTest {
         val added = repo.changePiggyBankAmount(piggy.id, savings.id, BigDecimal("1500"), expectedCurrent = BigDecimal.ZERO)
         assertAmount("1500", added.currentAmount, "after adding")
         // The same change again from the same starting point (its answer "was lost"): not applied a second time.
-        val retried = repo.changePiggyBankAmount(piggy.id, savings.id, BigDecimal("1500"), expectedCurrent = BigDecimal.ZERO)
+        val retried = repo.changePiggyBankAmount(piggy.id, savings.id, BigDecimal("1500"), expectedCurrent = BigDecimal.ZERO, lost = listOf(BigDecimal("1500")))
         assertAmount("1500", retried.currentAmount, "retry not applied twice")
+        // Without a lost answer it is a change made elsewhere.
+        val refused = runCatching { repo.changePiggyBankAmount(piggy.id, savings.id, BigDecimal("1500"), expectedCurrent = BigDecimal.ZERO) }.exceptionOrNull()
+        assertTrue(refused is FireflyException.Validation, "$refused")
         val removed = repo.changePiggyBankAmount(piggy.id, savings.id, BigDecimal("-500"), expectedCurrent = BigDecimal("1500"))
         assertAmount("1000", removed.currentAmount, "after removing")
         val piggyDraft = mgmt.piggyBankDraft(piggy.id)

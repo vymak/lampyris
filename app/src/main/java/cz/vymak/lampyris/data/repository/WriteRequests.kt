@@ -203,14 +203,16 @@ internal object WriteRequests {
 
     /**
      * Compares the fresh amount of [accountId] in [piggyBank] with the amount the user started from
-     * ([expectedCurrent], null = no check): unchanged = APPLY; already [expectedCurrent] + [delta] = an earlier
-     * attempt whose answer was lost was stored (ALREADY_APPLIED); anything else = changed meanwhile, rejected.
+     * ([expectedCurrent], null = no check): unchanged = APPLY; already [expectedCurrent] + [delta] after an attempt whose
+     * answer was lost ([lost]) = that attempt was stored (ALREADY_APPLIED); anything else = changed meanwhile, rejected.
+     * Without such an attempt the same amount was added elsewhere, as people save the same amounts regularly.
      */
     fun piggyBankRetryCheck(
         piggyBank: PiggyBank,
         accountId: String,
         delta: BigDecimal,
         expectedCurrent: BigDecimal?,
+        lost: List<BigDecimal> = emptyList(),
     ): PiggyRetry {
         if (expectedCurrent == null || delta.signum() == 0) return PiggyRetry.APPLY
         val index = piggyBank.accounts.indexOfFirst { it.accountId == accountId }
@@ -218,7 +220,7 @@ internal object WriteRequests {
         val fresh = piggyBank.accounts[index].currentAmount
         return when {
             fresh.compareTo(expectedCurrent) == 0 -> PiggyRetry.APPLY
-            fresh.compareTo(expectedCurrent + delta) == 0 -> PiggyRetry.ALREADY_APPLIED
+            lost.any { it.compareTo(delta) == 0 } && fresh.compareTo(expectedCurrent + delta) == 0 -> PiggyRetry.ALREADY_APPLIED
             else -> throw validation(
                 "accounts.$index.current_amount",
                 AppTexts.string(R.string.data_piggy_amount_changed),

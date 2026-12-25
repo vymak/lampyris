@@ -224,12 +224,14 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
 
     override suspend fun piggyBanks(): List<PiggyBank> = read { piggyBankList() }
 
-    /** [expectedCurrent] is not needed: the in-memory ledger never loses an answer. */
+    /** [expectedCurrent] and [lost] are not needed: nobody else writes to the ledger and it never loses an answer. */
     override suspend fun changePiggyBankAmount(
         piggyBankId: String,
         accountId: String,
         delta: BigDecimal,
         expectedCurrent: BigDecimal?,
+        lost: List<BigDecimal>,
+        onLost: () -> Unit,
     ): PiggyBank = write { changePiggyBankAmount(piggyBankId, accountId, delta, today()) }
 
     override suspend fun subscriptions(start: LocalDate, end: LocalDate): List<Subscription> =

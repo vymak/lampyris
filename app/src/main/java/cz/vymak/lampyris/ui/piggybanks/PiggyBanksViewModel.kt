@@ -92,6 +92,15 @@ data class PiggyBanksData(
     val summary: PiggyBanksSummary?,
 )
 
+/** What an open add/withdraw sheet started from on one account. */
+@Immutable
+data class PiggyStart(
+    /** The saved amount at the first attempt. */
+    val amount: BigDecimal,
+    /** Changes sent since whose answer was lost: any of them may be stored. */
+    val lost: List<BigDecimal> = emptyList(),
+)
+
 /** The add/withdraw sheet. [session] distinguishes reopened sheets so late results do not leak into a new one. */
 @Immutable
 data class AmountSheetState(
@@ -102,11 +111,8 @@ data class AmountSheetState(
     val error: Throwable? = null,
     /** The change was saved; the sheet animates away and then calls dismiss. */
     val completed: Boolean = false,
-    /**
-     * Per account, the saved amount the first submit of this sheet started from. A retry after an error sends the
-     * same starting point, so a change whose answer was lost is not applied twice.
-     */
-    val baseAmounts: Map<String, BigDecimal> = emptyMap(),
+    /** Per account, what the first submit of this sheet started from; a retry after a lost answer sends the same. */
+    val starts: Map<String, PiggyStart> = emptyMap(),
 )
 
 @Immutable
@@ -184,13 +190,15 @@ class PiggyBanksViewModel(
         val state = _uiState.value
         val sheet = state.amountSheet ?: return
         if (sheet.saving || sheet.completed || amount.signum() <= 0 || amountJob?.isActive == true) return
-        val base = sheet.baseAmounts[accountId] ?: state.savedAmount(sheet.piggyBankId, accountId)
-        val baseAmounts = if (base != null) sheet.baseAmounts + (accountId to base) else sheet.baseAmounts
-        _uiState.update { it.copy(amountSheet = sheet.copy(saving = true, error = null, baseAmounts = baseAmounts)) }
+        val start = sheet.starts[accountId] ?: state.savedAmount(sheet.piggyBankId, accountId)?.let { PiggyStart(it) }
+        _uiState.update { it.copy(amountSheet = sheet.copy(saving = true, error = null)) }
         amountJob = viewModelScope.launch {
             val delta = if (sheet.mode == PiggyAmountMode.ADD) amount else amount.negate()
+            var lost = start?.lost.orEmpty()
             try {
-                val updated = repository.changePiggyBankAmount(sheet.piggyBankId, accountId, delta, expectedCurrent = base)
+                val updated = repository.changePiggyBankAmount(
+                    sheet.piggyBankId, accountId, delta, expectedCurrent = start?.amount, lost = lost, onLost = { lost = lost + delta },
+                )
                 _uiState.update { state ->
                     val content = state.content
                     val patched = if (content is LoadState.Success) {
@@ -212,8 +220,7 @@ class PiggyBanksViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                // A rejected change wrote nothing: the next attempt starts from the reloaded amount. After any other
-                // error the change may have been stored, so a retry keeps the same starting point.
+                // A rejected change wrote nothing: the amounts on the screen are loaded again.
                 val rejected = e is FireflyException.Validation
                 val stillOpen = _uiState.value.amountSheet?.session == sheet.session
                 if (stillOpen) {
@@ -222,7 +229,7 @@ class PiggyBanksViewModel(
                             amountSheet = state.amountSheet?.copy(
                                 saving = false,
                                 error = e,
-                                baseAmounts = if (rejected) baseAmounts - accountId else baseAmounts,
+                                starts = sheet.starts.afterError(accountId, start?.copy(lost = lost), rejected),
                             ),
                         )
                     }
@@ -284,6 +291,14 @@ class PiggyBanksViewModel(
 
 // ---------------------------------------------------------------------------------------------------------------
 // Pure helpers (no Android), kept here so they can be unit-tested.
+
+/**
+ * What a sheet starts from (by account) after an attempt on [accountId] from [start] has failed. The starting point stays
+ * only while an answer is missing, so that a retry can tell its own change; after a refused attempt ([rejected]) or one that
+ * was not even sent, the next one starts from the amount shown then.
+ */
+internal fun Map<String, PiggyStart>.afterError(accountId: String, start: PiggyStart?, rejected: Boolean): Map<String, PiggyStart> =
+    if (!rejected && start != null && start.lost.isNotEmpty()) this + (accountId to start) else this - accountId
 
 /** Groups and summarises [piggyBanks] for display. Groups keep the server order; ungrouped ones come last. */
 internal fun buildPiggyBanksData(piggyBanks: List<PiggyBank>, primary: Currency?, today: LocalDate): PiggyBanksData {

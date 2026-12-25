@@ -733,29 +733,40 @@ class RemoteFireflyRepository internal constructor(
 
     /**
      * Read-modify-write: the server takes the NEW ABSOLUTE amount, so it is computed from a fresh read. With
-     * [expectedCurrent] a retry after a lost answer does not apply [delta] twice (see [FireflyRepository]).
+     * [expectedCurrent] and [lost] a retry after a lost answer does not apply [delta] twice (see [FireflyRepository]). A
+     * failed read is no lost answer: nothing was sent.
      */
     override suspend fun changePiggyBankAmount(
         piggyBankId: String,
         accountId: String,
         delta: BigDecimal,
         expectedCurrent: BigDecimal?,
-    ): PiggyBank =
-        call { s ->
-            val current = s.api.piggyBank(piggyBankId).data.toPiggyBank()
-            when (WriteRequests.piggyBankRetryCheck(current, accountId, delta, expectedCurrent)) {
-                WriteRequests.PiggyRetry.ALREADY_APPLIED -> {
-                    notifyChanged()
-                    return@call current
+        lost: List<BigDecimal>,
+        onLost: () -> Unit,
+    ): PiggyBank {
+        var isSent = false
+        return try {
+            call { s ->
+                val current = s.api.piggyBank(piggyBankId).data.toPiggyBank()
+                when (WriteRequests.piggyBankRetryCheck(current, accountId, delta, expectedCurrent, lost)) {
+                    WriteRequests.PiggyRetry.ALREADY_APPLIED -> {
+                        notifyChanged()
+                        return@call current
+                    }
+                    WriteRequests.PiggyRetry.APPLY -> Unit
                 }
-                WriteRequests.PiggyRetry.APPLY -> Unit
+                val body = WriteRequests.piggyBankAmount(current, accountId, delta) // validates locally
+                if (delta.signum() == 0) return@call current
+                isSent = true
+                val response = s.api.updatePiggyBank(piggyBankId, body)
+                notifyChanged()
+                response.data.toPiggyBank()
             }
-            val body = WriteRequests.piggyBankAmount(current, accountId, delta) // validates locally
-            if (delta.signum() == 0) return@call current
-            val response = s.api.updatePiggyBank(piggyBankId, body)
-            notifyChanged()
-            response.data.toPiggyBank()
+        } catch (e: FireflyException) {
+            if (isSent && e.writeOutcomeUnknown) onLost()
+            throw e
         }
+    }
 
     // ---- Subscriptions, tags ----
 

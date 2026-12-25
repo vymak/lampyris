@@ -113,7 +113,9 @@ class RoutingFireflyRepository(
         accountId: String,
         delta: BigDecimal,
         expectedCurrent: BigDecimal?,
-    ) = target().changePiggyBankAmount(piggyBankId, accountId, delta, expectedCurrent)
+        lost: List<BigDecimal>,
+        onLost: () -> Unit,
+    ) = target().changePiggyBankAmount(piggyBankId, accountId, delta, expectedCurrent, lost, onLost)
 
     override suspend fun subscriptions(start: LocalDate, end: LocalDate) = target().subscriptions(start, end)
     override suspend fun tags() = target().tags()
