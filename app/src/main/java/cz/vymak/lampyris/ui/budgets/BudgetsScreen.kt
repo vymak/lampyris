@@ -527,7 +527,7 @@ private fun BudgetSummaryCard(totals: BudgetTotals, modifier: Modifier = Modifie
                     modifier = Modifier.weight(1f),
                 )
             }
-            if (totals.daysLeft != null) {
+            if (totals.daysLeft != null || totals.perDayLeft != null) {
                 Spacer(Modifier.height(16.dp))
                 DaysLeftChip(daysLeft = totals.daysLeft, perDay = totals.perDayLeft, currency = currency)
             }

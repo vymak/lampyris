@@ -8,6 +8,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.ui.budgets.SpendingOnDays
 import cz.vymak.lampyris.ui.common.Period
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -113,7 +114,7 @@ class CashFlowModelsTest {
         ),
         primary: Currency? = czk,
         period: Period = december,
-        running: Map<String, Budget> = emptyMap(),
+        spending: SpendingOnDays = emptyMap(),
     ) = CashFlowSources(
         period = period,
         primary = primary,
@@ -123,7 +124,7 @@ class CashFlowModelsTest {
         expensesByCategory = byCategory,
         budgets = budgetList,
         subscriptions = subscriptions,
-        running = running,
+        spending = spending,
     )
 
     private fun CashFlowData.assertBalanced() {
@@ -253,7 +254,7 @@ class CashFlowModelsTest {
             sources(
                 earned = "240000", spent = "93000", byBudget = listOf(named("10", "Jídlo", "93000")), byCategory = emptyList(),
                 incomeBySource = emptyList(), budgetList = listOf(food), subscriptions = emptyList(), period = Period.year(2026),
-                running = mapOf("10" to food.copy(spent = listOf(Money(d(inDecember), czk)))),
+                spending = mapOf(december to mapOf("10" to food.copy(spent = listOf(Money(d(inDecember), czk))))),
             ),
             LocalDate.of(2026, 12, 20),
         )

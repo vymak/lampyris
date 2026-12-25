@@ -9,22 +9,29 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import java.time.LocalDate
 
-/**
- * What [budgets] of [period] spent in their [runningDays], by id, for what is left of them ([BudgetRow.remaining]): in a
- * year of monthly limits the spending of this month, in a month of weekly ones that of this week. Those that need nothing
- * but the whole period are left out. One request for every different part of the period, mostly none.
+/*
+ * What budgets spent on the days of the limits that count into what is left of them ([notOver]): in a year of monthly limits
+ * the spending of this month, in a month of weekly ones that of this week.
  */
-internal suspend fun loadRunning(
+
+/** One request for all budgets for every different one of [days], mostly none. */
+private suspend fun loadSpending(repository: FireflyRepository, days: List<Period>): SpendingOnDays = coroutineScope {
+    days.distinct().map { async { it to repository.budgets(it.start, it.end).associateBy { budget -> budget.id } } }.awaitAll().toMap()
+}
+
+/** For [toRow] of [budgets], loaded for [period]. */
+internal suspend fun loadRowSpending(
     repository: FireflyRepository,
     budgets: List<Budget>,
     primary: Currency,
     period: Period,
     today: LocalDate,
-): Map<String, Budget> = coroutineScope {
-    budgets.mapNotNull { budget -> budget.runningDays(primary, period, today)?.let { it to budget.id } }
-        .groupBy({ it.first }, { it.second })
-        .map { (days, ids) -> async { repository.budgets(days.start, days.end).filter { it.id in ids } } }
-        .awaitAll()
-        .flatten()
-        .associateBy { it.id }
-}
+): SpendingOnDays = loadSpending(repository, budgets.flatMap { it.daysOfRow(primary, period, today) })
+
+/** For [leftToSpend] of [budgets], loaded for [month]. */
+internal suspend fun loadLeftSpending(repository: FireflyRepository, budgets: List<Budget>, month: Period, today: LocalDate): SpendingOnDays =
+    loadSpending(repository, budgets.flatMap { it.daysOfLeftToSpend(month, today) })
+
+/** For [leftToSpend] and [limitUse] of [budgets], loaded for [month]. */
+internal suspend fun loadMonthSpending(repository: FireflyRepository, budgets: List<Budget>, month: Period, today: LocalDate): SpendingOnDays =
+    loadSpending(repository, budgets.flatMap { it.daysOfLeftToSpend(month, today) + it.daysOfLimitUse(month) })

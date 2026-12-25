@@ -165,17 +165,17 @@ internal fun PagingFooter(loading: Boolean, error: Throwable?, onRetry: () -> Un
 }
 
 /**
- * "Zbývá 21 dní, tj. 476 Kč na den" in a tonal pill (or "Limit je vyčerpaný…" when nothing is left). Shown only while
- * the period contains today.
+ * "Zbývá 21 dní, tj. 476 Kč na den" in a tonal pill (or "Limit je vyčerpaný…" when nothing is left), without the days when
+ * the budgets do not have the same ones ([spreadLeft]). Shown only while the period contains today.
  */
 @Composable
 internal fun DaysLeftChip(daysLeft: Long?, perDay: BigDecimal?, currency: Currency, modifier: Modifier = Modifier) {
-    if (daysLeft == null || daysLeft <= 0L) return
-    val count = daysLeft.coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
-    val text = if (perDay != null) {
-        pluralStringResource(R.plurals.budgets_days_left_per_day, count, count, moneyString(perDay, currency))
-    } else {
-        pluralStringResource(R.plurals.budgets_days_left_exhausted, count, count)
+    val count = daysLeft?.coerceAtMost(Int.MAX_VALUE.toLong())?.toInt()
+    val text = when {
+        count == null -> stringResource(R.string.budgets_per_day, moneyString(perDay ?: return, currency))
+        count <= 0 -> return
+        perDay != null -> pluralStringResource(R.plurals.budgets_days_left_per_day, count, count, moneyString(perDay, currency))
+        else -> pluralStringResource(R.plurals.budgets_days_left_exhausted, count, count)
     }
     val content = LocalContentColor.current
     Surface(

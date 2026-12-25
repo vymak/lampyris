@@ -1176,16 +1176,20 @@ financial overview; its figures are loaded by `loadReport` and tested without dr
 **Insights**: a slice or a row narrows to its transactions (`InsightsTransactions.kt`), kept in `SavedStateHandle`.
 
 **What is left of the budgets** (`ui/budgets/BudgetModels.kt`, the same rules as Lampyris web's `budgetModels.ts`): in a
-period that contains today only the limits that end today or later count (`notOver`), minus what was spent in their days,
-and it is spread over the days to their end, each budget over its own (`spreadLeft`). A year of monthly limits so says what
-this month has left, and a week made by an automatic budget is not spread over the month. `loadRunning` asks for the
-spending of those days when they are only a part of the period. The limit and the spending of the whole period stay beside
-it (`LeftNote` says why they do not add up), and the bar and the percentage are theirs. The projection of the detail is
-compared with the limit only when the limits reach the end of the period, and its pace counts what was spent up to today
-(`periodSoFar`); a payment entered ahead is added once.
+period that contains today only the limits that end today or later count, and with them the ended ones that lie inside
+one of these (`notOver`: a week of the month is a part of its money). From their amounts goes what was spent on their
+days, every payment once, however many limits it counts against. A year of monthly limits so says what this month has
+left. `RunningLimits.kt` asks for the spending of those days when they are not the whole period, neighbouring limits
+together. The limit and the spending of the whole period stay beside it (`LeftNote` says why they do not add up), and the
+bar and the percentage are theirs.
+The amount a day (`spreadLeft`) is what is left over the days to the end of the limits. Budgets with different days left
+(a week beside a month) are each spread over their own, and then no number of days is told; it is never more than what is
+left. The projection of the detail is compared with the limit only when the limits reach the end of the period, and its
+pace counts what was spent up to today (`periodSoFar`); a payment entered ahead is added once.
 "Zbývá utratit" (the tile of the Overview, the widget, the watch, `left_to_spend` of the chat) is `leftToSpend` of the same
-file: of every limit that reaches into the month and is not over the whole amount minus the spending of its own period.
-The `left-to-spend` of `summary/basic` is not used, it is of the view range set in the web interface of the server.
+file: the same limits with their whole amounts and the spending of all their days, also those outside of the month. The
+card of the Overview and the watch take the whole limits too (`limitUse`). The `left-to-spend` of `summary/basic` is not
+used, it is of the view range set in the web interface of the server.
 
 **Budget planning** (`BudgetPlanRoute`, `ui/plan`): `BudgetPlanLogic` (pure) is a port of Lampyris web's `planLogic.ts`; keep
 both the same. One month at a time (the web has a table on wide windows). A cell is a `Limit` with exactly the month's

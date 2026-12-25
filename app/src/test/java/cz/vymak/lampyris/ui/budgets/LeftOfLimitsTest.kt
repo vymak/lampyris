@@ -61,6 +61,9 @@ private class OneBudget(
     override suspend fun summary(start: LocalDate, end: LocalDate) =
         Summary(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), listOf(Money(BigDecimal(25000), CZK)), emptyList())
 
+    /** The days asked about, as many times as they were. */
+    val asked = mutableListOf<Period>()
+
     override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?) = listOf(
         Budget(
             id = "1", name = "Jídlo", active = true, spent = listOf(Money(spent(start, end), CZK)), autoBudgetType = null,
@@ -72,7 +75,7 @@ private class OneBudget(
                 BudgetLimit("${it.start}", "1", it.start, it.end, BigDecimal(amount), CZK, spent, null)
             },
         ),
-    )
+    ).also { asked += Period(start, end) }
 
     override suspend fun budgetTransactions(budgetId: String, page: Int, start: LocalDate, end: LocalDate) =
         Page(emptyList<TransactionGroup>(), currentPage = 1, totalPages = 1, total = 0)
@@ -150,7 +153,10 @@ class LeftOfLimitsTest {
         val payments = listOf("2026-12-02" to 500, "2026-12-09" to 900, "2026-12-15" to 800, "2026-12-20" to 300)
         val repository = OneBudget(1400, weeks, payments.map { (date, amount) -> day(date) to amount })
         assertEquals(everywhere("300", 1L, "300"), told(repository, december))
+        repository.asked.clear()
         val overview = overview(repository)
+        // The month, all its weeks together and this week.
+        assertEquals(3, repository.asked.size)
         val card = overview.limited.single()
         assertEquals(
             listOf("300", "300", "2500", "4200"),

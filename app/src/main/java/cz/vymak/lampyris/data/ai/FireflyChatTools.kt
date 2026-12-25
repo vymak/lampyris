@@ -14,7 +14,9 @@ import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
+import cz.vymak.lampyris.ui.budgets.AsOf
 import cz.vymak.lampyris.ui.budgets.leftToSpend
+import cz.vymak.lampyris.ui.budgets.loadLeftSpending
 import cz.vymak.lampyris.ui.common.Period
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArrayBuilder
@@ -266,7 +268,7 @@ class FireflyChatTools(
         val month = Period(start, end).takeIf { it.isWholeMonth }
         val summary = repository.summary(start, end)
         // Of a year it would add up what months long over have left.
-        val left = month?.let { leftToSpend(repository.budgets(start, end, limitSpendingFrom = start), it, today()) }
+        val left = month?.let { leftToSpend(it) }
         return buildJsonObject {
             putMoney("earned", summary.earned)
             putMoney("spent", summary.spent)
@@ -276,6 +278,12 @@ class FireflyChatTools(
             if (left != null) putMoney("left_to_spend", left)
             putMoney("net_worth", summary.netWorth)
         }
+    }
+
+    private suspend fun leftToSpend(month: Period): List<Money> {
+        val today = today()
+        val budgets = repository.budgets(month.start, month.end)
+        return leftToSpend(budgets, month, AsOf(today, loadLeftSpending(repository, budgets, month, today)))
     }
 
     private suspend fun history(start: LocalDate, end: LocalDate, step: String?): JsonObject {

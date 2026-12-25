@@ -38,7 +38,8 @@ internal const val MAX_CHART_PAGES = 20
  * @param spent spent in [currency] in the period, positive.
  * @param otherSpent spending in other currencies, positive.
  * @param remaining limit minus spent (negative when overspent); null without a limit. In the current period only the
- *   limits that are not over count, with what was spent in their days: nobody can spend any more what last month has left.
+ *   limits that are not over count (see [notOver]), with what was spent on their days: nobody can spend any more what last
+ *   month has left.
  * @param limitedUntil the last day of the period with such a limit; null without one.
  */
 @Immutable
@@ -78,12 +79,9 @@ data class BudgetTotals(
     val spentWithoutLimit: BigDecimal,
     /** Whether at least one active budget has a limit in the primary currency. */
     val hasLimits: Boolean,
-    /** Days left with a limit including today when the period contains today, else null. */
+    /** Days left with a limit including today; null outside of the current period, and when the budgets have different ones. */
     val daysLeft: Long?,
-    /**
-     * What is left of each budget spread over the days left of its limits; null when nothing is or the period is not
-     * the current one.
-     */
+    /** What can be spent a day (see [spreadLeft]); null when nothing is left or the period is not the current one. */
     val perDayLeft: BigDecimal?,
 ) {
     val fraction: Float get() = fractionOf(spent, budgeted)
@@ -198,23 +196,71 @@ private fun Budget.rowLimits(primary: Currency, period: Period): List<BudgetLimi
     return overlapping.filter { it.currency.code == currency?.code }
 }
 
-/** Those of the limits that something is left of in [period]: in the current one the limits that are not over, else all. */
-internal fun List<BudgetLimit>.notOver(period: Period, today: LocalDate): List<BudgetLimit> =
-    if (today in period) filter { !it.end.isBefore(today) } else this
+private infix fun Period.covers(other: Period): Boolean = !start.isAfter(other.start) && !end.isBefore(other.end)
 
-/** The days of [period] from the first to the last one of the limits; null without any. */
-private fun List<BudgetLimit>.daysIn(period: Period): Period? =
-    if (isEmpty()) null else Period(maxOf(period.start, minOf { it.start }), minOf(period.end, maxOf { it.end }))
+private val BudgetLimit.days: Period get() = Period(start, end)
+
+private fun BudgetLimit.daysIn(period: Period): Period = Period(maxOf(start, period.start), minOf(end, period.end))
 
 /**
- * The days with the limits of the budget that are not over, when they are only a part of [period], the current one: what
- * is left then needs what was spent in just these days (see [loadRunning]). Else null.
+ * Those of the limits, of one budget in one currency and all reaching into [period], that count into what is left in it: in
+ * the current one the limits that are not over, and with them the ones that are but lie (as far as the period reaches)
+ * inside one that is not: a week of the month is a part of its money. In any other period all of them.
  */
-internal fun Budget.runningDays(primary: Currency, period: Period, today: LocalDate): Period? =
-    if (today !in period) null else rowLimits(primary, period).notOver(period, today).daysIn(period)?.takeIf { it != period }
+internal fun List<BudgetLimit>.notOver(period: Period, today: LocalDate): List<BudgetLimit> {
+    if (today !in period) return this
+    val running = filter { !it.end.isBefore(today) }.map { it.daysIn(period) }
+    return filter { limit -> !limit.end.isBefore(today) || running.any { it covers limit.daysIn(period) } }
+}
 
-/** The day what is left is told for, and the budgets with what they spent in their [runningDays] (by id). */
-internal class AsOf(val today: LocalDate, val running: Map<String, Budget> = emptyMap())
+/** The days with any of the limits ([within] a period), joined where they follow each other: every day once. */
+private fun List<BudgetLimit>.limitedDays(within: Period? = null): List<Period> {
+    val days = mutableListOf<Period>()
+    for (limit in sortedBy { it.start }) {
+        val next = if (within == null) limit.days else limit.daysIn(within)
+        val last = days.lastOrNull()
+        if (last != null && !next.start.isAfter(last.end.plusDays(1))) {
+            days[days.lastIndex] = Period(last.start, maxOf(last.end, next.end))
+        } else {
+            days += next
+        }
+    }
+    return days
+}
+
+/** What budgets spent on other days than those they were loaded for: by the days, then by the budget. */
+internal typealias SpendingOnDays = Map<Period, Map<String, Budget>>
+
+/** The day what is left is told for, and what it needs to know besides the budgets of the period (see [loadRowSpending]). */
+internal class AsOf(val today: LocalDate, val spending: SpendingOnDays = emptyMap())
+
+/** The days [toRow] needs the spending of, besides that of the whole [period]; mostly none. */
+internal fun Budget.daysOfRow(primary: Currency, period: Period, today: LocalDate): List<Period> =
+    if (today !in period) emptyList() else rowLimits(primary, period).notOver(period, today).limitedDays(period) - period
+
+/** The limits of the budget that reach into [month], by currency; none while it is inactive. */
+private fun Budget.limitsOf(month: Period): Map<Currency, List<BudgetLimit>> =
+    limits.filter { active && overlapDays(it, month) > 0L }.groupBy { it.currency.code }.values.associateBy { it.first().currency }
+
+/** The days [leftToSpend] needs the spending of, besides that of the whole [month]. */
+internal fun Budget.daysOfLeftToSpend(month: Period, today: LocalDate): List<Period> =
+    limitsOf(month).values.flatMap { it.notOver(month, today).limitedDays() } - month
+
+/** The days [limitUse] needs the spending of, besides that of the whole [month]. */
+internal fun Budget.daysOfLimitUse(month: Period): List<Period> = limitsOf(month).values.flatMap { it.limitedDays() } - month
+
+/**
+ * What the budget, loaded for [period], spent on [days], the days of [limits]: every payment once, however many of them it
+ * counts against. Of days that were not asked for it is what is held against the limits.
+ */
+private fun Budget.spentOnDays(period: Period, days: List<Period>, limits: List<BudgetLimit>, currency: Currency, asOf: AsOf): BigDecimal {
+    val parts = days.map { if (it == period) this else asOf.spending[it]?.get(id) }
+    if (null !in parts) return parts.filterNotNull().map { it.spentIn(currency) }.sum()
+    val outer = limits.filterIndexed { i, limit ->
+        limits.withIndex().none { (j, other) -> j != i && other.days covers limit.days && (j < i || !(limit.days covers other.days)) }
+    }
+    return outer.map { it.spent ?: BigDecimal.ZERO }.sum()
+}
 
 private fun List<BigDecimal>.sum(): BigDecimal = fold(BigDecimal.ZERO, BigDecimal::add)
 
@@ -231,12 +277,10 @@ internal fun Budget.toRow(primary: Currency, period: Period, asOf: AsOf? = null)
         ?: primary
     val spentInPeriod = spentMoney.firstOrNull { it.currency.code == currency.code }?.amount ?: BigDecimal.ZERO
     fun List<BudgetLimit>.share() = map { proratedLimit(it, period) }.sum()
-    val running = if (asOf == null) rowLimits else rowLimits.notOver(period, asOf.today)
-    val spentInRunning = when {
-        running.isEmpty() -> BigDecimal.ZERO
-        asOf == null || runningDays(primary, period, asOf.today) == null -> spentInPeriod
-        else -> asOf.running[id]?.spentIn(currency) ?: running.map { it.spent ?: BigDecimal.ZERO }.sum()
-    }
+    val current = asOf?.takeIf { it.today in period }
+    val counted = if (current == null) rowLimits else rowLimits.notOver(period, current.today)
+    val days = counted.limitedDays(period)
+    val spentOnThem = if (current == null) spentInPeriod else spentOnDays(period, days, counted, currency, current)
     return BudgetRow(
         id = id,
         name = name,
@@ -245,28 +289,40 @@ internal fun Budget.toRow(primary: Currency, period: Period, asOf: AsOf? = null)
         limit = if (rowLimits.isEmpty()) null else rowLimits.share(),
         spent = spentInPeriod,
         otherSpent = spentMoney.filter { it.currency.code != currency.code },
-        remaining = if (rowLimits.isEmpty()) null else running.share().subtract(spentInRunning),
-        limitedUntil = running.daysIn(period)?.end,
+        remaining = if (rowLimits.isEmpty()) null else counted.share().subtract(spentOnThem),
+        limitedUntil = days.lastOrNull()?.end,
         order = order,
     )
 }
 
+/** What is left of the [limits] of the budget in one [currency] in [month]: their whole amounts minus the spending of their days. */
+private fun Budget.leftOf(limits: List<BudgetLimit>, currency: Currency, month: Period, asOf: AsOf): BigDecimal {
+    val counted = limits.notOver(month, asOf.today)
+    return counted.map { it.amount }.sum() - spentOnDays(month, counted.limitedDays(), counted, currency, asOf)
+}
+
 /**
- * "Zbývá utratit" of a [month], per currency: of its limits (in the current month those that are not over) the whole
- * amount minus what was spent in the limit's own period; empty without any limit. The server's left-to-spend has the
- * limits of the view range set in its web interface (a week, a year), whatever is asked for. [budgets] are loaded with
- * the spending of their limits.
+ * "Zbývá utratit" of a [month], per currency: the whole amounts of its limits that count ([notOver]) minus what was spent
+ * on their days, also outside of the month, every payment once; empty without any limit. The server's left-to-spend has the
+ * limits of the view range set in its web interface (a week, a year), whatever is asked for.
  */
-internal fun leftToSpend(budgets: List<Budget>, month: Period, today: LocalDate): List<Money> =
-    budgets.filter { it.active }
-        .flatMap { budget ->
-            val limits = budget.limits.filter { overlapDays(it, month) > 0L }
-            val running = limits.notOver(month, today)
-            limits.map { it.currency to if (it in running) it.amount - (it.spent ?: BigDecimal.ZERO) else BigDecimal.ZERO }
-        }
-        .groupBy({ it.first.code }, { it })
+internal fun leftToSpend(budgets: List<Budget>, month: Period, asOf: AsOf): List<Money> =
+    budgets.flatMap { budget -> budget.limitsOf(month).map { (currency, limits) -> Money(budget.leftOf(limits, currency, month, asOf), currency) } }
+        .groupBy { it.currency.code }
         .values
-        .map { left -> Money(left.map { it.second }.sum(), left.first().first) }
+        .map { left -> Money(left.map { it.amount }.sum(), left.first().currency) }
+
+/** The limits of a budget in one currency in a month, all of them whole, with what was spent on their days. */
+internal class LimitUse(val currency: Currency, val limit: BigDecimal, val spent: BigDecimal, val left: BigDecimal)
+
+/** In the currency of the first limit [preferred] says yes to, else of the first one; null without any in the [month]. */
+internal fun Budget.limitUse(month: Period, asOf: AsOf, preferred: (Currency) -> Boolean): LimitUse? {
+    val byCurrency = limitsOf(month)
+    val currency = byCurrency.keys.firstOrNull(preferred) ?: byCurrency.keys.firstOrNull() ?: return null
+    val limits = byCurrency.getValue(currency)
+    val spent = spentOnDays(month, limits.limitedDays(), limits, currency, asOf)
+    return LimitUse(currency, limits.map { it.amount }.sum(), spent, leftOf(limits, currency, month, asOf))
+}
 
 /** Days left in [period] including [today], or null when [today] is outside the period. */
 internal fun daysLeftIn(period: Period, today: LocalDate): Long? =
@@ -287,23 +343,28 @@ private fun limitDaysLeft(row: BudgetRow, period: Period, today: LocalDate): Lon
     else -> daysLeftIn(Period(period.start, row.limitedUntil), today)
 }
 
-/** What is left a day and for how many days at most. */
+/** What is left a day, and for how many days when they are the same for all that have something left. */
 internal class LeftPerDay(val daysLeft: Long?, val perDay: BigDecimal?)
 
 /**
- * What is left of [rows] (all with a limit, in [currency]) a day: of each over the days left of its own limits, and what
- * is overspent over the longest of them. A week's rest is for this week, whatever another budget has for the month.
+ * What is left of [rows] (all with a limit, in [currency]) a day. When all that have something left have the same days left,
+ * it is everything left over these days. A week and a month beside each other have different ones: then each is spread over
+ * its own, what is overspent over the longest, and no days are told, because the amount is for today only. It is never
+ * more than what is left. With nothing left, the days are the longest.
  */
 internal fun spreadLeft(rows: List<BudgetRow>, period: Period, today: LocalDate, currency: Currency): LeftPerDay {
-    val spread = rows.mapNotNull { row -> limitDaysLeft(row, period, today)?.let { (row.remaining ?: BigDecimal.ZERO) to it } }
-    val longest = spread.maxOfOrNull { it.second } ?: return LeftPerDay(null, null)
-    val leftByDays = spread.groupBy({ (left, days) -> if (left.signum() < 0) longest else days }, { it.first }).mapValues { it.value.sum() }
-    if (leftByDays.values.toList().sum().signum() <= 0) return LeftPerDay(longest, null)
+    val running = rows.mapNotNull { row -> limitDaysLeft(row, period, today)?.let { (row.remaining ?: BigDecimal.ZERO) to it } }
+    val longest = running.maxOfOrNull { it.second } ?: return LeftPerDay(null, null)
+    val left = running.map { it.first }.sum()
+    if (left.signum() <= 0) return LeftPerDay(longest, null)
+    running.filter { it.first.signum() > 0 }.map { it.second }.distinct().singleOrNull()
+        ?.let { return LeftPerDay(it, perDay(left, BigDecimal.valueOf(it), currency)) }
     // One fraction, so that thirds of a koruna do not lose the last haléř.
-    val (amount, days) = leftByDays.entries.fold(BigDecimal.ZERO to BigDecimal.ONE) { (amount, days), (over, left) ->
-        amount.multiply(BigDecimal.valueOf(over)).add(left.multiply(days)) to days.multiply(BigDecimal.valueOf(over))
+    val (amount, days) = running.fold(BigDecimal.ZERO to BigDecimal.ONE) { (amount, days), (rest, own) ->
+        val over = BigDecimal.valueOf(if (rest.signum() < 0) longest else own)
+        amount.multiply(over).add(rest.multiply(days)) to days.multiply(over)
     }
-    return LeftPerDay(longest, perDay(amount, days, currency))
+    return LeftPerDay(null, perDay(amount, days, currency)?.min(left))
 }
 
 private fun nameComparator(): Comparator<BudgetRow> {
@@ -312,7 +373,7 @@ private fun nameComparator(): Comparator<BudgetRow> {
 }
 
 /**
- * Builds the overview: rows split into sections, totals in the primary currency and the donut slices. [running]: see
+ * Builds the overview: rows split into sections, totals in the primary currency and the donut slices. [spending]: see
  * [AsOf].
  */
 internal fun buildBudgetsData(
@@ -321,10 +382,10 @@ internal fun buildBudgetsData(
     expenses: List<NamedAmount>,
     period: Period,
     today: LocalDate,
-    running: Map<String, Budget> = emptyMap(),
+    spending: SpendingOnDays = emptyMap(),
 ): BudgetsData {
     val order = nameComparator()
-    val asOf = AsOf(today, running)
+    val asOf = AsOf(today, spending)
     val rows = budgets.map { it.toRow(primary, period, asOf) }
     val active = rows.filter { it.active }
     val limited = active.filter { it.limit != null }.sortedWith(order)

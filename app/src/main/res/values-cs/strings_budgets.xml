@@ -28,6 +28,8 @@
         <item quantity="many">Zbývá %1$d dne, tj. %2$s na den</item>
         <item quantity="other">Zbývá %1$d dní, tj. %2$s na den</item>
     </plurals>
+    <!-- The budgets have a different number of days left: the amount is for today only -->
+    <string name="budgets_per_day">Teď vychází %1$s na den</string>
     <plurals name="budgets_days_left_exhausted">
         <item quantity="one">Limit je vyčerpaný a do konce období zbývá %1$d den</item>
         <item quantity="few">Limit je vyčerpaný a do konce období zbývají %1$d dny</item>

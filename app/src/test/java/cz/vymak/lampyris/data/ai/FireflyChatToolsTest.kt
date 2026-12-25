@@ -122,14 +122,38 @@ class FireflyChatToolsTest {
                 demo.summary(start, end).copy(leftToSpend = listOf(Money(BigDecimal(25000), currency)))
 
             override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
-                assertEquals(start, limitSpendingFrom)
-                val limit = BudgetLimit("1", "1", start, end, BigDecimal(10000), currency, spent = BigDecimal(7000), period = null)
-                return listOf(demo.budgets(start, end).first().copy(limits = listOf(limit)))
+                val spent = BigDecimal(7000)
+                val limit = BudgetLimit("1", "1", start, end, BigDecimal(10000), currency, spent, period = null)
+                return listOf(demo.budgets(start, end).first().copy(limits = listOf(limit), spent = listOf(Money(spent, currency))))
             }
         }
         val left = FireflyChatTools(yearly) { LocalDate.of(2026, 12, 10) }
             .call(FireflyChatTools.GET_SUMMARY, args("start" to "2026-11-01", "end" to "2026-11-30"))["left_to_spend"]
         assertEquals("3000", left!!.jsonArray.single().jsonObject["amount"]!!.jsonPrimitive.content)
+    }
+
+    @Test
+    fun `what is left to spend is asked for once or twice, however short the limits are`() = runTest {
+        val demo = DemoFireflyRepository(clock = clock, latencyMs = 0)
+        val currency = demo.primaryCurrency()
+        val asked = mutableListOf<String>()
+        val daily = object : FireflyRepository by demo {
+            override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
+                asked += "$start $end"
+                val limits = (1..20).map { LocalDate.of(2026, 12, it) }.filter { !it.isBefore(start) && !it.isAfter(end) }
+                    .map { BudgetLimit("$it", "1", it, it, BigDecimal(200), currency, spent = BigDecimal.ZERO, period = null) }
+                val spent = listOf(Money(BigDecimal(150 * limits.size), currency))
+                return listOf(demo.budgets(start, end).first().copy(limits = limits, spent = spent))
+            }
+        }
+        suspend fun left(today: LocalDate) = FireflyChatTools(daily) { today }
+            .call(FireflyChatTools.GET_SUMMARY, args("start" to "2026-12-01", "end" to "2026-12-31"))["left_to_spend"]!!
+            .jsonArray.single().jsonObject["amount"]!!.jsonPrimitive.content
+        assertEquals("50", left(LocalDate.of(2026, 12, 20)))
+        assertEquals(listOf("2026-12-01 2026-12-31", "2026-12-20 2026-12-20"), asked)
+        asked.clear()
+        assertEquals("1000", left(LocalDate.of(2027, 1, 5)))
+        assertEquals(listOf("2026-12-01 2026-12-31", "2026-12-01 2026-12-20"), asked)
     }
 
     @Test

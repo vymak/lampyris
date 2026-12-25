@@ -2,16 +2,15 @@ package cz.vymak.lampyris.ui.dashboard
 
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.Budget
-import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Summary
-import cz.vymak.lampyris.domain.model.spentIn
+import cz.vymak.lampyris.ui.budgets.AsOf
 import cz.vymak.lampyris.ui.budgets.leftToSpend
-import cz.vymak.lampyris.ui.budgets.notOver
+import cz.vymak.lampyris.ui.budgets.limitUse
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.format.nameCollator
 import cz.vymak.lampyris.ui.insights.InsightsMode
@@ -203,46 +202,31 @@ internal fun topMerchants(items: List<NamedAmount>, primary: Currency?): TopMerc
 
 /**
  * Active budgets with a limit this month, the most consumed first, at most [max] (the dashboard shows [MAX_BUDGETS]).
- * Per budget one currency (primary if it has a limit in it, else the first limit's); several overlapping limits are
- * added up. Spent is the limits' own spent amount when the server reported it for all of them, else the budget's spent
- * in the period. What is left is of the limits that are not over, as on the budget screens. [budgets] are loaded with
- * the spending of their limits.
+ * Per budget one currency (primary if it has a limit in it, else the first limit's); several limits are added up, every
+ * one whole, and compared with what was spent on their days, every payment once. What is left is of the limits that are not
+ * over, as on the budget screens.
  */
 internal fun budgetProgress(
     budgets: List<Budget>,
     primary: Currency?,
     month: Period,
-    today: LocalDate,
+    asOf: AsOf,
     max: Int = MAX_BUDGETS,
 ): List<BudgetProgress> = budgets
-    .filter { it.active && it.limits.isNotEmpty() }
-    .map { budget ->
-        val currency = budget.limits.firstOrNull { it.currency.sameAs(primary) }?.currency
-            ?: budget.limits.first().currency
-        val limits = budget.limits.filter { it.currency.sameAs(currency) }
-        fun List<BudgetLimit>.amount() = fold(BigDecimal.ZERO) { acc, l -> acc + l.amount }
-        fun List<BudgetLimit>.spent() = fold(BigDecimal.ZERO) { acc, l -> acc + (l.spent ?: BigDecimal.ZERO).abs() }
-        val reported = limits.all { it.spent != null }
-        val spent = if (reported) limits.spent() else budget.spentIn(currency)
-        val running = limits.notOver(month, today)
-        BudgetProgress(
-            budgetId = budget.id,
-            name = budget.name,
-            spent = spent,
-            limit = limits.amount(),
-            currency = currency,
-            remaining = if (reported) running.amount() - running.spent() else limits.amount() - spent,
-        )
+    .mapNotNull { budget ->
+        budget.limitUse(month, asOf) { it.sameAs(primary) }?.let {
+            BudgetProgress(budget.id, budget.name, spent = it.spent, limit = it.limit, currency = it.currency, remaining = it.left)
+        }
     }
     .sortedWith(compareByDescending<BudgetProgress> { it.ratio }.thenBy { it.name })
     .take(max)
 
 /**
  * The dashboard's budget section: [budgetProgress] for the budgets with a limit, plus up to [MAX_UNLIMITED_BUDGETS]
- * active budgets without a limit this month (the most spent first, then by name), so the user can set one there.
- * [budgets] are loaded with the spending of their limits.
+ * active budgets without a limit this month (the most spent first, then by name), so the user can set one there. [asOf]:
+ * see loadMonthSpending.
  */
-internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?, month: Period, today: LocalDate): DashboardBudgets {
+internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?, month: Period, asOf: AsOf): DashboardBudgets {
     val collator = nameCollator()
     val unlimited = budgets
         .filter { it.active && it.limits.isEmpty() }
@@ -262,10 +246,10 @@ internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?, month: 
                 .thenComparator { a, b -> collator.compare(a.name, b.name) },
         )
     return DashboardBudgets(
-        limited = budgetProgress(budgets, primary, month, today),
+        limited = budgetProgress(budgets, primary, month, asOf),
         unlimited = unlimited.take(MAX_UNLIMITED_BUDGETS),
         moreUnlimited = (unlimited.size - MAX_UNLIMITED_BUDGETS).coerceAtLeast(0),
-        leftToSpend = leftToSpend(budgets, month, today).pickPrimary(primary),
+        leftToSpend = leftToSpend(budgets, month, asOf).pickPrimary(primary),
         byId = budgets.associateBy { it.id },
     )
 }

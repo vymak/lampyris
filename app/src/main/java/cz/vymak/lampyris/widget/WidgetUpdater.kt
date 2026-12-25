@@ -22,7 +22,9 @@ import cz.vymak.lampyris.di.networkConstraints
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.ui.budgets.AsOf
 import cz.vymak.lampyris.ui.budgets.leftToSpend
+import cz.vymak.lampyris.ui.budgets.loadLeftSpending
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.dashboard.pickPrimary
 import cz.vymak.lampyris.ui.dashboard.summaryData
@@ -217,7 +219,8 @@ internal suspend fun loadWidgetSnapshot(
     }
     val month = Period.thisMonth(today)
     val summary = summaryData(repository.summary(month.start, month.end), primary)
-    val left = leftToSpend(repository.budgets(month.start, month.end, limitSpendingFrom = today), month, today).pickPrimary(primary)
+    val budgets = repository.budgets(month.start, month.end)
+    val left = leftToSpend(budgets, month, AsOf(today, loadLeftSpending(repository, budgets, month, today))).pickPrimary(primary)
     return widgetSnapshotOf(summary, left, dataSourceKey, YearMonth.from(today), updatedAt)
 }
 

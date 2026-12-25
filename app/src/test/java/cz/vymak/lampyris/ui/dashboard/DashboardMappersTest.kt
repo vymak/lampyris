@@ -13,6 +13,7 @@ import cz.vymak.lampyris.domain.model.PaidDate
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Summary
 import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.ui.budgets.AsOf
 import cz.vymak.lampyris.ui.common.Period
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -289,7 +290,13 @@ class DashboardMappersTest {
         period = "monthly",
     )
 
-    private fun budget(id: String, limits: List<BudgetLimit>, spent: List<Money> = emptyList(), active: Boolean = true) =
+    /** Spent this month what is held against its limits, unless [spent] says otherwise. */
+    private fun budget(
+        id: String,
+        limits: List<BudgetLimit>,
+        spent: List<Money> = limits.mapNotNull { limit -> limit.spent?.let { Money(it, limit.currency) } },
+        active: Boolean = true,
+    ) =
         Budget(
             id = id,
             name = "B$id",
@@ -313,7 +320,7 @@ class DashboardMappersTest {
                 budget("4", listOf(limit("1000", "900")), active = false),
                 budget("5", listOf(limit("2000", null)), spent = listOf(czk("1500"), eur("10"))),
             ),
-            czk, december, today,
+            czk, december, AsOf(today),
         )
         assertEquals(listOf("2", "5", "1"), result.map { it.budgetId })
         assertTrue(result.first().overspent)
@@ -333,7 +340,7 @@ class DashboardMappersTest {
                 budget("6", emptyList(), spent = listOf(czk("10"))),
                 budget("7", emptyList(), spent = listOf(eur("1"))),
             ),
-            czk, december, today,
+            czk, december, AsOf(today),
         )
         assertEquals(listOf("1"), result.limited.map { it.budgetId })
         assertEquals(listOf("3", "2", "6"), result.unlimited.map { it.budgetId }, "most spent first, at most three")
@@ -342,11 +349,11 @@ class DashboardMappersTest {
         assertEquals("CZK", result.unlimited.first().spent?.currency?.code)
         assertEquals(7, result.byId.size)
         assertFalse(result.isEmpty)
-        assertTrue(dashboardBudgets(emptyList(), czk, december, today).isEmpty)
+        assertTrue(dashboardBudgets(emptyList(), czk, december, AsOf(today)).isEmpty)
     }
 
     private fun left(vararg budgets: Budget, primary: Currency? = czk, today: LocalDate = LocalDate.of(2026, 12, 20)) =
-        dashboardBudgets(budgets.toList(), primary, december, today).leftToSpend?.let { "${it.amount.toPlainString()} ${it.currency.code}" }
+        dashboardBudgets(budgets.toList(), primary, december, AsOf(today)).leftToSpend?.let { "${it.amount.toPlainString()} ${it.currency.code}" }
 
     @Test
     fun leftToSpendIsWhatTheLimitsOfTheMonthHaveMinusWhatWasSpentInTheirOwnPeriods() {
@@ -370,7 +377,7 @@ class DashboardMappersTest {
             ),
             listOf(czk("600")),
         )
-        val shown = dashboardBudgets(listOf(pocketMoney), czk, december, LocalDate.of(2026, 12, 16))
+        val shown = dashboardBudgets(listOf(pocketMoney), czk, december, AsOf(LocalDate.of(2026, 12, 16)))
         assertAmount("1200", shown.leftToSpend?.amount)
         assertAmount("1200", shown.limited.single().remaining)
         // The new week has no limit yet.
@@ -385,8 +392,20 @@ class DashboardMappersTest {
     }
 
     @Test
+    fun limitsInsideAnotherOneCountEveryPaymentOnce() {
+        val weeks = listOf("2026-12-01" to "2026-12-07", "2026-12-08" to "2026-12-14", "2026-12-15" to "2026-12-21")
+            .map { (start, end) -> limit("2000", "1500", start = start, end = end) }
+        val food = budget("1", weeks + limit("3000", "4500"), listOf(czk("4500")))
+        val shown = dashboardBudgets(listOf(food), czk, december, AsOf(LocalDate.of(2026, 12, 20)))
+        val card = shown.limited.single()
+        assertEquals(listOf("4500", "9000", "4500"), listOf(card.spent, card.limit, card.remaining).map { it.toPlainString() })
+        assertAmount("4500", shown.leftToSpend?.amount)
+        assertEquals(0.5, card.ratio)
+    }
+
+    @Test
     fun budgetsShowAtMostFive() {
-        val result = budgetProgress((1..8).map { budget(it.toString(), listOf(limit("100", it.toString()))) }, czk, december, today)
+        val result = budgetProgress((1..8).map { budget(it.toString(), listOf(limit("100", it.toString()))) }, czk, december, AsOf(today))
         assertEquals(MAX_BUDGETS, result.size)
         assertEquals("8", result.first().budgetId)
     }

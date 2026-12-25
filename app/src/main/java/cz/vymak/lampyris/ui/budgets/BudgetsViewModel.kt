@@ -167,7 +167,7 @@ class BudgetsViewModel(
             expenses = expenses.await(),
             period = period,
             today = now,
-            running = loadRunning(repository, unique, primary.await(), period, now),
+            spending = loadRowSpending(repository, unique, primary.await(), period, now),
         )
     }
 }

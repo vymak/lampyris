@@ -26,7 +26,9 @@ import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.ui.budgets.AsOf
 import cz.vymak.lampyris.ui.budgets.leftToSpend
+import cz.vymak.lampyris.ui.budgets.loadMonthSpending
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.dashboard.BudgetProgress
 import cz.vymak.lampyris.ui.dashboard.SummaryData
@@ -138,17 +140,19 @@ class WearSync(
 
     private suspend fun load(app: AppSettings): WatchSnapshot? = try {
         coroutineScope {
-            val month = YearMonth.from(LocalDate.now())
-            val start = month.atDay(1)
-            val end = month.atEndOfMonth()
+            val today = LocalDate.now()
+            val month = YearMonth.from(today)
+            val period = Period.month(month)
             val primary = async { runCatchingNonCancel { repository.primaryCurrency() } }
-            val summary = async { repository.summary(start, end) }
+            val summary = async { repository.summary(period.start, period.end) }
             val recent = async { runCatchingNonCancel { recentTransactions(repository.transactions(page = 1).items) } }
-            val budgets = async { repository.budgets(start, end, limitSpendingFrom = start) }
+            val budgets = async {
+                val loaded = repository.budgets(period.start, period.end)
+                loaded to AsOf(today, loadMonthSpending(repository, loaded, period, today))
+            }
             val accounts = async {
                 runCatchingNonCancel { dashboardAccounts(repository.accounts(AccountListType.ASSET)) }
             }
-            val today = LocalDate.now()
             val paymentsEnd = today.plusDays(WearProtocol.PAYMENT_DAYS)
             val piggyBanks = async { runCatchingNonCancel { repository.piggyBanks().filter { it.active } } }
             val payments = async {
@@ -158,14 +162,14 @@ class WearSync(
             }
             val spentToday = async { runCatchingNonCancel { repository.summary(today, today) } }
             val currency = primary.await()
-            val period = Period.month(month)
+            val (monthBudgets, asOf) = budgets.await()
             watchSnapshotOf(
                 settings = app,
                 language = AppTexts.language.tag,
                 summary = summaryData(summary.await(), currency),
                 recent = recent.await().orEmpty(),
-                leftToSpend = leftToSpend(budgets.await(), period, today).pickPrimary(currency),
-                budgets = budgetProgress(budgets.await(), currency, period, today, max = Int.MAX_VALUE),
+                leftToSpend = leftToSpend(monthBudgets, period, asOf).pickPrimary(currency),
+                budgets = budgetProgress(monthBudgets, currency, period, asOf, max = Int.MAX_VALUE),
                 accounts = accounts.await().orEmpty(),
                 piggyBanks = piggyBanks.await().orEmpty(),
                 payments = payments.await().orEmpty(),

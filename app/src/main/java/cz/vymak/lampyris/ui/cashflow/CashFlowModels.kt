@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.ui.budgets.SpendingOnDays
 import cz.vymak.lampyris.ui.budgets.buildBudgetsData
 import cz.vymak.lampyris.ui.budgets.spreadLeft
 import cz.vymak.lampyris.ui.budgets.toRow
@@ -185,8 +186,8 @@ internal class CashFlowSources(
     val expensesByCategory: List<NamedAmount>?,
     val budgets: List<Budget>?,
     val subscriptions: List<Subscription>?,
-    /** What [budgets] spent in the days of their limits that are not over (loadRunning). */
-    val running: Map<String, Budget> = emptyMap(),
+    /** What [budgets] spent on the days of their limits that count (loadRowSpending). */
+    val spending: SpendingOnDays = emptyMap(),
 )
 
 /** The phase of [period] as of [today]. */
@@ -342,7 +343,7 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
     }
     val planned = plannedPayments.map { it.amount }.sum()
 
-    val budgetsData = sources.budgets?.let { buildBudgetsData(it, currency, emptyList(), period, today, sources.running) }
+    val budgetsData = sources.budgets?.let { buildBudgetsData(it, currency, emptyList(), period, today, sources.spending) }
     val limitedRows = budgetsData?.limited.orEmpty().filter { it.currency.sameAs(currency) && it.limit != null }
     val overspentTotal = limitedRows.map { (it.remaining ?: BigDecimal.ZERO).negate().atLeastZero() }.sum()
     val current = phase == CashFlowPhase.CURRENT
