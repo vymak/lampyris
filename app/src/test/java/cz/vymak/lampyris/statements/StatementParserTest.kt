@@ -163,6 +163,7 @@ class StatementParserTest {
         assertEquals("2026-12-12..2026-12-14 for 2026-12-14..2026-12-14", covers("131226", "141226", value = "121226"))
         assertEquals("2026-12-12..2026-12-14 for null", covers("000000", "141226", value = "121226"))
         assertEquals("2026-12-12..2026-12-14 for null", covers("999999", "141226", value = "121226"))
+        assertEquals("2026-12-03..2026-12-31 for 2026-12-03..2026-12-31", covers("000000", "311226", value = "011226", booked = "031226"))
         // The bookings are inside it too, for a bank that puts its first day in the place of the day before.
         assertEquals("2026-12-01..2026-12-31 for 2026-12-01..2026-12-31", covers("011226", "311226", value = "011226", booked = "011226"))
         assertEquals("2026-12-14..2026-12-14 for 2026-12-14..2026-12-14", covers("141226", "141226", value = "121226", booked = "141226"))

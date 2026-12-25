@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.statements.mail
 
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.matching.sameParty
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
@@ -225,13 +226,15 @@ internal object EmailBatch {
     }
 
     /**
-     * By its days the purchase [card] may be this row: booked no sooner, and made on the day the statement gives for it, if
-     * any. About that day when both name both amounts; an amount abroad alone says less, so there the day has to be the same.
+     * Whether the purchase [card] may be this row, which has the same amount in another currency: booked no sooner, and made
+     * about the day the statement gives for it, if any. An e-mail that names only that amount says less: the statement has to
+     * give the very day, or name the same shop.
      */
     private fun StatementRow.mayBook(card: StatementRow): Boolean {
-        val bought = valueDate?.takeIf { it < date }
-        val tolerance = if (card.foreignAmount != null && foreignAmount != null) VALUE_DATE_TOLERANCE else 0
-        return date >= card.date && (bought == null || ImportPlan.daysBetween(bought, card.date) <= tolerance)
+        if (date < card.date) return false
+        val bothAmounts = card.foreignAmount != null && foreignAmount != null
+        val bought = valueDate?.takeIf { it < date } ?: return bothAmounts || sameParty(card.description, description)
+        return ImportPlan.daysBetween(bought, card.date) <= if (bothAmounts) VALUE_DATE_TOLERANCE else 0
     }
 
     /** [repeats]: id of the later row → id of the first one; [maybe]: those of them that are only a guess. */
@@ -257,8 +260,8 @@ internal object EmailBatch {
      *
      * A card payment from an e-mail repeats the same authorisation in another e-mail, or a statement row of that amount and
      * currency within the tolerance (each row stands for one payment), wherever the statement is; also one booked with
-     * another amount when both name the same amount in another currency (some e-mails name only that one) and the days fit
-     * ([mayBook]). For the card rows in [takenOver] it is the other way round: the statement row (unless already imported)
+     * another amount when both name the same amount in another currency (some e-mails name only that one) and the days or
+     * the shop fit ([mayBook]). For the card rows in [takenOver] it is the other way round: the statement row (unless already imported)
      * repeats them.
      */
     fun repeats(files: List<PlannedFile>, takenOver: Set<RowId> = emptySet()): Map<RowId, RowId> =

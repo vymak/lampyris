@@ -416,6 +416,12 @@ class EmailSyncTest {
         assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(listOf(daily("a", 12), daily("b", 13))))
         val monthly = numbered("m", listOf("-65", 3, 10, "Káva"), listOf("-65", 4, 10, "Káva"))
         assertEquals(mapOf(id("m", 0) to id("a"), id("m", 1) to id("b")), EmailBatch.repeats(listOf(daily("a", 12), daily("b", 13), monthly)))
+        assertEquals(2, EmailBatch.repeats(listOf(monthly, daily("b", 13), daily("a", 12))).size)
+        // The days of a statement that says no others are its period; one without any may be for all.
+        fun xml(key: String, day: Int, period: ClosedRange<LocalDate>?) = daily(key, day).copy(format = StatementFormat.CAMT053, covers = null, period = period)
+        val first = xml("x", 12, LocalDate.of(2026, 12, 10)..LocalDate.of(2026, 12, 12))
+        fun repeatsWith(period: ClosedRange<LocalDate>?) = EmailBatch.repeats(listOf(first, xml("y", 13, period))).size
+        assertEquals(listOf(0, 1, 1), listOf(LocalDate.of(2026, 12, 13)..LocalDate.of(2026, 12, 13), december, null).map(::repeatsWith))
     }
 
     @Test
@@ -452,10 +458,11 @@ class EmailSyncTest {
 
     @Test
     fun `an e-mail that names only the amount abroad is its statement row, never one of that number in another currency`() {
-        val card = row(0, "-10", date = "2026-12-14", cardTime = "08:00:00").let { it.copy(row = it.row.copy(currency = "EUR")) }
+        val card = row(0, "-10", date = "2026-12-14", cardTime = "08:00:00").copyDescription("Trattoria Mare")
+            .let { it.copy(row = it.row.copy(currency = "EUR")) }
         val mail = file("mail", "1", card)
         val crowns = row(0, "-10", id = "A", date = "2026-12-15")
-        val booked = row(1, "-252.30", id = "B", date = "2026-12-16").abroad("10.00")
+        val booked = row(1, "-252.30", id = "B", date = "2026-12-16").abroad("10.00").copyDescription("TRATTORIA MARE ROMA")
         assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(listOf(mail, file("st", "1", crowns))))
         val files = listOf(mail, file("st", "1", crowns, booked))
         assertEquals(mapOf(id("mail") to id("st", 1)), EmailBatch.repeats(files))
@@ -464,6 +471,10 @@ class EmailSyncTest {
         fun on(day: Int, bought: Int? = null) =
             EmailBatch.repeats(listOf(mail, file("st", "1", booked.boughtOn(bought).let { it.copy(row = it.row.copy(date = LocalDate.of(2026, 12, day))) }))).size
         assertEquals(listOf(0, 0, 1, 1), listOf(on(13), on(16, bought = 15), on(16, bought = 14), on(16, bought = 16)))
+        // Without that day the same shop has to tell it.
+        val other = booked.copyDescription("Hotel Roma")
+        assertEquals(emptyMap<RowId, RowId>(), EmailBatch.repeats(listOf(mail, file("st", "1", other))))
+        assertEquals(1, EmailBatch.repeats(listOf(mail, file("st", "1", other.boughtOn(14)))).size)
     }
 
     @Test
