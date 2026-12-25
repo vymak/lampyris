@@ -27,11 +27,17 @@ private const val SAME_PRICE_FIRST = 0.5
 /** What nobody has linked bill after bill stays what it is, however its price moves. */
 private const val REGULAR_FIRST = 1.0
 
+/** A linked split that costs so much more or less than the part before may be something else that was bought with it. */
+private const val OTHER_PART_PRICE = 0.25
+
 /** Further than any price a split may have in the place of another one. */
 private const val NEW_PART = 2.0
 
 /** Of what is paid less often than this the history has only a few payments. */
 private const val RARE_DAYS = 45
+
+/** Two ways that differ less are the same. */
+private const val EPSILON = 1e-9
 
 /** For so many periods a subscription waits for a payment, or for a part that has not come. */
 private const val KNOWN_PERIODS = 3
@@ -44,9 +50,10 @@ private class Part(val split: HistoryEntry, val linked: Int, val bills: Int, val
 
 /**
  * The payments of a subscription until the last one, on [date], by their transactions ([groups]). [isRare]: it is paid so seldom
- * that one payment has to be enough.
+ * that one payment has to be enough. [isOnBill]: something else was in the last transaction, or it had more parts: only then its
+ * next one is looked for here.
  */
-private class Payments(val date: LocalDate, val groups: List<String>, val parts: List<Part>, isRare: Boolean) {
+private class Payments(val date: LocalDate, val groups: List<String>, val parts: List<Part>, isRare: Boolean, val isOnBill: Boolean) {
     val groupId: String get() = groups.last()
 
     /** Something linked once by chance, or every third month, does not belong to every payment. */
@@ -59,8 +66,17 @@ private class Payments(val date: LocalDate, val groups: List<String>, val parts:
 /** Something a split may be the next payment of: a [part] of the payment of the subscription [owner], or anything else (null). */
 private class Place(val owner: String?, val part: HistoryEntry?)
 
-/** What the splits of one transaction are: those of each subscription, and those that are nothing known. */
-private class Bill(val own: Map<String, List<Pair<HistoryEntry, HistoryEntry>>>, val rest: List<HistoryEntry>)
+/**
+ * What the splits of one transaction are: those of each subscription, each with the part whose place it took, and those that are
+ * nothing known. [again]: how many of them were there on the last bills.
+ */
+private class Bill(val own: Map<String, List<Pair<HistoryEntry, HistoryEntry>>>, val rest: List<HistoryEntry>, val again: Int)
+
+/** The splits that take places anew, and how much further from their places all of them are then. */
+private class Moves(val splits: Map<Place, HistoryEntry>, val distance: Double)
+
+/** How far the nearest way to a place is, and the place whose split moves there; null for the one that has none yet. */
+private class Way(val distance: Double, val from: Place?)
 
 /**
  * These entries (sorted by date) with the parts of the payments of [running] subscriptions that nobody linked. A rule looks at
@@ -73,10 +89,8 @@ private class Bill(val own: Map<String, List<Pair<HistoryEntry, HistoryEntry>>>,
 internal fun List<HistoryEntry>.withAllParts(running: List<Subscription>, keeps: (HistoryEntry) -> Map<String, Double>): LinkedParts {
     val transactions = filter { it.type == TransactionType.WITHDRAWAL }.groupBy { it.groupId }.values.toList()
     val steps = running.associate { one -> one.id to one.paymentsPerYear()?.let(::stepDays) }
-    val inParts = transactions.flatMapTo(HashSet()) { splits ->
-        if (splits.size == 1) emptySet() else splits.mapNotNull { it.subscriptionId }.groupingBy { it }.eachCount().filterValues { it > 1 }.keys
-    }
-    return if (inParts.none { it in steps }) LinkedParts(this, emptySet()) else PartsLinker(transactions, steps, keeps).linked(this)
+    val hasBills = transactions.any { splits -> splits.size > 1 && splits.any { it.subscriptionId in steps } }
+    return if (hasBills) PartsLinker(transactions, steps, keeps).linked(this) else LinkedParts(this, emptySet())
 }
 
 private class PartsLinker(
@@ -118,9 +132,11 @@ private class PartsLinker(
         val before = last[id]
         val groups = before?.groups.orEmpty()
         val old = before?.parts.orEmpty()
-        val next = pair(old.flatMap { part -> splits.mapNotNull { split -> distance(part.split, split)?.let { Fit(part, split, it) } } })
+        val places = old.associateWith { Place(id, it.split) }
+        val fits = places.values.flatMap { place -> splits.mapNotNull { split -> distance(checkNotNull(place.part), split)?.let { Fit(place, split, it) } } }
+        val next = pair(fits).completeRise(fits)
         val stayed = old.map { part ->
-            val split = next[part]
+            val split = next[places.getValue(part)]
             if (split == null) Part(part.split, part.linked, part.bills + 1, part.isCompleted) else Part(split, part.linked + 1, part.bills + 1, split.journalId in found)
         }.filter { it.split.date == transaction.date || isRecent(id, it.split.date, transaction.date, KNOWN_PERIODS) }
         // It may have been there before the rule took it for the first time.
@@ -129,7 +145,7 @@ private class PartsLinker(
             Part(split, linked = 1, bills = 1 + without, isCompleted = false)
         }
         val isRare = steps[id].let { it != null && it > RARE_DAYS }
-        last[id] = Payments(transaction.date, groups + transaction.first().groupId, stayed + new, isRare)
+        last[id] = Payments(transaction.date, groups + transaction.first().groupId, stayed + new, isRare, isOnBill = transaction.size > 1)
     }
 
     /** Whether the last bill with a part, on [date], is at most so many [periods] before [day]. */
@@ -183,10 +199,65 @@ private class PartsLinker(
                 fits += Fit(kept.getOrPut(key) { Place(null, null) }, split, distance - first + KEPT)
             }
         }
-        val given = pair(fits)
+        val given = pair(fits).completeRise(fits)
         val own = given.entries.filter { it.key.owner != null }.groupBy({ it.key.owner.orEmpty() }, { checkNotNull(it.key.part) to it.value })
         val known = given.values.mapTo(HashSet()) { it.journalId }
-        return Bill(own, free.filter { it.journalId !in known })
+        return Bill(own, free.filter { it.journalId !in known }, again = given.keys.count { it.part != null })
+    }
+
+    /**
+     * These places when the parts of a subscription go up so much that the new price of a smaller one is nearer to the old price of
+     * a larger one: then the largest split would be left without a place, and the smallest part without a payment.
+     */
+    private fun Map<Place, HistoryEntry>.completeRise(fits: List<Fit<Place, HistoryEntry>>): Map<Place, HistoryEntry> {
+        val given = LinkedHashMap(this)
+        val placed = values.mapTo(HashSet()) { it.journalId }
+        for (own in fits.filter { it.place.owner != null }.groupBy { it.place.owner }.values) {
+            val places = own.groupBy({ it.place }, { it.payment.journalId }).mapValues { it.value.toSet() }
+            for (split in own.map { it.payment }.distinctBy { it.journalId }) {
+                if (split.journalId in placed || places.keys.all { it in given }) continue
+                val moves = given.placeFor(split, places) ?: continue
+                // On average each of them has moved by less than half of its price.
+                if (moves.distance * 2 >= moves.splits.size) continue
+                given += moves.splits
+                placed += split.journalId
+            }
+        }
+        return given
+    }
+
+    /**
+     * The moves that make one of [places] (each with the splits it is for, by their journals) free for [split]; null when there are
+     * none. What costs the same as before stays where it is. The shortest way to an empty place, step by step: trying every order would take years for a dozen cards that cost about
+     * the same.
+     */
+    private fun Map<Place, HistoryEntry>.placeFor(split: HistoryEntry, places: Map<Place, Set<String>>): Moves? {
+        val ways = HashMap<Place, Way>()
+        fun isOnWay(place: Place, last: Place) = generateSequence(last) { ways.getValue(it).from }.any { it === place }
+        fun go(moved: HistoryEntry, from: Place?, before: Double): Boolean {
+            var isShorter = false
+            for ((place, own) in places) {
+                val all = before + (if (moved.journalId in own) distance(checkNotNull(place.part), moved) ?: continue else continue)
+                if (all >= (ways[place]?.distance ?: Double.POSITIVE_INFINITY) - EPSILON || (from != null && isOnWay(place, from))) continue
+                ways[place] = Way(all, from)
+                isShorter = true
+            }
+            return isShorter
+        }
+        var isShorter = go(split, null, 0.0)
+        var round = 1
+        while (isShorter && round++ < places.size) {
+            isShorter = false
+            for (place in places.keys) {
+                val way = ways[place] ?: continue
+                val other = this[place] ?: continue
+                val near = distance(checkNotNull(place.part), other)?.takeIf { it > SAME_PRICE_DISTANCE } ?: continue
+                if (go(other, place, way.distance - near)) isShorter = true
+            }
+        }
+        val nearest = places.keys.filter { it !in this && it in ways }.minByOrNull { ways.getValue(it).distance } ?: return null
+        val moves = generateSequence(nearest) { ways.getValue(it).from }.associateWith { place -> ways.getValue(place).from?.let(this::getValue) ?: split }
+        return Moves(moves, ways.getValue(nearest).distance)
     }
 
     /**
@@ -206,12 +277,17 @@ private class PartsLinker(
     }
 
     /**
-     * A linked split comes before any other, unless it costs quite another price, or the place is of a part the server does not
-     * link any more and another split costs the same.
+     * A linked split comes before any other, unless it costs quite another price: then it goes by that like the others, because the
+     * rule may have taken a purchase too. Nor does it where the server does not link the part any more and another split costs the
+     * same.
      */
     private fun linkedDistance(part: Part, split: HistoryEntry): Double {
         val difference = distance(part.split, split) ?: return NEW_PART
-        return if (part.isCompleted && difference > SAME_PRICE_DISTANCE) SAME_PRICE_DISTANCE + difference / 1000 else difference - 1
+        return when {
+            part.isCompleted && difference > SAME_PRICE_DISTANCE -> SAME_PRICE_DISTANCE + difference / 1000
+            difference > OTHER_PART_PRICE -> difference
+            else -> difference - 1
+        }
     }
 
     /** The subscriptions whose last payment was on the same bill as that of one of [ids], when they wait for the next one. */
@@ -224,8 +300,11 @@ private class PartsLinker(
     private fun isWhole(id: String, own: List<Pair<HistoryEntry, HistoryEntry>>, rest: List<HistoryEntry>, days: Double): Boolean {
         val before = last.getValue(id).whole
         val step = steps[id] ?: return false
-        if (before.size < 2 || before.any { part -> own.none { it.first === part } || !part.currency.sameAs(before.first().currency) }) return false
-        val usual = before.total()
+        // A part that is not there has ended only when everything else costs as much as before.
+        val there = before.filter { part -> own.any { it.first === part } }
+        if (there.isEmpty() || before.any { !it.currency.sameAs(before.first().currency) }) return false
+        if (there.size < before.size && own.any { (part, split) -> distance(part, split)?.let { it <= SAME_PRICE_DISTANCE } != true }) return false
+        val usual = there.total()
         val price = own.map { it.second }.total()
         // One part may be two now: the splits of one payee are put together anyway.
         val more = rest.filter { split -> before.any { it.currency.sameAs(split.currency) && payees.areSame(it, split) } }
@@ -237,11 +316,11 @@ private class PartsLinker(
     private fun completedOf(transaction: List<HistoryEntry>, linked: Map<String, List<HistoryEntry>>): Map<String, List<HistoryEntry>> {
         val known = linked.keys.filterTo(HashSet()) { it in last }
         val beside = besides(known, transaction.date)
-        val parts = (known + beside.keys).map { last.getValue(it).regular }.filter { it.size > 1 }.flatten().map { it.split }
+        val parts = (known.map { last.getValue(it).regular }.filter { it.size > 1 } + beside.keys.map { last.getValue(it).regular }).flatten().map { it.split }
         if (transaction.free().none { split -> parts.any { payees.areSame(it, split) } }) return emptyMap()
         val bill = read(transaction, known.associateWith { 0.0 } + beside.mapValues { 0.0 })
         return bill.own.filter { (id, own) ->
-            last.getValue(id).regular.size > 1 && (id in known || isWhole(id, own, bill.rest, beside.getValue(id)))
+            if (id in known) last.getValue(id).regular.size > 1 else isWhole(id, own, bill.rest, beside.getValue(id))
         }.mapValues { (id, own) ->
             // The price of a payment is in one currency.
             own.map { it.second }.filter { split -> split.subscriptionId == null && linked[id].orEmpty().all { it.currency.sameAs(split.currency) } }
@@ -251,18 +330,25 @@ private class PartsLinker(
     /** A transaction nobody has linked as the next one of a bill, the parts of each subscription on it, and how far it is from it. */
     private class Offer(val parts: Map<String, List<HistoryEntry>>, val distance: Double)
 
+    /** Whether each part of the last payment of the subscription [id] has something like it among the [free] splits, or one of them has the same. */
+    private fun isLike(id: String, free: List<HistoryEntry>): Boolean {
+        val whole = last.getValue(id).whole
+        fun nearest(part: HistoryEntry) = free.mapNotNull { distance(part, it) }.minOrNull()
+        return whole.isNotEmpty() && (whole.all { nearest(it) != null } || whole.any { part -> nearest(part)?.let { it <= SAME_PRICE_DISTANCE } == true })
+    }
+
     private fun offer(groupId: String, transaction: List<HistoryEntry>): Offer? {
         val day = transaction.date
         val owners = last.filterValues { it.groupId == groupId }.keys.mapNotNull { id -> waits(id, day)?.let { id to it } }.toMap()
-        val inParts = owners.keys.filter { last.getValue(it).whole.size > 1 }
         val free = transaction.free()
-        if (inParts.none { id -> last.getValue(id).whole.all { part -> free.any { distance(part, it) != null } } }) return null
+        if (owners.keys.none { isLike(it, free) }) return null
         // Two contracts kept by themselves may look like the parts of one.
         val others = last.filter { (id, one) -> one.groupId != groupId && one.whole.size == 1 && id !in owners }.keys
             .mapNotNull { id -> waits(id, day)?.let { id to it } }
         val bill = read(transaction, owners + others)
-        val whole = bill.own.filter { (id, own) -> id in inParts && isWhole(id, own, bill.rest, owners.getValue(id)) }
-        if (whole.isEmpty()) return null
+        val whole = bill.own.filter { (id, own) -> id in owners && isWhole(id, own, bill.rest, owners.getValue(id)) }
+        // One split for about the same price says nothing yet: something else that was on the last bill has to be there again.
+        if (whole.isEmpty() || bill.again < 2) return null
         val usual = whole.keys.flatMap { last.getValue(it).whole }.total()
         val price = whole.values.flatten().map { it.second }.total()
         val off = (price - usual).abs().toDouble() / usual.toDouble() + whole.keys.minOf(owners::getValue)
@@ -271,7 +357,8 @@ private class PartsLinker(
 
     /** The parts by their subscription in a [transaction] without any link, when it is the best one for them. */
     private fun wholeOf(transaction: List<HistoryEntry>): Map<String, List<HistoryEntry>> {
-        val bills = last.filter { (id, one) -> one.whole.size > 1 && waits(id, transaction.date) != null }.values.map { it.groupId }.distinct()
+        val free = transaction.free()
+        val bills = last.filter { (id, one) -> one.isOnBill && isLike(id, free) && waits(id, transaction.date) != null }.values.map { it.groupId }.distinct()
         val offers = bills.mapNotNull { bill -> offer(bill, transaction)?.let { bill to it } }.toMap()
         if (offers.isEmpty()) return emptyMap()
         val fits = offers.flatMap { (bill, offer) ->

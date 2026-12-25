@@ -22,14 +22,17 @@ import kotlin.math.floor
 class BillAccuracyTest {
 
     /**
-     * What is on the bill beside the two or three parts of the subscription, or what happens to these. [own]
+     * What is on the bill beside the two or three parts of the subscription (or only one of them), or what happens to these. [own]
      * and [all]: the most bills (a part of them) whose subscription, or everything on them, may cost something else. [length] of its
      * name in the web makes the same numbers.
      */
     enum class Kind(val length: Int, val own: Double, val all: Double) {
         DEARER_PARTS(12, 0.1, 0.1),
+        ALL_PARTS_DEARER_AT_ONCE(24, 0.03, 0.03),
         OTHER_SERVICES(14, 0.15, 0.1),
         ANOTHER_SUBSCRIPTION(20, 0.15, 0.1),
+        A_PART_THAT_ENDS(16, 0.2, 0.1),
+        ONE_PART_BESIDE_OTHER_SERVICES(30, 0.1, 0.1),
         A_PART_KEPT_BY_ITSELF(21, 0.1, 0.1),
         TWO_CARDS_NOBODY_LINKED(23, 0.03, 0.03),
         A_PURCHASE(10, 0.0, 0.0),
@@ -79,8 +82,8 @@ class BillAccuracyTest {
 
         // The rule takes only the first price of a split.
         fun Service.lose() { linked = linked.mapIndexed { i, id -> id.takeIf { prices[i] == prices[0] } } }
-        val isSteady = kind == Kind.A_PURCHASE || kind == Kind.TWO_CARDS_NOBODY_LINKED
-        val count = if (kind == Kind.TWO_CARDS_NOBODY_LINKED) 1 else random.int(2, 4)
+        val isSteady = kind == Kind.A_PURCHASE || kind == Kind.ALL_PARTS_DEARER_AT_ONCE || kind == Kind.TWO_CARDS_NOBODY_LINKED
+        val count = if (kind == Kind.TWO_CARDS_NOBODY_LINKED || kind == Kind.ONE_PART_BESIDE_OTHER_SERVICES) 1 else random.int(2, 4)
         val own = List(count) { i ->
             val from = price()
             add("s", rising(from, if (isSteady) 0 else random.int(0, 3)), payees[minOf(i, payees.size - 1)])
@@ -88,15 +91,28 @@ class BillAccuracyTest {
         val last = own.last()
         var kept: Recurrence? = null
         val since = random.int(3, MONTHS)
-        if (kind != Kind.A_PURCHASE && kind != Kind.A_PART_KEPT_BY_ITSELF) own.forEach { it.lose() }
+        if (kind == Kind.ALL_PARTS_DEARER_AT_ONCE) {
+            val by = 1.05 + random.next() * 0.4
+            val still = random.int(0, own.size + 1)
+            own.forEachIndexed { k, one ->
+                one.prices = one.prices.mapIndexed { i, p -> if (i < since || p == null) p else rounded(p * by) }
+                if (k != still) one.lose()
+            }
+        } else if (kind != Kind.A_PURCHASE && kind != Kind.A_PART_KEPT_BY_ITSELF) {
+            own.forEach { it.lose() }
+        }
         when (kind) {
-            Kind.OTHER_SERVICES -> repeat(random.int(1, 3)) {
+            Kind.OTHER_SERVICES, Kind.ONE_PART_BESIDE_OTHER_SERVICES -> repeat(random.int(1, 3)) {
                 val from = price()
                 add("other", rising(from, random.int(0, 2)), isLinked = false)
             }
             Kind.ANOTHER_SUBSCRIPTION -> {
                 val from = price()
                 add("t", rising(from, random.int(0, 2))).lose()
+            }
+            Kind.A_PART_THAT_ENDS -> {
+                last.prices = last.prices.mapIndexed { i, p -> p.takeIf { i < since } }
+                add("other", rising(price(), 0), last.payee, isLinked = false)
             }
             Kind.A_PART_KEPT_BY_ITSELF -> {
                 last.prices = last.prices.map { last.prices[0] }

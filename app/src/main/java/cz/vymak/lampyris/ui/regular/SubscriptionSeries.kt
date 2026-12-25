@@ -51,7 +51,7 @@ internal fun Subscription.isPricedLike(series: PaymentSeries): Boolean =
     series.currency.sameAs(currency) && series.expected in aboutPrice(amountMin, amountMax)
 
 /** Whether [entry] costs what the subscription says. */
-private fun Subscription.costsAs(entry: HistoryEntry): Boolean = entry.currency.sameAs(currency) && entry.amount in aboutPrice(amountMin, amountMax)
+internal fun Subscription.costsAs(entry: HistoryEntry): Boolean = entry.currency.sameAs(currency) && entry.amount in aboutPrice(amountMin, amountMax)
 
 /** Whether [series] cost that twice in a row: a chance, or what else is on a receipt, makes any sum once. */
 private fun Subscription.onceCostAs(series: PaymentSeries): Boolean = series.payments.zipWithNext().any { (a, b) -> costsAs(a) && costsAs(b) }
@@ -233,6 +233,45 @@ internal fun List<PaymentSeries>.goingOnIn(payments: List<HistoryEntry>, splits:
         first.splits.filter(::isLike).map { Fit(it.journalId, one, checkNotNull(priceDistance(series.expected, it.amount)) + days / step) }
     }
     return pair(fits).values.filter { it !in wholeOf }.map { it.series }
+}
+
+/**
+ * These found series with those that only show without the [owned] payments of subscriptions to the same payees: of two contracts
+ * paid on one day the history takes one for the new price of the other, or finds nothing when they cost about the same. So one that
+ * is found already may have only its last payments. At least two of its price have come beside the payments of a subscription; for
+ * one that was there before these see [isOther].
+ */
+internal fun List<PaymentSeries>.withBeside(known: List<HistoryEntry>, owned: Set<String>, asOf: LocalDate, knownUntil: KnownUntil): List<PaymentSeries> {
+    fun HistoryEntry.payee() = destinationId ?: destinationName.orEmpty()
+    val withdrawals = known.filter { it.type == TransactionType.WITHDRAWAL && !it.isBought }
+    val paid = withdrawals.filter { it.journalId in owned }.groupBy { it.payee() }
+    val others = withdrawals.filter { it.subscriptionId == null && it.journalId !in owned && it.payee() in paid }
+    val beside = findSeries(others, asOf).map { it.asKnownBy(knownUntil) }.filter { series ->
+        val payee = series.last.payee()
+        val own = paid[payee].orEmpty()
+        series.active && series.payments.filter { priceDistance(series.expected, it.amount) != null }
+            .count { one -> own.any { abs(ChronoUnit.DAYS.between(one.date, it.date)) * 2 <= series.stepDays } } >= 2 &&
+            series.isOther(own.first(), others.filter { it.payee() == payee })
+    }
+    fun PaymentSeries.size() = payments.count { it.journalId !in owned }
+    val longer = beside.filter { one -> none { it.last.journalId == one.last.journalId && it.size() >= one.size() } }
+    val last = longer.mapTo(HashSet()) { it.last.journalId }
+    return filter { it.last.journalId !in last } + longer
+}
+
+/**
+ * Whether this series, found among the [unlinked] payments to one payee, is not only what a subscription there cost before the
+ * [first] payment it has, with a few chance purchases since then: it begins with that one, or it costs the same since then too, or
+ * something like that payment was paid beside it before, in the same transaction or by itself.
+ */
+private fun PaymentSeries.isOther(first: HistoryEntry, unlinked: List<HistoryEntry>): Boolean {
+    val early = payments.filter { it.date.isBefore(first.date) }
+    val isSteady = payments.zipWithNext().count { (a, b) -> !b.date.isBefore(first.date) && samePrice(a.amount, b.amount) } >= 2
+    if (early.isEmpty() || isSteady) return true
+    fun isLike(entry: HistoryEntry) = priceDistance(first.amount, entry.amount) != null
+    val own = payments.mapTo(HashSet()) { it.journalId }
+    val beside = unlinked.count { it.date.isBefore(first.date) && it.journalId !in own && isLike(it) } + early.count { it.splits.size > 1 && it.splits.any(::isLike) }
+    return beside * 2 >= early.size
 }
 
 /**

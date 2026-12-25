@@ -109,7 +109,7 @@ is the payment. Not when the user keeps all of them together.
 A `subscriptionId` that no subscription has is no link: a server keeps it on the payments of a deleted one.
 
 **Parts nobody linked.** A rule looks at every split by itself, so when one gets dearer it may take only the others, or none.
-So the payments of the running subscriptions that have had one with more than one linked split are completed before the splits
+So the payments of the running subscriptions that have had a linked split on a bill with others are completed before the splits
 are put together, transaction by transaction from the oldest one. The aim is to do nothing where no link is missing.
 
 A **part** of the payments of a subscription is what goes to the same party for from half to twice the price of the last
@@ -122,8 +122,9 @@ month has none. A part that does not come keeps its place for 3 periods, but aft
 The splits of one transaction and all places are paired by the smallest distance (2.3): the difference of the price as a part
 of it, what costs the same (2 %) first. Before all others go
 
-- the linked splits, unless they are not from half to twice the price, because then they are new parts, or the place is of a
-  part that was only completed the last time and another split costs the same as that;
+- the linked splits. Not when they are more than 25 % off, because the rule may have taken a purchase too: then they go by the
+  price like the others, and are new parts when it is not from half to twice. Nor when the place is of a part that was only
+  completed the last time and another split costs the same as that;
 - what nobody had linked on the last bill (transaction) and on one of the two before it: it stays what it is. What was on two of
   the last bills has one place, for its later price.
 
@@ -131,20 +132,27 @@ There are also places for what nobody had linked on the last bill only; for the 
 payment was on the same bill, when they **wait** for the next one (no linked payment is less than half a period away, and
 the payment before was 1 to 3 periods ago); and for what the user keeps by itself: a running recurrence with a single
 split, unless it has made a payment for its price less than half a period away, and a running subscription without any
-payment for a price in its range (2 %), both with the days from their date as a part of the period.
+payment for a price in its range (2 %), both by the price and the days from their date as a part of the period (half of it when
+there is none). Only a fixed price says what such a subscription costs, else it has to be called like the payee or the split: a
+wide range has the dearer services of the landlord too. And no other transaction has paid its price within 5 days of its date.
+
+When all parts go up a lot at once, the new price of a smaller one may be nearer to the old price of a larger one. A split that is
+left while the subscription has an empty place gets one: the others move, the shortest way altogether, when on average they are
+less than half of their price further off then. What costs the same as before (2 %) does not move.
 
 - **Some split of the transaction is linked** to the subscription: the splits in its places are linked to it too, when
   they are in the same currency.
 - **None is linked:** the whole transaction is its payment or nothing of it. It is when the subscription waits, all parts
-  of the payment before (at least two) have their splits, the sum and the day fit as in 2.3 (at most 5 days off, or
+  of the payment before have their splits (when one has none, it has ended if all others cost the same as before), at least two
+  things from the last bill are there again, linked or not, the sum and the day fit as in 2.3 (at most 5 days off, or
   further with the price at most 0.55), and no other splits for the same payees would bring the sum nearer to the usual
   one (then a part may have been divided). Of all such transactions less than half a period away and all such bills the
   nearest ones belong together, also those of another flat or contract nobody has linked: what looked like this bill
   around the last one is expected again a period later. Contracts kept by themselves as subscriptions with one split have
   their places here too.
 
-Splits linked this way are parts of the payment whatever one of them costs (what is said of a purchase on the bill above is not
-for them). Payments entered ahead are completed in the same way.
+A split linked this way is a part of the payment whatever it costs: when what is said of a purchase on the bill above would leave
+it out, all splits stay together. Payments entered ahead are completed in the same way.
 
 ### 2.1 Series found in the history
 
@@ -337,6 +345,14 @@ subscription knows better how often and when. A name goes before any day and pri
 them, and the series of the others would seem to have stopped just before it. So each part of the first such payment is the next
 one of the nearest series of its payee, from half to twice its price: at most 5 days (or a sixth of the period) from its next
 date, or half a period when the transaction before cost as much altogether.
+
+◆ **Another service of the same payee** may not show beside the payments of a subscription: of two contracts paid on one day the
+history takes one for the new price of the other, or finds nothing when they cost about the same. So the unlinked payments to the
+payees of subscriptions are looked through once more without those. Such a series is found when at least two payments for about its
+price (from half to twice) came within half a period of a payment of the subscription, and it has more payments than the one found
+before that ends with the same one. But the payments from before a rule linked them are the subscription's own: a series that
+began before its first payment needs at least two later ones for the same price as the one before, or something about like that
+first payment paid beside at least half of the early ones, in the same transaction or by itself.
 
 ◆ **A series is over** with
 

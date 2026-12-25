@@ -37,8 +37,8 @@ private val NAMED_STEP = BigDecimal(4)
  * - when only one of them is regular, and all of them together are not: a tariff with other extras every month;
  * - when they are contracts paid at once, which [howKept] says of the splits nobody has linked and all of them together.
  *
- * More than [MOST_SPLITS] to one payee are always one payment, and so are those with a [completed] one: a part of the payment
- * it is linked to, however much it costs ([withAllParts]).
+ * More than [MOST_SPLITS] to one payee are always one payment. A [completed] split is a part of the payment it is linked to,
+ * however much it costs ([withAllParts]).
  */
 internal fun List<HistoryEntry>.asPayments(
     completed: Set<String> = emptySet(),
@@ -57,7 +57,7 @@ internal fun List<HistoryEntry>.asPayments(
         val paid = ArrayList<HistoryEntry>()
         groups.forEachIndexed { index, splits ->
             val together = wholes[index]
-            if (splits.size == 1 || splits.size > MOST_SPLITS || splits.any { it.journalId in completed }) {
+            if (splits.size == 1 || splits.size > MOST_SPLITS) {
                 paid += together
                 if (splits.size > 1) changed[splits.first().journalId] = together
                 splits.drop(1).mapTo(gone) { it.journalId }
@@ -74,10 +74,13 @@ internal fun List<HistoryEntry>.asPayments(
             val isKnown = before.any { one -> samePrice(one.amount, together.amount) || splits.any { one.hasSplit(it.amount) } }
             val near = if (isKnown) before else after
             val known = ownSplits(splits, together, near)
-            val instead = if (known.size == splits.size) withoutInstead(splits, near) else null
+            val lost = splits.filter { it.journalId in completed }
+            val instead = if (known.size == splits.size && lost.isEmpty()) withoutInstead(splits, near) else null
             val usual = instead?.own ?: known
+            // Without a part that has lost its link, what is left is not the payment.
+            val isTorn = lost.any { one -> usual.none { it === one } }
             fun next() = after.filter { one -> samePrice(one.amount, together.amount) || usual.any { one.hasSplit(it.amount) } }
-            val own = if (usual.size < splits.size && goesOn(splits, usual, next())) splits else usual
+            val own = if (isTorn || (usual.size < splits.size && goesOn(splits, usual, next()))) splits else usual
             val payment = if (own.size < splits.size && instead != null) instead.payment else own.together()
             paid += payment
             changed[own.first().journalId] = payment

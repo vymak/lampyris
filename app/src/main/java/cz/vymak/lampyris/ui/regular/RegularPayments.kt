@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.ui.regular
 
 import androidx.compose.runtime.Immutable
+import cz.vymak.lampyris.domain.matching.sameParty
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RecurrenceRepetition
@@ -183,7 +184,7 @@ internal fun regularPayments(
         one to (linked[one.id]?.all ?: series.filter { !it.active && one.isCalledLike(it) && one.isAsOftenAs(it) && one.isPricedLike(it) }.flatMap { it.payments })
     }
     val finished = recurrences.filter { it.isFinished(asOf) }
-    val others = active.filter { !it.belongsTo(owned) && it !in inWholes }
+    val others = active.filter { !it.belongsTo(owned) && it !in inWholes }.withBeside(known, owned, asOf, knownUntil)
         .filter { series -> over.none { (one, own) -> one.endedWith(series, own, asOf) } && finished.none { it.finishedWith(series, asOf) } }
 
     // The recurring transactions and what else says the same payment.
@@ -212,7 +213,7 @@ internal fun regularPayments(
     val kept = owned + recurring.flatMap { made.getValue(it.recurrence.id).onDates }
     val alone = others.filter { it !in gone }.flatMap { it.without(kept, asOf, knownUntil) }
 
-    val repeating = ofSubscriptions + series.flatMap { it.payments }.journals()
+    val repeating = ofSubscriptions + (series + others).flatMap { it.payments }.journals()
     fun RunningRecurrence.toRegular(): RegularPayment {
         val own = made.getValue(recurrence.id)
         val subscribed = watching.getValue(this)
@@ -233,7 +234,7 @@ internal fun regularPayments(
     }
     val payments = recurring.flatMap { one -> inParts[one]?.let { one.toRegular(it, asOf, until) } ?: listOf(one.toRegular()) } +
         unnamed.filter { it !in watched.values }.mapNotNull { it.toRegular() } + alone.map { it.toRegular(asOf, until) }
-    return RegularPayments(asOf, payments, alone, bySubscription, series, made.values.flatMap { it.all + it.earlier }, knownUntil)
+    return RegularPayments(asOf, payments, alone, bySubscription, series + others, made.values.flatMap { it.all + it.earlier }, knownUntil)
 }
 
 /**
@@ -272,13 +273,14 @@ private fun keptContracts(
  * of that time, or one of the [subscriptions] nobody has paid yet; how far the split is from each by the price and the day.
  */
 private fun List<HistoryEntry>.keptAlone(subscriptions: List<Subscription>, recurrences: List<Recurrence>, asOf: LocalDate): (HistoryEntry) -> Map<String, Double> {
-    // Hardly any payment has a part nobody linked.
+    // Hardly any payment has a part nobody linked. What already gets another payment for its price is no split.
+    val unlinked by lazy { filter { it.type == TransactionType.WITHDRAWAL && it.subscriptionId == null } }
     val unpaid by lazy {
         val linked = mapNotNullTo(HashSet()) { it.subscriptionId }
-        subscriptions.filter { it.id !in linked }.map { it to aboutPrice(it.amountMin, it.amountMax) }
+        subscriptions.filter { it.id !in linked }.map { one -> one to unlinked.filter(one::costsAs) }
     }
     val alone by lazy {
-        val payees = filter { it.type == TransactionType.WITHDRAWAL && it.subscriptionId == null }.groupBy { it.partyId to it.partyName }.values
+        val payees = unlinked.groupBy { it.partyId to it.partyName }.values
         recurrences.filter { it.active && it.type == TransactionType.WITHDRAWAL && !it.isFinished(asOf) && it.transactions.size == 1 }.mapNotNull { one ->
             val running = one.toRegular(asOf, asOf, asOf)?.let { RunningRecurrence(one, it, asOf) } ?: return@mapNotNull null
             val part = running.parts.single()
@@ -289,11 +291,16 @@ private fun List<HistoryEntry>.keptAlone(subscriptions: List<Subscription>, recu
         val made = alone.filter { (one, _) -> !one.recurrence.firstDate.isAfter(split.date.plusDays(SETTLED_BEFORE)) && one.parts.single().isTo(split) }
             .filter { (one, own) -> own.none { it.journalId != split.journalId && one.areInOnePeriod(it.date, split.date) } }
             .mapNotNull { (one, _) -> one.parts.single().priceDistanceTo(split)?.let { "recurrence:${one.recurrence.id}" to it + one.daysOffFrom(split.date) / one.stepDays } }
-        val due = unpaid.filter { (one, prices) -> one.currency.sameAs(split.currency) && split.amount in prices }.mapNotNull { (one, _) ->
+        val due = unpaid.filter { (one, _) -> one.costsAs(split) }.mapNotNull { (one, paid) ->
+            // Only a fixed price says what it costs, else it has to be called so: a wide range has the dearer services of the landlord too.
+            val isKnown = samePrice(one.amountMin, one.amountMax) || sameParty(one.name, split.partyName) || sameParty(one.name, split.description)
+            val distance = if (isKnown) priceDistance(one.averageAmount(), split.amount) else null
             val step = stepDays(one.paymentsPerYear() ?: return@mapNotNull null)
             val around = (step / 2).toLong()
-            one.occurrences(split.date.minusDays(around), split.date.plusDays(around)).orEmpty()
-                .minOfOrNull { abs(ChronoUnit.DAYS.between(it, split.date)) / step }?.let { "subscription:${one.id}" to it }
+            val dues = one.occurrences(split.date.minusDays(around), split.date.plusDays(around)).orEmpty()
+            fun daysOff(day: LocalDate) = dues.minOfOrNull { abs(ChronoUnit.DAYS.between(it, day)) } ?: around
+            if (distance == null || paid.any { it.groupId != split.groupId && dues.isNotEmpty() && daysOff(it.date) <= daysOff(step) }) return@mapNotNull null
+            "subscription:${one.id}" to distance + daysOff(split.date) / step
         }
         (made + due).toMap()
     }

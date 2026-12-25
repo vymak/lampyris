@@ -278,9 +278,56 @@ class SubscriptionSeriesTest {
         assertEquals(listOf(449, 600), result.prices())
         assertTrue(cards.all(result::covers))
         assertAmount("12588", monitorOf(result, mobile).perYear)
-        // Also when they cost what the linked one does.
-        val same = bills({ listOf(449 to "s", 449 to null, 449 to null) }, "T-Mobile")
-        assertEquals(listOf(449, 898), regularOf(same, mobile).prices())
+        // Also when they cost what the linked one does, and when they came only in October.
+        for (since in listOf(1, 10)) {
+            val same = bills({ if (it >= since) listOf(449 to "s", 449 to null, 449 to null) else listOf(449 to "s") }, "T-Mobile")
+            assertEquals(listOf(449, 898), regularOf(same, mobile).prices(), "$since")
+            assertTrue(same.all(regularOf(same, mobile)::covers))
+        }
+    }
+
+    @Test
+    fun `they are not lost when they cost about what it does`() {
+        // The history alone would take one of them for the new price of the other, or see two payments on one day.
+        val services = listOf(
+            Triple(listOf(280, 294, 220), listOf(220, 570), listOf(262, 570)), Triple(listOf(440, 590, 890), listOf(450, 780), listOf(504, 863)), Triple(listOf(160), listOf(160), listOf(160)),
+        )
+        for ((mine, others, dearer) in services) {
+            val paid = bills({ month -> mine.map { it to "s" } + (if (month < 10) others else dearer).map { it to null } }, "O2")
+            val result = regularOf(paid, listOf(contract("s", "Mobil", "2026-01-12", mine.sum())))
+            assertEquals(listOf(mine.sum(), dearer.sum()).sorted(), result.prices(), "$mine")
+            assertTrue(paid.all(result::covers), "$mine")
+        }
+        // The payments from before the subscription was made are still its own.
+        val old = paid("2026-01-12", times(12, 499), "O2").map { if (it.date.isBefore(day("2026-12-01"))) it else it.copy(subscriptionId = "s") }
+        assertEquals(listOf(499), regularOf(old, listOf(contract("s", "Mobil", "2026-01-12", 499))).prices())
+    }
+
+    @Test
+    fun `they are not what it cost before it was linked`() {
+        // The price rose in June, the link is from September, and since then a few other things were on the bills.
+        val rises = listOf(
+            listOf(500, 560, 6) to mapOf(9 to 420, 11 to 380, 12 to 450), listOf(570, 663, 8) to mapOf(10 to 155, 11 to 66), listOf(710, 890, 10) to mapOf(10 to 748, 11 to 607),
+        )
+        for ((prices, extras) in rises) {
+            val (before, now, since) = prices
+            val paid = bills({ month -> listOfNotNull((if (month < since) before else now) to "s".takeIf { month >= maxOf(9, since) }, extras[month]?.let { it to null }) }, "O2")
+            assertEquals(listOf(now), regularOf(paid, listOf(contract("s", "Mobil", "2026-01-12", now))).prices(), "$before")
+        }
+        // One that was paid beside it before too is another service.
+        val both = bills({ listOf((if (it < 6) 500 else 560) to "s".takeIf { _ -> it >= 9 }, (if (it < 6) 300 else 330) to null) }, "O2")
+        assertTrue(330 in regularOf(both, listOf(contract("s", "Mobil", "2026-01-12", 560))).prices())
+        // So is one that was there alone before the subscription began.
+        val joined = bills({ month -> listOfNotNull((455 to "s").takeIf { month > 7 }, 450 to null) }, "O2")
+        assertEquals(listOf(450, 455), regularOf(joined, listOf(contract("s", "Mobil", "2026-08-12", 455))).prices())
+    }
+
+    @Test
+    fun `what came before their price went up is no usual spending`() {
+        val mortgage = bills({ month -> listOf(4000 + 33 * month to "s", 6705 - 33 * month to null, (if (month < 9) 490 else 700) to null) }, "Banka")
+        val result = regularOf(mortgage, listOf(contract("s", "Hypotéka", "2026-01-12", 3500, 5000)))
+        assertEquals(1, result.found.size)
+        assertTrue(mortgage.all(result::covers))
     }
 
     // ---- Beside a recurring transaction ----
@@ -311,6 +358,9 @@ class SubscriptionSeriesTest {
             val rent = paid("2026-01-05", times(12, 12000), "Jan Novák", id)
             for (amount in listOf(12000, 13500, 16000, 9500)) assertEquals(listOf(amount), regularOf(rent, housing, listOf(raised(amount))).prices(), "$id $amount")
             assertAmount("162000", monitorOf(regularOf(rent, housing, listOf(raised(13500))), housing).perYear)
+            // A look back does not know when the server made it.
+            val asOf = day("2026-11-22")
+            assertEquals(listOf(13500), regularPayments(rent.upTo(asOf), housing, listOf(raised(13500)), asOf, asOf.plusDays(60), today = TODAY).prices())
         }
     }
 
