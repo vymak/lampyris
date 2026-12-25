@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
@@ -27,6 +28,7 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
+import java.time.ZoneOffset
 
 /*
  * Pure editor logic (no Android, no Compose): building the form from a stored transaction, type changes,
@@ -428,6 +430,20 @@ private fun TransactionSplit.destinationField(currency: Currency?) = AccountFiel
     currency = currency,
 )
 
+/**
+ * The form without the links to subscriptions that are not among [existing]: a server keeps the id of a deleted one in its
+ * payments, but refuses a new transaction with it.
+ */
+internal fun EditorForm.withSubscriptionsOf(existing: Set<String>): EditorForm = copy(
+    splits = splits.map { split ->
+        if (split.subscriptionId == null || split.subscriptionId in existing) {
+            split
+        } else {
+            split.copy(subscriptionId = null, subscriptionName = null)
+        }
+    },
+)
+
 /** The special "Cash account" is shown as an empty counterparty: an empty field means cash for the server anyway. */
 private fun AccountField.withoutCashAccount(): AccountField =
     if (type.equals(API_TYPE_CASH, ignoreCase = true)) AccountField() else this
@@ -606,16 +622,17 @@ internal fun EditorForm.isDateOnly(original: OffsetDateTime?, originalDate: Loca
 /**
  * The draft for the repository. Expects a form without [validate] errors. Accounts picked from suggestions are sent
  * by id, typed ones by name (the server finds or creates expense/revenue accounts); an empty counterparty of a stored
- * split is sent as "", so that a cleared one is really removed. Rules and webhooks run. [storedCurrency]: the currency
- * of the edited transaction as it was loaded.
+ * split is sent as "", so that a cleared one is really removed. Rules and webhooks run. [stored]: the form of the edited
+ * transaction as it was loaded.
  */
 internal fun EditorForm.toDraft(
     dateTime: OffsetDateTime,
     assetCurrency: Currency?,
     dateOnly: Boolean = false,
-    storedCurrency: Currency? = null,
+    stored: EditorForm? = null,
 ): TransactionDraft {
     val withdrawal = type == TransactionType.WITHDRAWAL
+    val storedLinks = stored?.splits.orEmpty().associate { it.journalId to it.subscriptionId }
     return TransactionDraft(
         type = type,
         groupTitle = if (isSplit) groupTitle.trim() else null,
@@ -643,10 +660,11 @@ internal fun EditorForm.toDraft(
                 tags = mergeTags(split.tags, parseTagInput(split.tagInput)),
                 notes = split.notes.trim().ifEmpty { null },
                 currencyCode = assetCurrency?.code,
-                storedCurrencyCode = if (split.journalId != null) storedCurrency?.code else null,
+                storedCurrencyCode = if (split.journalId != null) stored?.asset?.currency?.code else null,
                 foreignAmount = if (foreignCode != null) foreignAmount else null,
                 foreignCurrencyCode = if (foreignAmount != null) foreignCode else null,
                 subscriptionId = if (withdrawal) split.subscriptionId else null,
+                storedSubscriptionId = if (split.journalId != null) storedLinks[split.journalId] else null,
                 dateOnly = dateOnly,
             )
         },
@@ -654,6 +672,37 @@ internal fun EditorForm.toDraft(
         fireWebhooks = true,
     )
 }
+
+/**
+ * Whether two new transactions say the same to the user, whichever way they are written in the form: the same account or
+ * payee picked again (with another balance next to it, or picked after it was typed), a tag typed again, "85,00" for "85"
+ * or the phone in another time zone is no change, see [CreateAttempt].
+ */
+internal fun TransactionDraft.saysTheSameAs(other: TransactionDraft): Boolean =
+    withoutWriting() == other.withoutWriting() && splits.zip(other.splits).all { (mine, others) ->
+        sameParty(mine.sourceId, mine.sourceName, others.sourceId, others.sourceName) &&
+            sameParty(mine.destinationId, mine.destinationName, others.destinationId, others.destinationName)
+    }
+
+/** The draft in one way of writing and without its accounts. The currency is that of the own account. */
+private fun TransactionDraft.withoutWriting(): TransactionDraft = copy(
+    splits = splits.map { split ->
+        split.copy(
+            date = split.date.toLocalDateTime().atOffset(ZoneOffset.UTC),
+            amount = split.amount.stripTrailingZeros(),
+            foreignAmount = split.foreignAmount?.stripTrailingZeros(),
+            tags = split.tags.sorted(),
+            currencyCode = null,
+            sourceId = null,
+            sourceName = null,
+            destinationId = null,
+            destinationName = null,
+        )
+    },
+)
+
+private fun sameParty(id: String?, name: String?, otherId: String?, otherName: String?): Boolean =
+    if (id != null && otherId != null) id == otherId else name?.trim().orEmpty() == otherName?.trim().orEmpty()
 
 // ---- Server errors ----
 
@@ -705,6 +754,8 @@ private fun EditorForm.fieldKeyOf(path: String): FieldKey? {
         "category_id", "category_name" -> FieldKey(EditorField.CATEGORY, split.key)
         "budget_id", "budget_name" ->
             if (type == TransactionType.WITHDRAWAL) FieldKey(EditorField.BUDGET, split.key) else null
+        "bill_id", "bill_name" ->
+            if (type == TransactionType.WITHDRAWAL) FieldKey(EditorField.SUBSCRIPTION, split.key) else null
         "tags" -> FieldKey(EditorField.TAGS, split.key)
         "notes" -> FieldKey(EditorField.NOTES, split.key)
         "foreign_amount" -> FieldKey(EditorField.FOREIGN_AMOUNT, split.key)

@@ -39,7 +39,9 @@ internal object WriteRequests {
      * (see [currencyToClearForeign] for its currency): JournalUpdateService::updateForeignAmount clears the foreign
      * amount and currency of both legs only for the string "0" ("" becomes null and keeps them). The currency of the
      * amount is always sent: the server keeps the old one when only the account changes. The budget is sent as "" for
-     * every type but withdrawals, so a former withdrawal loses its budget. For system types (reconciliation, opening
+     * every type but withdrawals, so a former withdrawal loses its budget. The link to a subscription is sent only when it
+     * has changed: a deleted subscription stays in its payments, but the server refuses it in a request, and with it the
+     * whole edit. For system types (reconciliation, opening
      * balance, liability credit) the type and the currency are omitted, so the server keeps the stored ones.
      */
     fun updateTransaction(draft: TransactionDraft): TransactionWriteRequest =
@@ -137,6 +139,7 @@ internal object WriteRequests {
         val cleanTags = tags.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
         // System types (type == null) keep the currency they have.
         val currency = currencyCode?.trim().nonBlank()?.takeIf { update && type != null }
+        val subscription = subscriptionId.nonBlank()?.takeIf { isWithdrawal }
         val foreign = foreignAmount?.takeIf {
             // In the currency of the amount it is none: a create drops it, an update would keep the stored one.
             it.signum() > 0 && !foreignCurrencyCode.isNullOrBlank() && !foreignCurrencyCode?.trim().equals(currency, ignoreCase = true)
@@ -168,7 +171,7 @@ internal object WriteRequests {
             // present (and removes it by itself only for transfers), so other types send "" to drop a stale budget.
             budgetId = budgetId.nonBlank()?.takeIf { isWithdrawal } ?: clear,
             // bill_id = subscription link (subscription_id is ignored on input by v6.7.15); withdrawals only.
-            billId = if (isWithdrawal || update) subscriptionId.nonBlank().takeIf { isWithdrawal } ?: clear else null,
+            billId = if (subscription == null) clear else subscription.takeUnless { update && it == storedSubscriptionId },
             tags = if (cleanTags.isNotEmpty() || update) cleanTags else null,
             notes = notes.nonBlank() ?: clear,
             // Create: omitted = none. Update: exactly "0" clears a stored foreign amount (see updateTransaction).

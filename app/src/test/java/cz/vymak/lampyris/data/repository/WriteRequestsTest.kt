@@ -217,6 +217,30 @@ class WriteRequestsTest {
         assertEquals("EUR", split.str("foreign_currency_code"))
     }
 
+    @Test
+    fun `an unchanged link to a subscription is not sent, so that a deleted one does not block the edit`() {
+        fun billOf(type: TransactionType = TransactionType.WITHDRAWAL, stored: String?, wanted: String?, journalId: String? = "9") =
+            json(
+                WriteRequests.updateTransaction(
+                    TransactionDraft(
+                        type = type,
+                        splits = listOf(
+                            SplitDraft(journalId = journalId, date = date, amount = BigDecimal("199"), description = "Netflix", sourceId = "1",
+                                destinationId = "10", subscriptionId = wanted, storedSubscriptionId = stored),
+                        ),
+                    ),
+                ),
+            ).split(0)
+        assertFalse(billOf(stored = "8", wanted = "8").containsKey("bill_id"))
+        assertEquals("", billOf(stored = "8", wanted = null).str("bill_id"))
+        assertEquals("5", billOf(stored = "8", wanted = "5").str("bill_id"))
+        assertEquals("5", billOf(stored = null, wanted = "5").str("bill_id"))
+        assertEquals("", billOf(stored = null, wanted = null).str("bill_id"))
+        assertEquals("", billOf(type = TransactionType.DEPOSIT, stored = "8", wanted = "8").str("bill_id"))
+        // A split added to the transaction has nothing stored.
+        assertEquals("8", billOf(stored = null, wanted = "8", journalId = null).str("bill_id"))
+    }
+
     /** An expense the user edits; the stored one was in CZK. */
     private fun edited(currency: String?, foreign: Pair<String, String>? = null, type: TransactionType = TransactionType.WITHDRAWAL, journalId: String? = "9") =
         TransactionDraft(

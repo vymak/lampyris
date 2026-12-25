@@ -7,6 +7,7 @@ import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.Category
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
@@ -96,6 +97,20 @@ interface FireflyRepository {
      * [FireflyException.LocalData.Reason.DELETED_BY_RULE].
      */
     suspend fun createTransaction(draft: TransactionDraft): TransactionGroup
+
+    /**
+     * [createTransaction] for input that is kept until it is stored, also over the end of the process. [onSend] gets the
+     * attempt right before it is sent. When its outcome stays unknown ([writeOutcomeUnknown]) and the same input is saved
+     * again, that attempt goes in as [earlier]: it is repeated as it was, and what the server has stored already is
+     * returned instead of being stored twice. Input that has changed is a new transaction, without [earlier].
+     *
+     * The offline mode and the demo always know the outcome; they never call [onSend].
+     */
+    suspend fun createTransaction(
+        draft: TransactionDraft,
+        earlier: CreateAttempt?,
+        onSend: (CreateAttempt) -> Unit,
+    ): TransactionGroup = createTransaction(draft)
 
     /** Like [createTransaction], with the rules for edited transactions (a server answers 404 for a deleted one). */
     suspend fun updateTransaction(id: String, draft: TransactionDraft): TransactionGroup

@@ -171,6 +171,27 @@ internal object ManagementWriteRequests {
         }
     }
 
+    /**
+     * PUT accounts/{id} that follows a change of the currency or a new opening balance: the opening balance of [draft] once
+     * more, or null when there is none. In the request that changes the currency the server still books it in the old one
+     * (it reads the currency before it stores the new one), and a new one gets the currency of the server's hidden "Initial
+     * balance" account, which stays as it was when the account changed. Only an update of a stored opening balance takes the
+     * currency of the account, and an account shows only amounts in its own currency. A date that has not changed goes
+     * back as [current] has it, because the server adds the time of day to a day alone.
+     */
+    fun openingBalanceAgain(draft: AccountDraft, current: AccountDetailAttributes): JsonObject? {
+        val family = accountTypeOf(current.type)
+        val isLiability = family == AccountType.LIABILITY
+        val amount = draft.openingBalance?.takeIf { it.signum() != 0 }
+        val date = draft.openingBalanceDate
+        if ((family != AccountType.ASSET && !isLiability) || amount == null || date == null) return null
+        return buildJsonObject {
+            if (isLiability) put("liability_direction", (draft.liabilityDirection?.apiValue ?: current.liabilityDirection))
+            put("opening_balance", plain(amount, "opening_balance"))
+            put("opening_balance_date", current.openingBalanceDate?.takeIf { parseLocalDate(it) == date } ?: date.toApi())
+        }
+    }
+
     private fun JsonObjectBuilder.putCreditCard(draft: AccountDraft) {
         val paymentDate = draft.monthlyPaymentDate
             ?: throw validation("monthly_payment_date", AppTexts.string(R.string.data_credit_card_payment_date_required))

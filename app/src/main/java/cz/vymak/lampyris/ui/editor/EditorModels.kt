@@ -117,7 +117,7 @@ data class EditorForm(
 /** Fields that can show an error. Split fields carry the [SplitForm.key]. */
 enum class EditorField {
     GROUP_TITLE, ASSET, DESTINATION, DATE,
-    AMOUNT, DESCRIPTION, COUNTERPARTY, CATEGORY, BUDGET, TAGS, NOTES, FOREIGN_AMOUNT, FOREIGN_CURRENCY,
+    AMOUNT, DESCRIPTION, COUNTERPARTY, CATEGORY, BUDGET, SUBSCRIPTION, TAGS, NOTES, FOREIGN_AMOUNT, FOREIGN_CURRENCY,
 }
 
 data class FieldKey(val field: EditorField, val splitKey: Long? = null)

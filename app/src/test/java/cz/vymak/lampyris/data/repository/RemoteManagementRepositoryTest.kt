@@ -72,12 +72,16 @@ class RemoteManagementRepositoryTest {
     /** "METHOD relative/path" (no query) -> response. Unknown routes answer 404. */
     private val routes = ConcurrentHashMap<String, () -> MockResponse>()
 
+    /** Like [routes], for answers that depend on what was sent. */
+    private val answers = ConcurrentHashMap<String, (RecordedRequest) -> MockResponse>()
+
     @BeforeEach
     fun setUp() {
         server = MockWebServer()
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
-                routes["${request.method} ${request.endpoint()}"]?.invoke()
+                answers["${request.method} ${request.endpoint()}"]?.invoke(request)
+                    ?: routes["${request.method} ${request.endpoint()}"]?.invoke()
                     ?: json("""{"message":"Resource not found","exception":"NotFoundHttpException"}""", 404)
         }
         server.start()
@@ -418,6 +422,120 @@ class RemoteManagementRepositoryTest {
         assertEquals("4.5", body.str("interest"))
         assertEquals("monthly", body.str("interest_period"))
         assertFalse(body.containsKey("virtual_balance"))
+    }
+
+    /**
+     * Account 5 with a server that behaves like Firefly III 6.7.23: a new currency is stored, but the opening balance sent
+     * with it is still booked in the old one.
+     */
+    private class CurrencyServer(var currency: String = "CZK", var booked: String = "CZK", var failOpening: Boolean = false)
+
+    private fun currencyServer(id: String, fixture: String): CurrencyServer {
+        val state = CurrencyServer()
+        fun account() = json(Fixtures.read(fixture).replace("\"currency_code\": \"CZK\"", "\"currency_code\": \"${state.currency}\""))
+        routes["GET accounts/$id"] = { account() }
+        answers["PUT accounts/$id"] = { request ->
+            val body = FireflyJson.parseToJsonElement(request.body.clone().readUtf8()).jsonObject
+            val sentCurrency = body.str("currency_code")
+            if (state.failOpening && sentCurrency == null && "opening_balance" in body) {
+                json("""{"message":"boom"}""", 502)
+            } else {
+                if ("opening_balance" in body) state.booked = state.currency
+                if (sentCurrency != null) state.currency = sentCurrency
+                account()
+            }
+        }
+        return state
+    }
+
+    @Test
+    fun `the opening balance follows the account into another currency`() = runTest {
+        val state = currencyServer("5", "mgmt_account_asset.json")
+        val repository = repository()
+        val draft = repository.accountDraft("5")
+        requests()
+
+        repository.updateAccount("5", draft.copy(currencyCode = "EUR"))
+        val (first, second) = requests().writes().map { it.jsonBody() }.also { assertEquals(2, it.size) }
+        assertEquals("EUR", first.str("currency_code"))
+        assertFalse(first.containsKey("opening_balance"))
+        // The time of the stored date stays: the server would add the time of now to a day alone.
+        assertEquals(mapOf("opening_balance" to "1000.00", "opening_balance_date" to "2025-01-01T00:00:00+01:00"), second.keys.associateWith { second.str(it) })
+        assertEquals("EUR", state.booked)
+
+        // Nothing more to follow: the next edit is one request again.
+        repository.updateAccount("5", draft.copy(currencyCode = null, notes = "x"))
+        assertFalse(requests().writes().single().jsonBody().containsKey("opening_balance"))
+    }
+
+    @Test
+    fun `a changed opening balance goes in both requests of a new currency`() = runTest {
+        val state = currencyServer("5", "mgmt_account_asset.json")
+        val repository = repository()
+        val draft = repository.accountDraft("5")
+        requests()
+        repository.updateAccount("5", draft.copy(currencyCode = "EUR", openingBalance = BigDecimal("40.50"), openingBalanceDate = LocalDate.of(2025, 2, 1)))
+        for (body in requests().writes().map { it.jsonBody() }.also { assertEquals(2, it.size) }) {
+            assertEquals("40.50" to "2025-02-01", body.str("opening_balance") to body.str("opening_balance_date"))
+        }
+        assertEquals("EUR", state.booked)
+
+        // Without an opening balance there is nothing to follow.
+        repository.updateAccount("5", draft.copy(currencyCode = "USD", openingBalance = null, openingBalanceDate = null))
+        assertEquals(JsonNull, requests().writes().single().jsonBody()["opening_balance"])
+    }
+
+    /** The server gives a new one the currency of its hidden opposite account, which may be one the account had before. */
+    @Test
+    fun `a new opening balance of a stored account is sent twice`() = runTest {
+        val none = Fixtures.read("mgmt_account_asset.json").replace("\"opening_balance\": \"1000.00\"", "\"opening_balance\": \"0\"")
+            .replace("\"opening_balance_date\": \"2025-01-01T00:00:00+01:00\"", "\"opening_balance_date\": null")
+        routes["GET accounts/5"] = { json(none) }
+        on("PUT", "accounts/5", "account_single.json")
+        val repository = repository()
+        val draft = repository.accountDraft("5")
+        assertNull(draft.openingBalance)
+        repository.updateAccount("5", draft.copy(notes = "x"))
+        assertEquals(1, requests().writes().size)
+        repository.updateAccount("5", draft.copy(openingBalance = BigDecimal("20"), openingBalanceDate = LocalDate.of(2026, 12, 1)))
+        val bodies = requests().writes().map { it.jsonBody() }
+        assertEquals(listOf("20", "20"), bodies.map { it.str("opening_balance") })
+        assertEquals(setOf("opening_balance", "opening_balance_date"), bodies.last().keys)
+    }
+
+    @Test
+    fun `the start of a debt follows with its direction`() = runTest {
+        val state = currencyServer("9", "mgmt_account_liability.json")
+        val repository = repository()
+        val draft = repository.accountDraft("9")
+        requests()
+        repository.updateAccount("9", draft.copy(currencyCode = "EUR"))
+        val second = requests().writes().map { it.jsonBody() }.also { assertEquals(2, it.size) }.last()
+        assertEquals("debit", second.str("liability_direction"))
+        assertEquals("50000.00", second.str("opening_balance"))
+        assertEquals("EUR", state.booked)
+    }
+
+    @Test
+    fun `an opening balance that could not follow is sent with the next save`() = runTest {
+        val state = currencyServer("5", "mgmt_account_asset.json")
+        val repository = repository()
+        val draft = repository.accountDraft("5").copy(currencyCode = "EUR")
+        state.failOpening = true
+        var changes = 0
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { repository.changes.collect { changes++ } }
+        expectThrows(FireflyException.Server::class.java) { repository.updateAccount("5", draft) }
+        assertEquals("EUR" to "CZK", state.currency to state.booked)
+        assertTrue(changes > 0, "the account has a new currency, so the lists load again")
+        requests()
+
+        // Saved again as it was: the currency is there already, the opening balance is not.
+        state.failOpening = false
+        repository.updateAccount("5", draft)
+        assertEquals("EUR", state.booked)
+        assertEquals(listOf(false, true), requests().writes().map { "opening_balance" in it.jsonBody() })
+        repository.updateAccount("5", draft)
+        assertEquals(1, requests().writes().size)
     }
 
     @Test

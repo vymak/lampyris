@@ -79,6 +79,12 @@ class AccountEditorViewModel(
     /** The stored account (edit mode). */
     private var original: AccountDraft? = null
 
+    /**
+     * A save failed on the way, so the server may have stored all of it, a part or nothing: a value put back to what it was
+     * when the account was loaded is a change too.
+     */
+    private var storedUnknown = false
+
     private val _state = MutableStateFlow(
         derive(
             AccountEditorUiState(
@@ -183,7 +189,7 @@ class AccountEditorViewModel(
     /** Recomputes the derived fields: dirty, visible errors and whether Save is enabled. */
     private fun derive(state: AccountEditorUiState): AccountEditorUiState {
         val local = state.form.validate(state.fractionDigits)
-        val dirty = state.isLoaded && state.form.differsFrom(baseline, mode)
+        val dirty = state.isLoaded && (storedUnknown || state.form.differsFrom(baseline, mode))
         return state.copy(
             dirty = dirty,
             errors = visibleAccountErrors(state.form, local, state.touched, state.serverErrors),
@@ -317,7 +323,7 @@ class AccountEditorViewModel(
         }
         if (mode == AccountEditorMode.EDIT && !state.dirty) return
         val form = state.form
-        val draft = form.toDraft(original, state.fractionDigits)
+        val draft = form.toDraft(original, state.fractionDigits, storedUnknown)
         setState { it.copy(saving = true, serverErrors = emptyMap()) }
         viewModelScope.launch {
             try {
@@ -328,6 +334,7 @@ class AccountEditorViewModel(
                 }
                 // Stay in the saving state: the screen closes now and must not allow a second save.
                 baseline = form
+                storedUnknown = false
                 setState { it }
                 _events.send(AccountEditorEvent.Saved(saved.id))
             } catch (e: CancellationException) {
@@ -343,6 +350,7 @@ class AccountEditorViewModel(
                     else -> _events.send(AccountEditorEvent.Failure(e))
                 }
             } catch (e: Exception) {
+                storedUnknown = mode == AccountEditorMode.EDIT
                 setState { it.copy(saving = false) }
                 _events.send(AccountEditorEvent.Failure(e))
             }

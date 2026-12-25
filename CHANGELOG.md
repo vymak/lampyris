@@ -9,6 +9,12 @@
   between two currencies mixed its amounts up. Only with a server.
 - **Accounts made by the setup wizard of Firefly III** count again in the total balance, the balance outlook and the
   emergency fund, and editing such an account in Lampyris no longer takes it out of your net worth on the server.
+- **Saving a transaction again after the server didn't answer** no longer makes a second one when you saved another transaction
+  meanwhile, when Android closed the app, or when you touched the field of a new payee. A form that was being saved when the app
+  was closed comes back filled in and says that the transaction may have been saved already.
+- **An account whose currency you change** keeps its opening balance. Until now the server left it in the old currency, so the
+  account showed a balance of 0. If that has happened to you, change the opening balance, save, and set it back.
+- **Payments of a subscription you have deleted** can be edited and duplicated again; the server refused every change of them.
 - **When your transactions are not up to date** (a statement imported once a month), the balance outlook, the payment monitor and
   the emergency fund no longer lose your regular payments and income. The outlook says which account ends when, and counts the
   payments due since then and the usual spending of those days. What a server enters by itself and transfers from another

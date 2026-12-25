@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.editor
 
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.LoadState
@@ -76,8 +77,22 @@ class EditorSnapshotTest {
         val changed = state.copy(form = transfer)
         assertEquals(transfer, changed.inputToKeep(baseline)?.form?.toForm())
         assertNull(changed.copy(saving = true).inputToKeep(baseline))
+        assertNull(changed.inputToKeep(baseline)?.attempt)
         val file = PendingAttachment(id = 1, file = File("faktura.pdf"), name = "faktura.pdf", mime = "application/pdf", size = 3)
         assertEquals(1, state.copy(pendingAttachments = listOf(file)).inputToKeep(baseline)?.attachments?.size)
+    }
+
+    @Test
+    fun `a form that was sent and not answered is kept with its attempt, also while it is being saved`() {
+        val baseline = form()
+        val attempt = CreateAttempt("https://firefly.test", 1_766_000_000_123, """{"transactions":[{"amount":"85"}]}""", others = setOf("410"))
+        // An untouched copy of a transaction can be sent as well.
+        for (form in listOf(baseline, baseline.copy(groupTitle = "Jiný"))) for (saving in listOf(true, false)) {
+            val state = EditorUiState(mode = EditorMode.DUPLICATE, load = LoadState.Success(Unit), form = form, saving = saving)
+            val restored = decodeEditorSnapshot(state.inputToKeep(baseline, attempt)!!.encode())!!
+            assertEquals(form, restored.form.toForm())
+            assertEquals(attempt, restored.attempt?.toAttempt())
+        }
     }
 
     @Test

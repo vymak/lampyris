@@ -172,6 +172,8 @@ data class SplitDraft(
     val foreignAmount: BigDecimal? = null,
     val foreignCurrencyCode: String? = null,
     val subscriptionId: String? = null,
+    /** On an update the subscription the stored split is linked to (null = none, or not known); it may not exist any more. */
+    val storedSubscriptionId: String? = null,
     /** `external_id`; on an update null keeps the stored one. */
     val externalId: String? = null,
     /** Create only: stored as already reconciled (the correction of a reconciliation). */
@@ -181,6 +183,21 @@ data class SplitDraft(
      * the server is. Sent as the phone's midnight, a server further west would store the evening before.
      */
     val dateOnly: Boolean = false,
+)
+
+/**
+ * A new transaction on its way to a server. Who enters it keeps this until the server answers: without an answer nobody
+ * knows whether it was stored, and only the very same request is recognised when it comes again.
+ */
+data class CreateAttempt(
+    /** The server it was sent to; no other one can know it. */
+    val server: String,
+    /** When it was sent for the first time, by the server's clock (epoch milliseconds). */
+    val sentAt: Long,
+    /** The request as the repository wrote it. */
+    val request: String,
+    /** Transactions confirmed shortly before it was sent: an equal one among them is not this one (two equal tickets). */
+    val others: Set<String> = emptySet(),
 )
 
 data class Page<T>(

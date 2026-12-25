@@ -699,8 +699,10 @@ Most steps return early if earlier rules already produced errors, so the user se
   {"message":"Duplicate of transaction #<groupId>.","errors":{"transactions.0.description":["Duplicate of transaction #<groupId>."]}}
   ```
   The text comes from `sprintf` and is not translated. The group id can be parsed with `#(\d+)`.
-- The lookup uses `TransactionJournalMeta::withTrashed()` with a raw `leftJoin` on `transaction_journals` and no `deleted_at` filter. So soft-deleted transactions probably also count as duplicates. **UNVERIFIED live.**
-- **The 422 names the OLDEST transaction with that hash**, not necessarily the lost one: the second of two equal tickets of one day has the same hash as the first. The app therefore compares `created_at` of the named group with the time of the first attempt (server clock from the `Date` header, 1 minute of tolerance). An older one is not the result: the app looks through that day's transactions for one stored since then with the same amounts and accounts, and creates the transaction anew (`error_if_duplicate_hash: false`) when there is none.
+- The lookup uses `TransactionJournalMeta::withTrashed()` with a raw `leftJoin` on `transaction_journals` and no `deleted_at` filter. So soft-deleted transactions also count as duplicates (verified on v6.7.23): the group in the 422 can answer 404.
+- The hash is that of the request, not of the stored transaction (verified on v6.7.23): it still matches after a rule or the user has edited the transaction. It does not match when the payee goes by `destination_id` instead of `destination_name`, or the amount is written `85.00` instead of `85`; another time zone offset of the same moment does not matter. So a repeated request has to be the very same one.
+- **The 422 names the OLDEST transaction with that hash**, not necessarily the lost one: the second of two equal tickets of one day has the same hash as the first. The app therefore compares `created_at` of the named group with the time of the first attempt (server clock from the `Date` header, 1 minute of tolerance). An older one, one that is deleted, one with another number of splits (the hash is per split) or one whose own answer did come is not the result: the app looks through the transactions around that day for one stored since then with the same date, amounts and accounts, and creates the transaction anew (`error_if_duplicate_hash: false`) when there is none.
+- **In the app** (`FireflyRepository.createTransaction(draft, earlier, onSend)`): what is about to be sent is handed over as a `CreateAttempt` (server, time, exact body) before it leaves. The transaction editor keeps it with what was entered, also in its saved state, so the promise "saved again without changes, no duplicate will be created" holds after other transactions, after the end of the process and when the new payee has got an id meanwhile. A changed form is a new transaction. Callers that keep nothing (statement import, receipts, reconciliation) check the stored transactions by themselves; for them the repository remembers only the last unanswered create.
 - Source: SRC:app/Factory/TransactionJournalFactory.php (`hashArray`, `errorIfDuplicate`), SRC:app/Rules/IsDuplicateTransaction.php.
 
 ## 3. Source and destination rules
@@ -828,7 +830,7 @@ Server-side `""` becomes null, and an explicit key with null or `""` means "set 
 |---|---|---|
 | category | `"category_name": ""` (or `"category_id": null`). **Never `0`.** | Category removed. |
 | budget | `"budget_name": ""` or `"budget_id": null` | Budget removed. Budgets are also always removed for transfers. |
-| bill/subscription | `"bill_id": null` / `"bill_name": ""` | Removed. Withdrawals only. |
+| bill/subscription | `"bill_id": null` / `"bill_name": ""` | Removed. Withdrawals only. **A deleted subscription stays in its payments**: `GET` still returns its `bill_id` and `bill_name`, but sent back (PUT or POST) it gives 422 on `transactions.N.bill_id`, and nothing of the edit is stored (verified on v6.7.23). The app sends the link only when it changes, and a copy of such a payment has none. |
 | notes | `"notes": ""` | Note deleted. |
 | tags | `"tags": []` | All tags removed. `"tags": null` leaves tags unchanged. |
 | currency of the amount | `"currency_code": "EUR"` | Changed. **Without it the stored one stays, also when the account changes to one in another currency** (v6.7.15 and v6.7.23, `updateCurrency`). |
@@ -1048,7 +1050,7 @@ interface FireflyTxApi {
   - Retry the exact same JSON with `error_if_duplicate_hash: true`.
   - Treat 422 "Duplicate of transaction #N" as success and GET `/transactions/N`, unless N is older than the first attempt (see §2.5).
   - Treat a POST 500 as "maybe created". It can happen after creation when a rule deleted the transaction.
-  - This is a design recommendation derived from the hash code, not tested live.
+  - Tested live on v6.7.23 (`LiveServerWriteTest`), how the app does it is in §2.5.
 
 
 ### Gotchas
@@ -1089,7 +1091,6 @@ interface FireflyTxApi {
 ### Unverified
 - Validation messages are translated into the user's language (derived from the order of controller middleware and FormRequest resolution; not observed live).
 - Rule and webhook listeners run synchronously, so the POST/PUT response reflects rule modifications.
-- error_if_duplicate_hash also matches soft-deleted transactions (inferred from withTrashed() plus a raw leftJoin without a deleted_at filter; not tested).
 - JSON type of latitude/longitude and foreign_currency_decimal_places when non-null (always null in the live sample).
 - DELETE /api/v1/transaction-journals/{id} on the last split probably leaves an empty transaction group (JournalDestroyService counts journals before deleting).
 - Piggy bank event amount semantics (PiggyBankRepository::getExactAmount not traced).

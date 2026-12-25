@@ -222,7 +222,8 @@ internal fun AccountForm.differsFrom(baseline: AccountForm, mode: AccountEditorM
 /**
  * The draft to send. Only fields that apply to the type are filled.
  * - [original] is the stored account (edit) or null (new). When editing, an unchanged currency and an unchanged group
- *   are sent as null ("unchanged"), so the server does not touch them.
+ *   are sent as null ("unchanged"), so the server does not touch them. After a save that failed on the way
+ *   ([storedUnknown]) nobody knows what is unchanged, so they are sent as they are in the form.
  * - Opening balance "0" or blank means none (on edit this deletes the stored opening balance). Liability start
  *   amounts are positive; the direction gives the sign.
  * - Virtual balance blank means none (on edit this resets the stored one); a stored negative one that was not touched
@@ -230,7 +231,7 @@ internal fun AccountForm.differsFrom(baseline: AccountForm, mode: AccountEditorM
  * - Liability interest blank = 0 (the server rejects null).
  * Call only when [validate] returned no errors.
  */
-internal fun AccountForm.toDraft(original: AccountDraft?, fractionDigits: Int): AccountDraft {
+internal fun AccountForm.toDraft(original: AccountDraft?, fractionDigits: Int, storedUnknown: Boolean = false): AccountDraft {
     val opening = if (hasOpeningBalance) {
         parseAmount(openingBalance, fractionDigits)
             ?.takeIf { it.signum() != 0 }
@@ -245,7 +246,7 @@ internal fun AccountForm.toDraft(original: AccountDraft?, fractionDigits: Int): 
         role = if (isAsset) role else null,
         currencyCode = when {
             !hasCurrency -> null
-            original != null && currencyCode == original.currencyCode -> null
+            original != null && !storedUnknown && currencyCode == original.currencyCode -> null
             else -> currencyCode
         },
         iban = normalizeIban(iban).ifEmpty { null },
@@ -260,7 +261,8 @@ internal fun AccountForm.toDraft(original: AccountDraft?, fractionDigits: Int): 
         },
         active = active,
         includeInNetWorth = includeInNetWorth,
-        storedInNetWorth = original?.storedInNetWorth,
+        // Put back to what it was, it is compared with what the server has now; another choice always counts as one.
+        storedInNetWorth = original?.storedInNetWorth?.takeUnless { storedUnknown && it == includeInNetWorth },
         notes = notes.trim().ifEmpty { null },
         monthlyPaymentDate = if (isCreditCard) monthlyPaymentDate else null,
         liabilityType = if (isLiability) liabilityType else null,
@@ -269,7 +271,7 @@ internal fun AccountForm.toDraft(original: AccountDraft?, fractionDigits: Int): 
         interestPeriod = if (isLiability) interestPeriod else null,
         groupTitle = when {
             original == null -> group.ifEmpty { null }
-            group == original.groupTitle?.trim().orEmpty() -> null
+            !storedUnknown && group == original.groupTitle?.trim().orEmpty() -> null
             else -> group
         },
     )

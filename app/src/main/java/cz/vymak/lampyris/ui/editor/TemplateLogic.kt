@@ -75,6 +75,7 @@ internal fun templateFilledFields(splitKey: Long): Set<FieldKey> = setOf(
     FieldKey(EditorField.COUNTERPARTY, splitKey),
     FieldKey(EditorField.CATEGORY, splitKey),
     FieldKey(EditorField.BUDGET, splitKey),
+    FieldKey(EditorField.SUBSCRIPTION, splitKey),
     FieldKey(EditorField.TAGS, splitKey),
     FieldKey(EditorField.NOTES, splitKey),
 )

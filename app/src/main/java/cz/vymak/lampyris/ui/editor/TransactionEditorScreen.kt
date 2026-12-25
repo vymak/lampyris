@@ -1244,6 +1244,7 @@ private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: Transa
             onOpen = actions::onBudgetMenuOpen,
             error = state.error(EditorField.BUDGET, split.key).text(),
         )
+        val subscriptionError = state.error(EditorField.SUBSCRIPTION, split.key).text()
         // Without a single subscription there is nothing to choose.
         if (state.linksSubscriptions && (state.subscriptions.isNotEmpty() || split.subscriptionId != null)) {
             SubscriptionField(
@@ -1251,6 +1252,7 @@ private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: Transa
                 subscriptionName = split.subscriptionName,
                 subscriptions = state.subscriptions,
                 onSelect = { actions.onSubscriptionChange(split.key, it) },
+                error = subscriptionError,
             )
         }
     }
@@ -1298,31 +1300,41 @@ private fun SplitDetails(split: SplitForm, state: EditorUiState, actions: Transa
         currencyError = state.error(EditorField.FOREIGN_CURRENCY, split.key).text(),
     )
     if (form.type == TransactionType.WITHDRAWAL && split.subscriptionId != null && !state.linksSubscriptions) {
-        InputChip(
-            selected = true,
-            onClick = { actions.onSubscriptionUnlink(split.key) },
-            label = {
+        val subscriptionError = state.error(EditorField.SUBSCRIPTION, split.key).text()
+        Column {
+            InputChip(
+                selected = true,
+                onClick = { actions.onSubscriptionUnlink(split.key) },
+                label = {
+                    Text(
+                        text = stringResource(R.string.editor_subscription_linked, split.subscriptionName.orEmpty()),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.EventRepeat,
+                        contentDescription = null,
+                        modifier = Modifier.size(InputChipDefaults.IconSize),
+                    )
+                },
+                trailingIcon = {
+                    Icon(
+                        imageVector = Icons.Rounded.Close,
+                        contentDescription = stringResource(R.string.editor_unlink_subscription),
+                        modifier = Modifier.size(InputChipDefaults.IconSize),
+                    )
+                },
+            )
+            if (subscriptionError != null) {
                 Text(
-                    text = stringResource(R.string.editor_subscription_linked, split.subscriptionName.orEmpty()),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = subscriptionError,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
                 )
-            },
-            leadingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.EventRepeat,
-                    contentDescription = null,
-                    modifier = Modifier.size(InputChipDefaults.IconSize),
-                )
-            },
-            trailingIcon = {
-                Icon(
-                    imageVector = Icons.Rounded.Close,
-                    contentDescription = stringResource(R.string.editor_unlink_subscription),
-                    modifier = Modifier.size(InputChipDefaults.IconSize),
-                )
-            },
-        )
+            }
+        }
     }
 }
 

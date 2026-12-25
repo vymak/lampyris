@@ -6,6 +6,7 @@ import cz.vymak.lampyris.data.api.ApiErrors
 import cz.vymak.lampyris.data.api.FireflyApi
 import cz.vymak.lampyris.data.api.FireflyApi.Companion.AUTOCOMPLETE_LIMIT
 import cz.vymak.lampyris.data.api.FireflyApi.Companion.PAGE_SIZE
+import cz.vymak.lampyris.data.api.FireflyJson
 import cz.vymak.lampyris.data.api.ServerClock
 import cz.vymak.lampyris.data.api.dto.AutocompleteAccountDto
 import cz.vymak.lampyris.data.api.dto.AutocompleteItemDto
@@ -36,6 +37,7 @@ import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.Category
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
@@ -70,6 +72,7 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
+import java.time.OffsetDateTime
 import java.util.concurrent.ConcurrentHashMap
 
 /**
@@ -106,6 +109,9 @@ class RemoteFireflyRepository internal constructor(
     private class Session(val credentials: Credentials, val api: FireflyApi) {
         @Volatile
         var primaryCurrency: Currency? = null
+
+        /** Transactions the server has confirmed as created, with [CreateAttempt.sentAt] of the attempt each one comes from. */
+        val confirmed = ConcurrentHashMap<String, Long>()
     }
 
     private val sessionLock = Mutex()
@@ -279,107 +285,153 @@ class RemoteFireflyRepository internal constructor(
             ?: throw FireflyException.Server(0, "Transaction $id has no readable split")
     }
 
-    /** A create whose outcome is unknown: [body] (with error_if_duplicate_hash) is resent for the same [draft]. */
-    private class PendingCreate(
-        val credentials: Credentials,
-        val draft: TransactionDraft,
-        val body: TransactionWriteRequest,
-        /** When the first attempt was sent, on the server's clock. */
-        val sentAt: Instant,
-    )
+    /** The last create of [createTransaction] without a caller that keeps it whose outcome is unknown. */
+    private class PendingCreate(val credentials: Credentials, val draft: TransactionDraft, val attempt: CreateAttempt)
 
     @Volatile
     private var pendingCreate: PendingCreate? = null
 
     /**
-     * A first attempt sends error_if_duplicate_hash=false (two real identical purchases are allowed). When it fails
-     * in a way that may have stored it anyway ([writeOutcomeUnknown]: timeout while rules run, connection reset,
-     * proxy 502/504, 5xx), the exact body is kept, and saving the SAME draft again resends that body (same date
-     * string, so the same hash) with error_if_duplicate_hash=true. The server's 422 "Duplicate of transaction #N."
-     * then means the first attempt was stored: group N is returned as the result, unless N is older than that attempt
-     * (two equal tickets of one day), see [storedSince]. A changed draft is a new create.
+     * The same draft right after an unknown outcome is that attempt again, see the other [createTransaction]. Only the last
+     * one is remembered, and only as long as the process lives. A changed draft is a new create.
      */
     override suspend fun createTransaction(draft: TransactionDraft): TransactionGroup {
         val credentials = settings.credentials()
         val pending = pendingCreate?.takeIf { it.draft == draft && it.credentials == credentials }
-        val body = pending?.body ?: WriteRequests.createTransaction(draft)
-        val sentAt = pending?.sentAt ?: ServerClock.now()
+        var sent = pending?.attempt
         try {
-            return call { s ->
-                val response = s.api.createTransaction(body)
-                pendingCreate = null
-                notifyChanged()
-                response.data.toTransactionGroup() ?: throw FireflyException.Server(0, "Stored transaction has no split")
-            }
+            return createTransaction(draft, sent) { sent = it }.also { pendingCreate = null }
         } catch (e: FireflyException) {
-            val duplicateOf = if (pending != null && e is FireflyException.Validation) duplicateGroupId(e) else null
-            if (duplicateOf != null) {
-                // The first attempt was stored as group N. The pending body is kept until N could be read, so a
-                // failing read followed by another Save still cannot create a duplicate.
-                return try {
-                    val lost = call { s ->
-                        val found = s.api.transaction(duplicateOf).data
-                        val stored = if (isOlder(found, sentAt)) storedSince(s, found, draft, sentAt) else found
-                        if (stored == null) return@call null
-                        val group = stored.toTransactionGroup()
-                            ?: throw FireflyException.Server(0, "Transaction ${stored.id} has no readable split")
-                        pendingCreate = null
-                        notifyChanged()
-                        group
-                    }
-                    if (lost != null) return lost
-                    // Only an older twin is stored, so the first attempt was not: this is a payment of its own.
-                    pendingCreate = null
-                    createTransaction(draft)
-                } catch (_: FireflyException.NotFound) {
-                    // The duplicate was deleted meanwhile (the hash lookup includes deleted ones): create it anew.
-                    pendingCreate = null
-                    createTransaction(draft)
-                }
-            }
+            val attempt = sent
             when {
-                e.writeOutcomeUnknown && credentials != null -> {
-                    pendingCreate = PendingCreate(credentials, draft, body.copy(errorIfDuplicateHash = true), sentAt)
-                    // The lists show the transaction if it was stored after all.
-                    withContext(ioDispatcher) { notifyChanged() }
-                }
+                e.writeOutcomeUnknown && credentials != null && attempt != null ->
+                    pendingCreate = PendingCreate(credentials, draft, attempt)
                 pending != null && e is FireflyException.Validation -> pendingCreate = null
             }
             throw e
         }
     }
 
-    /** [found] was in Firefly III before [sentAt]; unknown counts as not. The margin covers what the clocks may differ. */
-    private fun isOlder(found: Resource<TransactionGroupAttributes>, sentAt: Instant): Boolean =
-        parseOffsetDateTime(found.attributes.createdAt)?.toInstant()?.isBefore(sentAt.minus(CLOCK_MARGIN)) == true
+    /**
+     * A first attempt sends error_if_duplicate_hash=false (two real identical purchases are allowed). When it fails
+     * in a way that may have stored it anyway ([writeOutcomeUnknown]: timeout while rules run, connection reset,
+     * proxy 502/504, 5xx), [earlier] resends its exact body (same names, ids and date string, so the same hash) with
+     * error_if_duplicate_hash=true. The server's 422 "Duplicate of transaction #N." then means the first attempt was
+     * stored: group N is returned as the result, unless N is another transaction (two equal tickets of one day), see
+     * [isAnother] and [storedSince]. The hash does not change when a rule or the user edits the stored transaction.
+     */
+    override suspend fun createTransaction(
+        draft: TransactionDraft,
+        earlier: CreateAttempt?,
+        onSend: (CreateAttempt) -> Unit,
+    ): TransactionGroup {
+        val session = call { it }
+        val server = session.credentials.baseUrl
+        val repeated = earlier?.takeIf { it.server == server }?.body()
+        val body = repeated ?: WriteRequests.createTransaction(draft)
+        val attempt = earlier?.takeIf { repeated != null } ?: newAttempt(session, body).also(onSend)
+        try {
+            return call { s ->
+                val response = s.api.createTransaction(body.copy(errorIfDuplicateHash = repeated != null))
+                notifyChanged()
+                s.confirmed[response.data.id] = attempt.sentAt
+                response.data.toTransactionGroup() ?: throw FireflyException.Server(0, "Stored transaction has no split")
+            }
+        } catch (e: FireflyException) {
+            val duplicateOf = if (repeated != null && e is FireflyException.Validation) duplicateGroupId(e) else null
+            if (duplicateOf == null) {
+                // The lists show the transaction if it was stored after all.
+                if (e.writeOutcomeUnknown) withContext(ioDispatcher) { notifyChanged() }
+                throw e
+            }
+            // The first attempt was stored as group N. A failing read leaves everything open, so another Save still
+            // cannot create a duplicate.
+            val stored = call { s ->
+                val twin = try {
+                    s.api.transaction(duplicateOf).data
+                } catch (e: HttpException) {
+                    // Deleted: the hash lookup finds those too.
+                    if (e.code() == 404) null else throw e
+                }
+                // The server compares split by split, so the twin may have more or fewer of them.
+                val lost = twin?.takeUnless { isAnother(s, it, attempt) || it.attributes.transactions.size != body.transactions.size }
+                    ?: storedSince(s, duplicateOf, body, attempt)
+                lost?.let {
+                    s.confirmed[it.id] = attempt.sentAt
+                    notifyChanged()
+                    it.toTransactionGroup() ?: throw FireflyException.Server(0, "Transaction ${it.id} has no readable split")
+                }
+            }
+            // Only another equal one is stored (or was), so the first attempt was not: this is a payment of its own.
+            return stored ?: createTransaction(draft, earlier = null, onSend)
+        }
+    }
+
+    /** [body] about to be sent for the first time. */
+    private fun newAttempt(s: Session, body: TransactionWriteRequest): CreateAttempt {
+        val now = ServerClock.now()
+        val recent = now.minus(RECENTLY_CONFIRMED).toEpochMilli()
+        return CreateAttempt(
+            server = s.credentials.baseUrl,
+            sentAt = now.toEpochMilli(),
+            request = FireflyJson.encodeToString(body),
+            others = s.confirmed.filterValues { it >= recent }.keys.toSet(),
+        )
+    }
+
+    /** The request of an attempt; null when it cannot be read (e.g. kept by another version of the app). */
+    private fun CreateAttempt.body(): TransactionWriteRequest? = try {
+        FireflyJson.decodeFromString<TransactionWriteRequest>(request)
+    } catch (_: IllegalArgumentException) {
+        null
+    }
 
     /**
-     * The transaction stored from [draft] since [sentAt]: the server names the oldest duplicate ([twin]), also when the
-     * lost attempt was stored as well. Both have the same date; the description is not compared, a rule may have
-     * changed it.
+     * [found] is not the transaction of [attempt], whose answer never came: it was in Firefly III before (unknown counts as
+     * not; the margin covers what the clocks may differ), or it was confirmed as the transaction of another attempt, like a
+     * ticket that was copied right after it was stored.
+     */
+    private fun isAnother(s: Session, found: Resource<TransactionGroupAttributes>, attempt: CreateAttempt): Boolean {
+        val confirmed = s.confirmed[found.id]
+        val before = Instant.ofEpochMilli(attempt.sentAt).minus(CLOCK_MARGIN)
+        return found.id in attempt.others || (confirmed != null && confirmed != attempt.sentAt) ||
+            parseOffsetDateTime(found.attributes.createdAt)?.toInstant()?.isBefore(before) == true
+    }
+
+    /**
+     * The transaction stored from [body] by [attempt]: the server names the oldest duplicate ([twinId]), also when the
+     * lost attempt was stored as well, and also when that oldest one is deleted. The description is not compared, a rule
+     * may have changed it.
      */
     private suspend fun storedSince(
         s: Session,
-        twin: Resource<TransactionGroupAttributes>,
-        draft: TransactionDraft,
-        sentAt: Instant,
+        twinId: String,
+        body: TransactionWriteRequest,
+        attempt: CreateAttempt,
     ): Resource<TransactionGroupAttributes>? {
-        val day = parseOffsetDateTime(twin.attributes.transactions.firstOrNull()?.date)?.toLocalDate() ?: return null
+        val day = parseLocalDate(body.transactions.first().date) ?: return null
         fun isStored(found: Resource<TransactionGroupAttributes>): Boolean {
             val splits = found.toTransactionGroup()?.splits ?: return false
-            return found.id != twin.id && !isOlder(found, sentAt) && splits.size == draft.splits.size &&
-                splits.zip(draft.splits).all { (stored, sent) ->
-                    stored.amount.compareTo(sent.amount) == 0 &&
+            return found.id != twinId && !isAnother(s, found, attempt) && splits.size == body.transactions.size &&
+                splits.zip(body.transactions).all { (stored, sent) ->
+                    isSentDate(stored.date, sent.date) && sent.amount?.let { stored.amount.compareTo(BigDecimal(it)) } == 0 &&
                         (sent.sourceId.isNullOrBlank() || stored.sourceId == sent.sourceId) &&
                         (sent.destinationId.isNullOrBlank() || stored.destinationId == sent.destinationId)
                 }
         }
         for (page in 1..MAX_TWIN_PAGES) {
-            val response = s.api.transactions(page, PAGE_SIZE, day.toApi(), day.toApi(), null)
+            // In the server's time zone it may be the day before or after.
+            val response = s.api.transactions(page, PAGE_SIZE, day.minusDays(1).toApi(), day.plusDays(1).toApi(), null)
             response.data.firstOrNull(::isStored)?.let { return it }
             if (!response.toTransactionPage().hasMore) return null
         }
         return null
+    }
+
+    /** Whether the server made [stored] of the [sent] date: the same moment, or the day alone (a request without a time). */
+    private fun isSentDate(stored: OffsetDateTime, sent: String?): Boolean {
+        val moment = sent?.takeIf { 'T' in it }?.let(::parseOffsetDateTime)
+        return if (moment != null) stored.isEqual(moment) else stored.toLocalDate() == parseLocalDate(sent)
     }
 
     /** Group id of a 422 "Duplicate of transaction #N." (untranslated server text), or null. */
@@ -807,6 +859,9 @@ class RemoteFireflyRepository internal constructor(
 
         /** How far the clocks of this device and the server may still differ (ServerClock knows whole seconds). */
         private val CLOCK_MARGIN: Duration = Duration.ofMinutes(1)
+
+        /** Longer than [CLOCK_MARGIN] and the slowest answer together. */
+        private val RECENTLY_CONFIRMED: Duration = Duration.ofMinutes(5)
 
         /** Pages of one day's transactions searched for a lost one. */
         private const val MAX_TWIN_PAGES = 10

@@ -168,12 +168,23 @@ class RemoteManagementRepository internal constructor(
         }
     }
 
-    /** Reads the account first and sends only real changes (see [ManagementWriteRequests.updateAccount]). */
+    /** Accounts whose opening balance may still be booked in the currency they had before, see [updateAccount]. */
+    private val openingBalancesLeft: MutableSet<Pair<Credentials, String>> = ConcurrentHashMap.newKeySet()
+
+    /**
+     * Reads the account first and sends only real changes (see [ManagementWriteRequests.updateAccount]). After a change of
+     * the currency the opening balance follows in a second request ([ManagementWriteRequests.openingBalanceAgain]), and so
+     * does a new one: it may be booked in a currency the account had before. When the second request fails, the next save
+     * of the account sends it (as long as the app runs).
+     */
     override suspend fun updateAccount(id: String, draft: AccountDraft): Account = writing { s ->
         val current = s.api.accountDetail(id).data.attributes
         val body = ManagementWriteRequests.updateAccount(draft, current)
         val hasFlag = "include_net_worth" in body
-        val response = try {
+        val account = s.credentials to id
+        val newOpening = "opening_balance" in body && current.openingBalanceAmount() == null
+        if ("currency_code" in body || newOpening) openingBalancesLeft += account
+        var response = try {
             s.api.updateAccount(id, body)
         } catch (e: Exception) {
             // Without an answer it may have been stored.
@@ -182,6 +193,14 @@ class RemoteManagementRepository internal constructor(
         }
         if (hasFlag) netWorthFlags.written(s.credentials, id, stored = true)
         notifyChanged()
+        if (account in openingBalancesLeft) {
+            val opening = ManagementWriteRequests.openingBalanceAgain(draft, current)
+            if (opening != null) {
+                response = withContext(NonCancellable) { s.api.updateAccount(id, opening) }
+                notifyChanged()
+            }
+            openingBalancesLeft -= account
+        }
         netWorthFlags.correct(s.credentials, listOf(response.data.toAccount())) { s.api.exportAccounts() }.single()
     }
 

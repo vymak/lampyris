@@ -21,8 +21,10 @@ import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.LiabilityDirection
 import cz.vymak.lampyris.domain.model.Suggestion
+import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.domain.model.TransactionType
@@ -156,6 +158,8 @@ class TransactionEditorViewModel(
     private val offline: Boolean = false,
     /** See [EditorUiState.server]. */
     private val server: Boolean = false,
+    /** What [snapshotToSave] gave before the process ended. */
+    restored: String? = savedState?.get<Bundle>(SNAPSHOT_PROVIDER)?.getString(SNAPSHOT_KEY),
 ) : ViewModel(), TransactionEditorActions {
 
     private val mode: EditorMode = when {
@@ -172,6 +176,22 @@ class TransactionEditorViewModel(
 
     /** The form as loaded or initialised; the form differs from it = unsaved changes. */
     private var baseline: EditorForm? = null
+
+    /** A new transaction that was sent and never answered. */
+    private class Unanswered(val draft: TransactionDraft, val attempt: CreateAttempt)
+
+    /**
+     * Those of this editor: saved again without a change ([saysTheSameAs]), the same attempt is repeated, so that none is
+     * stored twice ([FireflyRepository.createTransaction]).
+     */
+    private val unanswered = mutableListOf<Unanswered>()
+
+    private fun attemptOf(draft: TransactionDraft): CreateAttempt? = unanswered.firstOrNull { it.draft.saysTheSameAs(draft) }?.attempt
+
+    private fun keepAttempt(draft: TransactionDraft, attempt: CreateAttempt?) {
+        unanswered.removeAll { it.draft.saysTheSameAs(draft) }
+        if (attempt != null) unanswered += Unanswered(draft, attempt)
+    }
 
     /** Stored date of the edited transaction, sent back unchanged unless the user changes date or time. */
     private var originalDateTime: OffsetDateTime? = null
@@ -228,8 +248,7 @@ class TransactionEditorViewModel(
     private var attachmentCounter = 0L
 
     /** Input of an editor that the system killed (e.g. while the camera was open); applied once the form is loaded. */
-    private var pendingRestore: EditorSnapshot? =
-        decodeEditorSnapshot(savedState?.get<Bundle>(SNAPSHOT_PROVIDER)?.getString(SNAPSHOT_KEY))
+    private var pendingRestore: EditorSnapshot? = decodeEditorSnapshot(restored)
 
     init {
         pendingRestore?.let { restored ->
@@ -331,21 +350,27 @@ class TransactionEditorViewModel(
 
     /**
      * The form kept across a process death instead of [loaded] (once). [loaded] stays the baseline, so the restored
-     * input counts as unsaved changes.
+     * input counts as unsaved changes. When it was being saved, nobody has seen the outcome: the user is told so.
      */
     private fun restoredFormOr(loaded: EditorForm): EditorForm {
-        val restored = pendingRestore?.form?.toForm() ?: return loaded
+        val snapshot = pendingRestore ?: return loaded
+        val restored = snapshot.form.toForm() ?: return loaded
         pendingRestore = null
         keyCounter = maxOf(keyCounter, restored.splits.maxOf { it.key })
+        if (snapshot.attempt != null) {
+            keepAttempt(draftOf(restored), snapshot.attempt.toAttempt())
+            _events.trySend(EditorEvent.Message(R.string.editor_save_outcome_unknown, long = true))
+        }
         return restored
     }
 
     /** JSON of the input worth restoring after a process death; null when there is none. */
-    private fun snapshotToSave(): String? {
+    internal fun snapshotToSave(): String? {
         val state = _state.value
-        // Not loaded yet: keep what is still waiting to be restored. Saving: the editor closes, nothing to keep.
+        // Not loaded yet: keep what is still waiting to be restored. Saved: the editor closes, nothing to keep.
         if (!state.isLoaded) return pendingRestore?.encode()
-        return state.inputToKeep(baseline)?.encode()
+        val attempt = if (unanswered.isEmpty()) null else attemptOf(draftOf(state.form))
+        return state.inputToKeep(baseline, attempt)?.encode()
     }
 
     private suspend fun loadExisting() {
@@ -368,7 +393,7 @@ class TransactionEditorViewModel(
                     date = LocalDate.now(),
                     time = if (hadTime) LocalTime.now().truncatedTo(ChronoUnit.MINUTES) else null,
                     nextKey = ::nextKey,
-                )
+                ).withoutDeletedSubscriptions()
             }
             baseline = form
             val shown = restoredFormOr(form)
@@ -386,6 +411,20 @@ class TransactionEditorViewModel(
             throw e
         } catch (e: Exception) {
             setState { it.copy(load = LoadState.Error(e)) }
+        }
+    }
+
+    /** A copy of a payment of a subscription that was deleted on the server is a payment without one. */
+    private suspend fun EditorForm.withoutDeletedSubscriptions(): EditorForm {
+        if (!server || splits.all { it.subscriptionId == null }) return this
+        return try {
+            val today = LocalDate.now()
+            withSubscriptionsOf(repository.subscriptions(today, today).mapTo(HashSet()) { it.id })
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+            // The link stays; if it is refused when saving, the error shows at it.
+            this
         }
     }
 
@@ -570,6 +609,7 @@ class TransactionEditorViewModel(
                 serverErrors = state.serverErrors.filterKeys {
                     it.field != EditorField.ASSET && it.field != EditorField.DESTINATION &&
                         it.field != EditorField.COUNTERPARTY && it.field != EditorField.BUDGET &&
+                        it.field != EditorField.SUBSCRIPTION &&
                         it.field != EditorField.FOREIGN_AMOUNT && it.field != EditorField.FOREIGN_CURRENCY
                 },
                 touched = state.touched.filterTo(HashSet()) {
@@ -756,7 +796,9 @@ class TransactionEditorViewModel(
         onSubscriptionChange(splitKey, null)
 
     override fun onSubscriptionChange(splitKey: Long, subscription: Suggestion?) =
-        updateSplit(splitKey) { it.copy(subscriptionId = subscription?.id, subscriptionName = subscription?.name) }
+        updateSplit(splitKey, FieldKey(EditorField.SUBSCRIPTION, splitKey)) {
+            it.copy(subscriptionId = subscription?.id, subscriptionName = subscription?.name)
+        }
 
     override fun onAddSplit() {
         val state = _state.value
@@ -1034,11 +1076,14 @@ class TransactionEditorViewModel(
         }
         clearSuggestions()
         // Commit tags still being typed so they are not lost.
-        val form = state.form.copy(
+        val typed = state.form.copy(
             splits = state.form.splits.map { split ->
                 if (split.tagInput.isBlank()) split else split.copy(tags = mergeTags(split.tags, parseTagInput(split.tagInput)), tagInput = "")
             },
-        ).withExistingNames(knownCounterparties.values, knownCategories, knownTags)
+        )
+        // Sent before without an answer: it stays as it was. The payee it has created may be known by now, but with its id
+        // instead of the name it would be another transaction.
+        val form = if (attemptOf(draftOf(typed)) != null) typed else typed.withExistingNames(knownCounterparties.values, knownCategories, knownTags)
         val local = form.validate(state.assetCurrency, server)
         if (local.isNotEmpty()) {
             setState { it.copy(form = form, touched = it.touched + local.keys) }
@@ -1048,17 +1093,11 @@ class TransactionEditorViewModel(
         setState { it.copy(form = form, saving = true, serverErrors = emptyMap()) }
         viewModelScope.launch {
             val saved = try {
-                val dateTime = form.dateTime(
-                    original = originalDateTime,
-                    originalDate = baseline?.date,
-                    originalTime = baseline?.time,
-                )
-                val dateOnly = form.isDateOnly(originalDateTime, baseline?.date, baseline?.time)
-                val draft = form.toDraft(dateTime, state.assetCurrency, dateOnly, storedCurrency = baseline?.asset?.currency)
+                val draft = draftOf(form)
                 if (mode == EditorMode.EDIT) {
                     repository.updateTransaction(requireNotNull(transactionId), draft)
                 } else {
-                    repository.createTransaction(draft)
+                    create(draft)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -1075,7 +1114,7 @@ class TransactionEditorViewModel(
             } catch (e: Exception) {
                 setState { it.copy(saving = false) }
                 if (mode != EditorMode.EDIT && e is FireflyException && e.writeOutcomeUnknown) {
-                    // The repository resends the same body with duplicate detection, so saving again is safe.
+                    // What was sent is kept in [unanswered], so saving it again is safe.
                     _events.send(EditorEvent.Message(R.string.editor_save_outcome_unknown, long = true))
                 } else {
                     _events.send(EditorEvent.Failure(e))
@@ -1083,9 +1122,35 @@ class TransactionEditorViewModel(
                 return@launch
             }
             // Stay in the saving state: the screen closes now and must not allow a second save.
+            unanswered.clear()
             baseline = form
             setState { it.copy(dirty = false) }
             finishSave(saved)
+        }
+    }
+
+    private fun draftOf(form: EditorForm): TransactionDraft {
+        val stored = baseline
+        return form.toDraft(
+            dateTime = form.dateTime(original = originalDateTime, originalDate = stored?.date, originalTime = stored?.time),
+            assetCurrency = form.asset.currency ?: _state.value.primaryCurrency,
+            dateOnly = form.isDateOnly(originalDateTime, stored?.date, stored?.time),
+            stored = stored,
+        )
+    }
+
+    /**
+     * Creates the transaction, or repeats the attempt of the same one nobody answered. What is sent is kept before it
+     * leaves, so that also the end of the process meanwhile leaves no doubt. A refused one stored nothing, but what the
+     * earlier attempt did is still open.
+     */
+    private suspend fun create(draft: TransactionDraft): TransactionGroup {
+        val earlier = attemptOf(draft)
+        try {
+            return repository.createTransaction(draft, earlier) { keepAttempt(draft, it) }
+        } catch (e: FireflyException) {
+            if (!e.writeOutcomeUnknown) keepAttempt(draft, earlier)
+            throw e
         }
     }
 

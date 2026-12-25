@@ -498,12 +498,64 @@ class EditorLogicTest {
     fun aStoredTransactionMovedToAnAccountInAnotherCurrencySaysBothCurrencies() {
         val loaded = withdrawalGroup().toEditorForm(keepJournalIds = true, date = date, time = null, nextKey = keys())
         val moved = loaded.copy(asset = euroAccount)
-        val sent = moved.toDraft(stored, moved.asset.currency, storedCurrency = loaded.asset.currency).splits
+        val sent = moved.toDraft(stored, moved.asset.currency, stored = loaded).splits
         assertTrue(sent.isNotEmpty())
         assertTrue(sent.all { it.currencyCode == "EUR" && it.storedCurrencyCode == "CZK" }, sent.toString())
         // A split added in the editor is not stored yet.
         val added = moved.copy(splits = moved.splits + SplitForm(key = 99, amount = "1", description = "x"))
-        assertNull(added.toDraft(stored, moved.asset.currency, storedCurrency = loaded.asset.currency).splits.last().storedCurrencyCode)
+        assertNull(added.toDraft(stored, moved.asset.currency, stored = loaded).splits.last().storedCurrencyCode)
+    }
+
+    @Test
+    fun aStoredTransactionSaysWhichSubscriptionItIsLinkedTo() {
+        val loaded = form(
+            splits = listOf(
+                SplitForm(key = 1, journalId = "70", amount = "199", description = "Netflix", subscriptionId = "8", subscriptionName = "Netflix"),
+                SplitForm(key = 2, journalId = "71", amount = "10", description = "Poplatek"),
+            ),
+        )
+        val edited = loaded.copy(
+            splits = listOf(loaded.splits[1], loaded.splits[0].copy(subscriptionId = null), SplitForm(key = 3, amount = "1", description = "x")),
+        )
+        val sent = edited.toDraft(stored, czk, stored = loaded).splits
+        assertEquals(listOf(null, "8", null), sent.map { it.storedSubscriptionId })
+        assertEquals(listOf<String?>(null, null, null), sent.map { it.subscriptionId })
+        assertEquals(listOf("8", null), loaded.toDraft(stored, czk, stored = loaded).splits.map { it.subscriptionId })
+    }
+
+    @Test
+    fun onlyWhatTheUserHasEnteredTellsNewTransactionsApart() {
+        fun draft(form: EditorForm = form(), zone: String = "Europe/Prague") =
+            form.toDraft(form.dateTime(null, null, null, java.time.ZoneId.of(zone)), czk, dateOnly = form.time == null)
+        val first = form(splits = listOf(SplitForm(key = 1, amount = "100", description = "Nákup", tags = listOf("a", "b"))))
+        fun changed(change: (SplitForm) -> SplitForm) = draft(first.copy(splits = first.splits.map(change)))
+        for (same in listOf(
+            draft(first, zone = "America/Los_Angeles"), changed { it.copy(key = 9, amount = "100,00") }, changed { it.copy(tags = listOf("b", "a")) },
+            draft(first.copy(asset = first.asset.copy(balance = BigDecimal("7"), balanceLabel = "7 Kč"))),
+        )) {
+            assertTrue(draft(first).saysTheSameAs(same) && same.saysTheSameAs(draft(first)), "$same")
+        }
+        for (other in listOf(
+            draft(first.copy(date = first.date.plusDays(1))), draft(first.copy(time = LocalTime.of(1, 1))), draft(first.copy(asset = euroAccount)),
+            changed { it.copy(amount = "101") }, changed { it.copy(description = "Nákupy") }, changed { it.copy(tags = listOf("a")) },
+            changed { it.copy(notes = "x") }, changed { it.copy(category = "x") }, changed { it.copy(budgetId = "3") },
+            changed { it.copy(counterparty = AccountField(text = "Obchod")) }, changed { it.copy(foreignAmount = "4", foreignCurrencyCode = "EUR") },
+            draft(first.copy(groupTitle = "x", splits = first.splits + first.splits.single().copy(key = 2))),
+        )) {
+            assertFalse(draft(first).saysTheSameAs(other), "$other")
+        }
+    }
+
+    @Test
+    fun linksToSubscriptionsThatDoNotExistAreLeftOut() {
+        val copy = form(
+            splits = listOf("8" to "Netflix", "9" to "Spotify", null to null).mapIndexed { i, (id, name) ->
+                SplitForm(key = i.toLong(), amount = "1", description = "x", subscriptionId = id, subscriptionName = name)
+            },
+        )
+        val left = copy.withSubscriptionsOf(setOf("9", "10")).splits
+        assertEquals(listOf(null, "9", null), left.map { it.subscriptionId })
+        assertEquals(listOf(null, "Spotify", null), left.map { it.subscriptionName })
     }
 
     @Test
@@ -686,6 +738,9 @@ class EditorLogicTest {
             mapOf("transactions.0.source_name" to listOf("a"), "transactions.0.destination_id" to listOf("b")),
         )
         assertEquals("a", deposit.fields[FieldKey(EditorField.COUNTERPARTY, 1)])
+        val link = mapOf("transactions.0.bill_id" to listOf("Neexistuje."))
+        assertEquals("Neexistuje.", form().mapServerErrors(link).fields[FieldKey(EditorField.SUBSCRIPTION, 1)])
+        assertEquals(link, form(type = TransactionType.DEPOSIT).mapServerErrors(link).unmapped)
         assertEquals("b", deposit.fields[FieldKey(EditorField.ASSET)])
         val transfer = form(type = TransactionType.TRANSFER, destination = euroAccount).mapServerErrors(
             mapOf("transactions.0.destination_id" to listOf("c"), "transactions.0.foreign_currency_code" to listOf("d")),

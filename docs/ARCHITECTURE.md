@@ -501,6 +501,13 @@ offered. A pair that stops fitting after a change of the account or the type sta
 (`counterpartyProblem`). A server is asked for the liabilities in a request of their own (`autocompleteCounterparties`):
 its answer has 20 rows and the payees come first.
 
+A new transaction whose answer never came (`writeOutcomeUnknown`) may be stored. The transaction editor therefore keeps what
+was sent (`CreateAttempt`, from `createTransaction(draft, earlier, onSend)`) with the draft, in `unanswered` and, while the form
+still says the same (`TransactionDraft.saysTheSameAs`: an account picked again or "85,00" for "85" is no change), in its saved state (`EditorSnapshot`), also during the save. The same transaction saved again repeats that request
+and the server says whether it knows it (API_NOTES 2.5); its payee is not looked up once more, with an id instead of the name it
+would be another request. A changed form is a new transaction. After a process death the form comes back with the message that it
+may have been saved.
+
 Navigation semantics in `AppNavHost`: editor routes rise like a sheet over the screen below. `onSaved` pops the editor;
 for a NEW account, budget or recurrence it then opens its detail (AccountDetailRoute, BudgetDetailRoute,
 RecurrenceDetailRoute). A screen that cannot go on without an account gets a `NewAccount` (`ui/accounts`): its `open`

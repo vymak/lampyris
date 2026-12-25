@@ -682,6 +682,7 @@ internal fun SubscriptionField(
     subscriptions: List<Suggestion>,
     onSelect: (Suggestion?) -> Unit,
     modifier: Modifier = Modifier,
+    error: String? = null,
 ) = ChoiceField(
     selectedId = subscriptionId,
     selectedName = subscriptionName,
@@ -691,6 +692,7 @@ internal fun SubscriptionField(
     icon = Icons.Rounded.EventRepeat,
     onSelect = onSelect,
     modifier = modifier,
+    error = error,
 )
 
 /** A dropdown of the active [choices] and a first row without any. */

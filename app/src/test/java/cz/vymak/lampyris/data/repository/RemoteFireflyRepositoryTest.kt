@@ -3,6 +3,7 @@ package cz.vymak.lampyris.data.repository
 import cz.vymak.lampyris.data.api.ApiClientFactory
 import cz.vymak.lampyris.data.api.Fixtures
 import cz.vymak.lampyris.data.api.FireflyJson
+import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.BulkChange
 import cz.vymak.lampyris.domain.BulkOptions
@@ -16,6 +17,7 @@ import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionListType
@@ -42,6 +44,7 @@ import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.RecordedRequest
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -478,6 +481,160 @@ class RemoteFireflyRepositoryTest {
         server.enqueue(json(listOfTickets(ticketData("500", yesterday), ticketData("511", OffsetDateTime.now()))))
         assertEquals("511", repository.createTransaction(simpleDraft()).id)
     }
+
+    /** The first of two equal tickets was deleted again; the server still names it, although nobody can read it. */
+    @Test
+    fun `a deleted equal transaction does not hide the lost one`() = runTest {
+        val repository = repository()
+        suspend fun loseAnswer() {
+            server.enqueue(json("""{"message":"boom"}""", 500))
+            expectThrows(FireflyException.Server::class.java) { repository.createTransaction(simpleDraft()) }
+            take()
+            server.enqueue(duplicateOf("500"))
+            server.enqueue(fixture("error_404.json", 404))
+        }
+        loseAnswer()
+        server.enqueue(json(listOfTickets(ticketData("511", OffsetDateTime.now()))))
+        assertEquals("511", repository.createTransaction(simpleDraft()).id)
+        repeat(2) { take() }
+        val list = take()
+        assertEquals(listOf("2026-12-09", "2026-12-11"), listOf(list.query("start"), list.query("end")))
+
+        // Neither one at another time of the day, nor one of another amount.
+        loseAnswer()
+        val later = ticketData("512", OffsetDateTime.now()).replace("$date", "${date.plusHours(1)}")
+        val dearer = ticketData("513", OffsetDateTime.now()).replace("123.45", "124.45")
+        server.enqueue(json(listOfTickets(later, dearer)))
+        server.enqueue(json(ticket("514", OffsetDateTime.now())))
+        assertEquals("514", repository.createTransaction(simpleDraft()).id)
+        repeat(3) { take() }
+        assertEquals("false", take().jsonBody().str("error_if_duplicate_hash"))
+    }
+
+    /** A ticket copied right after it was stored: the copy never reached the server, and the original is not the copy. */
+    @Test
+    fun `a transaction the server has confirmed does not pass for a lost one`() = runTest {
+        val repository = repository()
+        server.enqueue(json(ticket("500", OffsetDateTime.now())))
+        repository.createTransaction(simpleDraft())
+        take()
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        expectThrows(FireflyException.Network::class.java) { repository.createTransaction(simpleDraft()) }
+        take()
+        server.enqueue(duplicateOf("500"))
+        server.enqueue(json(ticket("500", OffsetDateTime.now())))
+        server.enqueue(json(listOfTickets(ticketData("500", OffsetDateTime.now()))))
+        server.enqueue(json(ticket("501", OffsetDateTime.now())))
+        assertEquals("501", repository.createTransaction(simpleDraft()).id)
+    }
+
+    /** The server compares split by split: the first one alone was stored before the second was added. */
+    @Test
+    fun `a transaction with fewer splits does not pass for the lost one`() = runTest {
+        val repository = repository()
+        val draft = simpleDraft().let { d -> d.copy(groupTitle = "Nákup", splits = d.splits + d.splits.single().copy(amount = BigDecimal("60"), description = "Další")) }
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        expectThrows(FireflyException.Network::class.java) { repository.createTransaction(draft) }
+        server.enqueue(duplicateOf("500"))
+        server.enqueue(json(ticket("500", OffsetDateTime.now())))
+        server.enqueue(json(listOfTickets(ticketData("500", OffsetDateTime.now()))))
+        server.enqueue(fixture("transaction_single.json"))
+        assertEquals("502", repository.createTransaction(draft).id)
+    }
+
+    /** And one with more: the second split was taken away before the last attempt. */
+    @Test
+    fun `a transaction with more splits does not pass for the lost one`() = runTest {
+        val repository = repository()
+        val old = CreateAttempt(settings.current!!.baseUrl, OffsetDateTime.now().toInstant().toEpochMilli(), firstRequest())
+        server.enqueue(duplicateOf("502"))
+        val both = json(ticket("502", OffsetDateTime.now()).replace(Regex("\"transactions\":\\[(.*)]", RegexOption.DOT_MATCHES_ALL), "\"transactions\":[$1,$1]"))
+        server.enqueue(both)
+        server.enqueue(json(listOfTickets()))
+        server.enqueue(json(ticket("503", OffsetDateTime.now())))
+        assertEquals("503", repository.createTransaction(simpleDraft(), old) { }.id)
+    }
+
+    /** The equal ticket was confirmed, then its copy was sent without an answer and the process ended. */
+    @Test
+    fun `an attempt knows the transactions confirmed before it`() = runTest {
+        val kept = mutableListOf<CreateAttempt>()
+        val before = repository()
+        server.enqueue(json(ticket("500", OffsetDateTime.now())))
+        before.createTransaction(simpleDraft())
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        expectThrows(FireflyException.Network::class.java) { before.createTransaction(simpleDraft(), null) { kept += it } }
+        assertEquals(setOf("500"), kept.single().others)
+
+        server.enqueue(duplicateOf("500"))
+        server.enqueue(json(ticket("500", OffsetDateTime.now())))
+        server.enqueue(json(listOfTickets(ticketData("500", OffsetDateTime.now()))))
+        server.enqueue(json(ticket("501", OffsetDateTime.now())))
+        assertEquals("501", repository().createTransaction(simpleDraft(), kept.single()) { }.id)
+    }
+
+    /** A form kept while it was being saved; the save has succeeded, but the form comes back in the same process. */
+    @Test
+    fun `an attempt that was confirmed is still recognised as the same`() = runTest {
+        val kept = mutableListOf<CreateAttempt>()
+        val repository = repository()
+        server.enqueue(json(ticket("500", OffsetDateTime.now())))
+        repository.createTransaction(simpleDraft(), null) { kept += it }
+        server.enqueue(duplicateOf("500"))
+        server.enqueue(json(ticket("500", OffsetDateTime.now())))
+        assertEquals("500", repository.createTransaction(simpleDraft(), kept.single()) { }.id)
+    }
+
+    @Test
+    fun `an attempt kept by its caller is recognised in another process and after other transactions`() = runTest {
+        val kept = mutableListOf<CreateAttempt>()
+        val repository = repository()
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AFTER_REQUEST))
+        expectThrows(FireflyException.Network::class.java) { repository.createTransaction(simpleDraft(), earlier = null) { kept += it } }
+        val first = take().jsonBody()
+        assertEquals("false", first.str("error_if_duplicate_hash"))
+        val attempt = kept.single()
+        assertEquals(settings.current!!.baseUrl, attempt.server)
+
+        // Another transaction is stored meanwhile, then the process ends.
+        server.enqueue(json(ticket("600", OffsetDateTime.now())))
+        repository.createTransaction(simpleDraft(TransactionType.DEPOSIT))
+        take()
+
+        // The payee it was going to create exists now, so the draft has its id. The request is still the first one.
+        val draft = simpleDraft().let { d -> d.copy(splits = d.splits.map { it.copy(destinationId = "77", destinationName = "Pekárna U Rohu") }) }
+        server.enqueue(duplicateOf("502"))
+        server.enqueue(json(ticket("502", OffsetDateTime.now())))
+        assertEquals("502", repository().createTransaction(draft, attempt) { kept += it }.id)
+        val again = take().jsonBody()
+        assertEquals("true", again.str("error_if_duplicate_hash"))
+        assertEquals(first.getValue("transactions"), again.getValue("transactions"))
+        assertEquals(1, kept.size, "a repeated attempt is no new one")
+    }
+
+    @Test
+    fun `an attempt that turns out not to be stored gives way to a new one`() = runTest {
+        val kept = mutableListOf<CreateAttempt>()
+        val old = CreateAttempt(settings.current!!.baseUrl, OffsetDateTime.now().minusHours(3).toInstant().toEpochMilli(), firstRequest())
+        server.enqueue(duplicateOf("500"))
+        server.enqueue(json(ticket("500", OffsetDateTime.now().minusDays(1))))
+        server.enqueue(json(listOfTickets(ticketData("500", OffsetDateTime.now().minusDays(1)))))
+        server.enqueue(json(ticket("510", OffsetDateTime.now())))
+        assertEquals("510", repository().createTransaction(simpleDraft(), old) { kept += it }.id)
+        assertTrue(kept.single().sentAt > old.sentAt)
+
+        // Nor does one of another server, or one that cannot be read, stand for this input.
+        for (foreign in listOf(old.copy(server = "https://elsewhere.test"), old.copy(request = "{not json"), old.copy(request = "{}"))) {
+            repeat(server.requestCount) { server.takeRequest(10, TimeUnit.MILLISECONDS) }
+            server.enqueue(json(ticket("520", OffsetDateTime.now())))
+            assertEquals("520", repository().createTransaction(simpleDraft(), foreign) { kept += it }.id)
+            assertEquals("false", take().jsonBody().str("error_if_duplicate_hash"))
+        }
+        assertEquals(4, kept.size)
+    }
+
+    /** simpleDraft() as a request. */
+    private fun firstRequest(): String = FireflyJson.encodeToString(TransactionWriteRequest.serializer(), WriteRequests.createTransaction(simpleDraft()))
 
     @Test
     fun `a delete or an update without an answer reloads the lists, a refused one does not`() = runTest {

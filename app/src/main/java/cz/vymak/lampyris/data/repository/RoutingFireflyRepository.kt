@@ -9,6 +9,7 @@ import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionListType
 import kotlinx.coroutines.CoroutineScope
@@ -71,6 +72,9 @@ class RoutingFireflyRepository(
     override suspend fun searchTransactions(query: String, page: Int) = target().searchTransactions(query, page)
     override suspend fun transaction(id: String) = target().transaction(id)
     override suspend fun createTransaction(draft: TransactionDraft) = target().createTransaction(draft)
+    override suspend fun createTransaction(draft: TransactionDraft, earlier: CreateAttempt?, onSend: (CreateAttempt) -> Unit) =
+        target().createTransaction(draft, earlier, onSend)
+
     override suspend fun updateTransaction(id: String, draft: TransactionDraft) = target().updateTransaction(id, draft)
     override suspend fun deleteTransaction(id: String) = target().deleteTransaction(id)
     override suspend fun reconciliationAccountId(account: Account) = target().reconciliationAccountId(account)

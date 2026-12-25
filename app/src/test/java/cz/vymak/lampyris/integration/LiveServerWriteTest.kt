@@ -30,6 +30,7 @@ import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.AutoBudgetType
 import cz.vymak.lampyris.domain.model.BudgetDraft
 import cz.vymak.lampyris.domain.model.CategoryDraft
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.LiabilityDirection
 import cz.vymak.lampyris.domain.model.LiabilityType
 import cz.vymak.lampyris.domain.model.PiggyBankDraft
@@ -442,6 +443,112 @@ class LiveServerWriteTest {
         val copies = repo.accountTransactions(checking.id, 1).items.filter { group -> group.splits.any { it.description == description } }
         copies.filter { it.id != stored.id }.forEach { copy -> later("transaction ${copy.id}") { repo.deleteTransaction(copy.id) } }
         assertEquals(listOf(stored.id), copies.map { it.id }, "exactly one transaction stored")
+    }
+
+    /** Same server and token; every create is stored, but its answer "is lost" on the way back. */
+    private fun losingAnswers() = RemoteFireflyRepository(
+        settings = LiveServer.FixedSettings(credentials),
+        apiFactory = { c ->
+            val real = ApiClientFactory.create(c, enableHttpLogging = false)
+            object : FireflyApi by real {
+                override suspend fun createTransaction(body: TransactionWriteRequest) =
+                    real.createTransaction(body).also { throw IOException("answer lost") }
+            }
+        },
+    )
+
+    @Test
+    fun `a create whose answer was lost is recognised by the next process`() = runBlocking<Unit> {
+        val checking = asset("Konec procesu")
+        val description = "$prefix konec procesu"
+        val draft = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            splits = listOf(
+                SplitDraft(date = now(), amount = BigDecimal("85"), description = description, sourceId = checking.id, destinationName = "$prefix Kavárna", dateOnly = true),
+            ),
+        )
+        suspend fun stored() = repo.accountTransactions(checking.id, 1).items.filter { group -> group.splits.any { it.description == description } }
+        // The very same transaction existed once and was deleted: the server still finds that one first.
+        repo.createTransaction(draft).also { old ->
+            old.first.destinationId?.let { id -> later("account $id") { mgmt.deleteAccount(id) } }
+            repo.deleteTransaction(old.id)
+        }
+        var kept: CreateAttempt? = null
+        val error = runCatching { losingAnswers().createTransaction(draft, earlier = null) { kept = it } }.exceptionOrNull()
+        assertTrue(error is FireflyException.Network, "$error")
+        val lost = stored().single()
+        later("transaction ${lost.id}") { repo.deleteTransaction(lost.id) }
+        // Another transaction is saved meanwhile, and the payee of the first one is known by its id now.
+        val other = repo.createTransaction(draft.copy(splits = draft.splits.map { it.copy(amount = BigDecimal("12"), description = "$prefix jiná") }))
+        later("transaction ${other.id}") { repo.deleteTransaction(other.id) }
+        val known = draft.copy(splits = draft.splits.map { it.copy(destinationId = lost.first.destinationId) })
+        val next = RemoteFireflyRepository(LiveServer.FixedSettings(credentials), enableHttpLogging = false)
+        assertEquals(lost.id, next.createTransaction(known, kept) { fail<Unit>("no new attempt is needed") }.id)
+        assertEquals(listOf(lost.id), stored().map { it.id })
+    }
+
+    @Test
+    fun `the opening balance follows an account into another currency`() = runBlocking<Unit> {
+        val account = asset("Špatná měna", opening = "1000")
+        mgmt.updateAccount(account.id, mgmt.accountDraft(account.id).copy(currencyCode = "EUR")).let {
+            assertEquals("EUR", it.currency.code)
+            assertAmount("1000", it.balance, "the answer")
+        }
+        assertAmount("1000", repo.account(account.id).balance, "euro account")
+        val draft = mgmt.accountDraft(account.id)
+        assertAmount("1000", draft.openingBalance, "opening balance")
+        assertEquals(today.minusDays(40), draft.openingBalanceDate)
+        // Taken away and entered again: the server's hidden opposite account is still in crowns.
+        mgmt.updateAccount(account.id, draft.copy(openingBalance = null, openingBalanceDate = null))
+        assertAmount("0", repo.account(account.id).balance, "without an opening balance")
+        mgmt.updateAccount(account.id, mgmt.accountDraft(account.id).copy(openingBalance = BigDecimal("20"), openingBalanceDate = today.minusDays(5)))
+        assertAmount("20", repo.account(account.id).balance, "entered again")
+
+        val loan = mgmt.createAccount(
+            AccountDraft(name = "$prefix Dluh", type = AccountType.LIABILITY, currencyCode = "CZK", liabilityType = LiabilityType.LOAN,
+                liabilityDirection = LiabilityDirection.DEBIT, openingBalance = BigDecimal("500"), openingBalanceDate = today.minusDays(40)),
+        )
+        later("account ${loan.id}") { mgmt.deleteAccount(loan.id) }
+        mgmt.updateAccount(loan.id, mgmt.accountDraft(loan.id).copy(currencyCode = "EUR"))
+        assertAmount("-500", repo.account(loan.id).balance, "debt in euros")
+    }
+
+    @Test
+    fun `a payment of a deleted subscription can still be edited`() = runBlocking<Unit> {
+        val checking = asset("Zrušená služba")
+        val service = mgmt.createSubscription(
+            SubscriptionDraft(name = "$prefix Netflix", amountMin = BigDecimal("199"), amountMax = BigDecimal("199"), currencyCode = "CZK",
+                date = today.minusMonths(1), repeatFrequency = RepeatFrequency.MONTHLY),
+        )
+        val paid = repo.createTransaction(
+            TransactionDraft(
+                type = TransactionType.WITHDRAWAL,
+                splits = listOf(
+                    SplitDraft(date = now().minusDays(1), amount = BigDecimal("199"), description = "$prefix Netflix", sourceId = checking.id,
+                        destinationName = "$prefix Netflix", subscriptionId = service.id),
+                ),
+            ),
+        )
+        later("transaction ${paid.id}") { repo.deleteTransaction(paid.id) }
+        paid.first.destinationId?.let { id -> later("account $id") { mgmt.deleteAccount(id) } }
+        mgmt.deleteSubscription(service.id)
+        val split = repo.transaction(paid.id).first
+        assertEquals(service.id, split.subscriptionId, "the server keeps the link")
+        assertTrue(repo.subscriptions(today, today).none { it.id == service.id })
+
+        fun edited(stored: String?, wanted: String?) = TransactionDraft(
+            type = TransactionType.WITHDRAWAL,
+            splits = listOf(
+                SplitDraft(journalId = split.journalId, date = split.date, amount = split.amount, description = "$prefix Netflix upravený",
+                    sourceId = split.sourceId, destinationId = split.destinationId, currencyCode = "CZK", storedCurrencyCode = "CZK",
+                    subscriptionId = wanted, storedSubscriptionId = stored),
+            ),
+        )
+        val refused = runCatching { repo.updateTransaction(paid.id, edited(stored = null, wanted = service.id)) }.exceptionOrNull()
+        assertEquals(setOf("transactions.0.bill_id"), (refused as? FireflyException.Validation)?.fieldErrors?.keys, "$refused")
+        val changed = repo.updateTransaction(paid.id, edited(stored = service.id, wanted = service.id)).first
+        assertEquals("$prefix Netflix upravený" to service.id, changed.description to changed.subscriptionId)
+        assertNull(repo.updateTransaction(paid.id, edited(stored = service.id, wanted = null)).first.subscriptionId)
     }
 
     @Test

@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.editor
 
+import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
 import kotlinx.serialization.Serializable
@@ -12,7 +13,9 @@ import java.time.LocalTime
  * What the transaction editor keeps across a process death (SavedStateHandle). The camera is the step most likely to
  * get the process killed, so without it the typed form and the files picked so far would be lost, and their cache
  * copies orphaned. Only the user's input is kept: the form as typed and the pending attachments (their cache files
- * stay on disk). Derived state, errors, suggestions and the receipt undo are not. Pure Kotlin, unit tested.
+ * stay on disk). Derived state, errors, suggestions and the receipt undo are not. A form that was sent to the server and
+ * not answered yet keeps that attempt too: saved again after the restart, it must not be stored twice. Pure Kotlin, unit
+ * tested.
  */
 
 /** The editor's input as one JSON-serializable value. */
@@ -21,7 +24,12 @@ internal data class EditorSnapshot(
     val form: FormSnapshot,
     val attachments: List<AttachmentSnapshot> = emptyList(),
     val attachReceipt: Boolean = true,
+    /** This very form was sent and nobody knows whether it was stored. */
+    val attempt: AttemptSnapshot? = null,
 )
+
+@Serializable
+internal data class AttemptSnapshot(val server: String, val sentAt: Long, val request: String, val others: Set<String> = emptySet())
 
 @Serializable
 internal data class FormSnapshot(
@@ -104,30 +112,38 @@ internal fun decodeEditorSnapshot(text: String?): EditorSnapshot? {
     }
 }
 
-internal fun editorSnapshotOf(form: EditorForm, attachments: List<PendingAttachment>, attachReceipt: Boolean) =
-    EditorSnapshot(
-        form = form.toSnapshot(),
-        attachments = attachments.map {
-            AttachmentSnapshot(
-                path = it.file.absolutePath,
-                name = it.name,
-                mime = it.mime,
-                size = it.size,
-                isReceipt = it.isReceipt,
-            )
-        },
-        attachReceipt = attachReceipt,
-    )
+internal fun editorSnapshotOf(
+    form: EditorForm,
+    attachments: List<PendingAttachment>,
+    attachReceipt: Boolean,
+    attempt: CreateAttempt? = null,
+) = EditorSnapshot(
+    form = form.toSnapshot(),
+    attachments = attachments.map {
+        AttachmentSnapshot(
+            path = it.file.absolutePath,
+            name = it.name,
+            mime = it.mime,
+            size = it.size,
+            isReceipt = it.isReceipt,
+        )
+    },
+    attachReceipt = attachReceipt,
+    attempt = attempt?.let { AttemptSnapshot(it.server, it.sentAt, it.request, it.others) },
+)
+
+internal fun AttemptSnapshot.toAttempt() = CreateAttempt(server = server, sentAt = sentAt, request = request, others = others)
 
 /**
  * The input worth keeping for a new process; null when nothing differs from [baseline], or it is being stored. A form with
- * only the type changed is not [EditorUiState.dirty] but kept too: the account created meanwhile must still fit.
+ * only the type changed is not [EditorUiState.dirty] but kept too: the account created meanwhile must still fit. With an
+ * [attempt] (this form was sent and not answered) it is kept in any case, also while it is still being saved.
  */
-internal fun EditorUiState.inputToKeep(baseline: EditorForm?): EditorSnapshot? =
-    if (saving || (form == baseline && pendingAttachments.isEmpty())) {
+internal fun EditorUiState.inputToKeep(baseline: EditorForm?, attempt: CreateAttempt? = null): EditorSnapshot? =
+    if (attempt == null && (saving || (form == baseline && pendingAttachments.isEmpty()))) {
         null
     } else {
-        editorSnapshotOf(form, pendingAttachments, attachReceipt)
+        editorSnapshotOf(form, pendingAttachments, attachReceipt, attempt)
     }
 
 internal fun EditorForm.toSnapshot() = FormSnapshot(
