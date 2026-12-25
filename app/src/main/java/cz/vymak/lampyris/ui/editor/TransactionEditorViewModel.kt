@@ -650,7 +650,7 @@ class TransactionEditorViewModel(
 
     override fun onAmountChange(splitKey: Long, text: String) {
         val clean = amountInputFilter(text)
-        updateSplit(splitKey, FieldKey(EditorField.AMOUNT, splitKey)) { it.copy(amount = clean, templateAmount = null) }
+        updateSplit(splitKey, FieldKey(EditorField.AMOUNT, splitKey)) { it.copy(amount = clean, templateAmount = null, replaced = null) }
     }
 
     override fun onDescriptionChange(splitKey: Long, text: String) {
@@ -802,7 +802,7 @@ class TransactionEditorViewModel(
             splitKey,
             FieldKey(EditorField.FOREIGN_AMOUNT, splitKey),
             FieldKey(EditorField.FOREIGN_CURRENCY, splitKey),
-        ) { it.copy(foreignAmount = clean) }
+        ) { it.copy(foreignAmount = clean, replaced = null) }
     }
 
     override fun onForeignCurrencyChange(splitKey: Long, text: String) {
@@ -811,7 +811,7 @@ class TransactionEditorViewModel(
             splitKey,
             FieldKey(EditorField.FOREIGN_AMOUNT, splitKey),
             FieldKey(EditorField.FOREIGN_CURRENCY, splitKey),
-        ) { it.copy(foreignCurrencyCode = clean) }
+        ) { it.copy(foreignCurrencyCode = clean, replaced = null) }
     }
 
     override fun onSubscriptionUnlink(splitKey: Long) =
@@ -1093,13 +1093,14 @@ class TransactionEditorViewModel(
         )
         // Sent before without an answer: it stays as it was. The payee it has created may be known by now, but with its id
         // instead of the name it would be another transaction.
-        val form = if (attemptOf(draftOf(typed)) != null) typed else typed.withExistingNames(knownCounterparties.values, knownCategories, knownTags)
-        val local = form.validate(state.assetCurrency, server, original)
+        val checked = if (attemptOf(draftOf(typed)) != null) typed else typed.withExistingNames(knownCounterparties.values, knownCategories, knownTags)
+        val local = checked.validate(state.assetCurrency, server, original)
         if (local.isNotEmpty()) {
-            setState { it.copy(form = form, touched = it.touched + local.keys) }
+            setState { it.copy(form = checked, touched = it.touched + local.keys) }
             _events.trySend(EditorEvent.Message(R.string.editor_fix_errors))
             return
         }
+        val form = checked.withoutReplaced()
         // The date stays from now on: a save whose outcome is unknown is found again only by the same transaction.
         setState { it.copy(form = form.copy(dateChosen = true), saving = true, serverErrors = emptyMap()) }
         viewModelScope.launch {

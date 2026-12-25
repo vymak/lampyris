@@ -50,6 +50,7 @@ internal fun EditorForm.withTemplate(resolved: ResolvedTemplate, primaryCurrency
     val transfer = template.type == TransactionType.TRANSFER
     val withdrawal = template.type == TransactionType.WITHDRAWAL
     val filled = (if (amount == null) first else first.withFilledAmount(amount).copy(templateAmount = amount)).copy(
+        replaced = null,
         description = template.description.ifBlank { first.description },
         counterparty = if (transfer) AccountField() else resolved.other ?: AccountField(),
         category = resolved.category.orEmpty(),

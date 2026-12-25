@@ -67,11 +67,23 @@ internal data class CurrencySnapshot(
 )
 
 @Serializable
+internal data class ReplacedSnapshot(
+    val filled: String,
+    val currencyCode: String,
+    val amount: String = "",
+    val templateAmount: String? = null,
+    val foreignAmount: String = "",
+    val foreignCurrencyCode: String = "",
+    val knownForeignCurrency: CurrencySnapshot? = null,
+)
+
+@Serializable
 internal data class SplitSnapshot(
     val key: Long,
     val journalId: String? = null,
     val amount: String = "",
     val templateAmount: String? = null,
+    val replaced: ReplacedSnapshot? = null,
     val description: String = "",
     val counterparty: AccountSnapshot = AccountSnapshot(),
     val category: String = "",
@@ -215,11 +227,32 @@ internal fun Currency.toSnapshot() = CurrencySnapshot(id = id, code = code, symb
 
 internal fun CurrencySnapshot.toCurrency() = Currency(id = id, code = code, symbol = symbol, decimals = decimals, name = name)
 
+private fun ReplacedAmount.toSnapshot() = ReplacedSnapshot(
+    filled = filled,
+    currencyCode = currencyCode,
+    amount = amount,
+    templateAmount = templateAmount,
+    foreignAmount = foreignAmount,
+    foreignCurrencyCode = foreignCurrencyCode,
+    knownForeignCurrency = knownForeignCurrency?.toSnapshot(),
+)
+
+private fun ReplacedSnapshot.toReplaced() = ReplacedAmount(
+    filled = filled,
+    currencyCode = currencyCode,
+    amount = amount,
+    templateAmount = templateAmount,
+    foreignAmount = foreignAmount,
+    foreignCurrencyCode = foreignCurrencyCode,
+    knownForeignCurrency = knownForeignCurrency?.toCurrency(),
+)
+
 private fun SplitForm.toSnapshot() = SplitSnapshot(
     key = key,
     journalId = journalId,
     amount = amount,
     templateAmount = templateAmount,
+    replaced = replaced?.toSnapshot(),
     description = description,
     counterparty = counterparty.toSnapshot(),
     category = category,
@@ -240,6 +273,7 @@ private fun SplitSnapshot.toForm() = SplitForm(
     journalId = journalId,
     amount = amount,
     templateAmount = templateAmount,
+    replaced = replaced?.toReplaced(),
     description = description,
     counterparty = counterparty.toField(),
     category = category,

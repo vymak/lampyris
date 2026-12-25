@@ -58,6 +58,19 @@ data class AccountField(
     fun withText(newText: String): AccountField = if (newText == text) this else AccountField(text = newText)
 }
 
+/** The amounts of a split before its foreign amount became the amount [filled] in ([withPickedAccount]). */
+@Immutable
+data class ReplacedAmount(
+    val filled: String,
+    /** Currency of the own account at that time. */
+    val currencyCode: String,
+    val amount: String,
+    val templateAmount: String?,
+    val foreignAmount: String,
+    val foreignCurrencyCode: String,
+    val knownForeignCurrency: Currency?,
+)
+
 /** One split (transaction journal) as typed in the form. */
 @Immutable
 data class SplitForm(
@@ -68,6 +81,8 @@ data class SplitForm(
     val amount: String = "",
     /** What a template filled into [amount]; null once the user or the AI changed it. The next template replaces it. */
     val templateAmount: String? = null,
+    /** What picking an account in the foreign currency replaced; it comes back with an account in the former one. */
+    val replaced: ReplacedAmount? = null,
     val description: String = "",
     /** Destination of a withdrawal, source of a deposit; unused for transfers. */
     val counterparty: AccountField = AccountField(),

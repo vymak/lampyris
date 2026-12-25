@@ -129,8 +129,48 @@ private fun EditorForm.withAmountIn(split: SplitForm, currency: Currency?): Spli
     val foreign = otherOwnCurrency(split)?.code ?: split.foreignCurrencyCode.trim()
     if (split.foreignAmount.isBlank() || !foreign.equals(currency.code, ignoreCase = true)) return split
     if (type == TransactionType.DEPOSIT && split.counterparty.isLiability) return split
-    return split.copy(amount = split.foreignAmount, foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
+    val replaced = ReplacedAmount(
+        filled = split.foreignAmount,
+        currencyCode = before.code,
+        amount = split.amount,
+        templateAmount = split.templateAmount,
+        foreignAmount = split.foreignAmount,
+        foreignCurrencyCode = foreign,
+        knownForeignCurrency = split.knownForeignCurrency,
+    )
+    return split.copy(
+        amount = split.foreignAmount,
+        templateAmount = null,
+        foreignAmount = "",
+        foreignCurrencyCode = "",
+        knownForeignCurrency = null,
+        replaced = replaced,
+    )
 }
+
+/**
+ * [split] of this form for an own account in [currency], the one it had before [withAmountIn] took the foreign amount: what
+ * that replaced comes back, unless something else is there by now (null). The foreign amount stays away when the other
+ * account of my own was changed to one in another currency meanwhile.
+ */
+private fun EditorForm.withReplacedAmount(split: SplitForm, currency: Currency?): SplitForm? {
+    val replaced = split.replaced ?: return null
+    if (!replaced.currencyCode.equals(currency?.code, ignoreCase = true)) return null
+    if (split.amount != replaced.filled || split.foreignAmount.isNotBlank()) return null
+    val other = if (type == TransactionType.TRANSFER) destination.currency else split.counterparty.takeIf { it.isLiability }?.currency
+    val fits = other == null || other.code.equals(replaced.foreignCurrencyCode, ignoreCase = true)
+    return split.copy(
+        amount = replaced.amount,
+        templateAmount = replaced.templateAmount,
+        foreignAmount = if (fits) replaced.foreignAmount else "",
+        foreignCurrencyCode = if (fits) replaced.foreignCurrencyCode else "",
+        knownForeignCurrency = replaced.knownForeignCurrency.takeIf { fits },
+        replaced = null,
+    )
+}
+
+/** This form without what the picked accounts have replaced: the amounts are what they are now. */
+internal fun EditorForm.withoutReplaced(): EditorForm = copy(splits = splits.map { it.copy(replaced = null) })
 
 /** The own account picked in the sheet; a transfer destination that no longer fits is cleared. */
 internal fun EditorForm.withPickedAccount(target: PickerTarget, field: AccountField): EditorForm = when (target) {
@@ -138,7 +178,7 @@ internal fun EditorForm.withPickedAccount(target: PickerTarget, field: AccountFi
     PickerTarget.ASSET -> copy(
         asset = field,
         destination = if (type == TransactionType.TRANSFER && !isTransferCompatible(field, destination)) AccountField() else destination,
-        splits = splits.map { withAmountIn(it, field.currency) },
+        splits = splits.map { withReplacedAmount(it, field.currency) ?: withAmountIn(it, field.currency) },
     )
 }.withoutLeftForeignAmounts(this)
 
@@ -157,6 +197,7 @@ internal fun EditorForm.withSwappedAccounts(): EditorForm {
                 foreignAmount = split.amount,
                 foreignCurrencyCode = asset.currency?.code.orEmpty(),
                 knownForeignCurrency = asset.currency,
+                replaced = null,
             )
         },
     )
@@ -169,7 +210,7 @@ internal fun EditorForm.withSwappedAccounts(): EditorForm {
 internal fun SplitForm.withFilledAmount(amount: String): SplitForm = if (amount == this.amount) {
     this
 } else {
-    copy(amount = amount, templateAmount = null, foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
+    copy(amount = amount, templateAmount = null, replaced = null, foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
 }
 
 // ---- Account helpers ----
@@ -569,6 +610,7 @@ internal fun EditorForm.withType(newType: TransactionType): EditorForm {
                 budgetName = if (withdrawal) split.budgetName else null,
                 subscriptionId = if (withdrawal) split.subscriptionId else null,
                 subscriptionName = if (withdrawal) split.subscriptionName else null,
+                replaced = null,
                 foreignAmount = if (transferInvolved) "" else split.foreignAmount,
                 foreignCurrencyCode = if (transferInvolved) "" else split.foreignCurrencyCode,
             )

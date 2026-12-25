@@ -179,6 +179,7 @@ internal fun EditorForm.withParsedSentence(
         },
     )
     val filled = counted.copy(
+        replaced = null,
         foreignAmount = foreign?.amount ?: counted.foreignAmount,
         foreignCurrencyCode = foreign?.currencyCode ?: counted.foreignCurrencyCode,
         knownForeignCurrency = if (foreign != null) foreign.currency else counted.knownForeignCurrency,

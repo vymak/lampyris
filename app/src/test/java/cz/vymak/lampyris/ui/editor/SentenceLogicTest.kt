@@ -106,6 +106,14 @@ class SentenceLogicTest {
     }
 
     @Test
+    fun `what a picked account has replaced does not come back after a sentence`() {
+        val replaced = ReplacedAmount("1250", "CZK", "30000", null, "1250", "EUR", null)
+        val base = form(asset = checking)
+        val moved = base.copy(splits = base.splits.map { it.copy(amount = "1250", replaced = replaced) })
+        for (amount in listOf("1250", null)) assertNull(moved.apply(parsed(amount = amount)).splits.first().replaced)
+    }
+
+    @Test
     fun `without an own account in the sentence the account already in the form stays`() {
         val result = form(asset = checking).apply(parsed(source = null))
 

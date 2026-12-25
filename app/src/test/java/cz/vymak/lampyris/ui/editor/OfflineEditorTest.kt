@@ -553,6 +553,50 @@ class OfflineEditorTest {
         assertEquals(0, BigDecimal("25").compareTo(moved.amount))
     }
 
+    @Test
+    fun `an account picked by mistake costs no amount, what was typed or sent since then stays`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka", "10000")
+        val euros = phone.account("Eura", "1000", currency = "EUR")
+        val paid = phone.split(bank, "100").copy(foreignAmount = BigDecimal("4"), foreignCurrencyCode = "EUR")
+        val id = phone.repository.createTransaction(phone.expense(paid)).id
+        suspend fun opened(): TransactionEditorViewModel {
+            val vm = editor(id = id)
+            waitFor("the payment") { vm.state.value.isLoaded }
+            return vm
+        }
+        fun TransactionEditorViewModel.pick(account: Account) = onAccountPick(PickerTarget.ASSET, suggestion(account, API_TYPE_ASSET))
+        fun TransactionEditorViewModel.amounts() = split.let { it.amount to it.foreignAmount }
+
+        val typed = opened()
+        typed.pick(euros)
+        assertEquals("4" to "", typed.amounts())
+        // The very same number typed again is what the user wants.
+        typed.onAmountChange(typed.split.key, "")
+        typed.onAmountChange(typed.split.key, "4")
+        typed.pick(bank)
+        assertEquals("4" to "", typed.amounts())
+
+        val failed = opened()
+        failed.pick(euros)
+        phone.management.deleteAccount(euros.id)
+        val events = collected(failed)
+        failed.onSave()
+        next(events)
+        assertFalse(failed.state.value.saving)
+        failed.pick(bank)
+        assertEquals("4" to "", failed.amounts(), "sent like that")
+
+        val vm = opened()
+        vm.pick(euros)
+        vm.pick(bank)
+        assertEquals("100" to "4", vm.amounts())
+        assertEquals(id, vm.apply { onNotesChange(split.key, "x") }.let { saved(it, "100", "Nákup") })
+        val stored = phone.repository.transaction(id).first
+        assertEquals(listOf("CZK", "EUR"), listOf(stored.currency.code, stored.foreignCurrency?.code))
+        assertEquals(0, BigDecimal("4").compareTo(stored.foreignAmount))
+    }
+
     /** The app's own ledger keeps an amount on both sides, so an instalment can move where a server could not follow. */
     @Test
     fun `an instalment moves to an account in another currency with the amount the loan gets`() = runTest {

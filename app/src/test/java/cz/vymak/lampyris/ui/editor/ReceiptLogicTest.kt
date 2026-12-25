@@ -56,6 +56,14 @@ class ReceiptLogicTest {
     // ---- withReceipt ----
 
     @Test
+    fun `what a picked account has replaced does not come back after a receipt`() {
+        val replaced = ReplacedAmount("486,50", "CZK", "12000", null, "486,50", "EUR", null)
+        val moved = form(splits = listOf(SplitForm(key = 1, amount = "486,50", replaced = replaced)))
+        assertNull(moved.withReceipt(scan(), albertAccount, amountDecimals = 2).splits.single().replaced)
+        assertNull(moved.withReceipt(scan(total = null), albertAccount, amountDecimals = 2).splits.single().replaced)
+    }
+
+    @Test
     fun `fills the only split and the date but keeps the time of day`() {
         val result = form().withReceipt(scan(), albertAccount, amountDecimals = 2)
 

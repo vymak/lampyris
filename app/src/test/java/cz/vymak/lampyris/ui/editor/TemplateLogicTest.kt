@@ -163,6 +163,15 @@ class TemplateLogicTest {
     }
 
     @Test
+    fun `what a picked account has replaced does not come back after a template`() {
+        val replaced = ReplacedAmount("450", "CZK", "11000", null, "450", "EUR", eur)
+        val moved = emptyForm().changed { it.copy(amount = "450", replaced = replaced) }
+        for (amount in listOf("450", null)) {
+            assertNull(moved.withTemplate(ResolvedTemplate(template(amount = amount), asset = checking), czk).first().replaced)
+        }
+    }
+
+    @Test
     fun `a missing own account keeps the preselected one`() {
         val preselected = emptyForm().copy(asset = savings)
         val form = preselected.withTemplate(ResolvedTemplate(template(), asset = null, missing = true), czk)

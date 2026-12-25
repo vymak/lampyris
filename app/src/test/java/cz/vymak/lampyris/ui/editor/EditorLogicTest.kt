@@ -630,6 +630,37 @@ class EditorLogicTest {
     }
 
     @Test
+    fun theReplacedAmountsComeBackWithAnAccountInTheFormerCurrency() {
+        fun EditorForm.picked(vararg accounts: AccountField) = accounts.fold(this) { form, account -> form.withPickedAccount(PickerTarget.ASSET, account) }
+        fun EditorForm.changed(change: (SplitForm) -> SplitForm) = copy(splits = splits.map(change))
+        fun EditorForm.amounts() = splits.single().let { it.amount to it.foreignAmount }
+        val start = opened(group(spent(foreign = "4" to eur)))
+        assertEquals(start.splits, start.picked(euroAccount, savings).splits)
+        assertEquals(start.splits, start.picked(euroAccount, euroAccount.copy(id = "4", currency = kwd), savings).splits)
+        assertEquals("4" to "", start.picked(euroAccount, savings, euroAccount).amounts(), "and again")
+        // Something else is there by now.
+        assertEquals("5" to "", start.picked(euroAccount).changed { it.copy(amount = "5") }.picked(savings).amounts())
+        val dollars = start.picked(euroAccount).changed { it.copy(foreignAmount = "6", foreignCurrencyCode = "USD") }
+        assertEquals("4" to "6", dollars.picked(savings).amounts())
+        assertEquals("4" to "", start.picked(euroAccount).withType(TransactionType.DEPOSIT).picked(savings).amounts())
+        // An amount of a template is still one.
+        val lunch = start.changed { it.copy(templateAmount = "100") }
+        assertEquals(lunch.splits, lunch.picked(euroAccount, savings).splits)
+
+        val loan = opened(group(spent(amount = "2500", foreign = "100" to eur, to = AccountField(text = "Půjčka", id = "8", type = "Loan"))))
+        assertEquals(loan.splits, loan.picked(euroAccount, savings).splits)
+        val transfer = opened(group(spent(type = TransactionType.TRANSFER, amount = "2500", to = euroAccount, foreign = "100" to eur)))
+        val moved = transfer.picked(euroAccount.copy(id = "6"))
+        assertEquals(transfer.splits, moved.picked(savings).splits)
+        // The other account of my own is in another currency now: it gets no euros.
+        val toCrowns = moved.withPickedAccount(PickerTarget.DESTINATION, savings).picked(checking)
+        assertEquals("2500" to "", toCrowns.amounts())
+        assertEquals("", toCrowns.splits.single().foreignCurrencyCode)
+        val otherLoan = loan.picked(euroAccount).changed { it.copy(counterparty = mortgage) }
+        assertEquals("2500" to "", otherLoan.picked(savings).amounts())
+    }
+
+    @Test
     fun aLiabilityInAnotherCurrencyIsNotLeftBehind() {
         fun problems(form: EditorForm, group: TransactionGroup, server: Boolean = true) =
             form.validate(form.asset.currency, server, group).values.map { it.res }

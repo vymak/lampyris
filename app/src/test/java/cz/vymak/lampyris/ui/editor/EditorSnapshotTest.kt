@@ -36,6 +36,13 @@ class EditorSnapshotTest {
                 subscriptionId = "8", subscriptionName = "Netflix",
             ),
             SplitForm(key = 5, amount = "80", templateAmount = "80", description = "Drogerie"),
+            SplitForm(
+                key = 6, amount = "4", description = "Káva",
+                replaced = ReplacedAmount(
+                    filled = "4", currencyCode = "CZK", amount = "100", templateAmount = "100", foreignAmount = "4", foreignCurrencyCode = "EUR",
+                    knownForeignCurrency = eur,
+                ),
+            ),
         ),
     )
 
