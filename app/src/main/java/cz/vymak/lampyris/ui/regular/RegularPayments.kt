@@ -162,7 +162,7 @@ internal fun regularPayments(
         KnownUntil(asOf, emptyMap(), emptyList(), complete = true)
     } else {
         val regular = repeated.flatMap { it.payments } + linked.values.flatMap { it.all }
-        knownUntil(past, asOf, regular.journals(), ofRecurrences, empty + leftAccounts(repeated, past))
+        knownUntil(past, asOf, regular.journals(), ofRecurrences, empty + leftAccounts(repeated, past), repeated)
     }
     val series = repeated.map { it.asKnownBy(knownUntil) }
     val active = series.filter { it.active }
