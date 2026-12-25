@@ -39,6 +39,13 @@ data class TransactionSplitDto(
     @SerialName("foreign_currency_decimal_places") val foreignCurrencyDecimalPlaces: Int? = null,
     val amount: String? = null,
     @SerialName("foreign_amount") val foreignAmount: String? = null,
+    /** [amount] in the primary currency; it can be old when the server does not convert. */
+    @SerialName("pc_amount") val pcAmount: String? = null,
+    @SerialName("primary_currency_id") val primaryCurrencyId: String? = null,
+    @SerialName("primary_currency_code") val primaryCurrencyCode: String? = null,
+    @SerialName("primary_currency_name") val primaryCurrencyName: String? = null,
+    @SerialName("primary_currency_symbol") val primaryCurrencySymbol: String? = null,
+    @SerialName("primary_currency_decimal_places") val primaryCurrencyDecimalPlaces: Int? = null,
     val description: String? = null,
     @SerialName("source_id") val sourceId: String? = null,
     @SerialName("source_name") val sourceName: String? = null,

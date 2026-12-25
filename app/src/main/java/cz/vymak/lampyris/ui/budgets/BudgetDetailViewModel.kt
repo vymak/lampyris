@@ -8,7 +8,7 @@ import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.mergePage
-import cz.vymak.lampyris.domain.model.spentIn
+import cz.vymak.lampyris.domain.model.spentInPart
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
@@ -189,7 +189,7 @@ class BudgetDetailViewModel(
                         ?: throw FireflyException.NotFound("budget $budgetId")
                     val asOf = AsOf(now, loadRowSpending(repository, listOf(budget), primary.await(), period, now))
                     val row = budget.toRow(primary.await(), period, asOf)
-                    val spentSoFar = soFar?.await()?.firstOrNull { it.id == budgetId }?.spentIn(row.currency)
+                    val spentSoFar = soFar?.await()?.firstOrNull { it.id == budgetId }?.let { budget.spentInPart(it, row.currency) }
                     val stats = budgetStats(row, period, now, spentSoFar ?: row.spent)
                     BudgetDetailData(row = row, stats = stats, budget = budget) to firstPage.await()
                 }

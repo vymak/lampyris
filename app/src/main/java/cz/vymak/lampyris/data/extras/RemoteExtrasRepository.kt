@@ -13,7 +13,9 @@ import cz.vymak.lampyris.data.extras.ExtrasApi.Companion.EXPORT_TYPE_CSV
 import cz.vymak.lampyris.data.extras.ExtrasRules.connects
 import cz.vymak.lampyris.data.repository.CurrencyResolver
 import cz.vymak.lampyris.data.repository.InsightBreakdown
+import cz.vymak.lampyris.data.repository.PrimaryConversion
 import cz.vymak.lampyris.data.repository.decodeElements
+import cz.vymak.lampyris.data.repository.mayHaveForeignAmounts
 import cz.vymak.lampyris.data.repository.toApi
 import cz.vymak.lampyris.data.repository.toCurrency
 import cz.vymak.lampyris.data.repository.toTransactionGroup
@@ -68,11 +70,13 @@ class RemoteExtrasRepository internal constructor(
     private val apiFactory: (Credentials) -> ExtrasApis,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val nanoTime: () -> Long = System::nanoTime,
+    private val conversion: PrimaryConversion = PrimaryConversion(),
 ) : ExtrasRepository {
 
-    constructor(settings: SettingsRepository, enableHttpLogging: Boolean) : this(
+    constructor(settings: SettingsRepository, enableHttpLogging: Boolean, conversion: PrimaryConversion = PrimaryConversion()) : this(
         settings = settings,
         apiFactory = { credentials -> createApis(credentials, enableHttpLogging) },
+        conversion = conversion,
     )
 
     /** The services of one server and token: [api] for everything here, [export] (long timeouts) for the CSV export, [main] for the rest. */
@@ -248,9 +252,16 @@ class RemoteExtrasRepository internal constructor(
     ): List<NamedAmount> = call { s ->
         val (from, to) = ordered(start, end)
         coroutineScope {
-            val rows = async { s.apis.main.withoutForeignAmounts(fetch(s.apis.api, from.toApi(), to.toApi()).insightRows(), breakdown, from, to) }
             val primary = async { primaryOrNull(s) }
-            insightAmounts(rows.await(), emptyList(), "", CurrencyResolver(primary.await()))
+            val all = fetch(s.apis.api, from.toApi(), to.toApi()).insightRows()
+            // A server that converts has every payment in the primary currency: other rows are only its foreign amounts.
+            val converted = all.mayHaveForeignAmounts() && conversion.isOn(s.credentials, s.apis.main, ::notifyChanged)
+            val rows = if (converted) {
+                primary.await()?.let { own -> all.filter { it.currencyCode == own.code } } ?: all
+            } else {
+                s.apis.main.withoutForeignAmounts(all, breakdown, from, to)
+            }
+            insightAmounts(rows, emptyList(), "", CurrencyResolver(primary.await()))
         }
     }
 

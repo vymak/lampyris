@@ -126,7 +126,7 @@ class FireflyChatToolsTest {
             override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
                 val spent = BigDecimal(7000)
                 val limit = BudgetLimit("1", "1", start, end, BigDecimal(10000), currency, spent, period = null)
-                return listOf(demo.budgets(start, end).first().copy(limits = listOf(limit), spent = listOf(Money(spent, currency))))
+                return listOf(demo.budgets(start, end).first().copy(spentBothWays = null, limits = listOf(limit), spent = listOf(Money(spent, currency))))
             }
         }
         val left = FireflyChatTools(yearly) { LocalDate.of(2026, 12, 10) }
@@ -145,7 +145,7 @@ class FireflyChatToolsTest {
                 val limits = (1..20).map { LocalDate.of(2026, 12, it) }.filter { !it.isBefore(start) && !it.isAfter(end) }
                     .map { BudgetLimit("$it", "1", it, it, BigDecimal(200), currency, spent = BigDecimal.ZERO, period = null) }
                 val spent = listOf(Money(BigDecimal(150 * limits.size), currency))
-                return listOf(demo.budgets(start, end).first().copy(limits = limits, spent = spent))
+                return listOf(demo.budgets(start, end).first().copy(spentBothWays = null, limits = limits, spent = spent))
             }
         }
         suspend fun left(today: LocalDate) = FireflyChatTools(daily) { today }

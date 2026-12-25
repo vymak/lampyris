@@ -92,6 +92,8 @@ class RemoteFireflyRepositoryTest {
         settings = settings,
         apiFactory = { credentials -> ApiClientFactory.create(credentials, enableHttpLogging = false) },
         clock = Clock.fixed(today.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC),
+        // What a server that converts sends, and the question itself, is in PrimaryConversionTest.
+        conversion = PrimaryConversion({ 0 }) { false },
     )
 
     private fun json(body: String, code: Int = 200): MockResponse = MockResponse()

@@ -196,6 +196,15 @@ interface FireflyApi {
     @GET("insight/expense/no-budget")
     suspend fun insightExpenseNoBudget(@Query("start") start: String, @Query("end") end: String): JsonElement
 
+    // ---- Conversion to the primary currency (see PrimaryConversion) ----
+
+    @GET("preferences/{name}")
+    suspend fun preference(@Path("name") name: String): JsonElement
+
+    /** [key] with its dots; every user may read it. */
+    @GET("configuration/{key}")
+    suspend fun configuration(@Path("key") key: String): JsonElement
+
     // ---- Budgets and categories ----
 
     /** Dates are not validated here; with both, `spent` is filled (negative sums). Includes inactive budgets. */

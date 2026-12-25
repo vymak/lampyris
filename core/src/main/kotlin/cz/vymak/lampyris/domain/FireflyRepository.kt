@@ -38,6 +38,11 @@ const val MAX_LIMIT_PERIODS = 31
  *
  * All functions are main-safe (they switch to IO themselves) and throw [FireflyException] on failure.
  * Date ranges are inclusive and interpreted in the server's time zone, as the API does.
+ *
+ * A source that converts other currencies to the primary one (a preference of the user in Firefly III; the demo does too)
+ * does so in everything that adds amounts up: summary, histories, expenses and incomes, budgets and categories; single
+ * amounts keep their currency and have the converted one beside them (TransactionSplit.inPrimary). Only
+ * [ExtrasRepository.expensesByTag] stays in the original currencies.
  */
 interface FireflyRepository {
 

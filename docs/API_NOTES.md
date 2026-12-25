@@ -1281,7 +1281,10 @@ interface FireflyTxApi {
 ### When conversion is active
 `convertToPrimary = (user preference "convert_to_primary" == true) AND (app config "enable_exchange_rates" == true)` [code Support/Amount.php::convertToPrimary].
 - Read the preference with `GET /api/v1/preferences/convert_to_primary` [code routes]. It is `false` on this server [sample preferences.json].
-- Read the config with `GET /api/v1/configuration/configuration.enable_exchange_rates` [code Binder/DynamicConfigKey]. Response shapes of these two single-item endpoints: UNVERIFIED.
+- Read the config with `GET /api/v1/configuration/configuration.enable_exchange_rates` [code Binder/DynamicConfigKey]. Any user may read both.
+- Shapes, by the source of v6.7.23 (not seen live): `{"data":{"type":"preferences","id":"9","attributes":{"name":"convert_to_primary","data":true}}}`, 404 when the user has never had it; `{"data":{"title":"configuration.enable_exchange_rates","value":true,"editable":true}}`.
+- The app asks both (`PrimaryConversion`, once in 10 minutes) and uses the `pc_*` sums only when both are on. The fields themselves cannot tell: `pc_spent` and `pc_earned` of budgets and categories are filled with the conversion off too, with old amounts and zeros.
+- With it on, `/insight/expense/budget`, `/insight/income/no-category` and the rows by tag stay in the original currencies, unlike the totals and the other breakdowns. So the app takes the spending by budget from `pc_spent` of `/budgets` and the income without a category as the total less that of the categories. `/summary/basic` converts the sum of a currency at the rate of the first day; income and expenses are taken from the insight totals, which convert every payment by its own day. What is held against a budget limit is never converted: it is what was spent from the budget in the period of the limit.
 
 ### Per object type (as implemented in 6.7.15)
 | Object | `pc_*` behavior |

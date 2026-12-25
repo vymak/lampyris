@@ -9,6 +9,7 @@ import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.spentCountedIn
 import cz.vymak.lampyris.ui.budgets.AmountInput
 import cz.vymak.lampyris.ui.budgets.overlapDays
 import cz.vymak.lampyris.ui.budgets.parseAmountInput
@@ -164,11 +165,12 @@ internal fun planRows(
         .map { budget ->
             val currency = rowCurrency(budget, past.mapNotNull { it.find(budget.id) }, primary)
             val history = past.map { entry ->
+                // A month with a limit in the currency of the plan is as the budget screens show it, another one has all that is
+                // known in it.
                 val row = entry.find(budget.id)?.let { then ->
-                    then.copy(
-                        limits = then.limits.filter { it.currency.code == currency.code },
-                        spent = then.spent.filter { it.currency.code == currency.code },
-                    ).toRow(currency, entry.month)
+                    val limits = then.limits.filter { it.currency.code == currency.code }
+                    val spent = if (limits.isEmpty()) then.spentCountedIn(currency) else then.spent.filter { it.currency.code == currency.code }
+                    then.copy(limits = limits, spent = spent).toRow(currency, entry.month)
                 }
                 PlanPast(entry.month, row?.spent ?: BigDecimal.ZERO, row?.limit)
             }

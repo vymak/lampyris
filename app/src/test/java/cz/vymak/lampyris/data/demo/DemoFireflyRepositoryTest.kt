@@ -4,6 +4,7 @@ import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.Subscription
@@ -184,6 +185,34 @@ class DemoFireflyRepositoryTest {
         assertTrue(runCatching { repository.transaction(created.id) }.exceptionOrNull() is FireflyException.NotFound)
         assertTrue(runCatching { repository.deleteTransaction(created.id) }.exceptionOrNull() is FireflyException.NotFound)
         assertEquals(3, emissions.size, "failed writes do not emit")
+    }
+
+    @Test
+    fun `categories, budgets and listed payments are converted like the charts`() = runTest {
+        val repository = repository()
+        val euro = repository.accounts(AccountListType.ASSET).single { it.name == DemoSeed.EUR_ACCOUNT }
+        val monthEnd = monthStart.plusMonths(1).minusDays(1)
+        val budgetId = repository.budgets(monthStart, monthEnd).first { it.limits.isNotEmpty() }.id
+        val split = SplitDraft(
+            date = at(today, 10), amount = BigDecimal(10), description = "Mapa", sourceId = euro.id, destinationName = "Trafika", budgetId = budgetId,
+        )
+        repository.createTransaction(TransactionDraft(type = TransactionType.WITHDRAWAL, splits = listOf(split)))
+
+        fun sums(items: List<NamedAmount>) = items.filter { it.id != null }.associate { it.id to "${it.amount.setScale(2)} ${it.currency.code}" }
+        fun Map<String, List<Money>>.shown() = filterValues { it.isNotEmpty() }.mapValues { (_, list) -> list.joinToString { "${it.amount.setScale(2)} ${it.currency.code}" } }
+        assertEquals(sums(repository.expensesByCategory(monthStart, monthEnd)), repository.categories(monthStart, monthEnd).associate { it.id to it.spent }.shown())
+        val budgets = repository.budgets(monthStart, monthEnd)
+        assertEquals(sums(repository.expensesByBudget(monthStart, monthEnd)), budgets.associate { it.id to it.spent }.shown())
+        val own = budgets.single { it.id == budgetId }
+        assertSameAmount(own.spent.single().amount, own.limits.single { it.start == monthStart && it.end == monthEnd }.spent)
+        assertEquals("243.50 CZK", repository.accountTransactions(euro.id, 1).items.first().first.inPrimary!!.let { "${it.amount.setScale(2)} ${it.currency.code}" })
+
+        // What has no category is the rest of all expenses and incomes.
+        val history = repository.incomeExpenseHistory(monthStart, monthEnd, ChartPeriod.YEAR).associate { line -> line.label to line.points.sumOf { it.value } }
+        val categories = repository.categories(monthStart, monthEnd)
+        val without = repository.withoutCategory(monthStart, monthEnd)
+        assertSameAmount(history.getValue("spent"), (categories.flatMap { it.spent } + without.spent).sumOf { it.amount })
+        assertSameAmount(history.getValue("earned"), (categories.flatMap { it.earned } + without.earned).sumOf { it.amount })
     }
 
     @Test

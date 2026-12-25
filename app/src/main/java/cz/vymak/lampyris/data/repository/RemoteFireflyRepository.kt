@@ -10,6 +10,8 @@ import cz.vymak.lampyris.data.api.FireflyJson
 import cz.vymak.lampyris.data.api.ServerClock
 import cz.vymak.lampyris.data.api.dto.AutocompleteAccountDto
 import cz.vymak.lampyris.data.api.dto.AutocompleteItemDto
+import cz.vymak.lampyris.data.api.dto.BudgetAttributes
+import cz.vymak.lampyris.data.api.dto.BudgetLimitAttributes
 import cz.vymak.lampyris.data.api.dto.ChartDataSetDto
 import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.ListResponse
@@ -54,10 +56,11 @@ import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
-import cz.vymak.lampyris.domain.model.spentIn
+import cz.vymak.lampyris.domain.model.spentInPart
 import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -98,12 +101,19 @@ class RemoteFireflyRepository internal constructor(
     private val clock: Clock = Clock.systemDefaultZone(),
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
     private val netWorthFlags: NetWorthFlags = NetWorthFlags(),
+    private val conversion: PrimaryConversion = PrimaryConversion(),
 ) : FireflyRepository {
 
-    constructor(settings: SettingsRepository, enableHttpLogging: Boolean, netWorthFlags: NetWorthFlags = NetWorthFlags()) : this(
+    constructor(
+        settings: SettingsRepository,
+        enableHttpLogging: Boolean,
+        netWorthFlags: NetWorthFlags = NetWorthFlags(),
+        conversion: PrimaryConversion = PrimaryConversion(),
+    ) : this(
         settings = settings,
         apiFactory = { credentials -> ApiClientFactory.create(credentials, enableHttpLogging) },
         netWorthFlags = netWorthFlags,
+        conversion = conversion,
     )
 
     private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
@@ -189,6 +199,9 @@ class RemoteFireflyRepository internal constructor(
         null
     }
 
+    /** The server converts other currencies to the primary one. */
+    private suspend fun converts(s: Session): Boolean = conversion.isOn(s.credentials, s.api, ::notifyChanged)
+
     // ---- Accounts ----
 
     override suspend fun accounts(type: AccountListType): List<Account> = call { s -> loadAccounts(s, type).withNetWorthFlags(s) }
@@ -263,8 +276,11 @@ class RemoteFireflyRepository internal constructor(
     ): Page<TransactionGroup> = call { s ->
         // No `type` for ALL: the server default is withdrawal + deposit + transfer ("all" would add system types).
         val apiType = if (type == TransactionListType.ALL) null else type.apiValue
-        s.api.transactions(page.coerceAtLeast(1), PAGE_SIZE, start?.toApi(), end?.toApi(), apiType)
-            .toTransactionPage()
+        coroutineScope {
+            val converted = async { converts(s) }
+            s.api.transactions(page.coerceAtLeast(1), PAGE_SIZE, start?.toApi(), end?.toApi(), apiType)
+                .toTransactionPage(converted.await())
+        }
     }
 
     /**
@@ -564,8 +580,16 @@ class RemoteFireflyRepository internal constructor(
 
     override suspend fun summary(start: LocalDate, end: LocalDate): Summary = call { s ->
         val (from, to) = ordered(start, end)
-        val element = s.api.summaryBasic(from.toApi(), to.toApi())
-        summaryOf(element, CurrencyResolver(primaryOrNull(s)))
+        coroutineScope {
+            val converted = async {
+                if (!converts(s)) return@async null
+                val income = async { s.api.insightIncomeTotal(from.toApi(), to.toApi()).insightRows() }
+                s.api.insightExpenseTotal(from.toApi(), to.toApi()).insightRows().let { expenses -> income.await() to expenses }
+            }
+            val element = s.api.summaryBasic(from.toApi(), to.toApi())
+            val summary = summaryOf(element, CurrencyResolver(primaryOrNull(s)))
+            converted.await()?.let { (income, expenses) -> summary.withInsightTotals(income, expenses) } ?: summary
+        }
     }
 
     override suspend fun accountBalanceHistory(
@@ -669,6 +693,8 @@ class RemoteFireflyRepository internal constructor(
         val (from, to) = ordered(start, end)
         coroutineScope {
             val rows = async {
+                // A server that converts does so in no-budget and in every total, but never in insight/expense/budget.
+                if (converts(s)) return@async budgetSpentRows(allPages { page -> s.api.budgets(from.toApi(), to.toApi(), page, PAGE_SIZE) })
                 // Without budgets[] the server counts only ACTIVE budgets, and no-budget only withdrawals without any
                 // budget: spending on inactive budgets would be in neither row. So ask for every budget explicitly.
                 val budgetIds = allPages { page -> s.api.budgets(null, null, page, PAGE_SIZE) }.map { it.id }
@@ -695,16 +721,30 @@ class RemoteFireflyRepository internal constructor(
                 allPages { page -> s.api.budgetLimits(limitRange.first, limitRange.second, page, PAGE_SIZE) }
             }
             // The limit range may be one day wider than asked (strict start < end): keep only overlapping limits.
-            budgetsOf(budgets.await(), limits.await(), from, to)
+            budgetsOf(s, budgets, limits.await(), from, to)
         }
         if (limitSpendingFrom == null) return@call loaded
         withLimitSpending(s, loaded) { (it.start != from || it.end != to) && !it.end.isBefore(limitSpendingFrom) }
     }
 
+    /** The [budgets] asked for [from]..[to], converted when the server converts. */
+    private suspend fun budgetsOf(
+        s: Session,
+        budgets: Deferred<List<Resource<BudgetAttributes>>>,
+        limits: List<Resource<BudgetLimitAttributes>>,
+        from: LocalDate,
+        to: LocalDate,
+    ): List<Budget> {
+        val converted = converts(s)
+        val resources = budgets.await()
+        val result = budgetsOf(resources, limits, from, to)
+        return if (converted) result.zip(resources) { budget, resource -> budget.withPrimarySpent(resource.attributes, from, to) } else result
+    }
+
     /**
      * [budgets] with everything spent against their [wanted] limits, for other periods than the one asked for. What the
-     * server holds against a limit ends with the midnight its last day begins with; what was spent from the budget in
-     * the period of the limit has it all.
+     * server holds against a limit ends with the midnight its last day begins with and is never converted; what was
+     * spent from the budget in the period of the limit has it all.
      */
     private suspend fun withLimitSpending(
         s: Session,
@@ -720,8 +760,8 @@ class RemoteFireflyRepository internal constructor(
         val parts = periods.associateWith { (start, end) ->
             async {
                 semaphore.withPermit {
-                    budgetsOf(allPages { page -> s.api.budgets(start.toApi(), end.toApi(), page, PAGE_SIZE) }, emptyList())
-                        .associateBy { it.id }
+                    val resources = async { allPages { page -> s.api.budgets(start.toApi(), end.toApi(), page, PAGE_SIZE) } }
+                    budgetsOf(s, resources, emptyList(), start, end).associateBy { it.id }
                 }
             }
         }.mapValues { it.value.await() }
@@ -729,7 +769,7 @@ class RemoteFireflyRepository internal constructor(
             budget.copy(
                 limits = budget.limits.map { limit ->
                     val part = parts[limit.start to limit.end]?.get(budget.id)
-                    if (part == null) limit else limit.copy(spent = part.spentIn(limit.currency))
+                    if (part == null) limit else limit.copy(spent = budget.spentInPart(part, limit.currency))
                 },
             )
         }
@@ -742,23 +782,25 @@ class RemoteFireflyRepository internal constructor(
         end: LocalDate,
     ): Page<TransactionGroup> = call { s ->
         val (from, to) = ordered(start, end)
-        s.api.budgetTransactions(budgetId, from.toApi(), to.toApi(), page.coerceAtLeast(1), PAGE_SIZE)
-            .toTransactionPage()
+        coroutineScope {
+            val converted = async { converts(s) }
+            s.api.budgetTransactions(budgetId, from.toApi(), to.toApi(), page.coerceAtLeast(1), PAGE_SIZE)
+                .toTransactionPage(converted.await())
+        }
     }
 
     override suspend fun categories(start: LocalDate, end: LocalDate): List<Category> = call { s ->
         val (from, to) = ordered(start, end)
         val range = strictRange(from, to)
-        if (from != to) {
-            return@call allPages { page -> s.api.categories(range.first, range.second, page, PAGE_SIZE) }
-                .map { it.toCategory() }
+        suspend fun list(): List<Category> = coroutineScope {
+            val converted = async { converts(s) }
+            allPages { page -> s.api.categories(range.first, range.second, page, PAGE_SIZE) }.map { it.toCategory(converted.await()) }
         }
+        if (from != to) return@call list()
         // A single day: the category list needs start < end, so its sums would include the next day. Spent and
         // earned of the day come from the insight endpoints instead (start == end is allowed there).
         coroutineScope {
-            val categories = async {
-                allPages { page -> s.api.categories(range.first, range.second, page, PAGE_SIZE) }.map { it.toCategory() }
-            }
+            val categories = async { list() }
             val expenses = async { s.expensesByCategory(from, to) }
             val income = async { s.api.insightIncomeCategory(from.toApi(), to.toApi()).insightRows() }
             val primary = async { primaryOrNull(s) }
@@ -770,7 +812,7 @@ class RemoteFireflyRepository internal constructor(
         val (from, to) = ordered(start, end)
         coroutineScope {
             val expenses = async { s.expensesWithoutCategory(from, to) }
-            val income = async { s.api.insightIncomeNoCategory(from.toApi(), to.toApi()).insightRows() }
+            val income = async { s.incomeWithoutCategory(from, to) }
             val primary = primaryOrNull(s)
             // The rows have only a code: the symbol and the decimals of another currency are in the list of currencies.
             val codes = (expenses.await() + income.await()).mapNotNull { it.currencyCode?.trim()?.uppercase() }.toSet()
@@ -781,6 +823,19 @@ class RemoteFireflyRepository internal constructor(
             }
             SpentAndEarned(sums(expenses.await()), sums(income.await()))
         }
+    }
+
+    /**
+     * A server that converts to the primary currency leaves insight/income/no-category in the original ones, unlike the
+     * income of the categories and in total: then it is what the categories do not have of the total.
+     */
+    private suspend fun Session.incomeWithoutCategory(from: LocalDate, to: LocalDate): List<InsightEntryDto> = coroutineScope {
+        val converted = async { converts(this@incomeWithoutCategory) }
+        val rows = api.insightIncomeNoCategory(from.toApi(), to.toApi()).insightRows()
+        if (rows.isEmpty() || !converted.await()) return@coroutineScope rows
+        val total = async { api.insightIncomeTotal(from.toApi(), to.toApi()).insightRows() }
+        val named = api.insightIncomeCategory(from.toApi(), to.toApi()).insightRows()
+        total.await() + named.map { it.copy(difference = it.difference.toDecimalOrNull()?.negate()?.toPlainString()) }
     }
 
     private suspend fun currenciesByCode(s: Session): Map<String, Currency> = try {

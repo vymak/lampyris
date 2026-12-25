@@ -8,7 +8,7 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
-import cz.vymak.lampyris.domain.model.spentIn
+import cz.vymak.lampyris.domain.model.spentInPart
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
@@ -255,7 +255,7 @@ internal fun Budget.daysOfLimitUse(month: Period): List<Period> = limitsOf(month
  */
 private fun Budget.spentOnDays(period: Period, days: List<Period>, limits: List<BudgetLimit>, currency: Currency, asOf: AsOf): BigDecimal {
     val parts = days.map { if (it == period) this else asOf.spending[it]?.get(id) }
-    if (null !in parts) return parts.filterNotNull().map { it.spentIn(currency) }.sum()
+    if (null !in parts) return parts.filterNotNull().map { spentInPart(it, currency) }.sum()
     val outer = limits.filterIndexed { i, limit ->
         limits.withIndex().none { (j, other) -> j != i && other.days covers limit.days && (j < i || !(limit.days covers other.days)) }
     }
@@ -479,7 +479,8 @@ internal fun budgetStats(row: BudgetRow, period: Period, today: LocalDate, spent
 
 /**
  * Cumulative withdrawals of the budget per day of [period] in [row]'s currency. Only splits of the budget count (a
- * split transaction can mix budgets); the line stops at [today].
+ * split transaction can mix budgets); the line stops at [today]. A converted amount counts as it does in [row], which has no
+ * spending in other currencies then.
  */
 internal fun buildSpendingChart(
     groups: List<TransactionGroup>,
@@ -493,10 +494,12 @@ internal fun buildSpendingChart(
     for (group in groups.distinctBy { it.id }) {
         val splits = group.splits.filter { it.budgetId == budgetId }.ifEmpty { group.splits }
         for (split in splits) {
-            if (split.type != TransactionType.WITHDRAWAL || split.currency.code != row.currency.code) continue
+            val own = Money(split.amount, split.currency)
+            val money = if (split.currency.code == row.currency.code || row.otherSpent.isNotEmpty()) own else split.counted
+            if (split.type != TransactionType.WITHDRAWAL || money.currency.code != row.currency.code) continue
             val day = split.date.toLocalDate()
             if (day !in period) continue
-            daily[day] = (daily[day] ?: BigDecimal.ZERO).add(split.amount.abs())
+            daily[day] = (daily[day] ?: BigDecimal.ZERO).add(money.amount.abs())
         }
     }
     val lastDay = if (today.isBefore(period.end)) today else period.end

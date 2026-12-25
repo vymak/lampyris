@@ -118,7 +118,15 @@ data class TransactionSplit(
     val order: Int,
     /** The bank's id of the payment (`external_id`), stored by the statement import; null when it has none. */
     val externalId: String? = null,
-)
+    /**
+     * What the split counts for in the sums when the server converts them to the primary currency. Only the lists of all
+     * transactions and of a budget have it; null: it counts in its own currency.
+     */
+    val inPrimary: Money? = null,
+) {
+    /** What the split counts for in the sums. */
+    val counted: Money get() = inPrimary ?: Money(amount, currency)
+}
 
 /** A transaction group: what the user sees as one transaction. It has one or more splits. */
 data class TransactionGroup(
@@ -263,7 +271,7 @@ data class Budget(
     val id: String,
     val name: String,
     val active: Boolean,
-    /** Spent in the requested period, as positive amounts, per currency. */
+    /** Spent in the requested period, as positive amounts, per currency (see [spentInPrimary] for a server that converts). */
     val spent: List<Money>,
     /** Budget limits overlapping the requested period; none while the budget is inactive. */
     val limits: List<BudgetLimit>,
@@ -274,7 +282,49 @@ data class Budget(
     val order: Int?,
     /** Currency of the auto-budget; null when there is none or the source does not say. */
     val autoBudgetCurrencyCode: String? = null,
+    /** Only from a source that converts to the primary currency. */
+    val spentBothWays: SpentBothWays? = null,
 )
+
+/** What was spent from a budget in the currencies it was paid in, and all of it [inPrimary]. */
+data class SpentBothWays(val paid: List<Money>, val inPrimary: Money)
+
+/**
+ * The budget, loaded for [start]..[end], with everything spent in it converted to the primary currency ([spent], positive),
+ * as the totals of a converting server count it. Its limit for exactly that period gets the same sum: the server holds only
+ * the expenses in the limit's own currency against it. A budget kept in another currency in that period stays as it is.
+ */
+fun Budget.spentInPrimary(spent: Money, start: LocalDate, end: LocalDate): Budget {
+    val known = copy(spentBothWays = SpentBothWays(this.spent, spent))
+    if (!isKeptIn(spent.currency)) return known
+    return known.copy(
+        spent = listOf(spent).filter { it.amount.signum() != 0 },
+        limits = limits.map { if (it.start == start && it.end == end) it.copy(spent = spent.amount) else it },
+    )
+}
+
+/**
+ * Whether nothing says that the budget is kept in another currency than [currency] in its period: its limits there, and
+ * only without any the automatic amount (a limit in koruna may have been set for a budget with an automatic one in euros).
+ */
+private fun Budget.isKeptIn(currency: Currency): Boolean =
+    if (limits.isNotEmpty()) limits.all { it.currency.code == currency.code } else (autoBudgetCurrencyCode ?: currency.code) == currency.code
+
+/** What was spent from the budget counted in [currency], also when it is not kept in it in that period. */
+fun Budget.spentCountedIn(currency: Currency): List<Money> {
+    val both = spentBothWays
+    if (both?.inPrimary?.currency?.code == currency.code) return listOf(both.inPrimary)
+    return (both?.paid ?: spent).filter { it.currency.code == currency.code }
+}
+
+/**
+ * What [part], this budget in another period, spent in [currency] of a limit or a row of this one, positive; converted or
+ * not as in this one. On its own the part may be the other one, when a limit in another currency starts later.
+ */
+fun Budget.spentInPart(part: Budget, currency: Currency): BigDecimal {
+    val both = part.spentBothWays ?: return part.spentIn(currency)
+    return part.copy(spent = if (isKeptIn(both.inPrimary.currency)) listOf(both.inPrimary) else both.paid).spentIn(currency)
+}
 
 /** What the budget spent in [currency] in the requested period, positive. */
 fun Budget.spentIn(currency: Currency): BigDecimal =

@@ -44,6 +44,9 @@ data class BudgetAttributes(
     @SerialName("primary_currency_decimal_places") val primaryCurrencyDecimalPlaces: Int? = null,
     @Serializable(with = FlexibleListSerializer::class)
     val spent: List<SumEntryDto> = emptyList(),
+    /** [spent] in the primary currency. Filled also when the server does not convert, but then not right. */
+    @Serializable(with = FlexibleListSerializer::class)
+    @SerialName("pc_spent") val pcSpent: List<SumEntryDto>? = null,
 )
 
 /**
@@ -84,4 +87,9 @@ data class CategoryAttributes(
     val spent: List<SumEntryDto> = emptyList(),
     @Serializable(with = FlexibleListSerializer::class)
     val earned: List<SumEntryDto> = emptyList(),
+    /** [spent] and [earned] in the primary currency. Filled also when the server does not convert, but then not right. */
+    @Serializable(with = FlexibleListSerializer::class)
+    @SerialName("pc_spent") val pcSpent: List<SumEntryDto>? = null,
+    @Serializable(with = FlexibleListSerializer::class)
+    @SerialName("pc_earned") val pcEarned: List<SumEntryDto>? = null,
 )

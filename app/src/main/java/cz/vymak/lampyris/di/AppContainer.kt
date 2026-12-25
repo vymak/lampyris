@@ -42,6 +42,7 @@ import cz.vymak.lampyris.data.local.LocalManagementRepository
 import cz.vymak.lampyris.data.local.SqliteLocalStore
 import cz.vymak.lampyris.data.notifications.DataStoreNotificationSettings
 import cz.vymak.lampyris.data.repository.NetWorthFlags
+import cz.vymak.lampyris.data.repository.PrimaryConversion
 import cz.vymak.lampyris.data.repository.RemoteConnectionTester
 import cz.vymak.lampyris.data.repository.RemoteFireflyRepository
 import cz.vymak.lampyris.data.repository.RemoteManagementRepository
@@ -129,10 +130,14 @@ class AppContainer(context: Context) {
     /** One for both: a change made by [management] has to be known to the lists of accounts. */
     private val netWorthFlags = NetWorthFlags()
 
+    /** One for both, so the server is asked once. */
+    private val primaryConversion = PrimaryConversion()
+
     private val remoteRepository = RemoteFireflyRepository(
         settings = settingsRepository,
         enableHttpLogging = BuildConfig.DEBUG,
         netWorthFlags = netWorthFlags,
+        conversion = primaryConversion,
     )
 
     private val demoRepository = DemoFireflyRepository()
@@ -167,7 +172,7 @@ class AppContainer(context: Context) {
     /** Transaction links, extra insight charts and CSV export (phase 4). */
     val extras: ExtrasRepository = RoutingExtrasRepository(
         settings = settingsRepository,
-        remote = RemoteExtrasRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG),
+        remote = RemoteExtrasRepository(settings = settingsRepository, enableHttpLogging = BuildConfig.DEBUG, conversion = primaryConversion),
         demo = DemoExtrasRepository(demoRepository),
         local = DemoExtrasRepository(localRepository),
     )

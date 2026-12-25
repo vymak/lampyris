@@ -52,7 +52,8 @@ internal data class DailyExpenses(
 
 /**
  * The withdrawal splits of [groups] per day, in [primary] currency when there is any expense in it, else in the
- * currency with the most spending. [excludeSubscriptions] leaves out splits linked to a subscription.
+ * currency with the most spending; converted amounts where the server converts. [excludeSubscriptions] leaves out splits
+ * linked to a subscription.
  */
 internal fun dailyExpenses(
     groups: List<TransactionGroup>,
@@ -62,8 +63,9 @@ internal fun dailyExpenses(
     val splits = groups.flatMap { group -> group.splits.map { group.date.toLocalDate() to it } }
         .filter { (_, split) -> split.type == TransactionType.WITHDRAWAL }
         .filter { (_, split) -> !excludeSubscriptions || split.subscriptionId.isNullOrBlank() }
+        .map { (day, split) -> day to split.counted }
     if (splits.isEmpty()) return DailyExpenses(primary, emptyMap())
-    val byCurrency = splits.groupBy { (_, split) -> split.currency.code.uppercase() }
+    val byCurrency = splits.groupBy { (_, money) -> money.currency.code.uppercase() }
     val code = primary?.code?.uppercase()?.takeIf { it in byCurrency }
         ?: byCurrency.maxBy { (_, list) -> list.fold(BigDecimal.ZERO) { acc, (_, s) -> acc + s.amount } }.key
     val chosen = byCurrency.getValue(code)

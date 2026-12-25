@@ -26,8 +26,8 @@ import java.util.concurrent.atomic.AtomicBoolean
  *
  * Conventions that the remote repository may not share exactly:
  * - transaction currency = currency of the asset (or liability) side; a different `currencyCode` in a draft is ignored;
- * - charts, [expensesByCategory] and [expensesByBudget] convert other currencies to CZK at a fixed demo rate
- *   (1 EUR = 24.35 Kč); [summary], [budgets] and [categories] report per currency;
+ * - charts, [expensesByCategory], [expensesByBudget], [budgets] and [categories] convert other currencies to CZK at a
+ *   fixed demo rate (1 EUR = 24.35 Kč), as a server that converts does; [summary] reports per currency;
  * - [autocompleteDescriptions] returns the transaction group id as [Suggestion.id].
  *
  * Derived data (balances per day, budget spending, sorted lists) is cached in the ledger's [DemoIndex] and rebuilt only

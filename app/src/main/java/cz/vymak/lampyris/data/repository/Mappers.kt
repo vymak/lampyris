@@ -45,6 +45,7 @@ import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.mergePage
 import cz.vymak.lampyris.domain.model.spentIn
+import cz.vymak.lampyris.domain.model.spentInPrimary
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -247,8 +248,27 @@ internal fun Resource<AccountAttributes>.toAccount(): Account {
 // Transactions
 // ---------------------------------------------------------------------------------------------------------------
 
-/** A split without a readable date is dropped (the domain needs one); a missing amount becomes zero. */
-internal fun TransactionSplitDto.toSplit(): TransactionSplit? {
+/**
+ * What [split] adds to the sums of a server that converts (TransactionSummarizer): its foreign amount when that is in the
+ * primary currency, else `pc_amount`; null when there is none.
+ */
+private fun TransactionSplitDto.amountInPrimary(split: TransactionSplit): Money? {
+    val primary = currencyOf(
+        primaryCurrencyId, primaryCurrencyCode, primaryCurrencySymbol, primaryCurrencyDecimalPlaces, primaryCurrencyName,
+    ) ?: return null
+    val foreign = split.foreignAmount
+    return when {
+        split.currency.code == primary.code -> Money(split.amount, split.currency)
+        foreign != null && split.foreignCurrency?.code == primary.code -> Money(foreign, primary)
+        else -> pcAmount.toDecimalOrNull()?.let { Money(it.abs().scaledTo(primary.decimals), primary) }
+    }
+}
+
+/**
+ * A split without a readable date is dropped (the domain needs one); a missing amount becomes zero. [converted]: the server
+ * converts to the primary currency ([PrimaryConversion]).
+ */
+internal fun TransactionSplitDto.toSplit(converted: Boolean = false): TransactionSplit? {
     val splitDate = parseOffsetDateTime(date) ?: return null
     val currency = currencyOf(currencyId, currencyCode, currencySymbol, currencyDecimalPlaces, currencyName)
         ?: UNKNOWN_CURRENCY
@@ -289,12 +309,12 @@ internal fun TransactionSplitDto.toSplit(): TransactionSplit? {
         hasAttachments = hasAttachments ?: false,
         order = order ?: 0,
         externalId = externalId.blankToNull(),
-    )
+    ).let { if (converted) it.copy(inPrimary = amountInPrimary(it)) else it }
 }
 
 /** Null when the group has no readable split. */
-internal fun Resource<TransactionGroupAttributes>.toTransactionGroup(): TransactionGroup? {
-    val splits = attributes.transactions.mapNotNull { it.toSplit() }
+internal fun Resource<TransactionGroupAttributes>.toTransactionGroup(converted: Boolean = false): TransactionGroup? {
+    val splits = attributes.transactions.mapNotNull { it.toSplit(converted) }
     if (splits.isEmpty()) return null
     return TransactionGroup(id = id, title = attributes.groupTitle.blankToNull(), splits = splits)
 }
@@ -324,10 +344,10 @@ internal fun Page<TransactionGroup>.splitsBetween(from: LocalDate, to: LocalDate
     },
 )
 
-internal fun ListResponse<TransactionGroupAttributes>.toTransactionPage(): Page<TransactionGroup> {
+internal fun ListResponse<TransactionGroupAttributes>.toTransactionPage(converted: Boolean = false): Page<TransactionGroup> {
     val pagination = meta.pagination
     return Page(
-        items = mergeGroups(data.mapNotNull { it.toTransactionGroup() }),
+        items = mergeGroups(data.mapNotNull { it.toTransactionGroup(converted) }),
         currentPage = pagination.currentPage.coerceAtLeast(1),
         totalPages = pagination.totalPages.coerceAtLeast(0),
         total = pagination.total.coerceAtLeast(0),
@@ -537,6 +557,39 @@ internal fun namedAmounts(
 // Budgets and categories
 // ---------------------------------------------------------------------------------------------------------------
 
+/**
+ * The budget with the converted spending (`pc_spent`, negative) of its [attributes], for a server that converts to the
+ * primary currency; [from]..[to] is the period it was asked for.
+ */
+internal fun Budget.withPrimarySpent(attributes: BudgetAttributes, from: LocalDate, to: LocalDate): Budget {
+    val a = attributes
+    val currency = currencyOf(
+        a.primaryCurrencyId, a.primaryCurrencyCode, a.primaryCurrencySymbol, a.primaryCurrencyDecimalPlaces, a.primaryCurrencyName,
+    )
+    val converted = a.pcSpent
+    if (currency == null || converted == null) return this
+    val spent = sumEntriesToMoney(converted).fold(BigDecimal.ZERO) { sum, money -> sum + money.amount }
+    return spentInPrimary(Money(spent.scaledTo(currency.decimals), currency), from, to)
+}
+
+/** `pc_spent` of the budgets (loaded with dates) as rows of insight/expense/budget, for a server that converts. */
+internal fun budgetSpentRows(budgets: List<Resource<BudgetAttributes>>): List<InsightEntryDto> = budgets.flatMap { budget ->
+    budget.attributes.pcSpent.orEmpty().map { InsightEntryDto(budget.id, budget.attributes.name, it.sum, it.currencyId, it.currencyCode) }
+}
+
+/**
+ * The summary of a server that converts to the primary currency with the [income] and [expenses] of its insight totals. In
+ * the summary it converts the sum of a currency at the rate of the first day; everywhere else, so also in the charts and
+ * lists beside it, each payment at the rate of its own day or by its foreign amount.
+ */
+internal fun Summary.withInsightTotals(income: List<InsightEntryDto>, expenses: List<InsightEntryDto>): Summary {
+    fun List<Money>.totals(rows: List<InsightEntryDto>) = map { money ->
+        val sum = rows.filter { it.currencyCode == money.currency.code }.fold(BigDecimal.ZERO) { sum, row -> sum + (row.difference.toDecimalOrNull() ?: BigDecimal.ZERO) }
+        Money(sum.scaledTo(money.currency.decimals), money.currency)
+    }
+    return copy(earned = earned.totals(income), spent = spent.totals(expenses), balance = balance.totals(income + expenses))
+}
+
 /** Sum entries (spent negative, earned positive) as positive money per currency. */
 internal fun sumEntriesToMoney(entries: List<SumEntryDto>): List<Money> = entries
     .mapNotNull { entry ->
@@ -621,11 +674,12 @@ internal fun budgetsOf(
     }
 }
 
-internal fun Resource<CategoryAttributes>.toCategory(): Category = Category(
+internal fun Resource<CategoryAttributes>.toCategory(converted: Boolean = false): Category = Category(
     id = id,
     name = attributes.name.orEmpty(),
-    spent = sumEntriesToMoney(attributes.spent),
-    earned = sumEntriesToMoney(attributes.earned),
+    // Where the server converts, the sums as its own totals count them.
+    spent = sumEntriesToMoney(attributes.pcSpent?.takeIf { converted } ?: attributes.spent),
+    earned = sumEntriesToMoney(attributes.pcEarned?.takeIf { converted } ?: attributes.earned),
     notes = attributes.notes.blankToNull(),
     groupId = attributes.objectGroupId.blankToNull(),
     groupTitle = attributes.objectGroupTitle.blankToNull(),

@@ -12,6 +12,7 @@ import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.history.HistoryEntry
 import cz.vymak.lampyris.ui.history.TransactionHistory
+import cz.vymak.lampyris.ui.insights.label
 import cz.vymak.lampyris.ui.insights.sameAs
 import cz.vymak.lampyris.ui.months.Change
 import cz.vymak.lampyris.ui.months.MonthColumn
@@ -100,6 +101,8 @@ data class YearMoments(
     val longestFreeRun: Int,
     val perDay: BigDecimal,
     val subscriptions: BigDecimal,
+    /** Codes of the currencies of payments left out of the amounts here. */
+    val omitted: List<String> = emptyList(),
 )
 
 /** A category that costs more or less than a year ago. */
@@ -198,6 +201,8 @@ internal fun yearReview(source: YearSource): YearReview {
         .sortedByDescending { it.amount }
         .take(TOP_ROWS)
 
+    val moments = if (complete) yearMoments(source.transactions.entries, range, currency, expenses.total()) else null
+
     return YearReview(
         year = range.start.year,
         range = range,
@@ -215,11 +220,12 @@ internal fun yearReview(source: YearSource): YearReview {
         merchants = top(source.merchants),
         more = movers.maxByOrNull { it.difference }?.takeIf { it.difference.signum() > 0 },
         less = movers.minByOrNull { it.difference }?.takeIf { it.difference.signum() < 0 },
-        moments = if (complete) yearMoments(source.transactions.entries, range, currency, expenses.total()) else null,
+        moments = moments,
         complete = complete,
         netWorthStart = source.netWorthStart.firstOrNull { it.currency.sameAs(currency) }?.amount,
         netWorthEnd = source.netWorthEnd.firstOrNull { it.currency.sameAs(currency) }?.amount,
-        otherCurrencies = otherCurrencies(listOf(source.categories, source.merchants), currency, source.history),
+        otherCurrencies = (otherCurrencies(listOf(source.categories, source.merchants), currency, source.history) + moments?.omitted.orEmpty())
+            .distinct().sorted(),
     )
 }
 
@@ -241,11 +247,15 @@ private fun movers(now: List<NamedAmount>, before: List<NamedAmount>, primary: C
 
 private val COUNTED_TYPES = setOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT, TransactionType.TRANSFER)
 
-/** The statistics of single payments in [range]; null without any. [expenses] is the server's total. */
+/**
+ * The statistics of single payments in [range], in the amounts the totals of the year count; null without any. [expenses] is
+ * the server's total.
+ */
 internal fun yearMoments(entries: List<HistoryEntry>, range: Period, primary: Currency, expenses: BigDecimal): YearMoments? {
     val all = entries.filter { it.date in range && it.type in COUNTED_TYPES }
     val first = all.minOfOrNull { it.date } ?: return null
     val withdrawals = all.filter { it.type == TransactionType.WITHDRAWAL }
+        .map { entry -> entry.inPrimary?.let { entry.copy(amount = it.amount, currency = it.currency) } ?: entry }
     val own = withdrawals.filter { it.currency.sameAs(primary) }
 
     val largest = own.groupBy { it.groupId }
@@ -289,6 +299,7 @@ internal fun yearMoments(entries: List<HistoryEntry>, range: Period, primary: Cu
         longestFreeRun = longest,
         perDay = expenses.divide(BigDecimal(ChronoUnit.DAYS.between(first, range.end) + 1), MathContext.DECIMAL64),
         subscriptions = own.filter { it.subscriptionId != null }.map { it.amount }.total(),
+        omitted = withdrawals.filterNot { it.currency.sameAs(primary) }.map { it.currency.label() }.distinct(),
     )
 }
 

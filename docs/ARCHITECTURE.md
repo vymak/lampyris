@@ -1192,6 +1192,14 @@ the totals of the month it was made in (`paidDates`); `paidAround` only says why
 what was really paid (`PaidDate.amount`); a payment yet to come costs `expectedPayment`: the average of the range, or as
 much as the parts of the last one together. The monitor and the outlook have rules of their own (docs/OUTLOOK_NOTES.md).
 
+**Conversion to the primary currency** (`PrimaryConversion.kt`, `docs/API_NOTES.md`; the same rules as Lampyris web's
+`primaryConversion.ts`): when the user has it on in Firefly III, everything that adds amounts up is converted, so the
+categories, the budgets, the calendar and the year have the sums of the overview. Single amounts keep their currency and have
+the converted one beside them (`TransactionSplit.inPrimary`, `counted`). A budget whose limits in the period are in another
+currency stays in it; `Budget.spentBothWays` keeps both for a period counted as another one is (`spentInPart`,
+`spentCountedIn`). With it off nothing changes and no `pc_*` field is read. The demo converts too, the offline mode never.
+Tags stay in their original currencies.
+
 **Day headers** of the transactions and the account detail have no sum for the oldest loaded day while the list goes on
 (`unfinishedDay`): a page usually ends in the middle of a day.
 

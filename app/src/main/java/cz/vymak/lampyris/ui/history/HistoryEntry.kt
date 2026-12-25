@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.history
 
 import cz.vymak.lampyris.domain.matching.isCashAccountName
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.insights.sameAs
@@ -33,6 +34,8 @@ data class HistoryEntry(
     val subscriptionId: String? = null,
     /** The splits this payment is put together of; empty for a single one. */
     val parts: List<HistoryEntry> = emptyList(),
+    /** What it counts for in the sums, when the server converts them to the primary currency. */
+    val inPrimary: Money? = null,
 ) {
     val journalIds: List<String> get() = if (parts.isEmpty()) listOf(journalId) else parts.map { it.journalId }
 
@@ -69,6 +72,7 @@ internal fun entriesOf(groups: List<TransactionGroup>): List<HistoryEntry> = gro
                 categoryId = split.categoryId,
                 categoryName = split.categoryName,
                 subscriptionId = split.subscriptionId?.takeIf { it.isNotBlank() },
+                inPrimary = split.inPrimary,
             )
         }
     }

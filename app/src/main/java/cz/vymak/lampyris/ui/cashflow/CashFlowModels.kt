@@ -285,12 +285,15 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
         categoryRows?.map { it.amount }?.sum() ?: BigDecimal.ZERO,
     )
 
-    val budgetRowsById = sources.budgets.orEmpty().associate { it.id to it.toRow(currency, period) }
+    val budgetsById = sources.budgets.orEmpty().associateBy { it.id }
     val byBudget = budgetRows?.let { rows ->
         spentBreakdown(rows, spent, prefix = "b", namedKind = StreamKind.BUDGET, noneKind = StreamKind.UNBUDGETED) { stream ->
-            val row = stream.targetId?.let { budgetRowsById[it] }
+            val budget = stream.targetId?.let { budgetsById[it] }
+            val row = budget?.toRow(currency, period)
             val limit = row?.takeIf { it.currency.sameAs(currency) }?.limit
-            if (limit == null) {
+            // The converted stream has the payments held against limits in other currencies too: this one says nothing about it.
+            val isMore = budget?.spentBothWays != null && row?.spent?.compareTo(stream.amount) != 0
+            if (limit == null || isMore) {
                 stream
             } else {
                 val over = (stream.amount - limit).takeIf { it.signum() > 0 }

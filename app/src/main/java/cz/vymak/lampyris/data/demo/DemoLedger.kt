@@ -33,6 +33,7 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.model.spentInPrimary
 import cz.vymak.lampyris.i18n.AppTexts
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -518,9 +519,15 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val pageItems = if (from >= size) {
             emptyList()
         } else {
-            newestFirstItems.subList(from.toInt(), minOf(from.toInt() + DEMO_PAGE_SIZE, size)).toList()
+            newestFirstItems.subList(from.toInt(), minOf(from.toInt() + DEMO_PAGE_SIZE, size)).map { converted(it) }
         }
         return Page(items = pageItems, currentPage = current, totalPages = totalPages, total = size)
+    }
+
+    /** [group] with what its splits in other currencies count for in the charts. */
+    private fun converted(group: TransactionGroup): TransactionGroup {
+        if (!currencies.converts || group.splits.all { it.currency.code == primary.code }) return group
+        return group.copy(splits = group.splits.map { if (it.currency.code == primary.code) it else it.copy(inPrimary = inPrimary(it)) })
     }
 
     private fun splitsIn(start: LocalDate, end: LocalDate): List<TransactionSplit> =
@@ -1293,7 +1300,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             .map { (code, amount) -> Money(amount.money(), currencies.byCode(code) ?: primary) }
             .sortedWith(compareBy<Money> { it.currency.code != primary.code }.thenBy { it.currency.code })
         val auto = budget.autoType != AutoBudgetType.NONE
-        return Budget(
+        val domain = Budget(
             id = budget.id,
             name = budget.name,
             active = budget.active,
@@ -1307,7 +1314,17 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             order = budget.order,
             autoBudgetCurrencyCode = if (auto) budget.autoCurrency.code else null,
         )
+        if (!currencies.converts) return domain
+        fun converted(from: LocalDate, to: LocalDate) =
+            Money(expensesByBudget(from, to).firstOrNull { it.id == budget.id }?.amount ?: BigDecimal.ZERO, primary)
+        val result = domain.spentInPrimary(converted(start, end), start, end)
+        // Against the limits for other periods too; nothing has to be asked for here.
+        return result.copy(limits = result.limits.map { limit -> limit.copy(spent = spentAgainst(limit, domain, converted(limit.start, limit.end))) })
     }
+
+    /** What [budget] spent against [limit] of it, all of which is [converted]. */
+    private fun spentAgainst(limit: BudgetLimit, budget: Budget, converted: Money): BigDecimal? =
+        if (budget.limits.all { it.currency.code == converted.currency.code }) converted.amount else limit.spent
 
     /** Limits of [budget] overlapping [start]..[end], each with its own spent amount, sorted by start date. */
     private fun limitsFor(budget: DemoBudget, start: LocalDate, end: LocalDate): List<BudgetLimit> =
@@ -1333,9 +1350,10 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val earnedById = HashMap<String, LinkedHashMap<Currency, BigDecimal>>()
         for (split in splitsIn(start, end)) {
             val categoryId = split.categoryId ?: continue
+            val money = inPrimary(split)
             when (split.type) {
-                TransactionType.WITHDRAWAL -> spentById.getOrPut(categoryId) { LinkedHashMap() }.add(split.currency, split.amount)
-                TransactionType.DEPOSIT -> earnedById.getOrPut(categoryId) { LinkedHashMap() }.add(split.currency, split.amount)
+                TransactionType.WITHDRAWAL -> spentById.getOrPut(categoryId) { LinkedHashMap() }.add(money.currency, money.amount)
+                TransactionType.DEPOSIT -> earnedById.getOrPut(categoryId) { LinkedHashMap() }.add(money.currency, money.amount)
                 else -> Unit
             }
         }
@@ -1352,7 +1370,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val splits = splitsIn(start, end).filter { it.categoryId == null }
         fun sumOf(type: TransactionType): List<Money> {
             val totals = LinkedHashMap<Currency, BigDecimal>()
-            splits.filter { it.type == type }.forEach { totals.add(it.currency, it.amount) }
+            splits.filter { it.type == type }.map(::inPrimary).forEach { totals.add(it.currency, it.amount) }
             return nonZeroMoney(totals)
         }
         return SpentAndEarned(sumOf(TransactionType.WITHDRAWAL), sumOf(TransactionType.DEPOSIT))
