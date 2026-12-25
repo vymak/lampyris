@@ -124,10 +124,11 @@ class InsightViewModelsTest {
 
     @Test
     fun `the fund counts what is paid from a card repaid in full whose statement has yet to come`() = runTest(dispatcher) {
-        today = LocalDate.of(2026, 12, 28)
+        today = LocalDate.of(2027, 1, 5)
+        val since = listOf("2026-12-29", "2027-01-04").map { entry(it, "700", "Shop $it") }
         val card = (0 until 60).map { entry(LocalDate.of(2026, 11, 30).minusDays(2L * it).toString(), "${100 + 37 * it % 90}", "Market", account = "c") } +
             monthly("2026-06", 12, *Array(6) { "299" }).map { it.copy(sourceId = "c", sourceName = "c") }
-        server.entries = (payments + card).sorted()
+        server.entries = (payments + since + card).sorted()
         server.accounts = listOf(account("a", "180000"), account("c", "0", role = "ccAsset"))
         assertAmount("8299", reserve().state.value.content.dataOrNull?.reserve?.regular)
     }
