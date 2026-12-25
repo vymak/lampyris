@@ -624,8 +624,9 @@ internal class ReceiptsViewModel(
         if (!state.canSave) return
         // Where each receipt goes is settled now, as confirmed: saving changes the matches.
         val targets = state.selectedRows.map { it.key to state.attachTo(it) }
-        // The transactions of other receipts: none of them is a lost creation.
-        val taken = state.rows.mapNotNullTo(HashSet()) { row -> state.attachTo(row)?.takeIf { row.isSettled(it) }?.group?.id }
+        // The transactions these receipts are attached to: none of them is a lost creation. A receipt the user left out
+        // takes nothing: the transaction it looks like may be the lost one.
+        val taken = targets.mapNotNullTo(HashSet()) { (_, match) -> match?.group?.id }
         val knownId = highestGroupId(state.stored?.groups.orEmpty(), state.rows.mapNotNull { it.storedGroupId })
         unfinishedSaves += targets.map { it.first }
         setState { it.copy(progress = SaveProgress(0, targets.size), stopping = false, summary = null) }
@@ -742,9 +743,9 @@ internal class ReceiptsViewModel(
      */
     private suspend fun create(row: ReceiptRow, knownId: Long, taken: Set<String>): CreatedTransaction {
         val earlier = row.attempt
+        val used = _state.value.rows.mapNotNullTo(HashSet(taken)) { it.storedGroupId }
         if (earlier != null) {
             val around = DateRange(earlier.date.minusDays(1), earlier.date.plusDays(1))
-            val used = _state.value.rows.mapNotNullTo(HashSet(taken)) { it.storedGroupId }
             val copy = findStoredCopy(row, withdrawals(around), used)
             if (copy != null) {
                 if (row.isSimilar(copy)) return remember(row.key, copy)
@@ -766,7 +767,10 @@ internal class ReceiptsViewModel(
         )
         updateRow(row.key) { it.copy(attempt = attempt) }
         val group = try {
-            repository.createTransaction(draft)
+            // The repository takes an equal draft for a repetition of the last one without an answer and may return what that
+            // one has stored: the transaction of another receipt (two equal tickets), or one the user has refused.
+            repository.createTransaction(draft).takeUnless { it.id in used || it.id == row.refusedGroup }
+                ?: repository.createTransaction(draft, earlier = null) {}
         } catch (e: FireflyException) {
             // A refused creation stored nothing; what an earlier one did is still open.
             if (!e.writeOutcomeUnknown) updateRow(row.key) { it.copy(attempt = earlier) }

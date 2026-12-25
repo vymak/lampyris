@@ -1,6 +1,13 @@
 package cz.vymak.lampyris.ui.receipts
 
 import android.net.Uri
+import cz.vymak.lampyris.data.api.FireflyApi
+import cz.vymak.lampyris.data.api.FireflyJson
+import cz.vymak.lampyris.data.api.dto.ListResponse
+import cz.vymak.lampyris.data.api.dto.SingleResponse
+import cz.vymak.lampyris.data.api.dto.TransactionGroupAttributes
+import cz.vymak.lampyris.data.api.dto.TransactionWriteRequest
+import cz.vymak.lampyris.data.repository.RemoteFireflyRepository
 import cz.vymak.lampyris.domain.Attachment
 import cz.vymak.lampyris.domain.AttachmentRepository
 import cz.vymak.lampyris.domain.BulkChange
@@ -8,8 +15,10 @@ import cz.vymak.lampyris.domain.BulkItemResult
 import cz.vymak.lampyris.domain.BulkOptions
 import cz.vymak.lampyris.domain.BulkResult
 import cz.vymak.lampyris.domain.BulkStatus
+import cz.vymak.lampyris.domain.Credentials
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.ai.AiRepository
 import cz.vymak.lampyris.domain.ai.AiSettings
 import cz.vymak.lampyris.domain.ai.ReceiptScan
@@ -37,6 +46,8 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -47,11 +58,14 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
+import retrofit2.HttpException
+import retrofit2.Response
 import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
 import java.time.LocalDate
 import java.time.LocalDateTime
+import java.time.OffsetDateTime
 
 private inline fun <reified T : Any> unsupported(): T =
     Proxy.newProxyInstance(T::class.java.classLoader, arrayOf(T::class.java)) { _, method, _ ->
@@ -112,6 +126,57 @@ private class FakeServer : FireflyRepository by unsupported<FireflyRepository>()
     override suspend fun updateTransactions(ids: List<String>, change: BulkChange, options: BulkOptions): BulkResult {
         updated += ids.map { it to change }
         return BulkResult(ids.map { BulkItemResult(it, BulkStatus.DONE) })
+    }
+}
+
+/**
+ * The transactions of a server that knows duplicates: a creation that asks for it is refused when an equal one is stored.
+ * [unanswered]: the next creations end without an answer, true = stored all the same.
+ */
+private class DuplicateAwareApi : FireflyApi by unsupported<FireflyApi>() {
+    val stored = linkedMapOf<String, TransactionWriteRequest>()
+    val unanswered = ArrayDeque<Boolean>()
+
+    private fun data(id: String): String {
+        val split = stored.getValue(id).transactions.single()
+        return """{"type":"transactions","id":"$id","attributes":{"created_at":"${OffsetDateTime.now()}","transactions":[{
+            "transaction_journal_id":"j$id","type":"withdrawal","date":"2026-12-10T00:00:00+01:00","amount":"${split.amount}",
+            "description":"${split.description}","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2,
+            "source_id":"${split.sourceId}","source_name":"Účet 1","source_type":"Asset account","destination_id":"50",
+            "destination_name":"${split.destinationName}","destination_type":"Expense account"}]}}"""
+    }
+
+    override suspend fun createTransaction(body: TransactionWriteRequest): SingleResponse<TransactionGroupAttributes> {
+        val lost = unanswered.removeFirstOrNull()
+        if (lost == false) throw IOException("not sent")
+        val twin = stored.entries.firstOrNull { it.value.transactions == body.transactions }?.key
+        if (body.errorIfDuplicateHash == true && twin != null) {
+            val error = """{"message":"Duplicate of transaction #$twin.","errors":{}}"""
+            throw HttpException(Response.error<Any>(422, error.toResponseBody("application/json".toMediaType())))
+        }
+        val id = (1000 + stored.size).toString()
+        stored[id] = body
+        if (lost == true) throw IOException("no answer")
+        return transaction(id)
+    }
+
+    override suspend fun transaction(id: String): SingleResponse<TransactionGroupAttributes> =
+        FireflyJson.decodeFromString("""{"data":${data(id)}}""")
+
+    override suspend fun transactions(page: Int, limit: Int, start: String?, end: String?, type: String?): ListResponse<TransactionGroupAttributes> =
+        FireflyJson.decodeFromString("""{"data":[${stored.keys.joinToString(",", transform = ::data)}]}""")
+}
+
+/** The app's own repository of a server over [api]; only what the receipts ask besides the transactions is made up. */
+private fun remote(api: FireflyApi): FireflyRepository {
+    val settings = object : SettingsRepository by unsupported<SettingsRepository>() {
+        override suspend fun credentials() = Credentials("https://firefly.test", "token")
+    }
+    val repository = RemoteFireflyRepository(settings, apiFactory = { api }, ioDispatcher = Dispatchers.Main)
+    return object : FireflyRepository by repository {
+        override suspend fun accounts(type: AccountListType) = listOf(testAccount("1"))
+        override suspend fun autocompleteBudgets(query: String) = emptyList<Suggestion>()
+        override suspend fun autocompleteAccounts(query: String, types: List<String>) = emptyList<AccountSuggestion>()
     }
 }
 
@@ -183,8 +248,8 @@ class ReceiptsViewModelTest {
     @AfterEach
     fun tearDown() = Dispatchers.resetMain()
 
-    private fun viewModel(ai: FakeAi = FakeAi(ready = false)) = ReceiptsViewModel(
-        repository = server,
+    private fun viewModel(ai: FakeAi = FakeAi(ready = false), repository: FireflyRepository = server) = ReceiptsViewModel(
+        repository = repository,
         attachments = attachments,
         ai = ai,
         files = FakeFiles(),
@@ -434,9 +499,9 @@ class ReceiptsViewModelTest {
     }
 
     /** Receipts of 40 Kč for [merchants], compared with the stored transactions. */
-    private fun TestScope.tickets(vararg merchants: String): ReceiptsViewModel {
-        val vm = viewModel()
-        vm.onShared(shared(*merchants.map { "$it.jpg" }.toTypedArray()))
+    private fun TestScope.tickets(vararg merchants: String, repository: FireflyRepository = server): ReceiptsViewModel {
+        val vm = viewModel(repository = repository)
+        vm.onShared(shared(*merchants.mapIndexed { i, merchant -> "$merchant $i.jpg" }.toTypedArray()))
         merchants.forEachIndexed { i, merchant -> vm.onEdit(i + 1L, edit(merchant = merchant, amount = "40")) }
         merchants.indices.forEach { vm.setSelected(it + 1L, true) }
         advanceUntilIdle()
@@ -457,6 +522,52 @@ class ReceiptsViewModelTest {
         advanceUntilIdle()
         assertEquals(listOf("Dopravní podnik", "Kavárna Slavia"), vm.state.value.rows.map(::merchantOf))
         assertEquals(2, server.groups.size)
+    }
+
+    /** The blurred photo took the transaction of the second one, which was then stored again. */
+    @Test
+    fun `a receipt that was left out takes no lost creation of another one`() = runTest {
+        val vm = tickets("Dopravní podnik", "Dopravní podnik", "Kavárna Slavia")
+        vm.setSelected(1, false)
+        server.unanswered += listOf(true, false)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals("1000", vm.state.value.attachTo(vm.row(1))?.group?.id)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf(null, "1000", "1001"), vm.state.value.rows.map { it.saved?.groupId })
+        assertEquals(2, server.groups.size)
+    }
+
+    /** Both files ended at the first ticket and the second one was never stored. */
+    @Test
+    fun `two equal receipts without an answer end in two transactions`() = runTest {
+        val api = DuplicateAwareApi()
+        val vm = tickets("Dopravní podnik", "Dopravní podnik", repository = remote(api))
+        api.unanswered += listOf(true, false)
+        vm.save()
+        advanceUntilIdle()
+        assertTrue(vm.state.value.rows.all { it.saveError == SaveError.OutcomeUnknown })
+        assertEquals(setOf("1000"), api.stored.keys)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals(listOf("1000", "1001"), vm.state.value.rows.map { it.saved?.groupId })
+        assertEquals(setOf("1000", "1001"), api.stored.keys)
+        assertEquals(listOf("j1000", "j1001"), attachments.uploads.map { it.first })
+    }
+
+    @Test
+    fun `the server's duplicate is not taken either when the user has refused it`() = runTest {
+        val api = DuplicateAwareApi()
+        val vm = tickets("Dopravní podnik", repository = remote(api))
+        api.unanswered += true
+        vm.save()
+        advanceUntilIdle()
+        vm.setAsNew(1, true)
+        vm.save()
+        advanceUntilIdle()
+        assertEquals("1001", vm.row().saved?.groupId)
+        assertEquals(setOf("1000", "1001"), api.stored.keys)
     }
 
     @Test

@@ -1147,8 +1147,10 @@ another counterparty or 3 to 7 days later: only offered). An amount of the recei
 the transaction (paid from an account in another currency), and of one split or of all of them together (a purchase
 divided into categories; not with more currencies). A new transaction the AI has warned about, also one without a date it
 could read, is not selected until the user corrects or ticks it (`needsCheck`). A creation without an answer
-(`CreateAttempt`) is looked for before another try, among newer transactions that no other receipt belongs to and that the
-user has not refused; one of another merchant is only offered (`SaveError.PossibleCopy`). Several shared files arrive
+(`CreateAttempt`) is looked for before another try, among newer transactions that no receipt being saved belongs to and that
+the user has not refused; one of another merchant is only offered (`SaveError.PossibleCopy`). A receipt that was left out
+takes none. `createTransaction` may return the transaction of an equal receipt (it repeats the last unanswered draft), then
+the receipt is created once more as a new one. Several shared files arrive
 through `AppContainer.receiptInbox`. Rows survive process death (`ReceiptSnapshot`). Merchant names compare with `domain/matching/PartyMatching`, shared with the statement import.
 
 **Bulk edits** (`core/.../BulkEdit.kt`, `ui/transactions/BulkEdit*.kt`): `FireflyRepository.updateTransactions` /
