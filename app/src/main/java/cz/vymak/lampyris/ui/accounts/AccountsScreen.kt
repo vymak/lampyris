@@ -417,6 +417,7 @@ private fun AccountsList(
                     type = type,
                     totals = model.totals,
                     count = model.totalsCount,
+                    withoutVirtual = model.totalsWithoutVirtual,
                     modifier = Modifier
                         .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 8.dp)
                         .animateItem(),
@@ -553,6 +554,7 @@ private fun TotalsCard(
     type: AccountListType,
     totals: List<Money>,
     count: Int,
+    withoutVirtual: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isAssets = type == AccountListType.ASSET
@@ -587,6 +589,13 @@ private fun TotalsCard(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.alpha(0.85f),
         )
+        if (withoutVirtual) {
+            Text(
+                text = stringResource(R.string.accounts_total_without_limits),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.alpha(0.85f),
+            )
+        }
     }
 }
 

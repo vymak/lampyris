@@ -7,6 +7,7 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.mergePage
 import cz.vymak.lampyris.ui.format.nameCollator
+import cz.vymak.lampyris.ui.reserve.ownMoney
 import java.math.BigDecimal
 import java.text.Collator
 import java.text.Normalizer
@@ -30,6 +31,8 @@ internal data class AccountsTabModel(
     val totals: List<Money>,
     /** Number of accounts counted in [totals]. */
     val totalsCount: Int,
+    /** A counted account has a virtual balance (a credit limit), which is not in [totals]: the header says so. */
+    val totalsWithoutVirtual: Boolean,
     /** Active accounts matching the query, grouped. */
     val sections: List<AccountSection>,
     /** Inactive accounts matching the query, sorted. */
@@ -86,17 +89,18 @@ internal fun buildAccountsTabModel(
     return AccountsTabModel(
         totals = currencyTotals(counted, primaryCurrency),
         totalsCount = counted.size,
+        totalsWithoutVirtual = counted.any { it.virtualBalance.signum() != 0 },
         sections = sections,
         inactive = inactive.sortedWith(order),
     )
 }
 
-/** Sum of balances per currency (by currency code), the primary currency first, then by code. */
+/** Sum of what the accounts really hold (as in the net worth) per currency code, the primary currency first, then by code. */
 internal fun currencyTotals(accounts: List<Account>, primaryCurrency: Currency?): List<Money> {
     if (accounts.isEmpty()) return emptyList()
     return accounts
         .groupBy { it.currency.code }
-        .map { (_, list) -> Money(list.fold(BigDecimal.ZERO) { acc, a -> acc + a.balance }, list.first().currency) }
+        .map { (_, list) -> Money(list.fold(BigDecimal.ZERO) { acc, a -> acc + a.ownMoney }, list.first().currency) }
         .sortedWith(
             compareBy<Money> { if (primaryCurrency != null && it.currency.code == primaryCurrency.code) 0 else 1 }
                 .thenBy { it.currency.code },

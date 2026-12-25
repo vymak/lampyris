@@ -18,6 +18,7 @@
     <!-- List: totals -->
     <string name="accounts_total_assets">Total balance</string>
     <string name="accounts_total_assets_caption">Net worth accounts, before liabilities</string>
+    <string name="accounts_total_without_limits">Credit limits (virtual balances) aren\'t counted.</string>
     <string name="accounts_total_liabilities">Total liabilities</string>
     <string name="accounts_total_liabilities_caption">Active liabilities</string>
 
