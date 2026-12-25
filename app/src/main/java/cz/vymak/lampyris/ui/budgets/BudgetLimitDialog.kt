@@ -117,7 +117,7 @@ fun BudgetLimitDialog(
 ) {
     val container = LocalAppContainer.current
     val viewModel: BudgetLimitViewModel = viewModel(key = "budget-limit:${budget.id}:$start:$end") {
-        BudgetLimitViewModel(container.repository, container.management, budget.id, start, end)
+        BudgetLimitViewModel(container.repository, container.management, budget, start, end)
     }
     val state by viewModel.state.collectAsStateWithLifecycle()
     // One id per opening: the ViewModel outlives the sheet, results of an earlier opening must not close this one.
@@ -129,8 +129,8 @@ fun BudgetLimitDialog(
     var typed by rememberSaveable(session) { mutableStateOf<String?>(null) }
     var typedCurrency by rememberSaveable(session) { mutableStateOf<String?>(null) }
     val entry = LimitEntry(typed, typedCurrency)
-    val (info, text) = remember(budget, start, end, state.primary, entry) {
-        limitSheetContent(budget, start, end, state.primary, entry)
+    val (info, text) = remember(budget, start, end, state.primary, state.currencies, entry) {
+        limitSheetContent(budget, start, end, state.primary, entry, state.currencies)
     }
     val currency = info.currency
     val decimals = currency?.decimals ?: 2
@@ -163,8 +163,8 @@ fun BudgetLimitDialog(
     }
 
     val validPeriod = start.isBefore(end)
-    // Without any limit the currency comes from the primary currency: wait for it (it is cached and quick).
-    val ready = state.primaryLoaded || info.exact != null || info.others.isNotEmpty()
+    // Without any limit the currency is the automatic amount's or the primary one: wait for them.
+    val ready = state.currenciesLoaded || info.exact != null || info.others.isNotEmpty()
     val input = parseAmountInput(text, decimals)
     val exact = info.exact
     val submit: () -> Unit = submit@{
@@ -396,8 +396,9 @@ internal fun BudgetLimitForm(
             val periodText = info.autoPeriod?.let { stringResource(budgetPeriodLabelRes(it)).lowercase(locale) }
             // Inside the sentence: "(pevná částka, ...)", not "(Pevná částka, ...)".
             val typeText = stringResource(autoBudgetTypeLabelRes(info.autoBudget)).replaceFirstChar { it.lowercase(locale) }
-            val base = if (autoAmount != null && currency != null && periodText != null) {
-                stringResource(R.string.budgets_limit_auto_note, typeText, moneyString(autoAmount, currency), periodText)
+            val autoCurrency = info.autoCurrency
+            val base = if (autoAmount != null && autoCurrency != null && periodText != null) {
+                stringResource(R.string.budgets_limit_auto_note, typeText, moneyString(autoAmount, autoCurrency), periodText)
             } else {
                 stringResource(R.string.budgets_limit_auto_note_short, typeText)
             }

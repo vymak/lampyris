@@ -38,8 +38,10 @@ internal val MAX_BUDGET_AMOUNT = BigDecimal("10019092020")
  * @param others limits in [currency] that overlap the period with OTHER dates. Firefly III adds them up with a new
  *   limit for exactly this period, so the sheet warns about them.
  * @param currency currency of the edited limit: the exact limit's, else an overlapping limit's (primary preferred),
- *   else the primary currency, else the currency of the spending; null = unknown (the server then uses the primary).
+ *   else the auto-budget's, else the primary currency, else the currency of the spending; null = unknown (the server then
+ *   uses the primary).
  * @param spent spent in the period in [currency], positive.
+ * @param autoCurrency of [autoAmount]; [currency] when the source does not say.
  */
 @Immutable
 data class BudgetLimitInfo(
@@ -49,6 +51,7 @@ data class BudgetLimitInfo(
     val spent: BigDecimal,
     val autoBudget: AutoBudgetType,
     val autoAmount: BigDecimal?,
+    val autoCurrency: Currency?,
     val autoPeriod: BudgetPeriod?,
 ) {
     val hasAutoBudget: Boolean get() = autoBudget != AutoBudgetType.NONE
@@ -57,13 +60,41 @@ data class BudgetLimitInfo(
     val autoCarriesOver: Boolean get() = autoBudget == AutoBudgetType.ROLLOVER || autoBudget == AutoBudgetType.ADJUSTED
 }
 
-internal fun budgetLimitInfo(budget: Budget, start: LocalDate, end: LocalDate, primary: Currency?): BudgetLimitInfo {
-    val overlapping = budget.limits.filter { !it.end.isBefore(start) && !it.start.isAfter(end) }
+/**
+ * The currency of the budget's automatic amount; null without one. The budget only says its code: symbol and decimals
+ * come from [known], and until they are known the code stands for the symbol.
+ */
+internal fun autoBudgetCurrency(budget: Budget, known: List<Currency>): Currency? {
+    val hasAmount = budget.autoBudgetAmount != null && AutoBudgetType.fromApi(budget.autoBudgetType) != AutoBudgetType.NONE
+    return budget.autoBudgetCurrencyCode?.takeIf { hasAmount }?.let { currencyWithCode(it, known) }
+}
+
+private fun currencyWithCode(code: String, known: List<Currency>): Currency =
+    known.firstOrNull { it.code == code } ?: Currency(id = "", code = code, symbol = code)
+
+/**
+ * @param typed the currency the user already typed an amount in. It is the only one then, also when its limit is gone
+ *   meanwhile.
+ */
+internal fun budgetLimitInfo(
+    budget: Budget,
+    start: LocalDate,
+    end: LocalDate,
+    primary: Currency?,
+    autoCurrency: Currency? = null,
+    typed: Currency? = null,
+): BudgetLimitInfo {
+    val overlapping = budget.limits.filter {
+        !it.end.isBefore(start) && !it.start.isAfter(end) && (typed == null || it.currency.code == typed.code)
+    }
     val exactAll = overlapping.filter { it.start == start && it.end == end }
     val exact = exactAll.firstOrNull { it.currency.code == primary?.code } ?: exactAll.firstOrNull()
-    val currency = exact?.currency
+    val currency = typed
+        ?: exact?.currency
         ?: overlapping.firstOrNull { it.currency.code == primary?.code }?.currency
         ?: overlapping.firstOrNull()?.currency
+        // A limit in another currency than the auto-budget's would take the place of the automatic one.
+        ?: autoCurrency
         ?: primary
         ?: budget.spent.firstOrNull { it.amount.signum() != 0 }?.currency
     val others = overlapping.filter { limit ->
@@ -80,6 +111,7 @@ internal fun budgetLimitInfo(budget: Budget, start: LocalDate, end: LocalDate, p
         spent = spent,
         autoBudget = AutoBudgetType.fromApi(budget.autoBudgetType),
         autoAmount = budget.autoBudgetAmount,
+        autoCurrency = autoCurrency ?: currency,
         autoPeriod = BudgetPeriod.fromApi(budget.autoBudgetPeriod),
     )
 }
@@ -97,6 +129,10 @@ data class LimitEntry(val text: String? = null, val currencyCode: String? = null
         LimitEntry(text = text, currencyCode = currencyCode ?: shown?.code)
 }
 
+/** The currencies known without asking for all of them. */
+private fun knownCurrencies(budget: Budget, primary: Currency?): List<Currency> =
+    listOfNotNull(primary) + budget.limits.map { it.currency } + budget.spent.map { it.currency }
+
 /** What the limit sheet shows: the limit it edits and the amount in the field, always in [BudgetLimitInfo.currency]. */
 @Immutable
 data class LimitSheetContent(val info: BudgetLimitInfo, val text: String)
@@ -107,10 +143,11 @@ internal fun limitSheetContent(
     end: LocalDate,
     primary: Currency?,
     entry: LimitEntry,
+    currencies: List<Currency> = emptyList(),
 ): LimitSheetContent {
-    val known = listOfNotNull(primary) + budget.limits.map { it.currency } + budget.spent.map { it.currency }
-    val preferred = entry.currencyCode?.let { code -> known.firstOrNull { it.code == code } } ?: primary
-    val info = budgetLimitInfo(budget, start, end, preferred)
+    val known = knownCurrencies(budget, primary) + currencies
+    val typed = entry.currencyCode?.let { currencyWithCode(it, known) }
+    val info = budgetLimitInfo(budget, start, end, primary, autoBudgetCurrency(budget, known), typed)
     val text = entry.text ?: info.exact?.let { formatAmountPlain(it.amount, it.currency.decimals) }.orEmpty()
     return LimitSheetContent(info, text)
 }
@@ -154,13 +191,16 @@ data class LimitSaveState(
 )
 
 /**
- * @param primary the primary currency once loaded ([primaryLoaded] is also true when loading it failed).
+ * @param primary the primary currency once loaded.
+ * @param currencies all currencies, loaded only when the automatic amount is in one that nothing else tells about.
+ * @param currenciesLoaded both are there, or could not be loaded: the sheet then falls back to what it knows.
  * @param previousLimits limits of the budget with exactly the dates of the previous period (one per currency);
  *   null while loading or when they could not be loaded (the "like last month" chip is then hidden).
  */
 data class BudgetLimitUiState(
     val primary: Currency? = null,
-    val primaryLoaded: Boolean = false,
+    val currencies: List<Currency> = emptyList(),
+    val currenciesLoaded: Boolean = false,
     val previousLimits: List<BudgetLimit>? = null,
     val save: LimitSaveState? = null,
 )
@@ -173,7 +213,7 @@ data class BudgetLimitUiState(
 class BudgetLimitViewModel(
     private val repository: FireflyRepository,
     private val management: ManagementRepository,
-    private val budgetId: String,
+    private val budget: Budget,
     private val start: LocalDate,
     private val end: LocalDate,
 ) : ViewModel() {
@@ -190,13 +230,25 @@ class BudgetLimitViewModel(
             } catch (e: Exception) {
                 null // the limit's own currency or the server's primary currency is used instead
             }
-            _state.update { it.copy(primary = primary, primaryLoaded = true) }
+            val auto = autoBudgetCurrency(budget, emptyList())
+            val currencies = if (auto == null || knownCurrencies(budget, primary).any { it.code == auto.code }) {
+                emptyList()
+            } else {
+                try {
+                    management.currencies()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    emptyList() // the code stands for the symbol
+                }
+            }
+            _state.update { it.copy(primary = primary, currencies = currencies, currenciesLoaded = true) }
         }
         viewModelScope.launch {
             val previous = previousPeriod(start, end) ?: return@launch
             val limits = try {
                 repository.budgets(previous.start, previous.end)
-                    .firstOrNull { it.id == budgetId }
+                    .firstOrNull { it.id == budget.id }
                     ?.limits
                     ?.filter { it.start == previous.start && it.end == previous.end && it.amount.signum() > 0 }
                     .orEmpty()
@@ -218,7 +270,7 @@ class BudgetLimitViewModel(
         _state.update { it.copy(save = LimitSaveState(session = session, saving = true)) }
         viewModelScope.launch {
             try {
-                management.setBudgetLimit(budgetId, start, end, amount, currencyCode)
+                management.setBudgetLimit(budget.id, start, end, amount, currencyCode)
                 _state.update { it.copy(save = LimitSaveState(session = session, done = true)) }
             } catch (e: CancellationException) {
                 throw e

@@ -1,5 +1,7 @@
 package cz.vymak.lampyris.ui.budgets
 
+import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.model.AutoBudgetType
 import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.BudgetDraft
@@ -8,6 +10,13 @@ import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.history.unsupported
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.test.setMain
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -16,6 +25,7 @@ import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.LocalDate
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class BudgetManagementLogicTest {
 
     private val czk = Currency(id = "1", code = "CZK", symbol = "Kč")
@@ -104,6 +114,66 @@ class BudgetManagementLogicTest {
 
         val unknownPrimary = budgetLimitInfo(budget(emptyList(), spent = listOf(Money(BigDecimal("120"), eur))), start, end, null)
         assertEquals("EUR", unknownPrimary.currency?.code)
+    }
+
+    private fun travel(limits: List<BudgetLimit> = emptyList(), code: String? = "EUR") =
+        budget(limits, auto = "reset").copy(autoBudgetAmount = BigDecimal("100"), autoBudgetCurrencyCode = code)
+
+    @Test
+    fun limitInfoKeepsTheCurrencyOfTheAutomaticAmount() {
+        fun codes(budget: Budget, vararg known: Currency) =
+            budgetLimitInfo(budget, start, end, czk, autoBudgetCurrency(budget, known.toList())).let { it.currency?.code to it.autoCurrency?.code }
+        // No limit yet: a new one is in euros, although the user's main currency is the koruna.
+        assertEquals("EUR" to "EUR", codes(travel(), czk, eur))
+        // A stored limit in korunas stays one, only the automatic amount is in euros.
+        assertEquals("CZK" to "EUR", codes(travel(listOf(limit("m", start, end, "120"))), czk, eur))
+        // Its symbol is not known (yet): the code stands for it.
+        assertEquals("EUR", autoBudgetCurrency(travel(), listOf(czk))?.symbol)
+        assertEquals("€", autoBudgetCurrency(travel(), listOf(czk, eur))?.symbol)
+        // The source does not say, or there is no automatic amount.
+        assertEquals("CZK" to "CZK", codes(travel(code = null), czk, eur))
+        assertEquals("CZK" to "CZK", codes(travel().copy(autoBudgetType = null), czk, eur))
+    }
+
+    @Test
+    fun theLimitSheetKeepsTheCurrencyItWasTypedIn() {
+        fun sheet(budget: Budget, entry: LimitEntry, currencies: List<Currency> = listOf(czk, eur)) =
+            limitSheetContent(budget, start, end, czk, entry, currencies).let {
+                listOf(it.info.exact?.id, it.info.currency?.code, it.info.autoCurrency?.code, it.text)
+            }
+        val untouched = LimitEntry()
+        // Typed while the currencies were being loaded: still in the euros of the automatic amount.
+        val shown = limitSheetContent(travel(), start, end, czk, untouched).info.currency
+        assertEquals("EUR", shown?.code)
+        assertEquals(listOf(null, "EUR", "EUR", "120"), sheet(travel(), untouched.touched(shown, "120")))
+
+        // The limit is gone meanwhile: neither in the euros of the automatic amount, nor in those of another limit.
+        val typed = untouched.touched(czk, "6000")
+        assertEquals(listOf("m", "CZK", "EUR", "6000"), sheet(travel(listOf(limit("m", start, end, "5000"))), typed))
+        assertEquals(listOf(null, "CZK", "EUR", "6000"), sheet(travel(), typed))
+        assertEquals(listOf(null, "CZK", "EUR", "6000"), sheet(travel(listOf(limit("e", start, end, "200", currency = eur))), typed))
+    }
+
+    @Test
+    fun theLimitSheetLoadsAllCurrenciesOnlyForAnAutomaticAmountInAnUnknownOne() = runTest {
+        Dispatchers.setMain(UnconfinedTestDispatcher(testScheduler))
+        try {
+            var asked = 0
+            val repository = object : FireflyRepository by unsupported<FireflyRepository>() {
+                override suspend fun primaryCurrency() = czk
+            }
+            val management = object : ManagementRepository by unsupported<ManagementRepository>() {
+                override suspend fun currencies() = listOf(czk, eur).also { asked++ }
+            }
+            fun load(budget: Budget) = BudgetLimitViewModel(repository, management, budget, start, end).state.value
+            for (known in listOf(budget(emptyList()), travel(code = "CZK"), travel(listOf(limit("e", start, end, "200", currency = eur))))) {
+                assertEquals(true to emptyList<Currency>(), load(known).let { it.currenciesLoaded to it.currencies })
+            }
+            assertEquals(0, asked)
+            assertEquals(true to listOf(czk, eur), load(travel()).let { it.currenciesLoaded to it.currencies })
+        } finally {
+            Dispatchers.resetMain()
+        }
     }
 
     @Test
