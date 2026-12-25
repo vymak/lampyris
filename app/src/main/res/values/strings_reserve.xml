@@ -22,6 +22,7 @@
     <string name="reserve_accounts">Which accounts count</string>
     <string name="reserve_accounts_none">Choose at least one account.</string>
     <string name="reserve_other_currencies">Only accounts and amounts in %1$s count.</string>
+    <string name="reserve_regular_without_rate">Regular payments in %1$s are not counted because there is no exchange rate for it. They will count after the first payment in that currency.</string>
     <string name="reserve_no_data_title">Not enough data yet</string>
     <string name="reserve_no_data_message">The fund needs at least one whole month with transactions.</string>
     <!-- A number with a decimal part, e.g. 6.5 -->

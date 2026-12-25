@@ -66,6 +66,8 @@ data class Account(
      * balance history (not into the net worth), but no bank statement has it. So do the demo and the offline mode.
      */
     val virtualBalance: BigDecimal = BigDecimal.ZERO,
+    /** What is really on the account, without [virtualBalance], in the primary currency; null when nobody converts it. */
+    val ownBalanceInPrimary: BigDecimal? = null,
 )
 
 enum class TransactionType(val apiValue: String) {

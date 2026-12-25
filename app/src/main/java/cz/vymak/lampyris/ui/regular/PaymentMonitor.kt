@@ -187,9 +187,7 @@ internal fun paymentMonitor(
         missing = missing.sortedByDescending { it.expected },
         found = shown,
         hidden = hidden,
-        perYear = regular.payments
-            .filter { it.type == TransactionType.WITHDRAWAL && it.currency.sameAs(primary) }
-            .fold(BigDecimal.ZERO) { sum, payment -> sum + payment.yearlyCost },
+        perYear = yearlyCost(regular.payments, primary).cost,
         currency = primary,
         complete = complete,
         hasPayments = regular.payments.any { it.type == TransactionType.WITHDRAWAL },

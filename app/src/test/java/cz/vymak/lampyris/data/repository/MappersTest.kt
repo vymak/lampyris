@@ -13,6 +13,7 @@ import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.ListResponse
 import cz.vymak.lampyris.data.api.dto.PaidDateDto
 import cz.vymak.lampyris.data.api.dto.PiggyBankAttributes
+import cz.vymak.lampyris.data.api.dto.Resource
 import cz.vymak.lampyris.data.api.dto.SingleResponse
 import cz.vymak.lampyris.data.api.dto.SubscriptionAttributes
 import cz.vymak.lampyris.data.api.dto.TagAttributes
@@ -97,6 +98,21 @@ class MappersTest {
             Fixtures.read("account_single.json"),
         ).data.toAccount()
         assertEquals(dec("15230.40"), single.balanceInPrimary)
+    }
+
+    @Test
+    fun `what is really on an account is converted without the virtual balance`() {
+        fun own(currency: String, balance: String, inPrimary: String?) = Resource(
+            type = "accounts",
+            id = "1",
+            attributes = AccountAttributes(
+                type = "asset", currencyCode = currency, primaryCurrencyCode = "CZK", virtualBalance = "20000.00", currentBalance = balance, pcCurrentBalance = inPrimary,
+            ),
+        ).toAccount().ownBalanceInPrimary
+        assertNull(own("CZK", "70000.00", null))
+        assertEquals(dec("50000.00"), own("CZK", "70000.00", "70000.00"))
+        // The server has left it out of an account in another currency.
+        assertEquals(dec("250000.00"), own("EUR", "10000.00", "250000.00"))
     }
 
     @Test

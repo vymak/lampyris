@@ -32,7 +32,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
-import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.ui.charts.BarChart
 import cz.vymak.lampyris.ui.charts.BarGroup
 import cz.vymak.lampyris.ui.charts.BudgetProgressBar
@@ -116,10 +115,13 @@ private fun LazyListScope.reserveItems(
         offer(free, offers)
     }
     if (view.data.accounts.isNotEmpty()) {
-        item(key = "accounts") { Accounts(view.data.accounts, view.excluded, onIncluded) }
+        item(key = "accounts") { Accounts(view.data, view.excluded, onIncluded) }
     }
     if (view.data.otherCurrencies) {
         item(key = "currencies") { NoteText(stringResource(R.string.reserve_other_currencies, view.data.currency.label())) }
+    }
+    if (view.data.withoutRate.isNotEmpty()) {
+        item(key = "rates") { NoteText(stringResource(R.string.reserve_regular_without_rate, view.data.withoutRate.joinToString { it.label() })) }
     }
 }
 
@@ -261,10 +263,10 @@ private fun SavingsRate(data: ReserveData, reserve: Reserve) {
 }
 
 @Composable
-private fun Accounts(accounts: List<Account>, excluded: Set<String>, onIncluded: (String, Boolean) -> Unit) {
+private fun Accounts(data: ReserveData, excluded: Set<String>, onIncluded: (String, Boolean) -> Unit) {
     InsightCard(title = stringResource(R.string.reserve_accounts)) {
         Column {
-            accounts.forEach { account ->
+            data.accounts.forEach { account ->
                 val included = account.id !in excluded
                 Row(
                     modifier = Modifier
@@ -282,7 +284,7 @@ private fun Accounts(accounts: List<Account>, excluded: Set<String>, onIncluded:
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
                     )
-                    MoneyText(account.ownMoney, account.currency, style = MaterialTheme.typography.amountListItem)
+                    MoneyText(account.ownMoneyIn(data.currency) ?: BigDecimal.ZERO, data.currency, style = MaterialTheme.typography.amountListItem)
                 }
             }
         }

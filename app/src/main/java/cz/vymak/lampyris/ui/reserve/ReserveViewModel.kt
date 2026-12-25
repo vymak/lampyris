@@ -138,9 +138,9 @@ class ReserveViewModel(
                             recurrences = regular.recurrences,
                             asOf = regular.history.today,
                             until = regular.history.today,
-                            empty = accountList.filter { (it.balance - it.virtualBalance).signum() == 0 }.mapTo(HashSet()) { it.id },
+                            empty = emptyAccounts(accountList),
                         ).payments
-                        reserveData(accountList, totalList, payments, regular.primary, now)
+                        reserveData(accountList, totalList, payments, regular.history.entries, regular.primary, now)
                     }
                 }
                 loaded.value = LoadState.Success(data)

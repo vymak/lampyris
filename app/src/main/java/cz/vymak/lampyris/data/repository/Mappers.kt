@@ -221,7 +221,10 @@ internal fun Resource<AccountAttributes>.toAccount(): Account {
             a.primaryCurrencyName,
         )
         ?: UNKNOWN_CURRENCY
-    val primaryDecimals = a.primaryCurrencyDecimalPlaces ?: currency.decimals
+    val balanceInPrimary = a.pcCurrentBalance.toDecimalOrNull()?.scaledTo(a.primaryCurrencyDecimalPlaces ?: currency.decimals)
+    val virtualBalance = (a.virtualBalance.toDecimalOrNull() ?: BigDecimal.ZERO).scaledTo(currency.decimals)
+    // A server that converts leaves the virtual balance out of the accounts in other currencies (Steam::accountsBalancesOptimized).
+    val isForeign = a.primaryCurrencyCode?.equals(currency.code, ignoreCase = true) == false
     return Account(
         id = id,
         name = a.name.orEmpty(),
@@ -229,7 +232,7 @@ internal fun Resource<AccountAttributes>.toAccount(): Account {
         role = a.accountRole.blankToNull(),
         currency = currency,
         balance = (a.currentBalance.toDecimalOrNull() ?: BigDecimal.ZERO).scaledTo(currency.decimals),
-        balanceInPrimary = a.pcCurrentBalance.toDecimalOrNull()?.scaledTo(primaryDecimals),
+        balanceInPrimary = balanceInPrimary,
         active = a.active ?: true,
         includeInNetWorth = a.includeNetWorth ?: true,
         accountNumber = a.accountNumber.blankToNull(),
@@ -238,7 +241,8 @@ internal fun Resource<AccountAttributes>.toAccount(): Account {
         liabilityDirection = a.liabilityDirection.blankToNull(),
         notes = a.notes.blankToNull(),
         lastActivity = parseOffsetDateTime(a.lastActivity),
-        virtualBalance = (a.virtualBalance.toDecimalOrNull() ?: BigDecimal.ZERO).scaledTo(currency.decimals),
+        virtualBalance = virtualBalance,
+        ownBalanceInPrimary = if (isForeign) balanceInPrimary else balanceInPrimary?.minus(virtualBalance),
         order = a.order,
         groupTitle = a.objectGroupTitle.blankToNull(),
         groupId = a.objectGroupId.blankToNull(),

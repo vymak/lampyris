@@ -5,6 +5,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.editor.isLiabilityType
 import cz.vymak.lampyris.ui.insights.sameAs
 import java.math.BigDecimal
 import java.time.LocalDate
@@ -38,6 +39,9 @@ data class HistoryEntry(
     val inPrimary: Money? = null,
     /** It was only bought or paid with a bill, so it has no rhythm. */
     val isBought: Boolean = false,
+    /** The money comes from a loan, a debt or a mortgage, or it goes there. */
+    val isFromLiability: Boolean = false,
+    val isToLiability: Boolean = false,
 ) {
     /** The entries of the history behind this payment. */
     val splits: List<HistoryEntry> get() = parts.ifEmpty { listOf(this) }
@@ -77,6 +81,8 @@ internal fun entriesOf(groups: List<TransactionGroup>): List<HistoryEntry> = gro
                 categoryName = split.categoryName,
                 subscriptionId = split.subscriptionId?.takeIf { it.isNotBlank() },
                 inPrimary = split.inPrimary,
+                isFromLiability = isLiabilityType(split.sourceType),
+                isToLiability = isLiabilityType(split.destinationType),
             )
         }
     }

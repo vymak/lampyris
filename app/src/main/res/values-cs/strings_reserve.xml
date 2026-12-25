@@ -22,6 +22,7 @@
     <string name="reserve_accounts">Které účty se počítají</string>
     <string name="reserve_accounts_none">Vyberte aspoň jeden účet.</string>
     <string name="reserve_other_currencies">Počítají se jen účty a částky v měně %1$s.</string>
+    <string name="reserve_regular_without_rate">Pravidelné platby v měně %1$s se nepočítají, protože pro ni chybí kurz. Započítají se po první platbě v této měně.</string>
     <string name="reserve_no_data_title">Zatím je málo dat</string>
     <string name="reserve_no_data_message">Výpočet potřebuje aspoň jeden celý měsíc s transakcemi.</string>
     <!-- A number with a decimal part, e.g. 6.5 -->

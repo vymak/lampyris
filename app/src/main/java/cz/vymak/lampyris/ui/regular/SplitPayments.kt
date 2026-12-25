@@ -171,7 +171,8 @@ private fun withoutInstead(splits: List<HistoryEntry>, payments: List<HistoryEnt
     if (rest.signum() <= 0 || bought <= rest * BigDecimal(2) || bought <= kept * VARYING_PART) return null
     val payment = own.together()
     if (rest <= kept * SMALL_PART) return Instead(own, payment)
-    return Instead(own, payment.copy(amount = usual.amount, foreignAmount = usual.foreignAmount, foreignCurrency = usual.foreignCurrency, parts = own))
+    val asUsual = payment.copy(amount = usual.amount, foreignAmount = usual.foreignAmount, foreignCurrency = usual.foreignCurrency, inPrimary = usual.inPrimary, parts = own)
+    return Instead(own, asUsual)
 }
 
 /**
@@ -232,11 +233,14 @@ internal fun List<HistoryEntry>.together(): HistoryEntry {
     if (size == 1) return first()
     val splits = flatMap { it.splits }
     val foreign = splits.first().foreignCurrency?.takeIf { currency -> splits.all { it.foreignAmount != null && it.foreignCurrency?.sameAs(currency) == true } }
-    return splits.maxBy { it.amount }.copy(
+    val largest = splits.maxBy { it.amount }
+    val converted = splits.mapNotNull { it.inPrimary?.amount }
+    return largest.copy(
         journalId = splits.last().journalId,
         amount = splits.total(),
         foreignAmount = if (foreign == null) null else splits.fold(BigDecimal.ZERO) { sum, one -> sum + (one.foreignAmount ?: BigDecimal.ZERO) },
         foreignCurrency = foreign,
+        inPrimary = largest.inPrimary?.takeIf { converted.size == splits.size }?.copy(amount = converted.fold(BigDecimal.ZERO, BigDecimal::add)),
         parts = splits,
     )
 }

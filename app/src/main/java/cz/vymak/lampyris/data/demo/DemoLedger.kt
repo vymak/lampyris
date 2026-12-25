@@ -404,6 +404,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             groupTitle = group?.title,
             groupId = group?.id,
             virtualBalance = account.virtualBalance ?: ZERO_MONEY,
+            ownBalanceInPrimary = currencies.convert(balance - (account.virtualBalance ?: ZERO_MONEY), account.currency, primary),
         )
     }
 

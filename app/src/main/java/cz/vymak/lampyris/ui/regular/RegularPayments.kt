@@ -72,6 +72,8 @@ data class RegularPayment(
     val subscriptionIds: Set<String> = emptySet(),
     /** What the parts cost when one payment has several, each perhaps for somebody else. */
     val parts: List<BigDecimal> = emptyList(),
+    /** Interest or a purchase on credit: the debt grows, nothing leaves the accounts until an instalment is paid. */
+    val isFromLiability: Boolean = false,
 ) {
     /** False for a subscription without any payment in the history: nobody knows which account pays it. */
     val hasOwnAccount: Boolean get() = if (type == TransactionType.DEPOSIT) destinationId != null else sourceId != null
@@ -188,8 +190,9 @@ internal fun regularPayments(
         .filter { series -> over.none { (one, own) -> one.endedWith(series, own, asOf) } && finished.none { it.finishedWith(series, asOf) } }
 
     // The recurring transactions and what else says the same payment.
+    val liabilities = past.filter { it.isFromLiability }.map { it.sourceId }.toSet() + past.filter { it.isToLiability }.map { it.destinationId }
     val recurring = recurrences.filter { it.active && it.type in RECURRENCE_TYPES && !it.isFinished(asOf) && it.transactions.isNotEmpty() }
-        .mapNotNull { one -> one.toRegular(asOf, until, today)?.let { RunningRecurrence(one, it, asOf) } }
+        .mapNotNull { one -> one.toRegular(asOf, until, today)?.let { RunningRecurrence(one, it.copy(isFromLiability = it.sourceId in liabilities), asOf) } }
     val unnamed = paid.filter { one -> recurring.none { one.id in it.payment.subscriptionIds } }
     // Those that name another subscription are not for this one.
     val free = recurring.filter { one -> one.payment.type == TransactionType.WITHDRAWAL && subscriptions.none { it.id in one.payment.subscriptionIds } }
@@ -541,6 +544,7 @@ private fun Subscription.toRegular(history: SubscriptionPayments, asOf: LocalDat
         deviation = usualDeviation(comparable.map { it.amount }, change),
         description = last?.description,
         subscriptionIds = setOf(id),
+        isFromLiability = last?.isFromLiability == true,
     )
 }
 
@@ -569,6 +573,7 @@ private fun PaymentSeries.toRegular(asOf: LocalDate, until: LocalDate): RegularP
         foreignCurrency = last.foreignCurrency,
         deviation = deviation,
         description = last.description,
+        isFromLiability = last.isFromLiability,
     )
 
 /**
