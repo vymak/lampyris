@@ -80,6 +80,9 @@ class CategoryDetailViewModel(
     /** Set after a successful delete: later change notifications must not reload the deleted category (404). */
     private var deleted = false
 
+    /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
+    private var shownPeriod: Period? = null
+
     private var loadJob: Job? = null
     private var historyJob: Job? = null
     private var moreJob: Job? = null
@@ -221,6 +224,7 @@ class CategoryDetailViewModel(
                         ?: throw FireflyException.NotFound("category $categoryId")
                     category.toDetail(primary.await()) to firstPage.await()
                 }
+                shownPeriod = period
                 _state.update { s ->
                     s.copy(
                         content = LoadState.Success(data),
@@ -237,7 +241,7 @@ class CategoryDetailViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { s ->
-                    val keepData = s.content is LoadState.Success &&
+                    val keepData = s.content is LoadState.Success && shownPeriod == period &&
                         (mode == CategoryLoadMode.REFRESH || mode == CategoryLoadMode.SILENT)
                     when {
                         keepData && mode == CategoryLoadMode.REFRESH ->

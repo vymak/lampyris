@@ -57,6 +57,9 @@ class BudgetsViewModel(
     private val _state = MutableStateFlow(BudgetsUiState(period = Period.thisMonth(today())))
     val state: StateFlow<BudgetsUiState> = _state.asStateFlow()
 
+    /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
+    private var shownPeriod: Period? = null
+
     private var loadJob: Job? = null
 
     /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
@@ -101,6 +104,7 @@ class BudgetsViewModel(
         loadJob = viewModelScope.launch {
             try {
                 val data = fetch(period)
+                shownPeriod = period
                 _state.update {
                     it.copy(content = LoadState.Success(data), isRefreshing = false, isUpdating = false)
                 }
@@ -108,7 +112,8 @@ class BudgetsViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { s ->
-                    val keepData = s.content is LoadState.Success && (mode == LoadMode.REFRESH || mode == LoadMode.SILENT)
+                    val keepData = s.content is LoadState.Success && shownPeriod == period &&
+                        (mode == LoadMode.REFRESH || mode == LoadMode.SILENT)
                     when {
                         keepData && mode == LoadMode.REFRESH ->
                             s.copy(isRefreshing = false, isUpdating = false, transientError = e)

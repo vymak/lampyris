@@ -60,6 +60,9 @@ class BudgetDetailViewModel(
     private val _state = MutableStateFlow(BudgetDetailUiState(period = initialPeriod ?: Period.thisMonth(today())))
     val state: StateFlow<BudgetDetailUiState> = _state.asStateFlow()
 
+    /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
+    private var shownPeriod: Period? = null
+
     private var loadJob: Job? = null
     private var chartJob: Job? = null
     private var moreJob: Job? = null
@@ -163,6 +166,7 @@ class BudgetDetailViewModel(
                     val stats = budgetStats(row, period, now, spentSoFar ?: row.spent)
                     BudgetDetailData(row = row, stats = stats, budget = budget) to firstPage.await()
                 }
+                shownPeriod = period
                 val hasChart = data.stats.elapsedDays > 0L
                 _state.update { s ->
                     s.copy(
@@ -187,7 +191,8 @@ class BudgetDetailViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { s ->
-                    val keepData = s.content is LoadState.Success && (mode == LoadMode.REFRESH || mode == LoadMode.SILENT)
+                    val keepData = s.content is LoadState.Success && shownPeriod == period &&
+                        (mode == LoadMode.REFRESH || mode == LoadMode.SILENT)
                     // The chart job was cancelled with the old load; a chart that was still loading would never finish.
                     val chart = if (s.chart is LoadState.Loading) LoadState.Error(e) else s.chart
                     when {

@@ -68,6 +68,9 @@ class CategoriesViewModel(
     /** The open "new category" sheet, or null. */
     val editor: StateFlow<CategoryEditorState?> = editorController.state
 
+    /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
+    private var shownPeriod: Period? = null
+
     private var loadJob: Job? = null
 
     /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
@@ -124,6 +127,7 @@ class CategoriesViewModel(
                     val primary = async { repository.primaryCurrency() }
                     CategoriesData(primary = primary.await(), categories = categories.await().distinctBy { it.id })
                 }
+                shownPeriod = period
                 _state.update {
                     it.copy(content = LoadState.Success(data), isRefreshing = false, isUpdating = false)
                 }
@@ -131,7 +135,7 @@ class CategoriesViewModel(
                 throw e
             } catch (e: Exception) {
                 _state.update { s ->
-                    val keepData = s.content is LoadState.Success &&
+                    val keepData = s.content is LoadState.Success && shownPeriod == period &&
                         (mode == CategoryLoadMode.REFRESH || mode == CategoryLoadMode.SILENT)
                     when {
                         keepData && mode == CategoryLoadMode.REFRESH ->
