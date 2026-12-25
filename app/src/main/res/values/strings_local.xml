@@ -16,7 +16,7 @@
     <string name="local_backup_none_needed">Nothing to back up yet.</string>
     <string name="local_restore_supporting">Replaces the data on this phone with a backup file.</string>
     <string name="local_delete">Delete all data</string>
-    <string name="local_delete_supporting">Ends on-device mode.</string>
+    <string name="local_delete_supporting">Ends the mode without a server.</string>
     <string name="local_unreadable">The data can\'t be read</string>
     <string name="local_backup_password_title">Backup password</string>
     <string name="local_backup_password_text">Without this password nobody can restore the backup, not even the author of Lampyris. Keep it somewhere other than this phone.\n\nIn the backup: all data with attachments, templates, low balance limits, the default account, the planned income, and your choices in the statistics. Not in it: other settings (appearance, lock, notifications), the AI key, and the mailbox.</string>
@@ -56,7 +56,7 @@
     <string name="local_error_date_in_doubt">First settle whether the phone\'s date is right (More, at the top). Nothing was changed.</string>
     <string name="local_error_restoring">A backup is being restored, so the change was not saved. You can make changes again once the restore finishes.</string>
     <string name="local_error_file_unreadable">This attachment is missing on this phone or damaged. Your other data is fine.</string>
-    <string name="local_error_not_available">This isn\'t available in on-device mode.</string>
+    <string name="local_error_not_available">This isn\'t available without a server.</string>
     <string name="local_error_deleted_by_rule">One of your rules deleted this transaction right after it was saved.</string>
     <string name="local_notif_check_info">Lampyris checks your data about every 6 hours and shortly after you save something, also without the internet. No notifications come between 9 pm and 8 am.</string>
 

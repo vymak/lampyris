@@ -100,9 +100,9 @@ the UK, Google's terms ask for a key with billing turned on, which the cost and 
 | Highlight | **Potřebujete vlastní klíč od Googlu.** Bez něj AI nefunguje. Ostatní funkce Plus klíč nepotřebují. | **You need your own key from Google.** The AI does not work without it. The other Plus features need no key. |
 | What | **Co je to za klíč?** Kód, kterým se Lampyris přihlásí ke Google AI vaším jménem. Vytvoříte ho v Google AI Studio s účtem Google. | **What is the key?** A code Lampyris uses to sign in to Google AI on your behalf. You create it in Google AI Studio with a Google account. |
 | Why | **Proč není součástí Plus?** Data z účtenek a transakcí jdou z telefonu rovnou do Googlu. Přes server autora neprojdou. | **Why is it not part of Plus?** Data from receipts and transactions goes from your phone straight to Google. It never passes through a server of the author. |
-| Cost | **Bude mě to něco stát?** Používání AI účtuje Google podle svého ceníku a není v ceně Plus. Útratu uvidíte v Google AI Studio. | **Will it cost me anything?** Google charges for the use of the AI by its own price list; it is not included in Plus. You can see what you spent in Google AI Studio. |
-| Who | **Kdo ho může používat?** Podle podmínek Googlu jen lidé od 18 let. | **Who can use it?** Under Google's terms only people aged 18 or older. |
-| Actions | Zpět na Lampyris Plus · Otevřít ceník Googlu | Back to Lampyris Plus · Open Google's price list |
+| Cost | **Bude mě to něco stát?** Používání AI účtuje Google podle svého ceníku a není v ceně Plus. Útratu uvidíte v Google AI Studio. | **Will it cost me anything?** Google charges for AI usage according to its pricing; it isn't included in Plus. You can see what you spent in Google AI Studio. |
+| Who | **Kdo ho může používat?** Podle podmínek Googlu jen lidé od 18 let. | **Who can use it?** Under Google's terms, only people aged 18 or older. |
+| Actions | Zpět na Lampyris Plus · Otevřít ceník Googlu | Back to Lampyris Plus · View Google's pricing |
 
 ### Guide "Zapnout AI" / "Turn on AI" (after the purchase)
 
@@ -110,7 +110,7 @@ Can be put off ("Udělat to později" / "Do it later"); the rest of Plus works a
 
 | Step | Czech | English |
 |---|---|---|
-| Intro | Plus máte. Zbývá přidat klíč Google AI Studio. | You have Plus. What is left is to add a Google AI Studio key. |
+| Intro | Plus máte. Zbývá přidat klíč Google AI Studio. | You have Plus. All that's left is to add a Google AI Studio key. |
 | 1 | **Vytvořte klíč.** Přihlaste se do Google AI Studio, potvrďte podmínky a vytvořte klíč API. | **Create a key.** Sign in to Google AI Studio, accept the terms and create an API key. |
 | 2 | **Zkopírujte ho sem.** Lampyris ho ověří a uloží šifrovaně jen v telefonu. Potom už ho nezobrazí. | **Copy it here.** Lampyris verifies it and stores it encrypted on this phone only. It is never shown again. |
 | 3 | **Vyberte model.** Doporučený model je předvybraný. | **Choose a model.** The recommended one is already selected. |

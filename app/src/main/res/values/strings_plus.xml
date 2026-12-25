@@ -14,7 +14,7 @@
     <string name="plus_demo_text">In the demo, everything from Plus except the AI is open, so you can try it.</string>
     <string name="plus_features">What Plus adds</string>
     <string name="plus_outlook">30, 60, and 90 days ahead, the lowest point, “What if I buy something?” and how accurate the outlook would have been. Needs 8 weeks of transactions. Free: 7 days.</string>
-    <string name="plus_monitor">The names, old and new prices of payments that changed, and a list of those missing among your subscriptions. Free: missing payments, and how many there are of the rest.</string>
+    <string name="plus_monitor">The names, old and new prices of payments that changed, and a list of repeating payments not among your subscriptions. Free: missing payments, and how many there are of the rest.</string>
     <string name="plus_reserve">Your goal, the pace of saving, what your expenses consist of, and how long your savings would last with regular payments only. Free: how long the money lasts.</string>
     <string name="plus_year">Months, categories, merchants, the largest payment, net worth, and what changed the most against last year. Free: the summary and the shareable image.</string>
     <string name="plus_monthly">6 and 12 months, budgets, merchants, and tags, the change against last year, and a CSV file. Free: categories of the last 3 months.</string>
@@ -106,7 +106,7 @@
     <string name="plus_ai_what">What is the key?</string>
     <string name="plus_ai_what_text">A code Lampyris uses to sign in to Google AI on your behalf. You create it in Google AI Studio with a Google account.</string>
     <string name="plus_ai_why">Why is it not part of Plus?</string>
-    <string name="plus_ai_why_text">Data from receipts and transactions goes from your phone straight to Google. It never passes through the developer\'s server.</string>
+    <string name="plus_ai_why_text">Data from receipts and transactions goes from your phone straight to Google. It never passes through a server run by the author.</string>
     <string name="plus_ai_cost">Will it cost me anything?</string>
     <string name="plus_ai_cost_text">Google charges for AI usage according to its pricing; it isn\'t included in Plus. In the EU, Switzerland, and the UK, Google\'s terms require a key with billing turned on. You can see what you spent in Google AI Studio. AI depends on Google\'s service and terms, which may change.</string>
     <string name="plus_ai_who">Who can use it?</string>

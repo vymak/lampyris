@@ -53,7 +53,7 @@
     <string name="outlook_estimate">Odhad z vašich minulých transakcí. Jednorázové výdaje se počítají jen průměrem, skutečnost se proto může lišit.</string>
     <string name="outlook_no_history_title">Zatím je málo historie</string>
     <string name="outlook_no_history_message">Výhled potřebuje aspoň 8 týdnů transakcí na těchto účtech, aby poznal měsíční platby.</string>
-    <string name="outlook_no_accounts">Nemáte žádný aktivní účet.</string>
+    <string name="outlook_no_accounts">Nemáte žádný aktivní účet v hlavní měně, který se počítá do čistého jmění.</string>
     <plurals name="outlook_days">
         <item quantity="one">%1$d den</item>
         <item quantity="few">%1$d dny</item>

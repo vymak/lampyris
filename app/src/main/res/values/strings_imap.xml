@@ -9,7 +9,7 @@
     <string name="imap_remove">Remove mailbox</string>
     <string name="imap_remove_title">Remove the mailbox?</string>
     <string name="imap_remove_text">Lampyris forgets the server, the password and the rules. The emails in the mailbox stay as they are.</string>
-    <string name="imap_keywords_on">Processed emails get marked as imported ($LampyrisImported) in the mailbox and are skipped next time.</string>
+    <string name="imap_keywords_on">Processed emails are marked with the keyword $LampyrisImported in the mailbox and skipped next time.</string>
     <string name="imap_keywords_off">The mail server has no custom keywords: Lampyris remembers the processed emails on this phone only.</string>
     <string name="imap_mailbox_title">Mailbox</string>
     <string name="imap_provider">Provider</string>

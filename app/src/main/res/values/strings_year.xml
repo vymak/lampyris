@@ -60,6 +60,6 @@
         <item quantity="one">day without spending</item>
         <item quantity="other">days without spending</item>
     </plurals>
-    <string name="year_figures">Included on the shared image</string>
+    <string name="year_figures">Included in the shareable image</string>
     <string name="year_figures_top">Biggest category</string>
 </resources>

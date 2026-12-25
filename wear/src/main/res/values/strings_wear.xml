@@ -39,7 +39,7 @@
     <string name="wear_payments">Upcoming payments</string>
     <string name="wear_no_payments">No payments due in the next 30 days.</string>
     <string name="wear_spent_today">Today</string>
-    <string name="wear_even_pace">Pace: %1$s</string>
+    <string name="wear_even_pace">Even pace %1$s</string>
     <string name="wear_page">%1$d of %2$d</string>
 
     <!-- Tile and complication -->

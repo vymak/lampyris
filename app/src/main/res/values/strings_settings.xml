@@ -61,7 +61,7 @@
     <string name="settings_demo_title">Demo mode</string>
     <string name="settings_demo_text">You\'re viewing sample data stored only on your phone. Changes are lost when you close the app.</string>
     <string name="settings_connect_own_server">Start with your own data</string>
-    <string name="settings_own_data_supporting">With your Firefly III server, or without a server only in this phone.</string>
+    <string name="settings_own_data_supporting">With your Firefly III server, or without a server only on this phone.</string>
 
     <!-- About -->
     <string name="settings_section_about">About</string>

@@ -36,7 +36,7 @@
     <string name="outlook_kind_recurrence">Recurring transaction</string>
     <string name="outlook_kind_found">Repeats in your transactions</string>
     <string name="outlook_kind_planned">Entered ahead</string>
-    <string name="outlook_late">Overdue</string>
+    <string name="outlook_late">Already due</string>
     <string name="outlook_what_if">What if I buy something?</string>
     <string name="outlook_what_if_amount">Price</string>
     <string name="outlook_what_if_day">When</string>
@@ -53,7 +53,7 @@
     <string name="outlook_estimate">An estimate from your past transactions. One-time expenses are only included as an average, so the real balance may differ.</string>
     <string name="outlook_no_history_title">Not enough history yet</string>
     <string name="outlook_no_history_message">The outlook needs at least 8 weeks of transactions on these accounts, so that it recognizes monthly payments.</string>
-    <string name="outlook_no_accounts">There is no active account.</string>
+    <string name="outlook_no_accounts">There is no active account in your primary currency that counts toward net worth.</string>
     <plurals name="outlook_days">
         <item quantity="one">%1$d day</item>
         <item quantity="other">%1$d days</item>
