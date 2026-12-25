@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.dashboard
 
+import cz.vymak.lampyris.data.demo.DemoFireflyRepository
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.FireflyException
@@ -9,15 +10,20 @@ import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.Summary
+import cz.vymak.lampyris.domain.model.TransactionDraft
+import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.statements.assetAccount
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.dataOrNull
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
@@ -30,7 +36,10 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.math.BigDecimal
+import java.time.Clock
 import java.time.LocalDate
+import java.time.ZoneId
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class DashboardViewModelTest {
@@ -84,6 +93,30 @@ class DashboardViewModelTest {
         vm.refresh()
         advanceUntilIdle()
         assertEquals(LoadState.Success(emptyList<Account>()) to true, vm.state.value.accounts to vm.state.value.hasAccounts)
+    }
+
+    @Test
+    fun `the net worth is of today and its change has the loans in it`() = runTest {
+        today = LocalDate.of(2026, 12, 24)
+        val zone = ZoneId.of("Europe/Prague")
+        val now = today.atTime(10, 0).atZone(zone)
+        val demo = DemoFireflyRepository(clock = Clock.fixed(now.toInstant(), zone), latencyMs = 0)
+        suspend fun worth(day: LocalDate) = demo.summary(day, day).netWorth.first().amount
+        demo.createTransaction(
+            TransactionDraft(
+                type = TransactionType.WITHDRAWAL,
+                splits = listOf(
+                    SplitDraft(
+                        date = now.plusDays(4).toOffsetDateTime(), amount = BigDecimal(15000), description = "Dovolená",
+                        sourceId = demo.accounts(AccountListType.ASSET).first().id, destinationName = "Cestovka",
+                    ),
+                ),
+            ),
+        )
+        val vm = DashboardViewModel(demo, settings, unsupported<ExtrasRepository>()) { today }
+        val shown = vm.state.first { it.summary is LoadState.Success && it.balanceTrend is LoadState.Success }
+        assertEquals(0, worth(today).compareTo(shown.summary.dataOrNull!!.netWorth.first().amount))
+        assertEquals(0, (worth(today) - worth(LocalDate.of(2026, 11, 24))).compareTo(shown.balanceTrend.dataOrNull!!.change))
     }
 
     /** With the rent of the 28th entered on the 22nd the tiles and the card have to say the same. */

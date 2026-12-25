@@ -107,6 +107,20 @@ class FireflyChatToolsTest {
     }
 
     @Test
+    fun `the budgets have what was spent against each limit to its last day`() = runTest {
+        val demo = DemoFireflyRepository(clock = clock, latencyMs = 0)
+        val asked = mutableListOf<LocalDate?>()
+        val asking = object : FireflyRepository by demo {
+            override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
+                asked += limitSpendingFrom
+                return demo.budgets(start, end, limitSpendingFrom)
+            }
+        }
+        FireflyChatTools(asking).call(FireflyChatTools.LIST_BUDGETS, args("start" to "2026-10-01", "end" to "2026-12-31"))
+        assertEquals(listOf<LocalDate?>(LocalDate.of(2026, 10, 1)), asked, "of every limit in the period")
+    }
+
+    @Test
     fun `what is left to spend is told only for a whole calendar month`() = runTest {
         suspend fun left(start: String, end: String) =
             tools.call(FireflyChatTools.GET_SUMMARY, args("start" to start, "end" to end))["left_to_spend"]

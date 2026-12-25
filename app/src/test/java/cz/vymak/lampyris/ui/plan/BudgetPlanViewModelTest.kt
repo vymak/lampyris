@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.plan
 
 import androidx.lifecycle.SavedStateHandle
 import cz.vymak.lampyris.domain.AppSettings
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
@@ -111,6 +112,21 @@ class BudgetPlanViewModelTest {
 
     private fun viewModel(saved: SavedStateHandle = SavedStateHandle()) =
         BudgetPlanViewModel(server, server.management, income, saved, today = { today })
+
+    @Test
+    fun `a half-year limit is promised only where it will be made`() {
+        val halfYear = object : FireflyRepository by server {
+            override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?) =
+                listOf(budget("1", autoType = "rollover", autoAmount = "18100", autoPeriod = "half_year"))
+        }
+        val promised = listOf(ConnectionMode.SERVER, ConnectionMode.LOCAL, ConnectionMode.DEMO).associateWith { mode ->
+            income.settings.value = AppSettings(connectionMode = mode)
+            val plan = BudgetPlanViewModel(halfYear, server.management, income, SavedStateHandle(), today = { today })
+            plan.row("1").cells[jan.start] is PlanCell.Covered
+        }
+        // v6.7.23 of the server fails to make it; the phone makes it, also in the demo.
+        assertEquals(mapOf(ConnectionMode.SERVER to false, ConnectionMode.LOCAL to true, ConnectionMode.DEMO to true), promised)
+    }
 
     private val BudgetPlanViewModel.now get() = state.value
     private fun BudgetPlanViewModel.row(id: String) = now.content.dataOrNull!!.rows.first { it.id == id }

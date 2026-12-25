@@ -4,10 +4,12 @@ import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.ChartPoint
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.ui.common.LoadState
@@ -45,6 +47,10 @@ private class FakeRepository : FireflyRepository by unsupported<FireflyRepositor
     override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 8)
     val calls = mutableListOf<Pair<String, LocalDate?>>()
     val failing = mutableSetOf<String>()
+    var budgets = emptyList<Budget>()
+
+    /** The budgets of the days since this one do not load. */
+    var failingDays: LocalDate? = null
 
     private fun record(name: String, start: LocalDate?) {
         calls += name to start
@@ -76,7 +82,8 @@ private class FakeRepository : FireflyRepository by unsupported<FireflyRepositor
 
     override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
         record("budgets", start)
-        return emptyList()
+        if (start == failingDays) throw FireflyException.Network(RuntimeException("offline"))
+        return budgets
     }
 
     override suspend fun subscriptions(start: LocalDate, end: LocalDate): List<Subscription> {
@@ -180,6 +187,20 @@ class CashFlowViewModelTest {
         assertTrue(data.incomplete)
         assertNull(data.byBudget)
         assertEquals(1, data.byCategory?.count { it.key == "c:20" })
+    }
+
+    @Test
+    fun withoutTheSpendingOfTheRunningLimitsNothingIsSaidAboutWhatIsLeft() {
+        val week = LocalDate.of(2026, 12, 7)
+        val limit = BudgetLimit("l", "10", week, week.plusDays(6), BigDecimal("700"), czk, BigDecimal("100"), "weekly")
+        repository.budgets = listOf(Budget("10", "Jídlo", true, listOf(Money(BigDecimal("600"), czk)), listOf(limit), null, null, null, null, null))
+        assertTrue(viewModel().data().let { it.hasLimits && !it.incomplete })
+
+        repository.failingDays = week
+        val data = viewModel().data()
+        assertTrue(data.incomplete)
+        assertFalse(data.hasLimits)
+        assertEquals(0, data.left.signum())
     }
 
     @Test
