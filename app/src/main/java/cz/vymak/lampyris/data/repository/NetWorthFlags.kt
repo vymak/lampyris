@@ -40,7 +40,7 @@ import java.io.Reader
  * by the repositories.
  *
  * The export covers every account of every type and can take long, so it is read in the background ([scope]). The lists
- * wait for it shortly, and once it has proven slow not at all; the last answer stays until a newer one. When a late answer
+ * wait for it shortly, and once it has proven slow not at all; only the account editor always waits. The last answer stays until a newer one. When a late answer
  * changes what the screens were told, they load again ([changes]).
  */
 class NetWorthFlags(
@@ -82,10 +82,7 @@ class NetWorthFlags(
         return if (counted.isEmpty()) accounts else accounts.map { if (it.id in counted) it.copy(includeInNetWorth = true) else it }
     }
 
-    /**
-     * The accounts of [ids] (all sent with `false`) that count all the same. [fresh]: ask the server again, and wait longer
-     * when nothing is known yet.
-     */
+    /** The accounts of [ids] (all sent with `false`) that count all the same. [fresh]: ask the server again and wait longer for it. */
     internal suspend fun countedAmong(
         credentials: Credentials,
         ids: Set<String>,
@@ -100,7 +97,7 @@ class NetWorthFlags(
                 if (it.reading == null && !it.isSettled(ids, fresh)) it.reading = read(it, ids, export)
                 reading = it.reading
                 wait = when {
-                    fresh && it.missing?.keys?.containsAll(ids) != true -> FRESH_WAIT_MILLIS
+                    fresh -> FRESH_WAIT_MILLIS
                     it.isSlow -> 0L
                     else -> WAIT_MILLIS
                 }

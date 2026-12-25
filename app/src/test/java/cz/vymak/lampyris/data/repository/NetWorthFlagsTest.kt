@@ -150,9 +150,16 @@ class NetWorthFlagsTest {
     }
 
     @Test
-    fun `the account editor waits longer while nothing is known`() = flagsTest {
+    fun `the account editor waits longer, also once the export has proven slow`() = flagsTest {
         assertEquals(setOf("1"), counted("1", fresh = true, export = { delay(4_000); answer(csv) }))
         assertEquals(4_000, currentTime)
+        now += NetWorthFlags.KEEP_MILLIS
+        assertEquals(setOf("1"), counted("1", export = { delay(2_000); answer(csv) }))
+        delay(2_000)
+        // Left out on the web since: the switch must not show what was true before.
+        val started = currentTime
+        assertEquals(emptySet<String>(), counted("1", fresh = true, export = { delay(2_000); answer("account_id,in_net_worth\n1,0\n") }))
+        assertEquals(2_000, currentTime - started)
     }
 
     @Test
