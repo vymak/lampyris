@@ -203,7 +203,8 @@ private fun TransactionSplit.foreignPart(): Pair<Currency, BigDecimal>? {
 
 /**
  * insight/expense/expense ([type] WITHDRAWAL, by destination) or insight/income/revenue (DEPOSIT, by source): the
- * split amount in its currency plus, like the server, a row of the foreign amount in the foreign currency.
+ * split amount in its currency. The rows of the foreign amounts that the server adds are left out there as well
+ * ([cz.vymak.lampyris.data.repository.withoutForeignAmounts]): the totals do not have them.
  */
 private fun DemoLedger.byAccount(from: LocalDate, to: LocalDate, type: TransactionType): List<NamedAmount> {
     val totals = DemoTotals()
@@ -213,7 +214,6 @@ private fun DemoLedger.byAccount(from: LocalDate, to: LocalDate, type: Transacti
         val id = (if (type == TransactionType.WITHDRAWAL) split.destinationId else split.sourceId) ?: continue
         val name = (if (type == TransactionType.WITHDRAWAL) split.destinationName else split.sourceName).orEmpty()
         totals.add(id, name, split.currency, split.amount)
-        split.foreignPart()?.let { (currency, amount) -> totals.add(id, name, currency, amount) }
     }
     return totals.result()
 }

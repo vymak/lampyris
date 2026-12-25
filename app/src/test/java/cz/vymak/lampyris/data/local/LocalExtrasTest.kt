@@ -18,6 +18,7 @@ import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.InterestPeriod
 import cz.vymak.lampyris.domain.model.LiabilityDirection
 import cz.vymak.lampyris.domain.model.LiabilityType
+import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
@@ -242,6 +243,24 @@ class LocalExtrasTest {
 
     private fun assertMoney(expected: BigDecimal, actual: BigDecimal, message: String) =
         assertEquals(0, expected.compareTo(actual), "$message: expected $expected, was $actual")
+
+    @Test
+    fun `a payment from an account in euros is no income or expense in koruna`() = runBlocking<Unit> {
+        repository.create("CZK")
+        val bank = account("Banka", opening = "50000")
+        val euro = account("Euro", opening = "2000", currency = "EUR")
+        expense(bank, "1000")
+        fun inKoruna(amount: String, koruna: String, description: String) =
+            split(amount, description).copy(foreignAmount = BigDecimal(koruna), foreignCurrencyCode = "CZK")
+        create(TransactionType.WITHDRAWAL, inKoruna("100", "2500", "Hotel").copy(sourceId = euro.id, destinationName = "Hotel"))
+        create(TransactionType.DEPOSIT, inKoruna("1000", "25000", "Faktura").copy(sourceName = "Odběratel", destinationId = euro.id))
+
+        fun List<NamedAmount>.sums() = groupBy { it.currency.code }.mapValues { (_, rows) -> rows.sumOf { it.amount }.toInt() }
+        val (start, end) = LocalDate.of(2000, 1, 1) to LocalDate.of(2030, 1, 1)
+        assertEquals(mapOf("CZK" to 1000, "EUR" to 100), extras.expensesByCounterparty(start, end).sums())
+        assertEquals(mapOf("EUR" to 1000), extras.incomeByRevenue(start, end).sums())
+        assertEquals(mapOf("CZK" to 1000, "EUR" to 100), repository.expensesByCategory(start, end).sums())
+    }
 
     @Test
     fun `the exported rows of an account add up to its balance`() = runBlocking<Unit> {

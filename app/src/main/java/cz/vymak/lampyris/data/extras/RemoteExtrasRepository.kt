@@ -2,6 +2,7 @@ package cz.vymak.lampyris.data.extras
 
 import cz.vymak.lampyris.data.api.ApiClientFactory
 import cz.vymak.lampyris.data.api.ApiErrors
+import cz.vymak.lampyris.data.api.FireflyApi
 import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.ListResponse
 import cz.vymak.lampyris.data.api.dto.Resource
@@ -11,10 +12,12 @@ import cz.vymak.lampyris.data.attachments.writeAtomically
 import cz.vymak.lampyris.data.extras.ExtrasApi.Companion.EXPORT_TYPE_CSV
 import cz.vymak.lampyris.data.extras.ExtrasRules.connects
 import cz.vymak.lampyris.data.repository.CurrencyResolver
+import cz.vymak.lampyris.data.repository.InsightBreakdown
 import cz.vymak.lampyris.data.repository.decodeElements
 import cz.vymak.lampyris.data.repository.toApi
 import cz.vymak.lampyris.data.repository.toCurrency
 import cz.vymak.lampyris.data.repository.toTransactionGroup
+import cz.vymak.lampyris.data.repository.withoutForeignAmounts
 import cz.vymak.lampyris.data.settings.ServerUrl
 import cz.vymak.lampyris.domain.Credentials
 import cz.vymak.lampyris.domain.ExtrasRepository
@@ -72,8 +75,8 @@ class RemoteExtrasRepository internal constructor(
         apiFactory = { credentials -> createApis(credentials, enableHttpLogging) },
     )
 
-    /** The services of one server and token: [api] for everything, [export] (long timeouts) for the CSV export. */
-    internal class ExtrasApis(val api: ExtrasApi, val export: ExtrasApi)
+    /** The services of one server and token: [api] for everything here, [export] (long timeouts) for the CSV export, [main] for the rest. */
+    internal class ExtrasApis(val api: ExtrasApi, val export: ExtrasApi, val main: FireflyApi)
 
     private class CachedLinkTypes(val types: List<LinkType>, val loadedAt: Long)
 
@@ -221,7 +224,7 @@ class RemoteExtrasRepository internal constructor(
     // ---- Insight charts ----
 
     override suspend fun expensesByCounterparty(start: LocalDate, end: LocalDate): List<NamedAmount> =
-        insight(start, end) { api, from, to -> api.insightExpenseByExpenseAccount(from, to) }
+        insight(start, end, InsightBreakdown.EXPENSE_ACCOUNT) { api, from, to -> api.insightExpenseByExpenseAccount(from, to) }
 
     override suspend fun expensesByTag(start: LocalDate, end: LocalDate): List<NamedAmount> = call { s ->
         val (from, to) = ordered(start, end)
@@ -234,17 +237,18 @@ class RemoteExtrasRepository internal constructor(
     }
 
     override suspend fun incomeByRevenue(start: LocalDate, end: LocalDate): List<NamedAmount> =
-        insight(start, end) { api, from, to -> api.insightIncomeByRevenue(from, to) }
+        insight(start, end, InsightBreakdown.REVENUE_ACCOUNT) { api, from, to -> api.insightIncomeByRevenue(from, to) }
 
-    /** One group endpoint without a "none" entry. */
+    /** One group endpoint without a "none" entry; a payment counts only in its own currency, as in the totals. */
     private suspend fun insight(
         start: LocalDate,
         end: LocalDate,
+        breakdown: InsightBreakdown,
         fetch: suspend (ExtrasApi, start: String, end: String) -> JsonElement,
     ): List<NamedAmount> = call { s ->
         val (from, to) = ordered(start, end)
         coroutineScope {
-            val rows = async { fetch(s.apis.api, from.toApi(), to.toApi()).insightRows() }
+            val rows = async { s.apis.main.withoutForeignAmounts(fetch(s.apis.api, from.toApi(), to.toApi()).insightRows(), breakdown, from, to) }
             val primary = async { primaryOrNull(s) }
             insightAmounts(rows.await(), emptyList(), "", CurrencyResolver(primary.await()))
         }
@@ -338,15 +342,17 @@ class RemoteExtrasRepository internal constructor(
         const val EXPORT_CALL_TIMEOUT_MINUTES = 10L
 
         /**
-         * The services of one server and token, both on ONE client of [ApiClientFactory.createClient] (bearer token,
+         * The services of one server and token, all on ONE client of [ApiClientFactory.createClient] (bearer token,
          * JSON Accept header, no redirects, one-shot writes, Authorization redacted in debug logs at BASIC level, so
          * the CSV is never logged).
          */
         fun createApis(credentials: Credentials, enableHttpLogging: Boolean): ExtrasApis {
             val baseUrl = ServerUrl.apiBase(credentials.baseUrl)
             val client = ApiClientFactory.createClient(credentials.token, enableHttpLogging, credentials.headers)
+            val retrofit = ApiClientFactory.createRetrofit(baseUrl, client)
             return ExtrasApis(
-                api = ApiClientFactory.createRetrofit(baseUrl, client).create(ExtrasApi::class.java),
+                api = retrofit.create(ExtrasApi::class.java),
+                main = retrofit.create(FireflyApi::class.java),
                 export = ApiClientFactory.createRetrofit(baseUrl, exportClient(client)).create(ExtrasApi::class.java),
             )
         }

@@ -649,12 +649,20 @@ class RemoteFireflyRepository internal constructor(
     override suspend fun expensesByCategory(start: LocalDate, end: LocalDate): List<NamedAmount> = call { s ->
         val (from, to) = ordered(start, end)
         coroutineScope {
-            val rows = async { s.api.insightExpenseCategory(from.toApi(), to.toApi()).insightRows() }
-            val none = async { s.api.insightExpenseNoCategory(from.toApi(), to.toApi()).insightRows() }
+            val rows = async { s.expensesByCategory(from, to) }
+            val none = async {
+                s.api.withoutForeignAmounts(
+                    s.api.insightExpenseNoCategory(from.toApi(), to.toApi()).insightRows(), InsightBreakdown.NO_CATEGORY, from, to,
+                )
+            }
             val primary = async { primaryOrNull(s) }
             namedAmounts(rows.await(), none.await(), NO_CATEGORY_NAME, CurrencyResolver(primary.await()))
         }
     }
+
+    /** The rows by category add up to the totals: without the foreign amounts. */
+    private suspend fun Session.expensesByCategory(from: LocalDate, to: LocalDate): List<InsightEntryDto> =
+        api.withoutForeignAmounts(api.insightExpenseCategory(from.toApi(), to.toApi()).insightRows(), InsightBreakdown.CATEGORY, from, to)
 
     override suspend fun expensesByBudget(start: LocalDate, end: LocalDate): List<NamedAmount> = call { s ->
         val (from, to) = ordered(start, end)
@@ -665,7 +673,11 @@ class RemoteFireflyRepository internal constructor(
                 val budgetIds = allPages { page -> s.api.budgets(null, null, page, PAGE_SIZE) }.map { it.id }
                 s.api.insightExpenseBudget(from.toApi(), to.toApi(), budgetIds.ifEmpty { null }).insightRows()
             }
-            val none = async { s.api.insightExpenseNoBudget(from.toApi(), to.toApi()).insightRows() }
+            val none = async {
+                s.api.withoutForeignAmounts(
+                    s.api.insightExpenseNoBudget(from.toApi(), to.toApi()).insightRows(), InsightBreakdown.NO_BUDGET, from, to,
+                )
+            }
             val primary = async { primaryOrNull(s) }
             namedAmounts(rows.await(), none.await(), NO_BUDGET_NAME, CurrencyResolver(primary.await()))
         }
@@ -746,7 +758,7 @@ class RemoteFireflyRepository internal constructor(
             val categories = async {
                 allPages { page -> s.api.categories(range.first, range.second, page, PAGE_SIZE) }.map { it.toCategory() }
             }
-            val expenses = async { s.api.insightExpenseCategory(from.toApi(), to.toApi()).insightRows() }
+            val expenses = async { s.expensesByCategory(from, to) }
             val income = async { s.api.insightIncomeCategory(from.toApi(), to.toApi()).insightRows() }
             val primary = async { primaryOrNull(s) }
             withInsightSums(categories.await(), expenses.await(), income.await(), CurrencyResolver(primary.await()))

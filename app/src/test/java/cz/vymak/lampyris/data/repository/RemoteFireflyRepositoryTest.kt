@@ -1168,6 +1168,7 @@ class RemoteFireflyRepositoryTest {
             when (request.endpoint()) {
                 "insight/expense/category" -> fixture("insight_expense_category.json")
                 "insight/expense/no-category" -> fixture("insight_expense_no_category.json")
+                "search/transactions" -> json("""{"data":[]}""") // nothing was paid with a foreign amount
                 "currencies/primary" -> fixture("currency_primary.json")
                 else -> json("{}", 404)
             }
@@ -1274,6 +1275,72 @@ class RemoteFireflyRepositoryTest {
         assertEquals(listOf(null), spent(), "not known rather than nothing")
         assertEquals(1, asked.get())
         assertTrue("shorter period" in noteInChat().toString(), "the assistant is told why")
+    }
+
+    // ---- Payments with a foreign amount ----
+
+    private fun row(difference: String, currency: String, id: String? = null, name: String = "x"): String {
+        val item = if (id == null) "" else """"id":"$id","name":"$name","""
+        return """{$item"difference":"$difference","currency_id":"${if (currency == "CZK") 31 else 2}","currency_code":"$currency"}"""
+    }
+
+    private fun found(page: String, pages: Int, split: String): MockResponse = json(
+        """{"data":[{"type":"transactions","id":"70","attributes":{"transactions":[{"type":"withdrawal","date":"2026-12-05T00:00:00+01:00",$split}]}}],
+         "meta":{"pagination":{"total":$pages,"count":1,"per_page":1,"current_page":$page,"total_pages":$pages}}}""",
+    )
+
+    @Test
+    fun `a payment with a foreign amount is once in the charts by category and by budget`() = runTest {
+        val searches = java.util.Collections.synchronizedList(mutableListOf<String>())
+        route { request ->
+            when (request.endpoint()) {
+                "currencies/primary" -> fixture("currency_primary.json")
+                "budgets" -> fixture("budgets.json")
+                "insight/expense/category" -> json(
+                    "[${row("-12000.00", "CZK", "1", "Jídlo")},${row("-2500.00", "CZK", "2", "Dovolená")},${row("-112.50", "EUR", "2", "Dovolená")}]",
+                )
+                "insight/expense/no-category" -> json("[${row("-40.00", "CZK")}]")
+                "insight/expense/budget" -> json("[${row("-12000.00", "CZK", "1", "Domácnost")}]")
+                "insight/expense/no-budget" -> json("[${row("-2540.00", "CZK")},${row("-112.50", "EUR")}]")
+                "search/transactions" -> {
+                    searches += request.query("query")!!
+                    // 100 € and 5 € are splits of one group on two pages, 7,50 € were really paid in euros.
+                    val page = request.query("page")!!
+                    val split = if (page == "1") """"transaction_journal_id":"71","foreign_amount":"100.00"""" else """"transaction_journal_id":"73","foreign_amount":"5.00""""
+                    found(page, 2, """$split,"amount":"2500","currency_code":"CZK","foreign_currency_code":"EUR","category_id":"2"""")
+                }
+                else -> json("{}", 404)
+            }
+        }
+        val (start, end) = LocalDate.of(2026, 12, 1) to LocalDate.of(2026, 12, 31)
+        fun List<cz.vymak.lampyris.domain.model.NamedAmount>.shown() = map { "${it.name} ${it.amount.toPlainString()} ${it.currency.code}" }
+        assertEquals(
+            listOf("Jídlo 12000.00 CZK", "Dovolená 2500.00 CZK", "Bez kategorie 40.00 CZK", "Dovolená 7.50 EUR"),
+            repository().expensesByCategory(start, end).shown(),
+        )
+        assertEquals(listOf("Domácnost 12000.00 CZK", "Bez rozpočtu 2540.00 CZK", "Bez rozpočtu 7.50 EUR"), repository().expensesByBudget(start, end).shown())
+        fun query(which: String) = "type:withdrawal $which:true foreign_amount_more:0 date_after:2026-12-01 date_before:2026-12-31"
+        assertEquals(List(2) { query("has_any_category") } + List(2) { query("has_no_budget") }, searches.toList())
+    }
+
+    @Test
+    fun `a payment with a foreign amount is once in a category also on a single day`() = runTest {
+        route { request ->
+            when (request.endpoint()) {
+                "currencies/primary" -> fixture("currency_primary.json")
+                "categories" -> json(
+                    """{"data":[${listOf("1", "2").joinToString { """{"type":"categories","id":"$it","attributes":{"name":"C$it","spent":[],"earned":[]}}""" }}],
+                     "meta":{"pagination":{"total":2,"count":2,"per_page":50,"current_page":1,"total_pages":1}}}""",
+                )
+                "insight/expense/category" -> json("[${row("-2500.00", "CZK", "1")},${row("-100.00", "EUR", "1")},${row("-15.00", "EUR", "2")}]")
+                "insight/income/category" -> json("[]")
+                "search/transactions" -> found("1", 1, """"transaction_journal_id":"71","amount":"2500","currency_code":"CZK","foreign_amount":"100.00","foreign_currency_code":"EUR","category_id":"1"""")
+                else -> json("{}", 404)
+            }
+        }
+        val day = LocalDate.of(2026, 12, 5)
+        val spent = repository().categories(day, day).map { c -> c.spent.map { "${it.amount.toPlainString()} ${it.currency.code}" } }
+        assertEquals(listOf(listOf("2500.00 CZK"), listOf("15.00 EUR")), spent)
     }
 
     @Test

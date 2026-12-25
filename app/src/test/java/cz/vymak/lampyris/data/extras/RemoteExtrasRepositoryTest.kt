@@ -431,6 +431,8 @@ class RemoteExtrasRepositoryTest {
                 ]""",
             )
         }
+        // Nothing was paid with a foreign amount.
+        on("GET", "search/transactions") { json("""{"data":[],"meta":{"pagination":{"total":0,"count":0,"per_page":50,"current_page":1,"total_pages":1}}}""") }
         val rows = repository().expensesByCounterparty(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
 
         assertEquals(listOf("170:Obchod A:1400.00 CZK", "5:Cash account:200.50 CZK", "171:Hotel:55.25 EUR"), rows.map { it.short() })
@@ -481,6 +483,33 @@ class RemoteExtrasRepositoryTest {
         val insight = requests().single { it.endpoint() == "insight/income/revenue" }
         assertEquals("2026-01-01", insight.query("start"))
         assertEquals("2026-12-31", insight.query("end"))
+    }
+
+    @Test
+    fun `a payment with a foreign amount counts only in its own currency`() = runBlocking<Unit> {
+        fun insight(sign: String) = json(
+            """[
+             {"id":"10","name":"Albert","difference":"${sign}12000","currency_id":"31","currency_code":"CZK"},
+             {"id":"11","name":"Hotel","difference":"${sign}2500","currency_id":"31","currency_code":"CZK"},
+             {"id":"11","name":"Hotel","difference":"${sign}100","currency_id":"2","currency_code":"EUR"}
+            ]""",
+        )
+        on("GET", "insight/expense/expense") { insight("-") }
+        on("GET", "insight/income/revenue") { insight("") }
+        on("GET", "search/transactions") {
+            json(
+                """{"data":[{"type":"transactions","id":"70","attributes":{"transactions":[{"transaction_journal_id":"71","source_id":"11",
+                 "destination_id":"11","amount":"2500","currency_code":"CZK","foreign_amount":"100.00","foreign_currency_code":"EUR"}]}}],
+                 "meta":{"pagination":{"total":1,"count":1,"per_page":50,"current_page":1,"total_pages":1}}}""",
+            )
+        }
+        val (start, end) = LocalDate.of(2026, 12, 1) to LocalDate.of(2026, 12, 31)
+        val own = listOf("10:Albert:12000.00 CZK", "11:Hotel:2500.00 CZK")
+        assertEquals(own, repository().expensesByCounterparty(start, end).map { it.short() })
+        assertEquals(own, repository().incomeByRevenue(start, end).map { it.short() })
+        val rest = "foreign_amount_more:0 date_after:2026-12-01 date_before:2026-12-31"
+        val searches = requests().filter { it.endpoint() == "search/transactions" }.map { it.query("query") }
+        assertEquals(listOf("type:withdrawal $rest", "type:deposit $rest"), searches)
     }
 
     @Test

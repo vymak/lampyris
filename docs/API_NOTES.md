@@ -425,6 +425,8 @@ There is one row per (object, currency). Rows are **not sorted by amount**, so s
 
 **Endpoints that do NOT exist in v6.7.15:** `/insight/income/budget`, `/insight/income/bill`, `/insight/transfer/revenue`, and any `/chart/*` other than `account/overview`, `balance/balance`, `budget/overview`, `budget/overview-with-limits` and `category/overview`.
 
+**Foreign amounts:** with the conversion off a payment with a foreign amount has two rows in the group breakdowns and in `no-category` / `no-budget`: its amount and its foreign amount, each in its own currency. The totals, `expense/budget`, the budgets and the list of categories have it once. The app takes the foreign amounts out again (`ForeignAmounts.kt`): when the rows are in more than one currency it searches for `type:... foreign_amount_more:0 date_after:START date_before:END` (both days included). Rows by tag cannot be repaired so, their foreign rows have no id and a wrong amount; they are dropped.
+
 **Effect of `convertToPrimary`:** it is off for this user. When it is on, insight sums use `pc_amount` (or `foreign_amount` when that is in the primary currency) and are folded into the primary-currency row. The exception is `expense/budget`, which never converts.
 
 ## 6. Kotlin/kotlinx implementation notes
