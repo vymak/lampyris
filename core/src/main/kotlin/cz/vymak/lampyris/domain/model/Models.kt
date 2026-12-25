@@ -289,8 +289,8 @@ data class BudgetLimit(
     val currency: Currency,
     /**
      * Spent against this limit (in the limit's own period and currency) as a positive amount; zero when nothing was
-     * spent. Null only when the server did not report it at all (v6.7.15 always does). For other periods than the one
-     * asked for see FireflyRepository.budgets.
+     * spent. Null when it is not known: the server did not report it (v6.7.15 always does), or there are too many limits to
+     * ask about. For other periods than the one asked for see FireflyRepository.budgets.
      */
     val spent: BigDecimal?,
     val period: String?,

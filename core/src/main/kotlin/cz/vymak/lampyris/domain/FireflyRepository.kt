@@ -182,7 +182,7 @@ interface FireflyRepository {
      * Budgets with spent amounts and the budget limits overlapping the period; an inactive one comes without its limits.
      * [limitSpendingFrom]: the caller shows what was spent against the limits for other periods than this one (weeks, a
      * year) that end on that day or later; [start] means all of them. A server has to be asked about each of those
-     * periods: without it such a limit has no expenses of its last day.
+     * periods: without it such a limit has no expenses of its last day, and of too many of them (days of a year) it is null.
      */
     suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate? = null): List<Budget>
 

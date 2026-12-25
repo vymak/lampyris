@@ -1240,6 +1240,35 @@ class RemoteFireflyRepositoryTest {
     }
 
     @Test
+    fun `the spending of very many limits is not asked for one by one`() = runTest {
+        val currency = """"currency_id":"31","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2"""
+        var days = 31
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        route { request ->
+            val data = when (request.endpoint()) {
+                "budgets" -> {
+                    asked.incrementAndGet()
+                    """{"type":"budgets","id":"1","attributes":{"name":"Káva","active":true,"spent":[{$currency,"sum":"-50"}]}}"""
+                }
+                "budget-limits" -> (0L until days).joinToString {
+                    val day = LocalDate.of(2026, 1, 1).plusDays(it)
+                    """{"type":"budget_limits","id":"$it","attributes":{$currency,"budget_id":"1","start":"${day}T00:00:00+01:00",""" +
+                        """"end":"${day}T23:59:59+01:00","amount":"100","spent":[]}}"""
+                }
+                else -> return@route json("{}", 404)
+            }
+            json("""{"data":[$data],"meta":{"pagination":{"total":1,"count":1,"per_page":50,"current_page":1,"total_pages":1}}}""")
+        }
+        val year = Period.year(2026)
+        suspend fun spent() = repository().budgets(year.start, year.end, limitSpendingFrom = year.start).single().limits.map { it.spent?.toBigInteger()?.toInt() }.distinct()
+        assertEquals(listOf(50), spent())
+        assertEquals(32, asked.getAndSet(0))
+        days = 32
+        assertEquals(listOf(null), spent(), "not known rather than nothing")
+        assertEquals(1, asked.get())
+    }
+
+    @Test
     fun `expenses by budget ask for every budget so inactive ones are counted`() = runTest {
         val budgetQueries = java.util.Collections.synchronizedList(mutableListOf<List<String>>())
         route { request ->
