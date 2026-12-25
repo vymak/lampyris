@@ -1345,7 +1345,8 @@ class TransactionEditorViewModel(
         val replaced = current.pendingAttachments.filter { it.isReceipt }
         val photoId = ++attachmentCounter
         setState { state ->
-            val form = state.form.withReceipt(scan, counterparty, state.assetCurrency?.decimals ?: 2)
+            val currency = state.assetCurrency
+            val form = state.form.withReceipt(scan, counterparty, currency?.decimals ?: 2, currency?.code)
             val cleared = receiptFilledFields(state.form.splits.first().key)
             val photo = PendingAttachment(
                 id = photoId,
@@ -1358,7 +1359,7 @@ class TransactionEditorViewModel(
             state.copy(
                 form = form,
                 serverErrors = state.serverErrors.filterKeys { it !in cleared },
-                receiptResult = receiptResultOf(scan, state.assetCurrency?.code),
+                receiptResult = receiptResultOf(scan, form, currency?.code),
                 pendingAttachments = state.pendingAttachments.filterNot { it.isReceipt } + photo,
                 attachReceipt = true,
             )
@@ -1422,11 +1423,13 @@ class TransactionEditorViewModel(
         if (!current.isLoaded || current.saving) return
         val before = current.form
         setState { state ->
+            val currency = state.assetCurrency
+            val form = state.form.withReceipt(scan, counterparty, currency?.decimals ?: 2, currency?.code)
             val cleared = receiptFilledFields(state.form.splits.first().key)
             state.copy(
-                form = state.form.withReceipt(scan, counterparty, state.assetCurrency?.decimals ?: 2),
+                form = form,
                 serverErrors = state.serverErrors.filterKeys { it !in cleared },
-                receiptResult = receiptResultOf(scan, state.assetCurrency?.code),
+                receiptResult = receiptResultOf(scan, form, currency?.code),
             )
         }
         beforeScan = before

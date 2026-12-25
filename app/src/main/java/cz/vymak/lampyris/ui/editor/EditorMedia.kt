@@ -217,7 +217,8 @@ internal fun ReceiptResultCard(
                 val currency = result.receiptCurrency
                 if (currency != null) {
                     val mismatchRes = when {
-                        result.source == AiFillSource.RECEIPT -> R.string.editor_receipt_currency_mismatch
+                        result.source == AiFillSource.RECEIPT ->
+                            if (result.foreignFilled) R.string.editor_receipt_currency_foreign else R.string.editor_receipt_currency_mismatch
                         result.foreignFilled -> R.string.editor_sentence_currency_foreign
                         else -> R.string.editor_sentence_currency_mismatch
                     }

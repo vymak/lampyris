@@ -4,9 +4,12 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.ai.AiException
 import cz.vymak.lampyris.domain.ai.ReceiptScan
 import cz.vymak.lampyris.domain.model.AccountSuggestion
+import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.format.decimalsOfCode
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import java.io.IOException
+import java.math.BigDecimal
 import java.util.Locale
 
 /*
@@ -55,13 +58,20 @@ internal fun fittingCounterparty(counterparty: AccountField?, counterpartyType: 
  * category, and the receipt items appended to the notes. The date becomes the receipt date; the time of day stays.
  * Values the receipt does not have leave the form as it was. [amountDecimals] are the transaction currency's.
  * A picked [counterparty] of another account type than the form's type needs (the type was switched while the
- * receipt was read) is used by name only.
+ * receipt was read) is used by name only. A total in another currency than the account's [currencyCode] (null = not known)
+ * is the foreign amount ([withForeignTotal]).
  */
 internal fun EditorForm.withReceipt(
     scan: ReceiptScan,
     counterparty: AccountField?,
     amountDecimals: Int,
+    currencyCode: String? = null,
 ): EditorForm {
+    val otherCurrency = receiptCurrencyMismatch(scan.currencyCode, currencyCode)
+    if (otherCurrency != null) {
+        val filled = withReceipt(scan.copy(total = null), counterparty, amountDecimals)
+        return scan.total?.abs()?.takeIf { it.signum() > 0 }?.let { filled.withForeignTotal(it, otherCurrency) } ?: filled
+    }
     val first = splits.first()
     val total = scan.total?.abs()?.takeIf { it.signum() > 0 }
     val description = scan.description?.trim()?.ifEmpty { null } ?: scan.merchant?.trim()?.ifEmpty { null }
@@ -81,6 +91,66 @@ internal fun EditorForm.withReceipt(
         splits = listOf(filled) + splits.drop(1),
     ).withoutLeftForeignAmounts(this)
 }
+
+/**
+ * This form with the [total] of a receipt in [otherCurrency] as the foreign amount ([foreignAmountToFill]). The amount is
+ * left empty, so saving asks for it. A payment abroad that already has this foreign amount keeps both.
+ */
+private fun EditorForm.withForeignTotal(total: BigDecimal, otherCurrency: String): EditorForm {
+    val first = splits.first()
+    if (first.isForeignFilled(otherCurrency) && foreignAmountOf(first)?.compareTo(total) == 0) return this
+    val filled = first.withFilledAmount("")
+    val foreign = foreignAmountToFill(type, otherCurrency, total, otherOwnCurrency(first))
+    return copy(
+        splits = listOf(
+            if (foreign == null) {
+                filled
+            } else {
+                filled.copy(
+                    foreignAmount = foreign.amount,
+                    foreignCurrencyCode = foreign.currencyCode,
+                    knownForeignCurrency = foreign.currency,
+                )
+            },
+        ) + splits.drop(1),
+    )
+}
+
+/** The foreign amount a receipt or a sentence in another currency fills: the formatted amount, its code and known currency. */
+internal class FilledForeign(val amount: String, val currencyCode: String, val currency: Currency?)
+
+/**
+ * The foreign amount for an [amount] in [otherCurrency] (null = the account's currency): withdrawals and deposits take any
+ * currency; between two accounts of mine only the other one's when they differ ([asked], see [otherOwnCurrency];
+ * Firefly III's foreign amount of a transfer is the destination amount). Null when nothing can be filled.
+ */
+internal fun foreignAmountToFill(
+    type: TransactionType,
+    otherCurrency: String?,
+    amount: BigDecimal?,
+    asked: Currency?,
+): FilledForeign? = when {
+    otherCurrency == null || amount == null -> null
+    asked != null -> FilledForeign(formatAmountPlain(amount, asked.decimals), asked.code, asked)
+        .takeIf { asked.code.equals(otherCurrency, ignoreCase = true) }
+    type == TransactionType.TRANSFER -> null
+    else -> FilledForeign(formatAmountPlain(amount, foreignDecimals(otherCurrency, amount)), otherCurrency, null)
+}
+
+/**
+ * Decimals [amount] is written with in the currency [code]. Nothing is rounded away in one whose decimals are not known
+ * ("0.00125 BTC"); three of them get a zero, or they would read as thousands.
+ */
+private fun foreignDecimals(code: String, amount: BigDecimal): Int {
+    val usual = decimalsOfCode(code)
+    val scale = amount.stripTrailingZeros().scale()
+    val isKnown = runCatching { java.util.Currency.getInstance(code.uppercase(Locale.ROOT)) }.isSuccess
+    return if (isKnown || scale <= usual) usual else maxOf(4, scale)
+}
+
+/** Whether this split has a foreign amount in [otherCurrency]. */
+internal fun SplitForm.isForeignFilled(otherCurrency: String?): Boolean =
+    otherCurrency != null && foreignAmount.isNotBlank() && foreignCurrencyCode.equals(otherCurrency, ignoreCase = true)
 
 /**
  * [existing] notes plus [addition] after an empty line. Nothing is added when [addition] is blank or already part of
@@ -103,6 +173,8 @@ internal fun receiptFilledFields(splitKey: Long): Set<FieldKey> = setOf(
     FieldKey(EditorField.COUNTERPARTY, splitKey),
     FieldKey(EditorField.CATEGORY, splitKey),
     FieldKey(EditorField.NOTES, splitKey),
+    FieldKey(EditorField.FOREIGN_AMOUNT, splitKey),
+    FieldKey(EditorField.FOREIGN_CURRENCY, splitKey),
 )
 
 /**
@@ -115,12 +187,19 @@ internal fun receiptCurrencyMismatch(receiptCurrency: String?, accountCurrency: 
     return if (receipt.equals(account, ignoreCase = true)) null else receipt
 }
 
-/** What the result card shows after [scan] was applied to a transaction in [accountCurrency]. */
-internal fun receiptResultOf(scan: ReceiptScan, accountCurrency: String?): ReceiptResult = ReceiptResult(
-    warnings = scan.warnings.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
-    receiptCurrency = receiptCurrencyMismatch(scan.currencyCode, accountCurrency),
-    accountCurrency = accountCurrency,
-)
+/** What the result card shows after [scan] was applied to [form], a transaction in [accountCurrency]. */
+internal fun receiptResultOf(scan: ReceiptScan, form: EditorForm, accountCurrency: String?): ReceiptResult {
+    val first = form.splits.first()
+    val otherCurrency = receiptCurrencyMismatch(scan.currencyCode, accountCurrency)
+    val foreignFilled = first.isForeignFilled(otherCurrency)
+    return ReceiptResult(
+        warnings = scan.warnings.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
+        // With both amounts there is nothing to add.
+        receiptCurrency = otherCurrency.takeUnless { foreignFilled && first.amount.isNotBlank() },
+        accountCurrency = accountCurrency,
+        foreignFilled = foreignFilled,
+    )
+}
 
 // ---- Messages ----
 

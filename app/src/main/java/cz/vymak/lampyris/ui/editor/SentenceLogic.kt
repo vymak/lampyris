@@ -161,7 +161,7 @@ internal fun EditorForm.withParsedSentence(
     val fitting = loanPayment?.second ?: if (counterpartyType != null) fittingCounterparty(counterparty, counterpartyType) else null
     val asked = typed.copy(asset = asset, destination = destination)
         .otherOwnCurrency(first.copy(counterparty = fitting ?: first.counterparty))
-    val foreign = sentenceForeignAmount(type, otherCurrency, amount, asked)
+    val foreign = foreignAmountToFill(type, otherCurrency, amount, asked)
     val description = parsed.description?.trim()?.ifEmpty { null }
         ?: fitting?.text?.trim()?.ifEmpty { null }
         ?: parsed.counterparty?.trim()?.ifEmpty { null }
@@ -215,28 +215,6 @@ private fun EditorForm.loanPaymentOf(parsed: ParsedTransaction, ownAccounts: Lis
     }
 }
 
-/** The foreign amount a sentence in another currency fills: the formatted amount, its code and known currency. */
-private class SentenceForeign(val amount: String, val currencyCode: String, val currency: Currency?)
-
-/**
- * The foreign amount for a sentence amount in [otherCurrency] (null = the account's currency): withdrawals and
- * deposits take any currency; between two accounts of mine only the other one's when they differ ([asked], see
- * [otherOwnCurrency]; Firefly III's foreign amount of a transfer is the destination amount). Null when nothing can be
- * filled.
- */
-private fun sentenceForeignAmount(
-    type: TransactionType,
-    otherCurrency: String?,
-    amount: BigDecimal?,
-    asked: Currency?,
-): SentenceForeign? = when {
-    otherCurrency == null || amount == null -> null
-    asked != null -> SentenceForeign(formatAmountPlain(amount, asked.decimals), asked.code, asked)
-        .takeIf { asked.code.equals(otherCurrency, ignoreCase = true) }
-    type == TransactionType.TRANSFER -> null
-    else -> SentenceForeign(formatAmountPlain(amount, 2), otherCurrency, null)
-}
-
 /** Fields [withParsedSentence] can change; their server errors are dropped after a fill. */
 internal fun sentenceFilledFields(splitKey: Long): Set<FieldKey> = setOf(
     FieldKey(EditorField.ASSET),
@@ -266,15 +244,13 @@ internal fun sentenceResultOf(
 ): ReceiptResult {
     val accountCurrency = (form.asset.currency ?: fallbackCurrency)?.code
     val otherCurrency = receiptCurrencyMismatch(parsed.currencyCode, accountCurrency)
-    val first = form.splits.first()
     return ReceiptResult(
         warnings = parsed.warnings.map { it.trim() }.filter { it.isNotEmpty() }.distinct(),
         receiptCurrency = otherCurrency,
         accountCurrency = accountCurrency.takeIf { otherCurrency != null },
         source = AiFillSource.SENTENCE,
         skippedTags = skippedTags,
-        foreignFilled = otherCurrency != null && first.foreignAmount.isNotBlank() &&
-            first.foreignCurrencyCode.equals(otherCurrency, ignoreCase = true),
+        foreignFilled = form.splits.first().isForeignFilled(otherCurrency),
     )
 }
 

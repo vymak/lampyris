@@ -177,6 +177,68 @@ class ReceiptLogicTest {
         assertEquals(shop, result.splits.single().counterparty)
     }
 
+    private val eur = Currency(id = "2", code = "EUR", symbol = "€", decimals = 2)
+    private val euros = scan(currency = "EUR", total = "12.4")
+
+    /** 12,40 € was filled in as 12,40 Kč. */
+    @Test
+    fun `a total in another currency is the foreign amount and saving asks for the amount`() {
+        val filled = form(splits = listOf(SplitForm(key = 1, amount = "50"))).withReceipt(euros, albertAccount, 2, "CZK")
+        filled.splits.single().let {
+            assertEquals(Triple("", "12,40", "EUR"), Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode))
+            assertEquals(albertAccount to "Potraviny", it.counterparty to it.category)
+        }
+        assertEquals(LocalDate.of(2026, 12, 8), filled.date)
+        val result = receiptResultOf(euros, filled, "CZK")
+        assertEquals("EUR" to true, result.receiptCurrency to result.foreignFilled)
+        // The same currency, or an account whose currency is not known.
+        for (currency in listOf("EUR", null)) {
+            val same = form().withReceipt(euros, null, 2, currency).splits.single()
+            assertEquals("12,40" to "", same.amount to same.foreignAmount)
+        }
+    }
+
+    @Test
+    fun `a foreign total has the decimals of its currency`() {
+        fun foreign(code: String, total: String) =
+            form().withReceipt(scan(currency = code, total = total), null, 2, "CZK").splits.single().foreignAmount
+        assertEquals("1,500", foreign("KWD", "1.5"))
+        assertEquals("12,40", foreign("USD", "12.400"))
+        assertEquals("12,35", foreign("USD", "12.345"))
+        assertEquals("12", foreign("JPY", "12"))
+        // Nothing is rounded away where they are not known, nor reads as thousands.
+        assertEquals("0,00125", foreign("BTC", "0.00125"))
+        assertEquals("1,1250", foreign("BTC", "1.125"))
+    }
+
+    @Test
+    fun `a transfer takes what arrives on the other account, only in its currency`() {
+        val transfer = form(type = TransactionType.TRANSFER)
+            .copy(destination = AccountField(text = "Eurový účet", id = "3", type = API_TYPE_ASSET, currency = eur))
+        fun filled(code: String) = transfer.withReceipt(scan(currency = code, total = "20"), null, 2, "CZK").splits.single()
+        filled("EUR").let {
+            assertEquals(Triple("", "20", "EUR"), Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode))
+            assertEquals(eur, it.knownForeignCurrency)
+        }
+        filled("USD").let { assertEquals("" to "", it.amount to it.foreignAmount) }
+    }
+
+    @Test
+    fun `a payment abroad keeps what it was booked as when its receipt is read later`() {
+        val paid = form(splits = listOf(SplitForm(key = 1, amount = "312,15", foreignAmount = "12,4", foreignCurrencyCode = "EUR")))
+        val filled = paid.withReceipt(euros, null, 2, "CZK")
+        filled.splits.single().let {
+            assertEquals(Triple("312,15", "12,4", "EUR"), Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode))
+        }
+        assertNull(receiptResultOf(euros, filled, "CZK").receiptCurrency)
+        // Another receipt is another payment.
+        paid.withReceipt(scan(currency = "EUR", total = "8"), null, 2, "CZK").splits.single().let {
+            assertEquals(Triple("", "8", "EUR"), Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode))
+        }
+        // Without a total there is nothing to replace.
+        assertEquals("312,15", paid.withReceipt(scan(currency = "EUR", total = null), null, 2, "CZK").splits.single().amount)
+    }
+
     @Test
     fun `an account of the wrong type is used by name only`() {
         // The type was switched to a deposit while an expense account was looked up.
@@ -208,6 +270,8 @@ class ReceiptLogicTest {
                 EditorField.COUNTERPARTY,
                 EditorField.CATEGORY,
                 EditorField.NOTES,
+                EditorField.FOREIGN_AMOUNT,
+                EditorField.FOREIGN_CURRENCY,
             ),
             fields,
         )
@@ -268,13 +332,14 @@ class ReceiptLogicTest {
     fun `result keeps distinct warnings and the foreign currency`() {
         val result = receiptResultOf(
             scan(currency = "EUR", warnings = listOf(" Součet nesedí. ", "Součet nesedí.", "")),
+            form(),
             accountCurrency = "CZK",
         )
         assertEquals(listOf("Součet nesedí."), result.warnings)
         assertEquals("EUR", result.receiptCurrency)
         assertEquals("CZK", result.accountCurrency)
         assertTrue(result.canUndo)
-        assertNull(receiptResultOf(scan(), "CZK").receiptCurrency)
+        assertNull(receiptResultOf(scan(), form(), "CZK").receiptCurrency)
     }
 
     // ---- Error messages ----

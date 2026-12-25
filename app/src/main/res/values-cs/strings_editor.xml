@@ -93,6 +93,7 @@
     <string name="editor_receipt_filled_title">Vyplněno z účtenky</string>
     <string name="editor_receipt_filled_text">Zkontrolujte údaje, než transakci uložíte.</string>
     <string name="editor_receipt_currency_mismatch">Účtenka je v %1$s, účet ale používá %2$s. Částka se nepřepočítala – upravte ji, nebo ji zadejte jako cizí měnu.</string>
+    <string name="editor_receipt_currency_foreign">Účtenka je v %1$s, účet ale používá %2$s. Částka byla zadána jako cizí měna – doplňte prosím částku v %2$s.</string>
     <string name="editor_receipt_undo">Vrátit</string>
     <string name="editor_receipt_hide">Skrýt</string>
     <string name="editor_ai_tip">Účtenky může číst AI – nastavte klíč v Nastavení.</string>

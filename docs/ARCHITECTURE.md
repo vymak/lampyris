@@ -822,7 +822,8 @@ attached and goes to the AI on "Vytěžit", so no other app can make Lampyris se
 `onScanAttachment` sends an image as a downscaled JPEG and a PDF as it is (`AiRepository.scanReceipt(document,
 categories, currency, mimeType)`, `inlineData` of `generateContent`, at most 12 MB; for a PDF the prompt adds the
 invoice rule: amount due, issue date, supplier) and fills the form like a receipt (`fillFromScan`, "Vrátit" undoes it)
-without touching the attachments. The receipt consent and the privacy texts name photos and PDFs; the consent is
+without touching the attachments. A total in another currency than the account's is the foreign amount and the amount stays
+empty, so saving asks for it (`foreignAmountToFill`, shared with the sentence). The receipt consent and the privacy texts name photos and PDFs; the consent is
 stored as version 2 (`receipt_consent_v2`), so a consent given before (photos only, `consent_given`) is asked again.
 
 **Quick Settings tile** `tile/NewExpenseTileService`: the launcher shortcut's intent (`AppShortcuts.intentFor`), label
@@ -1077,7 +1078,11 @@ has the app and the switch is on (`scheduleOrCancelPeriodic`, also on `CAPABILIT
 
 ## Features shared with Lampyris web (after 0.9.1)
 
-Ported from the web app (repository `app-lampyris`), which had them first. Behaviour follows the web; where the two
+Ported from the web app (repository `app-lampyris`), which had them first. Behaviour follows the web; the few places where
+it does not are listed in its `ANDROID_SYNC.md` (section on import, e-mail and receipts). A changed rule belongs into both
+apps, with the same test cases. Deliberately different here: of two own accounts with the same number the open one is
+preferred, a transfer to a closed account stays a transfer after its row was edited, an edit that changes nothing is no
+change, and an unanswered receipt is looked for by a higher transaction id, not by the time it was sent. Where the two
 store something in common, the formats must not diverge: `external_id` of imported payments, the note
 `Autorizace dd.MM.yyyy HH:mm:ss` (`CardStamp`) and the IMAP keyword `$LampyrisImported`.
 

@@ -230,7 +230,7 @@ data class ReceiptResult(
     val source: AiFillSource = AiFillSource.RECEIPT,
     /** Tags the AI proposed that do not exist yet; they were not added (Firefly III would create them). */
     val skippedTags: List<String> = emptyList(),
-    /** Sentence in [receiptCurrency]: its amount was put into the foreign amount and the amount was left empty. */
+    /** The amount in [receiptCurrency] was put into the foreign amount and the amount was left empty. */
     val foreignFilled: Boolean = false,
 )
 

@@ -93,6 +93,7 @@
     <string name="editor_receipt_filled_title">Filled in from receipt</string>
     <string name="editor_receipt_filled_text">Check the details before saving the transaction.</string>
     <string name="editor_receipt_currency_mismatch">The receipt is in %1$s, but the account uses %2$s. The amount wasn\'t converted—edit it, or enter it as a foreign currency.</string>
+    <string name="editor_receipt_currency_foreign">The receipt is in %1$s, but the account uses %2$s. The amount was entered as a foreign currency—please add the amount in %2$s.</string>
     <string name="editor_receipt_undo">Undo</string>
     <string name="editor_receipt_hide">Hide</string>
     <string name="editor_ai_tip">AI can read receipts—set a key in Settings.</string>
