@@ -195,6 +195,18 @@ internal fun DaysLeftChip(daysLeft: Long?, perDay: BigDecimal?, currency: Curren
     }
 }
 
+/** Why [remaining] is not [limit] minus [spent]: some of the limits are over (see [BudgetRow]). Nothing when it is. */
+@Composable
+internal fun LeftNote(limit: BigDecimal, spent: BigDecimal, remaining: BigDecimal, color: Color, modifier: Modifier = Modifier) {
+    if (limit.subtract(spent).compareTo(remaining) == 0) return
+    Text(
+        text = stringResource(R.string.budgets_left_running),
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        modifier = modifier.padding(top = 12.dp),
+    )
+}
+
 /** "Další měny: 50,00 € · 12,00 $" for spending outside the main currency; nothing when there is none. */
 @Composable
 internal fun OtherCurrenciesText(items: List<Money>, modifier: Modifier = Modifier, color: Color = Color.Unspecified) {

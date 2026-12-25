@@ -157,7 +157,8 @@ class BudgetDetailViewModel(
                     val firstPage = async { cache.get(1) }
                     val budget = budgets.await().firstOrNull { it.id == budgetId }
                         ?: throw FireflyException.NotFound("budget $budgetId")
-                    val row = budget.toRow(primary.await(), period)
+                    val asOf = AsOf(now, loadRunning(repository, listOf(budget), primary.await(), period, now))
+                    val row = budget.toRow(primary.await(), period, asOf)
                     val spentSoFar = soFar?.await()?.firstOrNull { it.id == budgetId }?.spentIn(row.currency)
                     val stats = budgetStats(row, period, now, spentSoFar ?: row.spent)
                     BudgetDetailData(row = row, stats = stats, budget = budget) to firstPage.await()

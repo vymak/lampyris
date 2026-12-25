@@ -568,12 +568,14 @@ private fun BudgetPage(row: BudgetRow, hidden: Boolean, monthProgress: Double, i
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center,
                 )
-                val rest = limit.amount - spent.amount
+            }
+            if (!hidden && row.left != null) {
+                val rest = row.left.amount
                 Text(
                     text = if (rest.signum() >= 0) {
-                        stringResource(R.string.wear_budget_left, formatMoney(rest, limit.currency))
+                        stringResource(R.string.wear_budget_left, formatMoney(rest, row.left.currency))
                     } else {
-                        stringResource(R.string.wear_budget_over, formatMoney(rest.negate(), limit.currency))
+                        stringResource(R.string.wear_budget_over, formatMoney(rest.negate(), row.left.currency))
                     },
                     style = MaterialTheme.typography.labelMedium,
                     color = if (rest.signum() >= 0) MaterialTheme.colorScheme.onSurface else ExpenseCoral,

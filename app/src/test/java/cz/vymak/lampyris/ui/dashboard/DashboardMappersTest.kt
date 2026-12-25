@@ -13,6 +13,7 @@ import cz.vymak.lampyris.domain.model.PaidDate
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Summary
 import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.ui.common.Period
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -26,6 +27,9 @@ class DashboardMappersTest {
 
     private val czk = Currency(id = "31", code = "CZK", symbol = "Kč")
     private val eur = Currency(id = "1", code = "EUR", symbol = "€")
+
+    private val december = Period.month(YearMonth.of(2026, 12))
+    private val today = LocalDate.of(2026, 12, 10)
 
     private fun czk(value: String) = Money(BigDecimal(value), czk)
     private fun eur(value: String) = Money(BigDecimal(value), eur)
@@ -325,7 +329,7 @@ class DashboardMappersTest {
                 budget("4", listOf(limit("1000", "900")), active = false),
                 budget("5", listOf(limit("2000", null)), spent = listOf(czk("1500"), eur("10"))),
             ),
-            czk,
+            czk, december, today,
         )
         assertEquals(listOf("2", "5", "1"), result.map { it.budgetId })
         assertTrue(result.first().overspent)
@@ -345,7 +349,7 @@ class DashboardMappersTest {
                 budget("6", emptyList(), spent = listOf(czk("10"))),
                 budget("7", emptyList(), spent = listOf(eur("1"))),
             ),
-            czk,
+            czk, december, today,
         )
         assertEquals(listOf("1"), result.limited.map { it.budgetId })
         assertEquals(listOf("3", "2", "6"), result.unlimited.map { it.budgetId }, "most spent first, at most three")
@@ -354,12 +358,12 @@ class DashboardMappersTest {
         assertEquals("CZK", result.unlimited.first().spent?.currency?.code)
         assertEquals(7, result.byId.size)
         assertFalse(result.isEmpty)
-        assertTrue(dashboardBudgets(emptyList(), czk).isEmpty)
+        assertTrue(dashboardBudgets(emptyList(), czk, december, today).isEmpty)
     }
 
     @Test
     fun budgetsShowAtMostFive() {
-        val result = budgetProgress((1..8).map { budget(it.toString(), listOf(limit("100", it.toString()))) }, czk)
+        val result = budgetProgress((1..8).map { budget(it.toString(), listOf(limit("100", it.toString()))) }, czk, december, today)
         assertEquals(MAX_BUDGETS, result.size)
         assertEquals("8", result.first().budgetId)
     }

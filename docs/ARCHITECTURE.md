@@ -911,7 +911,7 @@ Více right after Statistiky): a vertical river (Sankey) of one period, inspired
   into "Ostatní" (all shown when one more fits).
 - CURRENT only: Planned = active subscriptions in the primary currency with unpaid dates from today to the end
   (`buildSubscriptionItem`; overdue ones left out), each payment at its average rounded to the currency. Left in
-  budgets = Σ max(limit − spent, 0) over the budgets with a limit (`buildBudgetsData`); overspending is already in
+  budgets = Σ max(what is left, 0) over the budgets with a limit (`BudgetRow.remaining`); overspending is already in
   Spent, so the hero says "Zbývá v rozpočtech" (not the KPI's netted "Zbývá utratit").
 - Outflows: Saved (PAST "Ušetřeno", CURRENT "Ušetříte") = income − spent − planned − left, else a Deficit source
   (PAST "Schodek", CURRENT "Zatím nepokryto"). Σ sources == Σ outflows always. A planned payment may also be in a
@@ -1174,6 +1174,15 @@ financial overview; its figures are loaded by `loadReport` and tested without dr
 (`ui/export/TransactionExport*`) makes both kinds (`ExportKind`), and the files live in the same cache directory.
 
 **Insights**: a slice or a row narrows to its transactions (`InsightsTransactions.kt`), kept in `SavedStateHandle`.
+
+**What is left of the budgets** (`ui/budgets/BudgetModels.kt`, the same rules as Lampyris web's `budgetModels.ts`): in a
+period that contains today only the limits that end today or later count (`notOver`), minus what was spent in their days,
+and it is spread over the days to their end, each budget over its own (`spreadLeft`). A year of monthly limits so says what
+this month has left, and a week made by an automatic budget is not spread over the month. `loadRunning` asks for the
+spending of those days when they are only a part of the period. The limit and the spending of the whole period stay beside
+it (`LeftNote` says why they do not add up), and the bar and the percentage are theirs. The projection of the detail is
+compared with the limit only when the limits reach the end of the period, and its pace counts what was spent up to today
+(`periodSoFar`); a payment entered ahead is added once.
 
 **Budget planning** (`BudgetPlanRoute`, `ui/plan`): `BudgetPlanLogic` (pure) is a port of Lampyris web's `planLogic.ts`; keep
 both the same. One month at a time (the web has a table on wide windows). A cell is a `Limit` with exactly the month's

@@ -499,7 +499,7 @@ private fun BudgetSummaryCard(totals: BudgetTotals, modifier: Modifier = Modifie
             Spacer(Modifier.height(20.dp))
             BudgetProgressBar(
                 fraction = totals.fraction,
-                overspent = totals.overspent,
+                overspent = totals.overLimit,
                 height = 12.dp,
                 color = budgetProgressColor(totals.fraction),
                 trackColor = budgetProgressTrackColor(),
@@ -527,6 +527,7 @@ private fun BudgetSummaryCard(totals: BudgetTotals, modifier: Modifier = Modifie
                 Spacer(Modifier.height(16.dp))
                 DaysLeftChip(daysLeft = totals.daysLeft, perDay = totals.perDayLeft, currency = currency)
             }
+            LeftNote(limit = totals.budgeted, spent = totals.spent, remaining = totals.remaining, color = muted)
             if (totals.spentWithoutLimit.signum() > 0) {
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -759,7 +760,7 @@ private fun LimitedBudgetRow(
             Spacer(Modifier.height(12.dp))
             BudgetProgressBar(
                 fraction = row.fraction,
-                overspent = row.overspent,
+                overspent = row.overLimit,
                 height = 8.dp,
                 color = budgetProgressColor(row.fraction),
                 trackColor = budgetProgressTrackColor(),
@@ -783,7 +784,7 @@ private fun LimitedBudgetRow(
                 Text(
                     text = formatPercent(row.fraction * 100.0),
                     style = MaterialTheme.typography.labelLarge.tabular,
-                    color = if (row.overspent) overColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (row.overLimit) overColor else MaterialTheme.colorScheme.onSurfaceVariant,
                     // The progress bar already reads the percentage out loud.
                     modifier = Modifier.clearAndSetSemantics { },
                 )

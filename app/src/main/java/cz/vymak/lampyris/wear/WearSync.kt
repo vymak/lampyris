@@ -26,6 +26,7 @@ import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.dashboard.BudgetProgress
 import cz.vymak.lampyris.ui.dashboard.SummaryData
 import cz.vymak.lampyris.ui.dashboard.UpcomingPayment
@@ -160,7 +161,7 @@ class WearSync(
                 language = AppTexts.language.tag,
                 summary = summaryData(summary.await(), currency),
                 recent = recent.await().orEmpty(),
-                budgets = budgets.await()?.let { budgetProgress(it, currency, max = Int.MAX_VALUE) }.orEmpty(),
+                budgets = budgets.await()?.let { budgetProgress(it, currency, Period.month(month), today, max = Int.MAX_VALUE) }.orEmpty(),
                 accounts = accounts.await().orEmpty(),
                 piggyBanks = piggyBanks.await().orEmpty(),
                 payments = payments.await().orEmpty(),
@@ -336,6 +337,7 @@ internal fun watchSnapshotOf(
                 ratio = budget.ratio.coerceIn(0.0, WearProtocol.MAX_RATIO),
                 spent = money(Money(budget.spent, budget.currency)),
                 limit = money(Money(budget.limit, budget.currency)),
+                left = money(Money(budget.remaining, budget.currency)),
             )
         },
         updatedAt = updatedAt,

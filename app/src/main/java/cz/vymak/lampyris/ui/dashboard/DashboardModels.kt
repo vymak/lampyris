@@ -158,6 +158,8 @@ data class BudgetProgress(
     /** Positive (or zero). */
     val limit: BigDecimal,
     val currency: Currency,
+    /** Left of the limits that are not over (negative when overspent), see BudgetRow. */
+    val remaining: BigDecimal = limit - spent,
 ) {
     /** spent / limit; infinite when spending against a zero limit. */
     val ratio: Double
@@ -167,10 +169,10 @@ data class BudgetProgress(
             else -> 0.0
         }
 
-    val overspent: Boolean get() = spent > limit
+    /** More was spent than all the limits are, whatever is left of those that are not over. */
+    val overLimit: Boolean get() = spent > limit
 
-    /** Limit minus spent; negative when overspent. */
-    val remaining: BigDecimal get() = limit - spent
+    val overspent: Boolean get() = remaining.signum() < 0
 }
 
 /**

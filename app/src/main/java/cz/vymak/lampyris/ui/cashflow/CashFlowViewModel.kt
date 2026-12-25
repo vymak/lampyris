@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.ExtrasRepository
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.ChartPeriod
+import cz.vymak.lampyris.ui.budgets.loadRunning
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
@@ -155,16 +156,25 @@ class CashFlowViewModel(
             val subscriptions = async {
                 if (phase == CashFlowPhase.CURRENT) optional { repository.subscriptions(start, end) } else null
             }
+            val loaded = budgets.await()
+            val currency = primary.await()
+            val running = if (loaded == null || currency == null) {
+                emptyMap()
+            } else {
+                optional { loadRunning(repository, loaded, currency, period, today) }
+            }
             buildCashFlowRiver(
                 CashFlowSources(
                     period = period,
-                    primary = primary.await(),
+                    primary = currency,
                     history = history.await(),
                     incomeBySource = income.await(),
                     expensesByBudget = byBudget.await(),
                     expensesByCategory = byCategory.await(),
-                    budgets = budgets.await(),
+                    // Without the spending of the running limits nothing is known about what is left.
+                    budgets = loaded.takeIf { running != null },
                     subscriptions = subscriptions.await(),
+                    running = running.orEmpty(),
                 ),
                 today,
             )

@@ -772,7 +772,7 @@ private fun BudgetRow(budget: BudgetProgress, onClick: () -> Unit, onEditLimit: 
         val fraction = if (ratio.isFinite()) ratio.toFloat() else 1f
         BudgetProgressBar(
             fraction = fraction,
-            overspent = budget.overspent,
+            overspent = budget.overLimit,
             color = budgetProgressColor(fraction),
             trackColor = budgetProgressTrackColor(),
             overColor = MaterialTheme.financeColors.expense,
@@ -796,7 +796,7 @@ private fun BudgetRow(budget: BudgetProgress, onClick: () -> Unit, onEditLimit: 
                 Text(
                     text = formatPercent(ratio * 100.0),
                     style = MaterialTheme.typography.labelMedium.tabularNumbers(),
-                    color = if (budget.overspent) error else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = if (budget.overLimit) error else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                 )
             }

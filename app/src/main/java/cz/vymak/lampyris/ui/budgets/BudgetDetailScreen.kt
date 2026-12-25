@@ -380,7 +380,7 @@ private fun BudgetProgressCard(data: BudgetDetailData, onEditLimit: (() -> Unit)
                     color = budgetProgressColor(row.fraction),
                     trackColor = LocalContentColor.current.copy(alpha = 0.14f),
                     contentDescription = stringResource(
-                        if (row.overspent) R.string.budgets_ring_overspent else R.string.budgets_ring_spent,
+                        if (row.overLimit) R.string.budgets_ring_overspent else R.string.budgets_ring_spent,
                         percent,
                     ),
                 ) {
@@ -421,6 +421,7 @@ private fun BudgetProgressCard(data: BudgetDetailData, onEditLimit: (() -> Unit)
                 Spacer(Modifier.height(16.dp))
                 DaysLeftChip(daysLeft = data.stats.daysLeft, perDay = data.stats.perDayLeft, currency = row.currency)
             }
+            LeftNote(limit = limit, spent = row.spent, remaining = row.remaining ?: BigDecimal.ZERO, color = muted)
         } else {
             Text(
                 text = stringResource(R.string.common_spent),
@@ -504,7 +505,7 @@ private fun BudgetStatsGrid(data: BudgetDetailData, modifier: Modifier = Modifie
             add(StatTile(stringResource(R.string.budgets_detail_daily_average), Icons.Rounded.Today, average))
         }
         stats.projection?.let { projection ->
-            val over = if (limit != null) projection.subtract(limit) else null
+            val over = stats.projectionOver
             add(
                 StatTile(
                     label = stringResource(R.string.budgets_detail_projection),

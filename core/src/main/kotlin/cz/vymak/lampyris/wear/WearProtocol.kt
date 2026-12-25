@@ -102,6 +102,8 @@ data class WatchBudget(
     /** Null while amounts are hidden. */
     val spent: WatchMoney? = null,
     val limit: WatchMoney? = null,
+    /** Left of the limits that are not over, negative when overspent; older phones send none, then [limit] minus [spent]. */
+    val left: WatchMoney? = null,
 )
 
 /**
@@ -163,7 +165,7 @@ data class WatchSnapshot(
         earned = null,
         recent = recent.map { it.copy(amount = null) },
         accounts = accounts.map { it.copy(balance = null) },
-        budgets = budgets.map { it.copy(spent = null, limit = null) },
+        budgets = budgets.map { it.copy(spent = null, limit = null, left = null) },
         piggyBanks = piggyBanks.map { it.copy(saved = null, target = null) },
         payments = payments.map { it.copy(amount = null) },
         spentToday = null,

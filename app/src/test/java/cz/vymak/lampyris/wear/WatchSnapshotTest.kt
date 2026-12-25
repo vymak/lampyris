@@ -103,7 +103,7 @@ class WatchSnapshotTest {
             assertNull(s.spent)
             assertNull(s.earned)
             assertTrue(s.recent.all { it.amount == null })
-            assertTrue(s.budgets.all { it.spent == null && it.limit == null })
+            assertTrue(s.budgets.all { it.spent == null && it.limit == null && it.left == null })
             assertEquals(0.25, s.budgets.first().ratio) // the bar still shows how far the budget is
             assertFalse(WearProtocol.encode(s).contains("8343"))
         }
@@ -147,7 +147,7 @@ class WatchSnapshotTest {
         assertTrue(m.hidden)
         assertNull(m.leftToSpend)
         assertTrue(m.recent.all { it.amount == null } && m.recent.isNotEmpty())
-        assertTrue(m.budgets.all { it.spent == null && it.limit == null })
+        assertTrue(m.budgets.all { it.spent == null && it.limit == null && it.left == null })
         assertEquals(snapshot().budgets.map { it.name to it.ratio }, m.budgets.map { it.name to it.ratio })
         assertFalse(WearProtocol.encode(m).contains("8343"))
     }

@@ -18,6 +18,9 @@
     <string name="budgets_ring_spent">%1$d%% used</string>
     <string name="budgets_ring_overspent">Overspent, %1$d%% used</string>
 
+    <!-- Shown when some limits of the period are over, so "left" is not the limit minus what was spent -->
+    <string name="budgets_left_running">What\'s left counts only limits that haven\'t ended yet and the spending on their days.</string>
+
     <!-- Days left in the current period -->
     <plurals name="budgets_days_left_per_day">
         <item quantity="one">%1$d day left, %2$s per day</item>

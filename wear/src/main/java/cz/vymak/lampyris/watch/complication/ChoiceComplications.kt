@@ -119,7 +119,7 @@ class BudgetComplicationService : SnapshotComplicationService() {
     override fun getPreviewData(type: ComplicationType): ComplicationData {
         WatchLanguage.init(this)
         val name = getString(R.string.wear_preview_budget)
-        return data(this, type, previewView(budgets = listOf(BudgetRow(name, 0.62, null, null))), choice = null)
+        return data(this, type, previewView(budgets = listOf(BudgetRow(name, 0.62, null, null, null))), choice = null)
     }
 }
 

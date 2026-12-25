@@ -7,7 +7,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.ui.budgets.buildBudgetsData
-import cz.vymak.lampyris.ui.budgets.perDay
+import cz.vymak.lampyris.ui.budgets.spreadLeft
 import cz.vymak.lampyris.ui.budgets.toRow
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.dashboard.sameAs
@@ -132,7 +132,7 @@ data class BudgetLeft(val budgetId: String, val name: String, val remaining: Big
  * @param byBudget the spent stream by budget, or null when the budgets could not be loaded.
  * @param byCategory the spent stream by category, or null when the categories could not be loaded.
  * @param hasLimits whether an active budget has a limit in the currency (CURRENT only).
- * @param overspentTotal Σ of spending above the limits of the budgets.
+ * @param overspentTotal Σ of spending above the limits of the budgets (in the current period those that are not over).
  * @param omittedCurrencies codes of other currencies with amounts in the period (not part of the river).
  * @param incomplete some optional part (sources, breakdowns, budgets, subscriptions) failed to load.
  */
@@ -185,6 +185,8 @@ internal class CashFlowSources(
     val expensesByCategory: List<NamedAmount>?,
     val budgets: List<Budget>?,
     val subscriptions: List<Subscription>?,
+    /** What [budgets] spent in the days of their limits that are not over (loadRunning). */
+    val running: Map<String, Budget> = emptyMap(),
 )
 
 /** The phase of [period] as of [today]. */
@@ -340,9 +342,9 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
     }
     val planned = plannedPayments.map { it.amount }.sum()
 
-    val budgetsData = sources.budgets?.let { buildBudgetsData(it, currency, emptyList(), period, today) }
+    val budgetsData = sources.budgets?.let { buildBudgetsData(it, currency, emptyList(), period, today, sources.running) }
     val limitedRows = budgetsData?.limited.orEmpty().filter { it.currency.sameAs(currency) && it.limit != null }
-    val overspentTotal = limitedRows.map { (it.spent - (it.limit ?: BigDecimal.ZERO)).atLeastZero() }.sum()
+    val overspentTotal = limitedRows.map { (it.remaining ?: BigDecimal.ZERO).negate().atLeastZero() }.sum()
     val current = phase == CashFlowPhase.CURRENT
     val budgetsLeft = if (current) {
         val collator = nameCollator()
@@ -354,6 +356,8 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
     }
     val left = budgetsLeft.map { it.remaining }.sum()
     val daysLeft = if (current) budgetsData?.totals?.daysLeft else null
+    // One overspent budget takes nothing from the others here: only what is left is spread.
+    val spread = spreadLeft(limitedRows.map { it.copy(remaining = it.remaining?.atLeastZero()) }, period, today, currency)
 
     // ---- Balance ----
     val out = spent + planned + left
@@ -395,7 +399,7 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
         hasLimits = current && budgetsData?.totals?.hasLimits == true,
         overspentTotal = overspentTotal,
         daysLeft = daysLeft,
-        perDayLeft = if (current && daysLeft != null) perDay(left, daysLeft, currency) else null,
+        perDayLeft = if (current) spread.perDay else null,
         omittedCurrencies = omitted.toList(),
         incomplete = incomplete,
     )

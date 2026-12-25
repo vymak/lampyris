@@ -133,12 +133,15 @@ class BudgetsViewModel(
                 emptyList<NamedAmount>()
             }
         }
+        val now = today()
+        val unique = budgets.await().distinctBy { it.id }
         buildBudgetsData(
-            budgets = budgets.await().distinctBy { it.id },
+            budgets = unique,
             primary = primary.await(),
             expenses = expenses.await(),
             period = period,
-            today = today(),
+            today = now,
+            running = loadRunning(repository, unique, primary.await(), period, now),
         )
     }
 }

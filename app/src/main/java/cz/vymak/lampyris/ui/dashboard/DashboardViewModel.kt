@@ -12,6 +12,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.spending.SpendingPaceData
 import cz.vymak.lampyris.ui.spending.loadWithdrawals
 import cz.vymak.lampyris.ui.spending.spendingPaceData
@@ -213,7 +214,8 @@ class DashboardViewModel(
                 }
             DashboardSection.BUDGETS ->
                 runSection<DashboardBudgets>(keep, { it.budgets }, { copy(budgets = it) }) {
-                    dashboardBudgets(repository.budgets(monthStart, monthEnd, limitSpendingFrom = monthStart), primary.await())
+                    val budgets = repository.budgets(monthStart, monthEnd, limitSpendingFrom = monthStart)
+                    dashboardBudgets(budgets, primary.await(), Period(monthStart, monthEnd), date)
                 }
             DashboardSection.UPCOMING ->
                 runSection<List<UpcomingPayment>>(keep, { it.upcoming }, { copy(upcoming = it) }) {

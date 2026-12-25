@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
 import java.time.LocalDate
+import java.time.YearMonth
 
 class CashFlowModelsTest {
 
@@ -111,8 +112,10 @@ class CashFlowModelsTest {
             subscription("30", "Telefon", "1000", payDates = listOf(LocalDate.of(2026, 12, 20))),
         ),
         primary: Currency? = czk,
+        period: Period = december,
+        running: Map<String, Budget> = emptyMap(),
     ) = CashFlowSources(
-        period = december,
+        period = period,
         primary = primary,
         history = history(earned, spent),
         incomeBySource = incomeBySource,
@@ -120,6 +123,7 @@ class CashFlowModelsTest {
         expensesByCategory = byCategory,
         budgets = budgetList,
         subscriptions = subscriptions,
+        running = running,
     )
 
     private fun CashFlowData.assertBalanced() {
@@ -236,6 +240,35 @@ class CashFlowModelsTest {
 
         assertEquals(listOf("c:20", "c:none"), data.byCategory!!.map { it.key })
         assertEquals(StreamKind.UNCATEGORIZED, data.byCategory!!.last().kind)
+    }
+
+    @Test
+    fun ofAYearIsLeftWhatThisMonthHasLeft() {
+        val limits = (1..12).map {
+            val month = Period.month(YearMonth.of(2026, it))
+            BudgetLimit("$it", "10", month.start, month.end, d("10000"), czk, spent = null, period = "monthly")
+        }
+        val food = budget("10", "Jídlo", limit = null, spent = "93000").copy(limits = limits)
+        fun river(inDecember: String) = buildCashFlowRiver(
+            sources(
+                earned = "240000", spent = "93000", byBudget = listOf(named("10", "Jídlo", "93000")), byCategory = emptyList(),
+                incomeBySource = emptyList(), budgetList = listOf(food), subscriptions = emptyList(), period = Period.year(2026),
+                running = mapOf("10" to food.copy(spent = listOf(Money(d(inDecember), czk)))),
+            ),
+            LocalDate.of(2026, 12, 20),
+        )
+        val data = river("5000")
+        assertAmount("5000", data.left)
+        assertAmount("416.66", data.perDayLeft)
+        assertAmount("142000", data.saved)
+        assertAmount("0", data.overspentTotal)
+        assertEquals(12L, data.daysLeft)
+        assertAmount("5000", data.budgetsLeft.single().remaining)
+
+        val over = river("11000")
+        assertAmount("0", over.left)
+        assertNull(over.perDayLeft)
+        assertAmount("1000", over.overspentTotal)
     }
 
     @Test

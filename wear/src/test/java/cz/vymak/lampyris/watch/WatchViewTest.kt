@@ -88,6 +88,14 @@ class WatchViewTest {
     }
 
     @Test
+    fun `what is left of a budget is what the phone says, an older one leaves it to the watch`() {
+        val weeks = WatchBudget("Kapesné", 0.5, spent = czk("1400"), limit = czk("2800"), left = czk("1200"))
+        val view = watchView(snapshot().copy(budgets = listOf(weeks, weeks.copy(left = null), WatchBudget("Skryté", 0.5))), now, zone)
+        val left = (view as WatchView.Ready).budgets.map { it.left?.amount?.toPlainString() }
+        assertEquals(listOf("1200", "1400", null), left)
+    }
+
+    @Test
     fun `without budget limits the headline is the spending`() {
         val view = watchView(snapshot(left = null, hasLimits = false), now, zone) as WatchView.Ready
         assertEquals(WatchView.Headline.SPENT_THIS_MONTH, view.headline)

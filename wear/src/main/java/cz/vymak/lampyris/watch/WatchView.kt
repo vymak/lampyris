@@ -67,7 +67,8 @@ data class AccountRow(val name: String, val balance: Money?)
 /** Budget bar colours as in the app: under 80 % fine, 80–100 % warning, over 100 % overspent. */
 enum class BudgetLevel { OK, WARNING, OVER }
 
-data class BudgetRow(val name: String, val ratio: Double, val spent: Money?, val limit: Money?) {
+/** A budget with a limit; the amounts are null while hidden. [left] is negative when overspent. */
+data class BudgetRow(val name: String, val ratio: Double, val spent: Money?, val limit: Money?, val left: Money?) {
     val level: BudgetLevel
         get() = when {
             ratio > 1.0 -> BudgetLevel.OVER
@@ -127,7 +128,12 @@ fun watchView(snapshot: WatchSnapshot?, now: Long, zone: ZoneId = ZoneId.systemD
             )
         },
         accounts = snapshot.accounts.map { AccountRow(it.name, it.balance?.toMoney()) },
-        budgets = snapshot.budgets.map { BudgetRow(it.name, it.ratio, it.spent?.toMoney(), it.limit?.toMoney()) },
+        budgets = snapshot.budgets.map { b ->
+            val used = b.spent?.toMoney()
+            val limit = b.limit?.toMoney()
+            val rest = if (used != null && limit != null) limit.copy(amount = limit.amount - used.amount) else null
+            BudgetRow(b.name, b.ratio, used, limit, left = b.left?.toMoney() ?: rest)
+        },
         budgetRatio = snapshot.budgetRatio,
         monthProgress = monthProgress(today),
         piggyBanks = snapshot.piggyBanks.map { p ->

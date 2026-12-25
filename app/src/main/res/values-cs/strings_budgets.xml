@@ -18,6 +18,9 @@
     <string name="budgets_ring_spent">Vyčerpáno %1$d&#160;%%</string>
     <string name="budgets_ring_overspent">Překročeno, vyčerpáno %1$d&#160;%%</string>
 
+    <!-- Shown when some limits of the period are over, so "left" is not the limit minus what was spent -->
+    <string name="budgets_left_running">Do zbytku patří jen limity, které ještě neskončily, a útrata v jejich dnech.</string>
+
     <!-- Days left in the current period -->
     <plurals name="budgets_days_left_per_day">
         <item quantity="one">Zbývá %1$d den, tj. %2$s na den</item>
