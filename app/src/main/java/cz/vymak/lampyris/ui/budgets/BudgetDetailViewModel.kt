@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.budgets
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.FireflyException
@@ -55,9 +56,12 @@ class BudgetDetailViewModel(
     private val today: () -> LocalDate = { LocalDate.now() },
     /** The period to open on (e.g. the one of the cash flow river); null = the current month. */
     initialPeriod: Period? = null,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(BudgetDetailUiState(period = initialPeriod ?: Period.thisMonth(today())))
+    private val _state = MutableStateFlow(
+        BudgetDetailUiState(period = savedState.keptPeriod() ?: initialPeriod ?: Period.thisMonth(today())),
+    )
     val state: StateFlow<BudgetDetailUiState> = _state.asStateFlow()
 
     /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
@@ -80,9 +84,13 @@ class BudgetDetailViewModel(
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
+        savedState.keep(period)
         _state.update { it.copy(period = period) }
         load(LoadMode.UPDATE)
     }
+
+    /** The limit sheet opens for the shown period, which may be the current month nobody has chosen. */
+    fun onEditLimit() = savedState.keep(_state.value.period)
 
     fun refresh() = load(LoadMode.REFRESH)
 

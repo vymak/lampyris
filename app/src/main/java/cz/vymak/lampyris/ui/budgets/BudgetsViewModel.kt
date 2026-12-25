@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.budgets
 
+import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.FireflyRepository
@@ -49,12 +50,28 @@ internal enum class LoadMode {
     SILENT,
 }
 
+private const val KEY_START = "budgets_start"
+private const val KEY_END = "budgets_end"
+
+/** The period kept by [keep], null without one. */
+internal fun SavedStateHandle.keptPeriod(): Period? {
+    val start = get<String>(KEY_START) ?: return null
+    return Period(LocalDate.parse(start), LocalDate.parse(get<String>(KEY_END) ?: return null))
+}
+
+/** The limit sheet with what is typed in it survives the end of the process: its period has to as well. */
+internal fun SavedStateHandle.keep(period: Period) {
+    set(KEY_START, period.start.toString())
+    set(KEY_END, period.end.toString())
+}
+
 class BudgetsViewModel(
     private val repository: FireflyRepository,
+    private val savedState: SavedStateHandle = SavedStateHandle(),
     private val today: () -> LocalDate = { LocalDate.now() },
 ) : ViewModel() {
 
-    private val _state = MutableStateFlow(BudgetsUiState(period = Period.thisMonth(today())))
+    private val _state = MutableStateFlow(BudgetsUiState(period = savedState.keptPeriod() ?: Period.thisMonth(today())))
     val state: StateFlow<BudgetsUiState> = _state.asStateFlow()
 
     /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
@@ -72,9 +89,13 @@ class BudgetsViewModel(
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
+        savedState.keep(period)
         _state.update { it.copy(period = period) }
         load(LoadMode.UPDATE)
     }
+
+    /** The limit sheet opens for the shown period, which may be the current month nobody has chosen. */
+    fun onEditLimit() = savedState.keep(_state.value.period)
 
     fun refresh() = load(LoadMode.REFRESH)
 

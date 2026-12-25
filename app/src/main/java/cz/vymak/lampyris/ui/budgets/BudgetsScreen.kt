@@ -88,6 +88,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
@@ -141,7 +142,7 @@ fun BudgetsScreen(
     onOpenPlan: () -> Unit,
 ) {
     val container = LocalAppContainer.current
-    val viewModel: BudgetsViewModel = viewModel { BudgetsViewModel(container.repository) }
+    val viewModel: BudgetsViewModel = viewModel { BudgetsViewModel(container.repository, createSavedStateHandle()) }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -159,7 +160,10 @@ fun BudgetsScreen(
         onTransientErrorShown = viewModel::onTransientErrorShown,
         onOpenBudget = onOpenBudget,
         onAddBudget = onAddBudget,
-        onEditLimit = { limitBudgetId = it },
+        onEditLimit = {
+            viewModel.onEditLimit()
+            limitBudgetId = it
+        },
         snackbarHostState = snackbarHostState,
         topBarActions = {
             IconButton(onClick = onOpenPlan) {

@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.budgets
 
+import androidx.lifecycle.SavedStateHandle
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
@@ -94,6 +95,33 @@ class ShownPeriodTest {
         offline = true
         refresh()
         return result + shown()
+    }
+
+    /** What a new process gets from [saved]. */
+    private fun restored(saved: SavedStateHandle) = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
+
+    @Test
+    fun `a limit being typed belongs to its month also after the process was ended`() {
+        val november = Period.month(YearMonth.of(2026, 11))
+        val december = Period.month(YearMonth.of(2026, 12))
+        val nextYear = LocalDate.of(2027, 1, 2)
+
+        val saved = SavedStateHandle()
+        BudgetsViewModel(repository, saved) { today }.setPeriod(november)
+        assertEquals(november, BudgetsViewModel(repository, restored(saved)) { today }.state.value.period)
+        val inDetail = SavedStateHandle()
+        BudgetDetailViewModel(repository, "1", { today }, december, inDetail).setPeriod(november)
+        assertEquals(november, BudgetDetailViewModel(repository, "1", { today }, december, restored(inDetail)).state.value.period)
+
+        // The current month is kept only for the sheet: without one the app opens on the new month.
+        val untouched = SavedStateHandle()
+        val budgets = BudgetsViewModel(repository, untouched) { today }
+        assertEquals(january, BudgetsViewModel(repository, restored(untouched)) { nextYear }.state.value.period)
+        budgets.onEditLimit()
+        assertEquals(december, BudgetsViewModel(repository, restored(untouched)) { nextYear }.state.value.period)
+        val untouchedDetail = SavedStateHandle()
+        BudgetDetailViewModel(repository, "1", { today }, savedState = untouchedDetail).onEditLimit()
+        assertEquals(december, BudgetDetailViewModel(repository, "1", { nextYear }, savedState = restored(untouchedDetail)).state.value.period)
     }
 
     @Test

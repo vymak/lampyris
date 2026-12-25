@@ -71,6 +71,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
@@ -124,7 +125,7 @@ fun BudgetDetailScreen(
 ) {
     val container = LocalAppContainer.current
     val viewModel: BudgetDetailViewModel = viewModel(key = "budget-detail-$budgetId") {
-        BudgetDetailViewModel(container.repository, budgetId, initialPeriod = initialPeriod)
+        BudgetDetailViewModel(container.repository, budgetId, initialPeriod = initialPeriod, savedState = createSavedStateHandle())
     }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -144,7 +145,10 @@ fun BudgetDetailScreen(
         onTransientErrorShown = viewModel::onTransientErrorShown,
         onOpenTransaction = onOpenTransaction,
         onEdit = { onEdit(budgetId) },
-        onEditLimit = { showLimit = true },
+        onEditLimit = {
+            viewModel.onEditLimit()
+            showLimit = true
+        },
         snackbarHostState = snackbarHostState,
     )
 
