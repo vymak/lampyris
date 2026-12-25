@@ -99,7 +99,8 @@ class RoutingFireflyRepository(
     override suspend fun expensesByCategory(start: LocalDate, end: LocalDate) = target().expensesByCategory(start, end)
     override suspend fun expensesByBudget(start: LocalDate, end: LocalDate) = target().expensesByBudget(start, end)
 
-    override suspend fun budgets(start: LocalDate, end: LocalDate) = target().budgets(start, end)
+    override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?) =
+        target().budgets(start, end, limitSpendingFrom)
     override suspend fun budgetTransactions(budgetId: String, page: Int, start: LocalDate, end: LocalDate) =
         target().budgetTransactions(budgetId, page, start, end)
 

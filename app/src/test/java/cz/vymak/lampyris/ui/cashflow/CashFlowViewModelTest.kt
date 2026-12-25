@@ -73,7 +73,7 @@ private class FakeRepository : FireflyRepository by unsupported<FireflyRepositor
         return listOf(NamedAmount("20", "Potraviny", BigDecimal("6000"), czk))
     }
 
-    override suspend fun budgets(start: LocalDate, end: LocalDate): List<Budget> {
+    override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
         record("budgets", start)
         return emptyList()
     }

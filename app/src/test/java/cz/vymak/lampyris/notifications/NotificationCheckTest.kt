@@ -69,14 +69,16 @@ private class FakeRepository : FireflyRepository by unsupported<FireflyRepositor
     var accounts: List<Account> = emptyList()
     var subscriptionsError: Exception? = null
     var budgetsError: Exception? = null
+    var limitSpendingFrom: LocalDate? = null
 
     override suspend fun subscriptions(start: LocalDate, end: LocalDate): List<Subscription> {
         subscriptionsError?.let { throw it }
         return subscriptions
     }
 
-    override suspend fun budgets(start: LocalDate, end: LocalDate): List<Budget> {
+    override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
         budgetsError?.let { throw it }
+        this.limitSpendingFrom = limitSpendingFrom
         return budgets
     }
 
@@ -192,6 +194,7 @@ class NotificationCheckTest {
         )
         assertTrue(sink.posted.all { it.dataSourceKey == SERVER })
         assertEquals(setOf("sub:3:2026-12-12", "budget:50:80", "low:7"), sourceState.fired.keys)
+        assertEquals(LocalDate.of(2026, 12, 11), repository.limitSpendingFrom, "a limit counts its last day too")
         assertEquals(true, sourceState.lastCheckOk)
         assertEquals(now.toInstant(), sourceState.lastCheck)
     }

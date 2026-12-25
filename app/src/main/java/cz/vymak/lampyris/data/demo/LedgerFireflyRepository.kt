@@ -204,7 +204,9 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
 
     // ---- Budgets, categories, piggy banks, subscriptions, tags ----
 
-    override suspend fun budgets(start: LocalDate, end: LocalDate): List<Budget> = read { budgetList(start, end) }
+    /** Every limit has all that was spent against it, whatever [limitSpendingFrom] says. */
+    override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> =
+        read { budgetList(start, end) }
 
     override suspend fun budgetTransactions(
         budgetId: String,

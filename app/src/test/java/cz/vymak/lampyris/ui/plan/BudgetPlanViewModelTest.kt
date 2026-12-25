@@ -61,7 +61,7 @@ private class FakeServer : FireflyRepository by unsupported<FireflyRepository>()
 
     override suspend fun primaryCurrency() = CZK
 
-    override suspend fun budgets(start: LocalDate, end: LocalDate): List<Budget> {
+    override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
         reads++
         readError?.let { throw it }
         if (failReload) readError = FireflyException.Network(RuntimeException("offline"))

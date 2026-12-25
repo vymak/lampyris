@@ -213,7 +213,7 @@ class DashboardViewModel(
                 }
             DashboardSection.BUDGETS ->
                 runSection<DashboardBudgets>(keep, { it.budgets }, { copy(budgets = it) }) {
-                    dashboardBudgets(repository.budgets(monthStart, monthEnd), primary.await())
+                    dashboardBudgets(repository.budgets(monthStart, monthEnd, limitSpendingFrom = monthStart), primary.await())
                 }
             DashboardSection.UPCOMING ->
                 runSection<List<UpcomingPayment>>(keep, { it.upcoming }, { copy(upcoming = it) }) {

@@ -82,7 +82,9 @@ class NotificationCheck(
             } || failed
         }
         if (NotificationChannelKind.BUDGETS in kinds) {
-            failed = !attempt { budgetAlerts(repository.budgets(today, today), today).mapTo(alerts) { texts.budget(it) } } || failed
+            failed = !attempt {
+                budgetAlerts(repository.budgets(today, today, limitSpendingFrom = today), today).mapTo(alerts) { texts.budget(it) }
+            } || failed
         }
         if (NotificationChannelKind.LOW_BALANCE in kinds && state.thresholds.isNotEmpty()) {
             failed = !attempt {

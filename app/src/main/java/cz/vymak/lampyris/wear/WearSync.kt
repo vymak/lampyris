@@ -141,7 +141,7 @@ class WearSync(
             val primary = async { runCatchingNonCancel { repository.primaryCurrency() } }
             val summary = async { repository.summary(start, end) }
             val recent = async { runCatchingNonCancel { recentTransactions(repository.transactions(page = 1).items) } }
-            val budgets = async { runCatchingNonCancel { repository.budgets(start, end) } }
+            val budgets = async { runCatchingNonCancel { repository.budgets(start, end, limitSpendingFrom = start) } }
             val accounts = async {
                 runCatchingNonCancel { dashboardAccounts(repository.accounts(AccountListType.ASSET)) }
             }

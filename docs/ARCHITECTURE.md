@@ -760,8 +760,8 @@ the "Zadat větou" sheet, so the transcript lands in it.
   balances and the keys of shown notifications are stored per data source (`AppSettings.dataSourceKey`), so the demo
   never touches the server's.
 - `NotificationCheck.run(manual)` reads subscriptions (`today − 14 … today + lead days`, the rules of
-  `SubscriptionMath`), budgets (`budgets(today, today)`, each limit's own `spent`, 80 % and > 100 %) and asset accounts
-  (thresholds) and shows what is due (`NotificationRules`, pure). The periodic check (`NotificationCheckWorker`, every
+  `SubscriptionMath`), budgets (`budgets(today, today, limitSpendingFrom = today)`: each limit in its own period, 80 %
+  and more than 100 %) and asset accounts (thresholds) and shows what is due (`NotificationRules`, pure). The periodic check (`NotificationCheckWorker`, every
   6 h, for a server with a network, offline without one, not in demo, UPDATE) shows each key once and nothing from 21:00
   to 8:00; "Zkontrolovat teď" (also demo) shows everything that applies now. Unreachable server or unreadable offline
   data → `lastCheckOk = false`, never an error notification.

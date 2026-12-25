@@ -315,7 +315,7 @@ class FireflyChatTools(
     }
 
     private suspend fun budgets(start: LocalDate, end: LocalDate): JsonObject {
-        val budgets = repository.budgets(start, end)
+        val budgets = repository.budgets(start, end, limitSpendingFrom = start)
         return buildJsonObject {
             put("total_count", budgets.size)
             putJsonArray("budgets") {

@@ -1962,6 +1962,7 @@ SRC routes `ShowController@indexAll`, `app/Api/V1/Controllers/Models/BudgetLimit
 | notes | string\|null |
 
 - **`spent` scope:** `spent` is computed for **the limit's own period** (start_date..end_date), **in the limit's currency only**, from withdrawals with that budget. It does not depend on the query range. Sums are negative, so remaining = `amount + Σspent.sum`.
+- **The last day is missing** [code v6.7.23]: the sum ends with the midnight the limit's last day begins with (only one limit of a page gets the end of that day), so what was bought on the 31st, or on the Sunday of a weekly limit, is not in it. `GET /budgets?start=…&end=…` with the dates of the limit has the whole day: `FireflyRepository.budgets(limitSpendingFrom)` takes what was spent against a limit from there.
 
 ### GET /api/v1/budgets/{id}/limits
 - **Query:** `start`, `end` (unvalidated; overlap filter), `page`, `limit`.

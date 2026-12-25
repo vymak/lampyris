@@ -43,6 +43,7 @@ import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.domain.model.mergePage
+import cz.vymak.lampyris.domain.model.spentIn
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -584,7 +585,8 @@ internal fun Resource<BudgetLimitAttributes>.toBudgetLimit(): BudgetLimit? {
 
 /**
  * Budgets with their spent amounts, merged with the limits (by budget id, sorted by start). When [from] and [to] are
- * given, only limits overlapping [from]..[to] are kept (the limit request may have used a wider range).
+ * given, only limits overlapping [from]..[to] are kept (the limit request may have used a wider range), and a limit for
+ * exactly these days has what the budget spent in them: the server leaves the last day of a limit out of the limit's own.
  */
 internal fun budgetsOf(
     budgets: List<Resource<BudgetAttributes>>,
@@ -598,7 +600,7 @@ internal fun budgetsOf(
     return budgets.map { resource ->
         val a = resource.attributes
         val autoDecimals = a.currencyDecimalPlaces ?: a.primaryCurrencyDecimalPlaces ?: DEFAULT_DECIMALS
-        Budget(
+        val budget = Budget(
             id = resource.id,
             name = a.name.orEmpty(),
             active = a.active ?: true,
@@ -611,6 +613,9 @@ internal fun budgetsOf(
             order = a.order,
             // The server fills a budget's currency from its auto-budget only.
             autoBudgetCurrencyCode = a.currencyCode.blankToNull().takeIf { a.autoBudgetAmount.toDecimalOrNull() != null },
+        )
+        budget.copy(
+            limits = budget.limits.map { if (it.start == from && it.end == to) it.copy(spent = budget.spentIn(it.currency)) else it },
         )
     }
 }

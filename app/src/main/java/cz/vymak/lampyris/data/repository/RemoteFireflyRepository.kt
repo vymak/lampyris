@@ -34,6 +34,7 @@ import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountListType
 import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.Category
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.ChartSeries
@@ -50,6 +51,7 @@ import cz.vymak.lampyris.domain.model.Tag
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
+import cz.vymak.lampyris.domain.model.spentIn
 import cz.vymak.lampyris.i18n.AppTexts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -670,16 +672,47 @@ class RemoteFireflyRepository internal constructor(
 
     // ---- Budgets, categories ----
 
-    override suspend fun budgets(start: LocalDate, end: LocalDate): List<Budget> = call { s ->
+    override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> = call { s ->
         val (from, to) = ordered(start, end)
         val limitRange = strictRange(from, to)
-        coroutineScope {
+        val loaded = coroutineScope {
             val budgets = async { allPages { page -> s.api.budgets(from.toApi(), to.toApi(), page, PAGE_SIZE) } }
             val limits = async {
                 allPages { page -> s.api.budgetLimits(limitRange.first, limitRange.second, page, PAGE_SIZE) }
             }
             // The limit range may be one day wider than asked (strict start < end): keep only overlapping limits.
             budgetsOf(budgets.await(), limits.await(), from, to)
+        }
+        if (limitSpendingFrom == null) return@call loaded
+        withLimitSpending(s, loaded) { (it.start != from || it.end != to) && !it.end.isBefore(limitSpendingFrom) }
+    }
+
+    /**
+     * [budgets] with everything spent against their [wanted] limits, for other periods than the one asked for. What the
+     * server holds against a limit ends with the midnight its last day begins with; what was spent from the budget in
+     * the period of the limit has it all.
+     */
+    private suspend fun withLimitSpending(
+        s: Session,
+        budgets: List<Budget>,
+        wanted: (BudgetLimit) -> Boolean,
+    ): List<Budget> = coroutineScope {
+        val semaphore = Semaphore(CONCURRENCY)
+        val parts = budgets.flatMap { it.limits }.filter(wanted).map { it.start to it.end }.distinct().associateWith { (start, end) ->
+            async {
+                semaphore.withPermit {
+                    budgetsOf(allPages { page -> s.api.budgets(start.toApi(), end.toApi(), page, PAGE_SIZE) }, emptyList())
+                        .associateBy { it.id }
+                }
+            }
+        }.mapValues { it.value.await() }
+        budgets.map { budget ->
+            budget.copy(
+                limits = budget.limits.map { limit ->
+                    val part = parts[limit.start to limit.end]?.get(budget.id)
+                    if (part == null) limit else limit.copy(spent = part.spentIn(limit.currency))
+                },
+            )
         }
     }
 

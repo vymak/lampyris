@@ -275,6 +275,10 @@ data class Budget(
     val autoBudgetCurrencyCode: String? = null,
 )
 
+/** What the budget spent in [currency] in the requested period, positive. */
+fun Budget.spentIn(currency: Currency): BigDecimal =
+    spent.filter { it.currency.code == currency.code }.fold(BigDecimal.ZERO) { acc, money -> acc + money.amount.abs() }
+
 data class BudgetLimit(
     val id: String,
     val budgetId: String,
@@ -284,7 +288,8 @@ data class BudgetLimit(
     val currency: Currency,
     /**
      * Spent against this limit (in the limit's own period and currency) as a positive amount; zero when nothing was
-     * spent. Null only when the server did not report it at all (v6.7.15 always does).
+     * spent. Null only when the server did not report it at all (v6.7.15 always does). For other periods than the one
+     * asked for see FireflyRepository.budgets.
      */
     val spent: BigDecimal?,
     val period: String?,

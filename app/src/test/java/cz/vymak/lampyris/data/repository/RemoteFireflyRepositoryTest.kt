@@ -16,12 +16,16 @@ import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.ThemeMode
 import cz.vymak.lampyris.domain.model.AccountListType
+import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.ChartPeriod
 import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.notifications.budgetAlerts
+import cz.vymak.lampyris.ui.budgets.budgetLimitInfo
+import cz.vymak.lampyris.ui.common.Period
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
@@ -1190,6 +1194,49 @@ class RemoteFireflyRepositoryTest {
         // Only limits overlapping the asked day (the November limit of the fixture does not).
         assertEquals(listOf("21"), budgets[0].limits.map { it.id })
         assertEquals(listOf("2026-12-10" to "2026-12-11"), limitQueries.toList())
+    }
+
+    @Test
+    fun `the last day of a limit counts too`() = runTest {
+        val currency = """"currency_id":"31","currency_code":"CZK","currency_symbol":"Kč","currency_decimal_places":2"""
+        val payments = listOf("2026-03-05" to 10000, "2026-12-10" to 3900, "2026-12-31" to 1500)
+        fun spent(start: String, end: String) =
+            """"spent":[{$currency,"sum":"-${payments.filter { it.first in start..end }.sumOf { it.second }}"}]"""
+        // The server sums what was spent against a limit up to the midnight its last day begins with.
+        fun limit(id: String, start: String, end: String) =
+            """{"type":"budget_limits","id":"$id","attributes":{$currency,"budget_id":"1","start":"${start}T00:00:00+01:00",""" +
+                """"end":"${end}T23:59:59+01:00","amount":"5000",${spent(start, LocalDate.parse(end).minusDays(1).toString())}}}"""
+        val asked = java.util.concurrent.atomic.AtomicInteger()
+        route { request ->
+            val data = when (request.endpoint()) {
+                "budgets" -> {
+                    asked.incrementAndGet()
+                    """{"type":"budgets","id":"1","attributes":{"name":"Jídlo","active":true,${spent(request.query("start")!!, request.query("end")!!)}}}"""
+                }
+                "budget-limits" -> listOf(
+                    limit("10", "2026-12-01", "2026-12-31"), limit("11", "2026-01-01", "2026-12-31"), limit("12", "2026-11-30", "2026-12-10"),
+                ).joinToString()
+                else -> return@route json("{}", 404)
+            }
+            json("""{"data":[$data],"meta":{"pagination":{"total":3,"count":3,"per_page":50,"current_page":1,"total_pages":1}}}""")
+        }
+        val december = Period.month(java.time.YearMonth.of(2026, 12))
+        suspend fun load(limitSpendingFrom: LocalDate?): Pair<Budget, String> {
+            asked.set(0)
+            val budget = repository().budgets(december.start, december.end, limitSpendingFrom).single()
+            return budget to budget.limits.joinToString { "${it.id} ${it.spent?.toBigInteger()}" } + ", asked ${asked.get()}"
+        }
+        // The limit of the month asked for costs no request, those of other periods one each, or only those not over.
+        assertEquals("11 13900, 12 0, 10 5400, asked 1", load(null).second)
+        assertEquals("11 15400, 12 3900, 10 5400, asked 3", load(december.start).second)
+        val (budget, running) = load(LocalDate.of(2026, 12, 11))
+        assertEquals("11 15400, 12 0, 10 5400, asked 2", running)
+
+        // The limit sheet says what the budget says, and the check on the last day knows about the limit just exceeded.
+        val primary = budget.limits.first().currency
+        assertEquals("5400", budgetLimitInfo(budget, december.start, december.end, primary).spent.toBigInteger().toString())
+        val alerts = budgetAlerts(repository().budgets(december.end, december.end, limitSpendingFrom = december.end), december.end)
+        assertEquals(listOf("budget:11:100", "budget:10:100"), alerts.map { it.key })
     }
 
     @Test
