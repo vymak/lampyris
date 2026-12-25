@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.rules
 
+import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -22,17 +23,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import cz.vymak.lampyris.R
+import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.model.Rule
 import cz.vymak.lampyris.domain.model.RuleGroup
+import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.components.BannerTone
 import cz.vymak.lampyris.ui.components.DateRangePickerDialog
 import cz.vymak.lampyris.ui.components.InfoBanner
+import cz.vymak.lampyris.ui.components.errorMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
@@ -42,6 +47,10 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import java.io.InterruptedIOException
+import java.net.ConnectException
+import java.net.NoRouteToHostException
+import java.net.UnknownHostException
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -105,11 +114,39 @@ sealed interface ApplyFlow {
     data class NothingToDo(override val target: ApplyTarget, val period: Period) : ApplyFlow
     data class Blocked(override val target: ApplyTarget) : ApplyFlow
     data class Running(override val target: ApplyTarget, val period: Period) : ApplyFlow
+
+    /** No answer: the rules may have run or still be running. */
+    data class Unknown(override val target: ApplyTarget, val error: Throwable) : ApplyFlow
 }
 
 sealed interface ApplyResult {
     data class Done(val target: ApplyTarget, val period: Period) : ApplyResult
     data class Failed(val error: Throwable) : ApplyResult
+}
+
+/**
+ * Applying rules failed in a way that says nothing about the server: they may have run or still be running, and a second
+ * run could repeat what cannot be undone (e.g. money added to a piggy bank). A run that found no connection never left
+ * the phone.
+ */
+internal fun applyOutcomeUnknown(error: Throwable): Boolean {
+    if (error !is FireflyException || !error.writeOutcomeUnknown) return false
+    val cause = (error as? FireflyException.Network)?.cause ?: return true
+    // The HTTP client keeps the failures of its earlier attempts here: one of them may have been sent.
+    return (listOf(cause) + cause.suppressed).any {
+        it !is UnknownHostException && it !is ConnectException && it !is NoRouteToHostException
+    }
+}
+
+/**
+ * Why the outcome of a run is unknown, or null when there is nothing to add (a timeout). The usual texts of a timeout and
+ * of a server error invite to try again, so they are not used here.
+ */
+private fun applyUnknownCause(resources: Resources, error: Throwable): String? = when {
+    error is FireflyException.Network ->
+        if (error.cause is InterruptedIOException) null else resources.getString(R.string.common_error_network)
+    error is FireflyException.Server && error.code > 0 -> resources.getString(R.string.rules_apply_unknown_code, error.code)
+    else -> errorMessage(resources, error)
 }
 
 /** Default range of tests and applies: the last three months up to today. */
@@ -194,8 +231,12 @@ class RuleApplyController(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _flow.value = null
-                _results.trySend(ApplyResult.Failed(e))
+                if (applyOutcomeUnknown(e)) {
+                    _flow.value = ApplyFlow.Unknown(confirm.target, e)
+                } else {
+                    _flow.value = null
+                    _results.trySend(ApplyResult.Failed(e))
+                }
             }
         }
     }
@@ -253,7 +294,21 @@ fun RuleApplyDialogs(
             text = stringResource(R.string.rules_apply_running),
             onCancel = null,
         )
+        is ApplyFlow.Unknown -> ApplyUnknownDialog(error = flow.error, onDismiss = onDismiss)
     }
+}
+
+/** The server has not confirmed a run: check the transactions first, not "try again". */
+@Composable
+internal fun ApplyUnknownDialog(error: Throwable, onDismiss: () -> Unit) {
+    val resources = LocalResources.current
+    InfoDialog(
+        icon = Icons.Rounded.Warning,
+        title = stringResource(R.string.rules_apply_unknown_title),
+        text = listOfNotNull(stringResource(R.string.rules_apply_unknown_text), applyUnknownCause(resources, error))
+            .joinToString("\n\n"),
+        onDismiss = onDismiss,
+    )
 }
 
 @Composable

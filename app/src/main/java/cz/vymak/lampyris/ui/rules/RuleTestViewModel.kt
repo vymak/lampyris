@@ -25,11 +25,12 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** What a dry run found: the tested rule or group and the transactions it would change (newest first). */
+/** What a dry run over [period] found: the tested rule or group and the transactions it would change (newest first). */
 @androidx.compose.runtime.Immutable
 data class RuleTestResult(
     val target: ApplyTarget,
     val transactions: List<TransactionGroup>,
+    val period: Period,
 )
 
 /**
@@ -110,12 +111,12 @@ class RuleTestViewModel(
 
     fun onTransientErrorShown() = _state.update { it.copy(transientError = null) }
 
-    /** "Použít na tyto transakce": confirmation with the count just shown, then the run. */
+    /** "Použít na tyto transakce": confirmation with the count just shown and its period, then the run. */
     fun applyToResults() {
         val s = _state.value
         val result = (s.result as? LoadState.Success)?.data ?: return
         if (s.isUpdating || s.isRefreshing) return
-        apply.confirmKnown(result.target, s.period, result.transactions.size)
+        apply.confirmKnown(result.target, result.period, result.transactions.size)
     }
 
     private fun load(mode: LoadMode) {
@@ -139,7 +140,8 @@ class RuleTestViewModel(
                 }
                 .onFailure { e ->
                     _state.update { s ->
-                        val hasData = s.result is LoadState.Success
+                        // A result of another period would pass for one of the chosen period.
+                        val hasData = (s.result as? LoadState.Success)?.data?.period == period
                         when {
                             hasData && mode == LoadMode.REFRESH ->
                                 s.copy(isRefreshing = false, isUpdating = false, transientError = e)
@@ -154,14 +156,14 @@ class RuleTestViewModel(
     private suspend fun fetch(period: Period): RuleTestResult {
         val target = loadTarget()
         // A group without active rules makes the server answer 500 ("No rules in this rule group."): skip the call.
-        if (target.blocked == ApplyTarget.Blocked.NO_ACTIVE_RULES) return RuleTestResult(target, emptyList())
+        if (target.blocked == ApplyTarget.Blocked.NO_ACTIVE_RULES) return RuleTestResult(target, emptyList(), period)
         val matches = when (target.kind) {
             ApplyTarget.Kind.RULE -> management.testRule(target.id, period.start, period.end)
             ApplyTarget.Kind.GROUP -> management.testRuleGroup(target.id, period.start, period.end)
         }
         // Split groups can come back in pieces; merge them like any paged transaction list.
         val transactions = emptyList<TransactionGroup>().mergePage(matches).sortedByDescending { it.date }
-        return RuleTestResult(target, transactions)
+        return RuleTestResult(target, transactions, period)
     }
 
     private suspend fun loadTarget(): ApplyTarget = when {

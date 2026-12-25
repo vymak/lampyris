@@ -632,7 +632,7 @@ private fun CreatedCard(state: RuleSuggestionsUiState, actions: RuleSuggestionsA
             modifier = Modifier.padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            if (state.applied) {
+            if (state.unappliedRuleIds.isEmpty()) {
                 InfoBanner(
                     text = stringResource(R.string.rules_ai_applied, periodLabel),
                     tone = BannerTone.Success,
@@ -1215,6 +1215,7 @@ private fun SuggestApplyDialogs(
             text = stringResource(R.string.rules_ai_apply_running, apply.done, apply.total),
             onCancel = null,
         )
+        is SuggestApply.Unknown -> ApplyUnknownDialog(error = apply.error, onDismiss = onDismiss)
     }
 }
 

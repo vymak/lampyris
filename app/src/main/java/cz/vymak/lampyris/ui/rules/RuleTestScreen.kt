@@ -236,7 +236,6 @@ internal fun RuleTestContent(
                         }
                         is LoadState.Success -> TestResultList(
                             result = result.data,
-                            period = state.period,
                             dimmed = state.isUpdating,
                             applyEnabled = !state.isUpdating && !state.isRefreshing,
                             bottomPadding = innerPadding.calculateBottomPadding(),
@@ -264,7 +263,6 @@ private fun UpdatingBar(visible: Boolean) {
 @Composable
 private fun TestResultList(
     result: RuleTestResult,
-    period: Period,
     dimmed: Boolean,
     applyEnabled: Boolean,
     bottomPadding: Dp,
@@ -302,7 +300,7 @@ private fun TestResultList(
                 EmptyState(
                     icon = Icons.Rounded.SearchOff,
                     title = stringResource(R.string.rules_test_empty_title),
-                    message = stringResource(R.string.rules_test_empty_message, period.label),
+                    message = stringResource(R.string.rules_test_empty_message, result.period.label),
                     modifier = Modifier.padding(top = 16.dp),
                 )
             }
@@ -480,6 +478,7 @@ private fun RuleTestPreview() {
                             previewTransaction("2", 9, "Rohlik.cz doprava", "49"),
                             previewTransaction("3", 2, "Rohlik.cz objednávka", "862.40"),
                         ),
+                        period = RulesPreviewData.period,
                     ),
                 ),
             ),
@@ -508,6 +507,7 @@ private fun RuleTestGroupPreview() {
                     RuleTestResult(
                         target = ApplyTarget.forGroup(RulesPreviewData.groups[2], RulesPreviewData.rules),
                         transactions = emptyList(),
+                        period = RulesPreviewData.period,
                     ),
                 ),
             ),

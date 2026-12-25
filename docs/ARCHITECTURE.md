@@ -1145,6 +1145,13 @@ found change (`BulkChange.journalIds`). A server pages by splits, so until the e
 split transactions are first read again by their ids together with the search (`TransactionsViewModel.readWhole`); when
 that fails, nothing changes and the run says so.
 
+**Rules** (`ui/rules`): amounts are typed as in every other field and sent the way the server reads them (`RuleValues`, with
+the decimals of the primary currency: "1,250" is sent as 1250); a stored amount is opened so that saving the rule again
+does not change it. A dry run keeps its period (`RuleTestResult.period`) and only that one is applied. A run without an
+answer may still go on, so `ApplyUnknownDialog` asks to check the transactions instead of trying again
+(`applyOutcomeUnknown`; no connection at all is an ordinary failure). The AI suggestions remember which of the created
+rules have run (`appliedRuleIds`), so later ones can be applied too.
+
 **Reconciliation** (`ReconcileRoute`, `ui/reconcile`): `ReconcileLogic` (pure) has the sum, the hint and the correction. A
 tick means only "this is on the statement", also for a transaction reconciled before; `difference` belongs to this
 statement, `gap` is older. `ReconcileViewModel` reads the statement again right before it writes and stops when the

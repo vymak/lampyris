@@ -179,6 +179,9 @@
     <string name="rules_apply_no_active_rules_title">No active rules</string>
     <string name="rules_apply_no_active_rules_text">Group “%1$s” has no active rules, so there is nothing to apply.</string>
     <string name="rules_apply_running">Running the rules… This may take a while.</string>
+    <string name="rules_apply_unknown_title">Result unknown</string>
+    <string name="rules_apply_unknown_text">The server didn\'t confirm that the rules ran. They may have finished, or they may still be running. Check your transactions before you apply them again: some changes could be made twice.</string>
+    <string name="rules_apply_unknown_code">The server returned an error (HTTP %1$d).</string>
     <string name="rules_apply_done">Done. Transactions from %1$s have been processed.</string>
 
     <!-- Test -->

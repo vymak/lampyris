@@ -76,6 +76,9 @@ sealed interface SuggestApply {
 
     data object NothingToDo : SuggestApply
     data class Running(val done: Int, val total: Int) : SuggestApply
+
+    /** No answer: the rule that was running may have run or still be running. */
+    data class Unknown(val error: Throwable) : SuggestApply
 }
 
 data class CreateProgress(val done: Int, val total: Int)
@@ -86,6 +89,7 @@ data class CreateProgress(val done: Int, val total: Int)
  * @param aiReady null until the AI settings are known.
  * @param period the analysed period (set when the analysis starts).
  * @param targetGroupId the rule group for new rules; null = create the group [newGroupTitle] with the first rule.
+ * @param appliedRuleIds created rules that already ran on the period; the rest can still be applied.
  */
 @Immutable
 data class RuleSuggestionsUiState(
@@ -104,11 +108,15 @@ data class RuleSuggestionsUiState(
     val newGroupTitle: String = "",
     val creating: CreateProgress? = null,
     val apply: SuggestApply? = null,
-    val applied: Boolean = false,
+    val appliedRuleIds: Set<String> = emptySet(),
 ) {
     val candidateCount: Int get() = batch.entries.size
 
     val createdItems: List<SuggestionItem> get() = items.filter { it.isCreated }
+
+    /** The created rules that have not run on the period yet (e.g. those created after the first ones were applied). */
+    val unappliedRuleIds: List<String>
+        get() = items.mapNotNull { (it.status as? SuggestionStatus.Created)?.ruleId }.filterNot { it in appliedRuleIds }
 
     /** Selected and not created yet: what "Vytvořit vybraná pravidla" creates. */
     val pendingCount: Int get() = items.count { it.selected && !it.isCreated }
@@ -218,7 +226,7 @@ class RuleSuggestionsViewModel(
                 groupsById = emptyMap(),
                 items = emptyList(),
                 apply = null,
-                applied = false,
+                appliedRuleIds = emptySet(),
             )
         }
     }
@@ -235,7 +243,7 @@ class RuleSuggestionsViewModel(
                 groupsById = emptyMap(),
                 items = emptyList(),
                 apply = null,
-                applied = false,
+                appliedRuleIds = emptySet(),
             )
         }
         analysisJob = viewModelScope.launch {
@@ -527,14 +535,14 @@ class RuleSuggestionsViewModel(
     // ---- Apply to existing transactions ----
 
     /**
-     * Dry run of every created rule over the analysed period, then the confirmation with the number of transactions
+     * Dry run of every created rule that was not applied yet over the analysed period, then the confirmation with the number of transactions
      * and the ones whose category or budget would be replaced. Each rule is read again first: its current conditions and
      * actions decide what is reported, and a rule deleted meanwhile is skipped (its suggestion becomes a proposal again).
      */
     fun startApply() {
         val s = _state.value
         val period = s.period ?: return
-        val ruleIds = s.createdItems.mapNotNull { (it.status as? SuggestionStatus.Created)?.ruleId }
+        val ruleIds = s.unappliedRuleIds
         if (ruleIds.isEmpty() || s.isBusy || s.apply != null) return
         _state.update { it.copy(apply = SuggestApply.Checking(0, ruleIds.size)) }
         applyJob?.cancel()
@@ -606,19 +614,21 @@ class RuleSuggestionsViewModel(
                 confirm.ruleIds.forEachIndexed { index, id ->
                     try {
                         management.applyRule(id, period.start, period.end)
+                        _state.update { it.copy(appliedRuleIds = it.appliedRuleIds + id) }
                     } catch (_: FireflyException.NotFound) {
                         deleted += id
                     }
                     _state.update { it.copy(apply = SuggestApply.Running(index + 1, confirm.ruleIds.size)) }
                 }
                 if (deleted.isNotEmpty()) forgetDeletedRules(deleted)
-                _state.update { it.copy(apply = null, applied = true) }
+                _state.update { it.copy(apply = null) }
                 _events.send(SuggestEvent.Message(R.string.rules_apply_done, period.label))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(apply = null) }
-                _events.send(SuggestEvent.Failure(e))
+                val unknown = applyOutcomeUnknown(e)
+                _state.update { it.copy(apply = if (unknown) SuggestApply.Unknown(e) else null) }
+                if (!unknown) _events.send(SuggestEvent.Failure(e))
             }
         }
     }

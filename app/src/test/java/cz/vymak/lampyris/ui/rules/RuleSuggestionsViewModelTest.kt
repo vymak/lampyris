@@ -47,6 +47,7 @@ import org.junit.jupiter.api.io.TempDir
 import java.io.File
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.net.SocketTimeoutException
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.LocalDate
@@ -105,6 +106,9 @@ private class FakeManagement : ManagementRepository by unsupported<ManagementRep
     val applied = mutableListOf<Triple<String, LocalDate, LocalDate>>()
     var testResult: List<TransactionGroup> = emptyList()
 
+    /** Errors of the runs, by rule id. */
+    val applyErrors = mutableMapOf<String, Exception>()
+
     override suspend fun ruleGroups(): List<RuleGroup> = groups.toList()
     override suspend fun rules(): List<Rule> = if (offline) throw FireflyException.Network(IOException("offline")) else existingRules.toList()
 
@@ -140,6 +144,7 @@ private class FakeManagement : ManagementRepository by unsupported<ManagementRep
     }
 
     override suspend fun applyRule(id: String, start: LocalDate, end: LocalDate) {
+        applyErrors[id]?.let { throw it }
         applied += Triple(id, start, end)
     }
 }
@@ -477,7 +482,64 @@ class RuleSuggestionsViewModelTest {
         vm.confirmApply()
         assertEquals(listOf(Triple("r1", start90, today)), management.applied)
         assertNull(vm.state.value.apply)
-        assertTrue(vm.state.value.applied)
+        assertEquals(emptyList<String>(), vm.state.value.unappliedRuleIds)
+    }
+
+    /** Two proposals under review; [create] makes rules of those at the given positions only. */
+    private fun reviewed(management: FakeManagement): Pair<RuleSuggestionsViewModel, (List<Int>) -> Unit> {
+        val vm = viewModel(management = management, ai = FakeAi().apply { answer = listOf(rohlikSuggestion, budgetSuggestion) })
+        vm.start()
+        vm.onConsentAgreed()
+        val create = { positions: List<Int> ->
+            vm.state.value.items.forEachIndexed { index, item -> vm.setSelected(item.key, index in positions) }
+            vm.createSelected()
+        }
+        return vm to create
+    }
+
+    /** The screen said that they had been applied and hid the button. */
+    @Test
+    fun aRuleCreatedAfterTheFirstOnesWereAppliedCanBeAppliedToo() {
+        val management = FakeManagement().apply { testResult = listOf(rohlik1) }
+        val (vm, create) = reviewed(management)
+        create(listOf(0))
+        assertEquals(listOf("r1"), vm.state.value.unappliedRuleIds)
+        vm.startApply()
+        vm.confirmApply()
+        assertEquals(emptyList<String>(), vm.state.value.unappliedRuleIds)
+
+        create(listOf(1))
+        assertEquals(listOf("r2"), vm.state.value.unappliedRuleIds)
+        vm.startApply()
+        vm.confirmApply()
+        // The first rule is neither tested nor run again.
+        assertEquals(listOf("r1", "r2"), management.tested.map { it.first })
+        assertEquals(listOf("r1", "r2"), management.applied.map { it.first })
+        assertEquals(emptyList<String>(), vm.state.value.unappliedRuleIds)
+    }
+
+    @Test
+    fun aRunWhoseAnswerWasLostIsNotOfferedAsAFailureToRepeat() {
+        val management = FakeManagement().apply { testResult = listOf(rohlik1) }
+        val (vm, create) = reviewed(management)
+        create(listOf(0, 1))
+        val lost = FireflyException.Network(SocketTimeoutException())
+        management.applyErrors["r2"] = lost
+        vm.startApply()
+        vm.confirmApply()
+        assertEquals(SuggestApply.Unknown(lost), vm.state.value.apply)
+        assertFalse(vm.state.value.isBusy)
+        vm.dismissApply()
+        assertNull(vm.state.value.apply)
+        // The rule that did run is not offered again.
+        assertEquals(listOf("r2"), vm.state.value.unappliedRuleIds)
+
+        // A refusal is an ordinary failure: nothing ran.
+        management.applyErrors["r2"] = FireflyException.Forbidden()
+        vm.startApply()
+        vm.confirmApply()
+        assertNull(vm.state.value.apply)
+        assertEquals(listOf("r1"), management.applied.map { it.first })
     }
 
     @Test
