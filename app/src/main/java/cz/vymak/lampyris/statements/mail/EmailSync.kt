@@ -390,7 +390,8 @@ internal object EmailBatch {
      *   statement row: the row keeps the transaction and the card payment is new;
      * - a row with another bank id may be another payment or the same one from another format of the bank. Then nobody gets
      *   the transaction, it is only shown as similar and the user decides.
-     * Always worked out from the candidates of the plan, so the order in which the files are planned does not matter.
+     * Always worked out from what the plan has found, never from an earlier result: each file is settled as soon as it is
+     * planned, and their order must not matter.
      */
     fun settle(files: List<PlannedFile>): List<PlannedFile> {
         val entries = entriesOf(files)
@@ -419,18 +420,20 @@ internal object EmailBatch {
         storedAs: Map<RowId, TransactionGroup>,
         taken: List<String>,
     ): Map<RowId, ImportRow> {
-        val changed = HashMap<RowId, ImportRow>()
+        /** What each row is stored as, and what is only similar. */
+        val matches = HashMap<Entry, Pair<TransactionGroup?, TransactionGroup?>>()
         val open = payments.filterKeys { it !in storedAs }.toList().toMutableList()
-        // Each file is planned on its own, so another row of a stored payment may be planned with another transaction. It
-        // shares the stored one when that fits it. Otherwise that it is that payment may be a wrong guess (equal payments on
-        // near days): it is a payment of its own and keeps its transaction unless another one gets it, then the user is asked.
+        // Each file is planned on its own, so another row of a stored payment may be planned with another transaction, or an
+        // earlier look at fewer files has taken the stored one from it. It shares the stored one when that fits it. Otherwise
+        // that it is that payment may be a wrong guess (equal payments on near days): it is a payment of its own and keeps its
+        // transaction unless another one gets it, then the user is asked. One without any transaction stays as planned.
         for ((root, stored) in storedAs) {
-            val (fitting, apart) = payments[root].orEmpty()
-                .filter { it.row.duplicate?.reason == DuplicateReason.AMOUNT_DATE && it.row.duplicate.group.id != stored.id }
+            val (fitting, others) = payments[root].orEmpty()
+                .filter { it.row.duplicate == null || it.row.duplicate.reason == DuplicateReason.AMOUNT_DATE }
                 .partition { entry -> entry.row.candidates.any { it.group.id == stored.id } }
-            for (entry in fitting) {
-                changed[entry.id] = entry.row.copy(duplicate = Duplicate(stored, DuplicateReason.AMOUNT_DATE), selected = false)
-            }
+            val (apart, new) = others.partition { it.row.candidates.isNotEmpty() || it.row.duplicate != null }
+            for (entry in fitting) matches[entry] = stored to null
+            for (entry in new) matches[entry] = null to entry.row.plannedNearMatch
             if (apart.isNotEmpty()) open += root to apart
         }
 
@@ -465,19 +468,17 @@ internal object EmailBatch {
 
         for ((root, of) in open) {
             for (entry in of) {
-                val row = entry.row
                 val group = found[entry.id]
-                val near = if (group != null) {
-                    null
-                } else {
-                    row.plannedNearMatch ?: refused[root].takeIf { root !in settled } ?: storedAs[root]
-                }
-                if (group?.id == row.duplicate?.group?.id && (group != null || near?.id == row.nearMatch?.id)) continue
-                changed[entry.id] =
-                    row.copy(duplicate = group?.let { Duplicate(it, DuplicateReason.AMOUNT_DATE) }, nearMatch = near).preselected()
+                val near = entry.row.plannedNearMatch ?: refused[root].takeIf { root !in settled } ?: storedAs[root]
+                matches[entry] = group to near.takeIf { group == null }
             }
         }
-        return changed
+        // A row whose match stays keeps the tick of the user.
+        return matches.filter { (entry, match) -> match.first?.id != entry.row.duplicate?.group?.id || match.second?.id != entry.row.nearMatch?.id }
+            .map { (entry, match) ->
+                val (group, near) = match
+                entry.id to entry.row.copy(duplicate = group?.let { Duplicate(it, DuplicateReason.AMOUNT_DATE) }, nearMatch = near).preselected()
+            }.toMap()
     }
 
     /**

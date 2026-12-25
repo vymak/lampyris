@@ -658,11 +658,26 @@ class EmailSyncTest {
     fun `the order in which the files are planned does not matter`() {
         val first = group("first", stamp = "10.12.2026 12:00:00")
         val files = listOf(booked("s13", 13, "BANK-A") { found(first) }, mail("m14", 14), booked("s15", 15, "BANK-B"))
-        val expected = mapOf("s13" to listOf("first", null, false), "m14" to listOf(null, null, true), "s15" to listOf(null, null, true))
-        for (order in listOf(listOf(0, 1, 2), listOf(2, 0, 1), listOf(1, 2, 0), listOf(2, 1, 0))) {
+        assertInAnyOrder(files, mapOf("s13" to listOf("first", null, false), "m14" to listOf(null, null, true), "s15" to listOf(null, null, true)))
+        // The purchase of the 13th is stored from its statement; the equal one of the next day is closer to it and new.
+        val stored = group("stored", bankId = "T-1", day = 14)
+        val mails = listOf(mail("m13", 13) { found(stored, 1.0) }, mail("m14", 14) { found(stored) }, booked("s14", 14, "T-1") { known(stored).boughtOn(13) })
+        val shared = listOf("stored", null, false)
+        assertInAnyOrder(mails, mapOf("m13" to shared, "m14" to listOf(null, null, true), "s14" to shared))
+        // One that resembles a stored payment only together with others is as planned again once they turn out to be other ones.
+        val alone = listOf(
+            mail("m16", 16), booked("s17", 17, "BANK-C") { found(group("first", bankId = "BANK-X", day = 17)) },
+            booked("s16", 16, "BANK-D") { known(group("second", bankId = "BANK-D", day = 15)) },
+        )
+        assertInAnyOrder(alone, state(EmailBatch.settle(alone)))
+    }
+
+    /** Settles [files] after each one that is planned, as the review does, in every order. */
+    private fun assertInAnyOrder(files: List<PlannedFile>, expected: Map<String, List<Any?>>) {
+        for (order in listOf(listOf(0, 1, 2), listOf(0, 2, 1), listOf(1, 0, 2), listOf(1, 2, 0), listOf(2, 0, 1), listOf(2, 1, 0))) {
             var shown = files.map { it.copy(rows = null) }
             for (i in order) shown = EmailBatch.settle(shown.mapIndexed { j, f -> if (i == j) f.copy(rows = files[i].rows) else f })
-            assertEquals(expected, state(shown))
+            assertEquals(expected, state(shown), "$order")
         }
     }
 
