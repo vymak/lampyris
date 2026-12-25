@@ -32,6 +32,7 @@ import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -398,17 +399,34 @@ class PrimaryConversionTest {
             throw IOException("timeout")
         }
         val api = ApiClientFactory.create(settings.credentials(), enableHttpLogging = false)
-        assertEquals(List(4) { false }, List(4) { async { conversion.isOn(settings.credentials(), api) {} } }.awaitAll())
+        assertEquals(List(4) { false }, List(4) { async { conversion.isOn(settings.credentials(), api) } }.awaitAll())
         assertEquals(1, questions)
         // It may be back the next time.
-        conversion.isOn(settings.credentials(), api) {}
+        conversion.isOn(settings.credentials(), api)
         assertEquals(2, questions)
+    }
+
+    @Test
+    fun `an answer after a first question that timed out is told to the screens`() = runTest(UnconfinedTestDispatcher()) {
+        var isThere = false
+        val conversion = PrimaryConversion({ now }) { if (isThere) true else throw IOException("timeout") }
+        var changes = 0
+        backgroundScope.launch { conversion.changes.collect { changes++ } }
+        val api = ApiClientFactory.create(settings.credentials(), enableHttpLogging = false)
+        assertFalse(conversion.isOn(settings.credentials(), api))
+        assertEquals(0, changes)
+        isThere = true
+        assertTrue(conversion.isOn(settings.credentials(), api))
+        assertEquals(1, changes)
     }
 
     @Test
     fun `it is asked again after a while, a failure changes nothing and is tried again soon`() = runTest(UnconfinedTestDispatcher()) {
         var changes = 0
-        backgroundScope.launch { repository.changes.collect { changes++ } }
+        backgroundScope.launch { conversion.changes.collect { changes++ } }
+        // Nothing was entered: these would count as an entry of the day.
+        var writes = 0
+        backgroundScope.launch { merge(repository.changes, extras.changes).collect { writes++ } }
         assertTrue(isOn())
         assertTrue(isOn())
         assertEquals(2, questions().size)
@@ -423,6 +441,6 @@ class PrimaryConversionTest {
         assertFalse(isOn())
         assertEquals(4, questions().size)
         // The screens were told something else before.
-        assertEquals(1, changes)
+        assertEquals(1 to 0, changes to writes)
     }
 }

@@ -200,7 +200,7 @@ class RemoteFireflyRepository internal constructor(
     }
 
     /** The server converts other currencies to the primary one. */
-    private suspend fun converts(s: Session): Boolean = conversion.isOn(s.credentials, s.api, ::notifyChanged)
+    private suspend fun converts(s: Session): Boolean = conversion.isOn(s.credentials, s.api)
 
     // ---- Accounts ----
 

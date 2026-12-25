@@ -255,7 +255,7 @@ class RemoteExtrasRepository internal constructor(
             val primary = async { primaryOrNull(s) }
             val all = fetch(s.apis.api, from.toApi(), to.toApi()).insightRows()
             // A server that converts has every payment in the primary currency: other rows are only its foreign amounts.
-            val converted = all.mayHaveForeignAmounts() && conversion.isOn(s.credentials, s.apis.main, ::notifyChanged)
+            val converted = all.mayHaveForeignAmounts() && conversion.isOn(s.credentials, s.apis.main)
             val rows = if (converted) {
                 primary.await()?.let { own -> all.filter { it.currencyCode == own.code } } ?: all
             } else {

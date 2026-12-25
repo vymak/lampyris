@@ -4,6 +4,9 @@ import android.os.SystemClock
 import cz.vymak.lampyris.data.api.FireflyApi
 import cz.vymak.lampyris.domain.Credentials
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.JsonElement
@@ -24,7 +27,8 @@ import java.io.IOException
  * converted amount of from earlier and zeros for the others.
  *
  * Both can be changed in the server's own web interface, so an answer is believed for [KEEP_MILLIS] only. Off until the
- * server says otherwise; a question it does not answer leaves it as it was. One instance is shared by the repositories.
+ * server says otherwise; a question it does not answer leaves it as it was. One instance is shared by the repositories; when
+ * the answer is another one than the screens were told, they load again ([changes]).
  */
 class PrimaryConversion internal constructor(
     private val nowMillis: () -> Long,
@@ -37,35 +41,40 @@ class PrimaryConversion internal constructor(
     private val lock = Mutex()
     private var known: Known? = null
 
+    private val mutableChanges = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** The screens were told something else than what is known now. Not a write: nothing was entered. */
+    val changes: SharedFlow<Unit> = mutableChanges.asSharedFlow()
+
     /** Questions answered so far, or given up. */
     @Volatile
     private var asked = 0
 
-    /** [onChange]: the answer is another one than the screens were told, so they have to load again. */
-    internal suspend fun isOn(credentials: Credentials, api: FireflyApi, onChange: () -> Unit): Boolean {
+    internal suspend fun isOn(credentials: Credentials, api: FireflyApi): Boolean {
         val before = asked
         return lock.withLock {
             val last = known?.takeIf { it.credentials == credentials }
             // Who waited for a question gets what came of it, also nothing: a server that hangs is not waited for again and again.
-            if (asked != before || (last != null && nowMillis() < last.until)) last?.on == true else ask(credentials, api, last, onChange)
+            if (asked != before || (last != null && nowMillis() < last.until)) last?.on == true else ask(credentials, api, last)
         }
     }
 
-    private suspend fun ask(credentials: Credentials, api: FireflyApi, last: Known?, onChange: () -> Unit): Boolean {
+    private suspend fun ask(credentials: Credentials, api: FireflyApi, last: Known?): Boolean {
         val on = try {
             read(api)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             val was = last?.on == true
-            // Without a connection every next one asks: it may be the reload after the server is back.
-            if (e !is IOException) known = Known(credentials, was, nowMillis() + RETRY_MILLIS)
+            // Without a connection every next one asks: it may be the reload after the server is back. What the screens are told
+            // now is kept in any case, so that another answer is noticed.
+            known = Known(credentials, was, nowMillis() + if (e is IOException) 0 else RETRY_MILLIS)
             asked++
             return was
         }
         asked++
         known = Known(credentials, on, nowMillis() + KEEP_MILLIS)
-        if (last != null && last.on != on) onChange()
+        if (last != null && last.on != on) mutableChanges.tryEmit(Unit)
         return on
     }
 
