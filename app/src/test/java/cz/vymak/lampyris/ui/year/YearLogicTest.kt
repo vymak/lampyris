@@ -1,9 +1,14 @@
 package cz.vymak.lampyris.ui.year
 
+import cz.vymak.lampyris.data.demo.DemoFireflyRepository
+import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.ChartPoint
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.TransactionGroup
+import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.history.CZK
@@ -16,11 +21,13 @@ import cz.vymak.lampyris.ui.history.day
 import cz.vymak.lampyris.ui.history.entry
 import cz.vymak.lampyris.ui.history.history
 import cz.vymak.lampyris.ui.months.Change
+import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Test
 import java.time.DayOfWeek
+import java.time.LocalDate
 import java.time.YearMonth
 
 class YearLogicTest {
@@ -96,6 +103,90 @@ class YearLogicTest {
         assertEquals("Housing", review.more?.name)
         assertEquals("Car", review.less?.name)
         assertAmount("-90000", review.less?.difference)
+    }
+
+    /** From month [from] on 40 000 in and 30 000 out every month. */
+    private fun steady(year: Int, from: Int) = listOf("earned" to "40000", "spent" to "30000").map { (label, value) ->
+        months(label, *(from..12).map { "$year-%02d".format(it) to value }.toTypedArray())
+    }
+
+    @Test
+    fun `only the months since the user started are compared`() {
+        val grown = source(
+            historyBefore = steady(2025, from = 11),
+            categoriesBefore = listOf(NamedAmount("1", "Groceries", big("16000"), CZK)),
+        ).copy(history = steady(2026, from = 1), categories = listOf(NamedAmount("1", "Groceries", big("96000"), CZK)))
+        val review = yearReview(grown)
+        assertEquals(listOf(Change.By(0.0), Change.By(0.0)), listOf(review.incomeChange, review.expensesChange))
+        assertEquals(YearMonth.of(2026, 11), review.comparedFrom)
+        assertEquals(YearMonth.of(2026, 11) to YearMonth.of(2026, 12), review.free().comparedMonths)
+        assertNull(review.more)
+        // The whole year is still shown.
+        assertAmount("480000", review.income)
+        assertAmount("360000", review.expenses)
+
+        val whole = yearReview(grown.copy(historyBefore = steady(2025, from = 1)))
+        assertEquals(Change.By(0.0), whole.incomeChange)
+        assertNull(whole.comparedFrom)
+        assertEquals("Groceries", whole.more?.name)
+    }
+
+    @Test
+    fun `the month the user started in the middle of is not compared`() = runTest {
+        val asked = mutableListOf<String>()
+        /** 1 000 a day from [started] on. */
+        suspend fun review(started: String): YearReview {
+            val days = generateSequence(day(started)) { it.plusDays(1) }.takeWhile { !it.isAfter(day("2026-12-31")) }.toList()
+            fun history(year: Int) = listOf(
+                ChartSeries("spent", CZK, (1..12).map { month -> ChartPoint(YearMonth.of(year, month).atDay(1), big("${1000 * days.count { it.year == year && it.monthValue == month }}")) }),
+            )
+            val repository = object : FireflyRepository by DemoFireflyRepository(latencyMs = 0) {
+                override suspend fun transactions(page: Int, type: TransactionListType, start: LocalDate?, end: LocalDate?): Page<TransactionGroup> {
+                    asked += "$start $end"
+                    return Page(emptyList(), currentPage = 1, totalPages = 1, total = days.count { it in start!!..end!! })
+                }
+            }
+            asked.clear()
+            val whole = source().copy(range = Period.year(2026), history = history(2026), historyBefore = history(2025))
+            return yearReview(whole.copy(partialBefore = partialMonth(repository, whole.range.yearEarlier(), whole.historyBefore, whole.currency)))
+        }
+        // From 25 December: nothing is left to compare with.
+        assertEquals(listOf(null, null), review("2025-12-25").let { listOf(it.expensesChange, it.comparedFrom) })
+        assertEquals(listOf("2025-12-01 2025-12-07"), asked)
+        // From 20 November: December is.
+        assertEquals(listOf(Change.By(0.0), YearMonth.of(2026, 12)), review("2025-11-20").let { listOf(it.expensesChange, it.comparedFrom) })
+        // A first month with payments from its first days counts as a whole one.
+        assertEquals(YearMonth.of(2026, 11), review("2025-11-03").comparedFrom)
+        // January says nothing about when the user started, so nothing is asked.
+        assertEquals(listOf(Change.By(0.0), null), review("2024-05-05").let { listOf(it.expensesChange, it.comparedFrom) })
+        assertEquals(emptyList<String>(), asked)
+    }
+
+    @Test
+    fun `the year is in the currency of the money when nothing is in the primary one`() {
+        val zeros = listOf(ChartSeries("spent", EUR, listOf(ChartPoint(day("2026-12-01"), big("0")))))
+        val koruna = source(listOf(entry("2026-12-13", "12000", "Albert")), listOf(months("spent", "2025-01" to "1", "2025-12" to "9999"))).copy(
+            primary = EUR,
+            history = listOf(months("earned", "2026-12" to "40000"), months("spent", "2026-12" to "12000")) + zeros,
+            categories = listOf(NamedAmount("1", "Groceries", big("12000"), CZK)),
+            netWorthStart = listOf(Money(big("5"), EUR), Money(big("100"), CZK)),
+        )
+        val review = yearReview(koruna)
+        assertEquals(CZK, review.currency)
+        assertFalse(review.isEmpty)
+        assertAmount("40000", review.income)
+        assertAmount("28000", review.saved)
+        assertEquals(Change.By(0.2), review.expensesChange)
+        assertEquals(listOf("Groceries"), review.categories.map { it.name })
+        assertAmount("12000", review.moments?.largest?.amount)
+        assertAmount("100", review.netWorthStart)
+        assertEquals(emptyList<String>(), review.otherCurrencies)
+        // Anything in the primary one keeps the year in it, and the note says that something is missing, be it only income.
+        val euros = ChartSeries("spent", EUR, listOf(ChartPoint(day("2026-11-01"), big("5"))))
+        val euro = yearReview(koruna.copy(history = koruna.history + euros, categories = emptyList()))
+        assertEquals(EUR, euro.currency)
+        assertAmount("5", euro.expenses)
+        assertEquals(listOf("CZK"), euro.otherCurrencies)
     }
 
     @Test

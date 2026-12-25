@@ -33,7 +33,7 @@ data class ReportFigure(
     val amount: BigDecimal,
     /** Totals in other currencies. */
     val others: List<Money>,
-    /** The same figure of the period before; null when the period is not over yet or there is nothing to compare. */
+    /** The same figure of the period before; null when the period is not over yet or the one before is not known whole. */
     val before: BigDecimal?,
 )
 
@@ -167,6 +167,9 @@ internal fun monthsPerBar(flow: List<ReportFlow>): Int {
     return (months(b.date) - months(a.date)).coerceAtLeast(1)
 }
 
+/** Whether anything was earned or spent in [currency]. */
+private fun Summary.hasMoney(currency: Currency): Boolean = (earned + spent).any { it.currency.code == currency.code && it.amount.signum() != 0 }
+
 internal suspend fun loadReport(
     repository: FireflyRepository,
     extras: ExtrasRepository,
@@ -186,7 +189,10 @@ internal suspend fun loadReport(
 
     val summary = async { repository.summary(period.start, period.end) }
     // Half a month against a whole one would say nothing.
-    val before = async { if (period.end <= today) repository.summary(previous.start, previous.end) else null }
+    val finished = period.end <= today
+    val before = async { if (finished) repository.summary(previous.start, previous.end) else null }
+    val firstMonthBefore = previous.start.plusMonths(1).minusDays(1)
+    val startBefore = async { if (finished && firstMonthBefore < previous.end) repository.summary(previous.start, firstMonthBefore) else null }
     // The server counts the net worth at the last day asked for, payments entered ahead included.
     val worth = async { if (balancesAt < period.end) repository.summary(period.start, balancesAt) else null }
     val series = async { repository.incomeExpenseHistory(period.start, period.end, flowPeriod) }
@@ -203,7 +209,8 @@ internal suspend fun loadReport(
     val list = async { if (withTransactions) allTransactions(repository, period) else null }
 
     val now = summary.await()
-    val then = before.await()
+    // Nothing in its first month: the user started later (like countedMonths), and a part of a period is no comparison.
+    val then = before.await()?.takeIf { (startBefore.await() ?: it).hasMoney(currency) }
     fun spent(summary: Summary) = summary.spent.map { it.copy(amount = it.amount.abs()) }
     val expenses = reportFigure(spent(now), then?.let(::spent), currency)
     val flow = flowOf(series.await(), currency)

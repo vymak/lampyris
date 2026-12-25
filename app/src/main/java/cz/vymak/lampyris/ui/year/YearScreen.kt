@@ -436,6 +436,10 @@ private fun changeText(review: FreeYear, change: Change?): String? {
     val ratio = (change as? Change.By)?.ratio ?: return null
     val percent = formatPercent(ratio * 100)
     val signed = if (ratio > 0 && !percent.startsWith("0")) "+$percent" else percent
+    review.comparedMonths?.let { (first, last) ->
+        val months = listOf(first, last).distinct().joinToString("–") { formatMonthShort(it) }
+        return stringResource(R.string.year_vs_last_months, signed, (review.year - 1).toString(), months)
+    }
     val text = if (review.isWholeYear) R.string.year_vs_last else R.string.year_vs_last_range
     return stringResource(text, signed, (review.year - 1).toString())
 }

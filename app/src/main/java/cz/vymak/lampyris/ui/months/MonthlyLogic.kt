@@ -4,6 +4,7 @@ import androidx.compose.runtime.Immutable
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.i18n.UiLanguage
@@ -125,13 +126,29 @@ internal fun monthlyRows(
         )
 }
 
-/** Codes of the currencies that are left out. */
-internal fun otherCurrencies(lists: List<List<NamedAmount>>, primary: Currency): List<String> =
-    lists.flatten()
-        .filter { it.amount.signum() != 0 && !it.currency.sameAs(primary) }
-        .map { it.currency.label() }
-        .distinct()
-        .sorted()
+private fun List<ChartSeries>.sums(label: String? = null): List<Money> = filter { label == null || it.label == label }
+    .map { series -> Money(series.points.map { it.value.abs() }.total(), series.currency) }.filter { it.amount.signum() != 0 }
+
+private fun List<List<NamedAmount>>.sums(): List<Money> = flatten().filter { it.amount.signum() != 0 }.map { Money(it.amount.abs(), it.currency) }
+
+/**
+ * The currency of the table: [primary] when anything is in it, else the one with the most expenses, like in the statistics
+ * (insightsBreakdown), so accounts that are all in another currency have a table too. The income decides only when there
+ * are no expenses: a salary in forints must not hide what was spent in korunas. The rows are asked only when the totals say
+ * nothing.
+ */
+internal fun tableCurrency(lists: List<List<NamedAmount>>, history: List<ChartSeries>, primary: Currency): Currency {
+    val income = history.sums(EARNED)
+    val spent = history.sums(SPENT)
+    val expenses = if (spent.isEmpty() && income.isEmpty()) lists.sums() else spent
+    if ((expenses + income).any { it.currency.sameAs(primary) }) return primary
+    return expenses.ifEmpty { income }.groupBy { it.currency.label().lowercase() }.values
+        .maxByOrNull { sums -> sums.map { it.amount }.total() }?.first()?.currency ?: primary
+}
+
+/** Codes of the currencies that are left out; [history] adds those with nothing but income. */
+internal fun otherCurrencies(lists: List<List<NamedAmount>>, shown: Currency, history: List<ChartSeries> = emptyList()): List<String> =
+    (lists.sums() + history.sums()).filter { !it.currency.sameAs(shown) }.map { it.currency.label() }.distinct().sorted()
 
 /** The first [max] rows and the sum of the others (null when they fit, or only one would be folded). */
 internal fun foldRows(rows: List<MonthlyRow>, max: Int = MAX_ROWS): Pair<List<MonthlyRow>, FoldedRows?> {
@@ -214,6 +231,8 @@ data class MonthlyData(
 
 @Immutable
 data class MonthlyTable(
+    /** Of every amount here ([tableCurrency]). */
+    val currency: Currency,
     val rows: List<MonthlyRow>,
     val expenses: List<BigDecimal>,
     val income: List<BigDecimal>,
@@ -235,18 +254,19 @@ data class MonthlyTable(
 
 /** [before]: the answers for [yearBefore] of the same months, once they are loaded. */
 internal fun monthlyTable(data: MonthlyData, before: MonthlyData?): MonthlyTable {
-    val primary = data.primary
-    val expenses = historyValues(data.history, SPENT, data.months, primary)
-    val income = historyValues(data.history, EARNED, data.months, primary)
-    val expensesBefore = before?.let { historyValues(it.history, SPENT, it.months, primary) }
-    val incomeBefore = before?.let { historyValues(it.history, EARNED, it.months, primary) }
+    val currency = tableCurrency(data.items, data.history, data.primary)
+    val expenses = historyValues(data.history, SPENT, data.months, currency)
+    val income = historyValues(data.history, EARNED, data.months, currency)
+    val expensesBefore = before?.let { historyValues(it.history, SPENT, it.months, currency) }
+    val incomeBefore = before?.let { historyValues(it.history, EARNED, it.months, currency) }
     val known = if (before != null && expensesBefore != null && incomeBefore != null) {
         countedMonths(before.months, expensesBefore, incomeBefore)
     } else {
         null
     }
     return MonthlyTable(
-        rows = monthlyRows(data.items, before?.items, primary),
+        currency = currency,
+        rows = monthlyRows(data.items, before?.items, currency),
         expenses = expenses,
         income = income,
         expensesBefore = expensesBefore,
@@ -254,7 +274,7 @@ internal fun monthlyTable(data: MonthlyData, before: MonthlyData?): MonthlyTable
         counted = countedMonths(data.months, expenses, income),
         known = known,
         comparable = known?.let { data.months.zip(it) { column, hasData -> column.complete && hasData } },
-        otherCurrencies = otherCurrencies(data.items, primary),
+        otherCurrencies = otherCurrencies(data.items, currency, data.history),
     )
 }
 

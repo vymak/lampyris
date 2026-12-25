@@ -405,7 +405,7 @@ internal fun csvOf(data: MonthlyData, table: MonthlyTable): String {
     return monthlyCsv(
         header = listOf(AppTexts.string(data.rows.labelRes)) + data.months.map { it.month.toString() } +
             AppTexts.string(R.string.months_average) + AppTexts.string(R.string.common_total),
-        lines = table.rows.filter { it.values.total().signum() > 0 }.map { line(rowName(it, data.rows, data.primary), it.values) } +
+        lines = table.rows.filter { it.values.total().signum() > 0 }.map { line(rowName(it, data.rows, table.currency), it.values) } +
             line(AppTexts.string(R.string.months_expenses), table.expenses) +
             line(AppTexts.string(R.string.months_income), table.income) +
             line(AppTexts.string(R.string.months_left), table.left),

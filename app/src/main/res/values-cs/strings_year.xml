@@ -11,6 +11,8 @@
     <string name="year_saved_share">%1$s z příjmů</string>
     <string name="year_vs_last">%1$s proti roku %2$s</string>
     <string name="year_vs_last_range">%1$s proti stejné části roku %2$s</string>
+    <!-- Only the months known in both years: "jul–dec". -->
+    <string name="year_vs_last_months">%1$s proti roku %2$s (jen %3$s)</string>
     <string name="year_months">Měsíc po měsíci</string>
     <string name="year_dearest_month">Nejdražší měsíc</string>
     <string name="year_cheapest_month">Nejlevnější měsíc</string>

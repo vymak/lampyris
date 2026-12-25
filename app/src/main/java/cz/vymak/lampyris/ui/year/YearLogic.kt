@@ -1,11 +1,13 @@
 package cz.vymak.lampyris.ui.year
 
 import androidx.compose.runtime.Immutable
+import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.matching.simplifyParty
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.history.HistoryEntry
@@ -13,10 +15,11 @@ import cz.vymak.lampyris.ui.history.TransactionHistory
 import cz.vymak.lampyris.ui.insights.sameAs
 import cz.vymak.lampyris.ui.months.Change
 import cz.vymak.lampyris.ui.months.MonthColumn
-import cz.vymak.lampyris.ui.months.changeOf
+import cz.vymak.lampyris.ui.months.changeOfRange
 import cz.vymak.lampyris.ui.months.countedMonths
 import cz.vymak.lampyris.ui.months.historyValues
 import cz.vymak.lampyris.ui.months.otherCurrencies
+import cz.vymak.lampyris.ui.months.tableCurrency
 import cz.vymak.lampyris.ui.months.total
 import cz.vymak.lampyris.ui.reserve.savingsRate
 import java.math.BigDecimal
@@ -25,6 +28,7 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
+import kotlinx.coroutines.CancellationException
 
 /*
  * "Rok v číslech": a year put together from the server's totals and from its transactions. Pure; the rules are in
@@ -65,7 +69,12 @@ data class YearSource(
     val netWorthStart: List<Money>,
     val netWorthEnd: List<Money>,
     val transactions: TransactionHistory,
-)
+    /** The month of the year before the user started in, when it was in the middle of it ([partialMonth]). */
+    val partialBefore: YearMonth? = null,
+) {
+    /** Of every amount of the year: the primary one, or with nothing in it the one most was spent in. */
+    val currency: Currency = tableCurrency(listOf(categories), history, primary)
+}
 
 @Immutable
 data class YearMonthRow(val month: YearMonth, val income: BigDecimal, val expenses: BigDecimal)
@@ -104,9 +113,11 @@ data class YearReview(
     val currency: Currency,
     val income: BigDecimal,
     val expenses: BigDecimal,
-    /** Against the same days a year earlier; null without data from then. */
+    /** Of the months known in both years; null: nothing is known about the year before. */
     val incomeChange: Change?,
     val expensesChange: Change?,
+    /** The first month compared when the year before does not have them all, else null. */
+    val comparedFrom: YearMonth?,
     val savingsRate: Double?,
     val months: List<YearMonthRow>,
     val dearestMonth: YearMonthRow?,
@@ -134,28 +145,55 @@ data class YearReview(
         if (expenses.signum() <= 0) 0.0 else amount.divide(expenses, MathContext.DECIMAL64).toDouble()
 }
 
+/** The months of [range]; the last one of a running year is not over. */
+private fun monthsOf(range: Period): List<MonthColumn> = generateSequence(YearMonth.from(range.start)) { it.plusMonths(1) }
+    .takeWhile { !it.atDay(1).isAfter(range.end) }
+    .map { MonthColumn(it, complete = !it.atEndOfMonth().isAfter(range.end)) }
+    .toList()
+
+/**
+ * The first month with money in the year [before], when nothing before it says that the user started in it and nothing was
+ * paid in its first week: compared with a whole month it would only tell how late they did.
+ */
+internal suspend fun partialMonth(repository: FireflyRepository, before: Period, history: List<ChartSeries>, currency: Currency): YearMonth? {
+    val months = monthsOf(before)
+    val spent = historyValues(history, SPENT, months, currency)
+    val earned = historyValues(history, EARNED, months, currency)
+    val first = months.indices.firstOrNull { spent[it].signum() > 0 || earned[it].signum() > 0 } ?: return null
+    if (first == 0) return null
+    val month = months[first].month
+    val week = try {
+        repository.transactions(page = 1, type = TransactionListType.WITHDRAWAL, start = month.atDay(1), end = month.atDay(7))
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return null
+    }
+    return month.takeIf { week.total == 0 }
+}
+
 internal fun yearReview(source: YearSource): YearReview {
     val range = source.range
-    val primary = source.primary
-    val columns = generateSequence(YearMonth.from(range.start)) { it.plusMonths(1) }
-        .takeWhile { !it.atDay(1).isAfter(range.end) }
-        .map { MonthColumn(it, complete = !it.atEndOfMonth().isAfter(range.end)) }
-        .toList()
-    val income = historyValues(source.history, EARNED, columns, primary)
-    val expenses = historyValues(source.history, SPENT, columns, primary)
+    val currency = source.currency
+    val columns = monthsOf(range)
+    val income = historyValues(source.history, EARNED, columns, currency)
+    val expenses = historyValues(source.history, SPENT, columns, currency)
     val rows = columns.indices.map { YearMonthRow(columns[it].month, income[it], expenses[it]) }
     val counted = countedMonths(columns, expenses, income)
     val whole = rows.filterIndexed { i, _ -> counted[i] }.takeIf { it.size >= MIN_MONTHS }
 
-    val before = source.historyBefore.filter { it.currency.sameAs(primary) }
-    fun sumBefore(label: String) = before.filter { it.label == label }.flatMap { it.points }.map { it.value.abs() }.total()
-    val incomeBefore = sumBefore(EARNED)
-    val expensesBefore = sumBefore(SPENT)
-    val known = incomeBefore.signum() != 0 || expensesBefore.signum() != 0
-    val movers = if (known) movers(source.categories, source.categoriesBefore, primary) else emptyList()
+    // Months of the year before that are from before the user started say nothing, nor does the one they started in the
+    // middle of. Its last one always counts: it is cut on the same day as the running month.
+    val columnsBefore = monthsOf(range.yearEarlier()).map { it.copy(complete = it.month != source.partialBefore) }
+    val incomeBefore = historyValues(source.historyBefore, EARNED, columnsBefore, currency)
+    val expensesBefore = historyValues(source.historyBefore, SPENT, columnsBefore, currency)
+    val compared = countedMonths(columnsBefore, expensesBefore, incomeBefore)
+    val known = true in compared
+    // Categories are known for the whole range only.
+    val movers = if (compared.first()) movers(source.categories, source.categoriesBefore, currency) else emptyList()
     val complete = source.transactions.covers(range)
 
-    fun top(items: List<NamedAmount>) = items.filter { it.currency.sameAs(primary) && it.amount.signum() != 0 }
+    fun top(items: List<NamedAmount>) = items.filter { it.currency.sameAs(currency) && it.amount.signum() != 0 }
         .map { it.copy(amount = it.amount.abs()) }
         .sortedByDescending { it.amount }
         .take(TOP_ROWS)
@@ -163,11 +201,12 @@ internal fun yearReview(source: YearSource): YearReview {
     return YearReview(
         year = range.start.year,
         range = range,
-        currency = primary,
+        currency = currency,
         income = income.total(),
         expenses = expenses.total(),
-        incomeChange = if (known) changeOf(income.total(), incomeBefore) else null,
-        expensesChange = if (known) changeOf(expenses.total(), expensesBefore) else null,
+        incomeChange = if (known) changeOfRange(income, incomeBefore, compared) else null,
+        expensesChange = if (known) changeOfRange(expenses, expensesBefore, compared) else null,
+        comparedFrom = if (known && !compared.first()) columns[compared.indexOf(true)].month else null,
         savingsRate = savingsRate(income.total(), expenses.total()),
         months = rows,
         dearestMonth = whole?.maxBy { it.expenses },
@@ -176,11 +215,11 @@ internal fun yearReview(source: YearSource): YearReview {
         merchants = top(source.merchants),
         more = movers.maxByOrNull { it.difference }?.takeIf { it.difference.signum() > 0 },
         less = movers.minByOrNull { it.difference }?.takeIf { it.difference.signum() < 0 },
-        moments = if (complete) yearMoments(source.transactions.entries, range, primary, expenses.total()) else null,
+        moments = if (complete) yearMoments(source.transactions.entries, range, currency, expenses.total()) else null,
         complete = complete,
-        netWorthStart = source.netWorthStart.firstOrNull { it.currency.sameAs(primary) }?.amount,
-        netWorthEnd = source.netWorthEnd.firstOrNull { it.currency.sameAs(primary) }?.amount,
-        otherCurrencies = otherCurrencies(listOf(source.categories, source.merchants), primary),
+        netWorthStart = source.netWorthStart.firstOrNull { it.currency.sameAs(currency) }?.amount,
+        netWorthEnd = source.netWorthEnd.firstOrNull { it.currency.sameAs(currency) }?.amount,
+        otherCurrencies = otherCurrencies(listOf(source.categories, source.merchants), currency, source.history),
     )
 }
 
@@ -298,6 +337,8 @@ data class FreeYear(
     val expenses: BigDecimal,
     val incomeChange: Change?,
     val expensesChange: Change?,
+    /** The first and the last month compared, when the year before does not have them all. */
+    val comparedMonths: Pair<YearMonth, YearMonth>?,
     val savingsRate: Double?,
     val complete: Boolean,
     val otherCurrencies: List<String>,
@@ -320,6 +361,7 @@ internal fun YearReview.free() = FreeYear(
     expenses = expenses,
     incomeChange = incomeChange,
     expensesChange = expensesChange,
+    comparedMonths = comparedFrom?.let { it to YearMonth.from(range.end) },
     savingsRate = savingsRate,
     complete = complete,
     otherCurrencies = otherCurrencies,

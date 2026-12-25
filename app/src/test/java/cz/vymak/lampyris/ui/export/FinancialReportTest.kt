@@ -151,6 +151,18 @@ class FinancialReportTest {
     }
 
     @Test
+    fun `compares only with a period before that is known from its first month`() = runTest {
+        // The demo data start on 1 August 2026.
+        suspend fun before(start: String, end: String): List<Boolean> {
+            val report = report(period(start, end))
+            return listOf(report.income.before, report.expenses.before).map { it != null }
+        }
+        assertEquals(listOf(true, true), before("2026-10-01", "2026-11-30")) // August and September
+        assertEquals(listOf(false, false), before("2026-09-01", "2026-11-30")) // June to August
+        assertEquals(listOf(false, false), before("2026-08-01", "2026-08-31")) // July
+    }
+
+    @Test
     fun `a running month takes the net worth and the balances of today`() = runTest {
         val own = demo.accounts(AccountListType.ASSET).first()
         val december = period("2026-12-01", "2026-12-31")

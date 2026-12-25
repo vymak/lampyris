@@ -77,6 +77,43 @@ class MonthlyLogicTest {
         assertEquals(listOf("EUR"), otherCurrencies(current, CZK))
     }
 
+    private fun line(label: String, currency: Currency, vararg values: Int) =
+        ChartSeries(label, currency, months.zip(values.toList()) { month, value -> ChartPoint(month.period.start, BigDecimal(value)) })
+
+    @Test
+    fun `the table is in another currency when nothing is in the primary one`() {
+        val accounts = listOf(emptyList(), emptyList(), listOf(item("1", "Jídlo", "12000")))
+        // The server always sends the primary currency too, with zeros.
+        val zeros = listOf(line("earned", EUR, 0, 0, 0), line("spent", EUR, 0, 0, 0))
+        val history = zeros + line("earned", CZK, 0, 0, 40000) + line("spent", CZK, 0, 0, 12000)
+        val table = monthlyTable(MonthlyData(MonthlyRows.CATEGORIES, months, EUR, accounts, history), null)
+        assertEquals(CZK, table.currency)
+        assertEquals(listOf("Jídlo" to "0 0 12000"), table.rows.map { it.name to it.values.text() })
+        assertEquals("0 0 40000", table.income.text())
+        assertFalse(table.isEmpty)
+        assertEquals(emptyList<String>(), table.otherCurrencies)
+        assertEquals(CZK, tableCurrency(emptyList(), listOf(line("earned", CZK, 1, 0, 0)), EUR))
+        // Anything in the primary one keeps the table in it, and so does nothing at all.
+        assertEquals(EUR, tableCurrency(accounts, history + line("spent", EUR, 5), EUR))
+        assertEquals(EUR, tableCurrency(accounts, history + line("earned", EUR, 3), EUR))
+        assertEquals(EUR, tableCurrency(listOf(emptyList()), listOf(line("spent", EUR, 0, 0)), EUR))
+    }
+
+    @Test
+    fun `the expenses choose the currency of the table`() {
+        val accounts = listOf(listOf(item("1", "Jídlo", "12000")))
+        val huf = Currency(id = "4", code = "HUF", symbol = "Ft")
+        val salary = listOf(line("earned", huf, 0, 0, 800000), line("spent", CZK, 0, 0, 12000))
+        assertEquals(CZK, tableCurrency(accounts, salary, EUR))
+        // The table tells that the income is missing in it.
+        assertEquals(listOf("HUF"), otherCurrencies(accounts, CZK, salary))
+        // The one with the most in it when there are more; the rows only when the totals say nothing.
+        val usd = Currency(id = "3", code = "USD", symbol = "$")
+        val rows = listOf(listOf(item("1", "Jídlo", "300", usd), item("2", "Auto", "200"), item("3", "Sport", "200")))
+        assertEquals(CZK, tableCurrency(rows, emptyList(), EUR))
+        assertEquals(usd, tableCurrency(rows, listOf(line("spent", usd, 300)), EUR))
+    }
+
     @Test
     fun `what only cost something a year ago is a row too`() {
         val rows = monthlyRows(current, listOf(listOf(item("3", "Auto", "7000")), emptyList(), listOf(item("1", "Jídlo", "8000"))), CZK)

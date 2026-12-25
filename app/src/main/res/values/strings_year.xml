@@ -11,6 +11,8 @@
     <string name="year_saved_share">%1$s of your income</string>
     <string name="year_vs_last">%1$s compared to %2$s</string>
     <string name="year_vs_last_range">%1$s compared to the same part of %2$s</string>
+    <!-- Only the months known in both years: "jul–dec". -->
+    <string name="year_vs_last_months">%1$s compared to %2$s (%3$s only)</string>
     <string name="year_months">Month by month</string>
     <string name="year_dearest_month">Most expensive month</string>
     <string name="year_cheapest_month">Cheapest month</string>

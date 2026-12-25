@@ -483,7 +483,7 @@ private fun Messages(state: MonthlyUiState, data: MonthlyData, table: MonthlyTab
             text = if (comparing) {
                 stringResource(R.string.months_caption_yoy)
             } else {
-                stringResource(R.string.months_caption, currencySymbol(data.primary))
+                stringResource(R.string.months_caption, currencySymbol(table.currency))
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -539,7 +539,7 @@ private fun LazyListScope.tableItems(
         HorizontalDivider()
     }
     items(shown, key = { "row-${it.key}" }) { row ->
-        val name = rowName(row, data.rows, data.primary)
+        val name = rowName(row, data.rows, table.currency)
         val cells = cells(state.view, data, table, row.values, row.before, moreIsBetter = false, key = row.key)
         TableRow(TableLine(row.key, name, cells), width, scroll, state.updating, state.cell, actions.onSelect)
     }
@@ -762,7 +762,7 @@ private fun Legend(state: MonthlyUiState, data: MonthlyData, table: MonthlyTable
             }
         }
         if (data.months.any { !it.complete }) Note(stringResource(R.string.months_legend_running))
-        if (table.otherCurrencies.isNotEmpty()) Note(stringResource(R.string.insights_other_currencies, data.primary.label()))
+        if (table.otherCurrencies.isNotEmpty()) Note(stringResource(R.string.insights_other_currencies, table.currency.label()))
     }
 }
 
@@ -796,7 +796,7 @@ private fun CellBar(
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = "${rowName(row, data.rows, data.primary)}, ${formatMonthYear(cell.month)}",
+                    text = "${rowName(row, data.rows, table.currency)}, ${formatMonthYear(cell.month)}",
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
@@ -806,7 +806,7 @@ private fun CellBar(
                     Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.common_close))
                 }
             }
-            MoneyText(row.values[index], data.primary, style = MaterialTheme.typography.titleLarge)
+            MoneyText(row.values[index], table.currency, style = MaterialTheme.typography.titleLarge)
             if (plus) Text(
                 text = if (beforeError == null) yearAgoText(data, table, row, index) else errorMessage(beforeError),
                 style = MaterialTheme.typography.bodyMedium,
@@ -839,7 +839,7 @@ private fun CellBar(
 private fun yearAgoText(data: MonthlyData, table: MonthlyTable, row: MonthlyRow, index: Int): String {
     val earlier = row.before?.get(index) ?: return LOADING
     if (table.known?.get(index) != true) return stringResource(R.string.months_no_year_ago_month)
-    val amount = moneyString(earlier, data.primary)
+    val amount = moneyString(earlier, table.currency)
     return when {
         !data.months[index].complete -> stringResource(R.string.months_year_ago_whole, amount)
         earlier.signum() == 0 -> stringResource(R.string.months_year_ago, amount)

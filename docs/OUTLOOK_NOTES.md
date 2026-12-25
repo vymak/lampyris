@@ -545,10 +545,13 @@ Known weak spots:
 ## 5. Year in review
 
 - Years from the running one back; opens on the running one, in January and February on the last one. The range ends today
-  in the running year. The comparison is the same range a year earlier (29 February becomes the 28th).
+  in the running year. The comparison is the same range a year earlier (29 February becomes the 28th), but only its months
+  from the first one with money: those before it are from before the user started. When that one is not January and has no
+  expense in its first 7 days, they started in the middle of it and it is left out too. The text names the months.
 - From the server: `incomeExpenseHistory(MONTH)`, `expensesByCategory` and `expensesByCounterparty` of the range,
   the first two also of the year before; net worth from `summary` of the last day before the year and of the last day of
-  the range. Only the primary currency; others are named in a note.
+  the range. Only one currency: the primary one, or with nothing in it the one most was spent in (`tableCurrency`, as in
+  the monthly comparison); others are named in a note.
 - From the history (1) when it covers the range, else its own load: transactions (groups) in the range, the most
   expensive payment (withdrawal group), the most expensive day (both in the primary currency, a tie: the earlier), the
   most visited merchant (withdrawal groups, at least 3, not the cash account; a tie: the larger sum), the weekday with the
@@ -557,7 +560,7 @@ Known weak spots:
   these are left out with a note.
 - Months with data count from the first one with money. The dearest and the cheapest month are shown from 3 whole months.
 - Movers: the category with the largest increase and the one with the largest decrease against the year before, only
-  when the year before has data. Expenses without a category are no category, here and on the picture.
+  when the year before has data from its first month on. Expenses without a category are no category, here and on the picture.
 - **Picture for sharing**, 1080 × 1350 px: never an amount, an account or a merchant. Year, the savings rate when it is
   positive, the number of transactions, days without spending, the largest category with its share, the busiest weekday,
   "Lampyris · www.lampyris.app". It is made on the device and goes only where the user sends it.

@@ -165,7 +165,7 @@ class YearViewModel(
             // The kept history reaches over a year back; older years are loaded on their own.
             if (recent) history.get(fresh) else loadHistory(repository, range.start, range.end, now)
         }
-        val source = YearSource(
+        val sourceWithoutStart = YearSource(
             range = range,
             primary = primary.await(),
             history = totals.await(),
@@ -176,6 +176,9 @@ class YearViewModel(
             netWorthStart = worthStart.await(),
             netWorthEnd = worthEnd.await(),
             transactions = transactions.await(),
+        )
+        val source = sourceWithoutStart.copy(
+            partialBefore = partialMonth(repository, before, sourceWithoutStart.historyBefore, sourceWithoutStart.currency),
         )
         val review = withContext(computation) { yearReview(source) }
         // Asked once, for the year the screen opens with; the older ones go by the answer.
