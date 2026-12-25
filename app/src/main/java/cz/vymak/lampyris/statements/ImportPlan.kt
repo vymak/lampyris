@@ -298,6 +298,11 @@ internal object ImportPlan {
         fun hasAmountOf(row: StatementRow): Boolean =
             amounts.any { (currency, amount) -> currency == row.currency && amount.sameAs(row.amount) }
 
+        /** The same amount in the other currency of [row]: a bank books a payment abroad at another rate than it announced. */
+        fun hasAmountAbroadOf(row: StatementRow): Boolean = amounts.any { (currency, amount) ->
+            currency == row.foreignCurrency && row.foreignAmount?.abs()?.sameAs(amount.abs()) == true && amount.signum() == row.amount.signum()
+        }
+
         fun within(date: LocalDate?, tolerance: Long): Boolean = date != null && daysBetween(date, day) <= tolerance
     }
 
@@ -551,7 +556,7 @@ internal object ImportPlan {
 
     /**
      * Layer 3: (a) the same amount and date but ANOTHER bank id: a different payment, or the same one imported before
-     * from another format of the bank; (b) the same counterparty with another amount, or with this amount up to
+     * from another format of the bank; also the same amount abroad booked at another rate; (b) the same counterparty with another amount, or with this amount up to
      * [NEAR_DAYS] away. Transfers only by (a): regular transfers to the same own account would all look similar.
      */
     private fun nearMatch(row: StatementRow, type: TransactionType, liability: Account?, unused: List<Existing>): TransactionGroup? =
@@ -561,7 +566,7 @@ internal object ImportPlan {
             if (e.hasIdOf(row)) return@firstOrNull true
             val sameAmount = e.hasAmountOf(row)
             fun within(tolerance: Long) = e.within(row.date, tolerance) || e.within(row.valueDate, tolerance)
-            if (sameAmount && within(DAY_TOLERANCE)) return@firstOrNull true
+            if ((sameAmount || e.hasAmountAbroadOf(row)) && within(DAY_TOLERANCE)) return@firstOrNull true
             if (type == TransactionType.TRANSFER || !within(if (sameAmount) NEAR_DAYS else DAY_TOLERANCE)) return@firstOrNull false
             if (liability != null && e.group.splits.any { liability.id in setOf(it.sourceId, it.destinationId) }) return@firstOrNull true
             listOf(row.counterpartyName, row.description)

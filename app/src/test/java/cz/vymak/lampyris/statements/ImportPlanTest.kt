@@ -214,6 +214,27 @@ class ImportPlanTest {
     }
 
     @Test
+    fun `the same amount abroad booked at another rate is similar, whatever the shop is called`() {
+        fun abroad(group: TransactionGroup, amount: String = "10") = group.with { it.copy(foreignAmount = BigDecimal(amount), foreignCurrency = EUR) }
+        fun StatementRow.abroad(currency: String = "EUR") = copy(foreignAmount = BigDecimal("10.00"), foreignCurrency = currency)
+        val card = stored("card", W, "2026-12-14", "250", party = "AMZN MKTP DE", notes = "Autorizace 14.12.2026 12:00:00")
+        fun booked(date: String = "2026-12-16", amount: String = "-252", currency: String = "EUR") =
+            statementRow(0, date, amount, description = "Amazon.de", externalId = "B-1").abroad(currency)
+        fun near(row: StatementRow, group: TransactionGroup) = plan(row, existing = listOf(group)).single().let { listOf(it.duplicate, it.nearMatch?.id, it.selected) }
+        assertEquals(listOf(null, "card", false), near(booked(), abroad(card)))
+        // The e-mail after its statement, too.
+        val statement = abroad(stored("booked", W, "2026-12-16", "252", party = "Amazon.de", externalId = "B-1"))
+        val mail = statementRow(0, "2026-12-14", "-250", valueDate = null, description = "AMZN MKTP DE").abroad().copy(cardStamp = "14.12.2026 12:00:00")
+        assertEquals(listOf(null, "booked", false), near(mail, statement))
+        // Not another amount or currency, money back, or a payment of another week.
+        val new = listOf(null, null, true)
+        assertEquals(new, near(booked(), abroad(card, "11")))
+        assertEquals(new, near(booked(currency = "USD"), abroad(card)))
+        assertEquals(new, near(booked(amount = "252"), abroad(card)))
+        assertEquals(new, near(booked("2026-12-18"), abroad(card)))
+    }
+
+    @Test
     fun `equal card payments from e-mails stay apart by their authorisation time`() {
         val morning = stored("morning", W, "2026-12-15", "45", notes = "Platba kartou *1234 | Autorizace 15.12.2026 08:00:00")
         val rows = plan(
