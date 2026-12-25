@@ -2168,7 +2168,7 @@ SRC `app/Api/V1/Controllers/Models/Bill/ShowController.php`, `app/Support/JsonAp
 
 **What `start`/`end` populate.** Without both, `paid_dates = []`, `pay_dates = []`, `next_expected_match = null`, and `next_expected_match_diff` is the localized "not expected this period" text (sample `bills.json`). With both:
 - **`paid_dates`:** journals linked to the subscription (`bill_id`) with dates in [start 00:00, end 23:59:59]. Taken from the positive (destination) transaction row, so **amounts are positive**.
-- **`pay_dates`:** expected dates within [start, end] that fall **strictly after the last paid date in the range**.
+- **`pay_dates`:** expected dates within [start, end] that fall **strictly after the last paid date in the range**. The end date of the subscription is **not** respected: dates after it are listed too, so the app drops them (`toSubscription`).
   - If no expected date falls in the range, the array has **exactly one date AFTER `end`**: the next expected date. The sample shows 2027-01 dates for an end in December 2026.
   - Filter client-side if you only want in-range dates.
 - **`next_expected_match`:** `pay_dates[0]` if it lies within [start, end], otherwise null. 3 of the 13 sample items have null here while `pay_dates` is non-empty.

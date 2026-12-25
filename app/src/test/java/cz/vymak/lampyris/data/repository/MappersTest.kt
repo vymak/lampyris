@@ -11,6 +11,7 @@ import cz.vymak.lampyris.data.api.dto.CategoryAttributes
 import cz.vymak.lampyris.data.api.dto.ChartDataSetDto
 import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.ListResponse
+import cz.vymak.lampyris.data.api.dto.PaidDateDto
 import cz.vymak.lampyris.data.api.dto.PiggyBankAttributes
 import cz.vymak.lampyris.data.api.dto.SingleResponse
 import cz.vymak.lampyris.data.api.dto.SubscriptionAttributes
@@ -436,6 +437,37 @@ class MappersTest {
         val paidDay = list(SubscriptionAttributes.serializer(), "subscriptions.json").data[1]
             .toSubscription(LocalDate.of(2026, 12, 3), LocalDate.of(2026, 12, 3), today)
         assertEquals(LocalDate.of(2026, 12, 3), paidDay.paidDates.single().date)
+    }
+
+    @Test
+    fun `nothing is expected of a subscription after its end date`() {
+        // The server goes on listing the dates of a course that ended in June.
+        val coffee = list(SubscriptionAttributes.serializer(), "subscriptions.json").data[0]
+        fun ended(end: String) = coffee.copy(attributes = coffee.attributes.copy(endDate = "${end}T00:00:00+01:00"))
+            .toSubscription(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 10))
+        val over = ended("2026-06-30")
+        assertEquals(LocalDate.of(2026, 6, 30), over.endDate)
+        assertEquals(emptyList<LocalDate>() to null, over.payDates to over.nextExpectedMatch)
+        val last = LocalDate.of(2026, 12, 15) // the last day counts
+        assertEquals(listOf(last) to last, ended("2026-12-15").let { it.payDates to it.nextExpectedMatch })
+    }
+
+    @Test
+    fun `the paid amount is taken in the currency of the subscription`() {
+        val internet = list(SubscriptionAttributes.serializer(), "subscriptions.json").data[1]
+        fun paidIn(change: (PaidDateDto) -> PaidDateDto): String? {
+            val attributes = internet.attributes.copy(paidDates = listOf(change(internet.attributes.paidDates.single())))
+            return internet.copy(attributes = attributes)
+                .toSubscription(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31), LocalDate.of(2026, 12, 10))
+                .paidDates.single().amount?.let { "${it.amount.toPlainString()} ${it.currency.code}" }
+        }
+        fun PaidDateDto.inEuros() = copy(currencyId = "1", currencyCode = "EUR", currencySymbol = "€", amount = "20.150000000000")
+        assertEquals("499.00 CZK", paidIn { it })
+        // Paid from an account in euros: the crowns are its foreign amount.
+        assertEquals("505.50 CZK", paidIn { it.inEuros().copy(foreignCurrencyId = "31", foreignCurrencyCode = "CZK", foreignAmount = "505.50") })
+        assertEquals("499.00 CZK", paidIn { it.copy(foreignCurrencyCode = "EUR", foreignAmount = "20.15") })
+        assertEquals("20.15 EUR", paidIn { it.inEuros() })
+        assertNull(paidIn { it.copy(amount = null) })
     }
 
     @Test

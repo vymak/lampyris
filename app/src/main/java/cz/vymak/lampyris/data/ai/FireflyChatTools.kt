@@ -19,6 +19,10 @@ import cz.vymak.lampyris.ui.budgets.AsOf
 import cz.vymak.lampyris.ui.budgets.leftToSpend
 import cz.vymak.lampyris.ui.budgets.loadLeftSpending
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.subscriptions.nextOpenDate
+import cz.vymak.lampyris.ui.subscriptions.openDates
+import cz.vymak.lampyris.ui.subscriptions.paymentsAround
+import cz.vymak.lampyris.ui.subscriptions.settlingRange
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArrayBuilder
 import kotlinx.serialization.json.JsonObject
@@ -163,8 +167,9 @@ class FireflyChatTools(
             ChatTool(
                 name = LIST_SUBSCRIPTIONS,
                 description = "Subscriptions (expected recurring payments such as rent, phone, streaming) with their " +
-                    "amount range, frequency, expected pay dates and paid dates inside a period, and the next " +
-                    "expected date.",
+                    "amount range, frequency, the pay dates of a period nobody has paid yet (expected_in_period), the paid " +
+                    "dates inside it, payments made shortly before or after it for its pay dates " +
+                    "(paid_outside_for_period), and the next expected date.",
                 parameters = periodSchema(),
             ),
         )
@@ -405,7 +410,11 @@ class FireflyChatTools(
     }
 
     private suspend fun subscriptions(start: LocalDate, end: LocalDate): JsonObject {
-        val subscriptions = repository.subscriptions(start, end)
+        // The same answer as the subscriptions screen gives: the rent for the 1st sent on the 30th is paid.
+        val asked = Period(start, end)
+        val now = today()
+        val range = settlingRange(asked, now)
+        val subscriptions = repository.subscriptions(range.start, range.end)
         return buildJsonObject {
             put("total_count", subscriptions.size)
             putJsonArray("subscriptions") {
@@ -419,9 +428,12 @@ class FireflyChatTools(
                         if (sub.skip > 0) put("skip", sub.skip)
                         put("active", sub.active)
                         sub.endDate?.let { put("end_date", it.toString()) }
-                        putJsonArray("expected_in_period") { sub.payDates.forEach { add(it.toString()) } }
-                        putJsonArray("paid_in_period") { sub.paidDates.forEach { add(it.date.toString()) } }
-                        sub.nextExpectedMatch?.let { put("next_expected", it.toString()) }
+                        putJsonArray("expected_in_period") { sub.openDates(asked).forEach { add(it.toString()) } }
+                        putJsonArray("paid_in_period") { sub.paidDates.filter { it.date in asked }.forEach { add(it.date.toString()) } }
+                        sub.paymentsAround(asked).takeIf { it.isNotEmpty() }?.let { around ->
+                            putJsonArray("paid_outside_for_period") { around.forEach { add(it.date.toString()) } }
+                        }
+                        sub.nextOpenDate(now)?.let { put("next_expected", it.toString()) }
                     }
                 }
             }

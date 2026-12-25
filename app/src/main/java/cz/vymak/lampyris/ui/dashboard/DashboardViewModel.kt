@@ -221,8 +221,7 @@ class DashboardViewModel(
                 }
             DashboardSection.UPCOMING ->
                 runSection<List<UpcomingPayment>>(keep, { it.upcoming }, { copy(upcoming = it) }) {
-                    val end = date.plusDays(UPCOMING_DAYS)
-                    upcomingPayments(repository.subscriptions(date, end), date, end)
+                    loadUpcomingPayments(repository, date, date.plusDays(UPCOMING_DAYS))
                 }
             DashboardSection.RECENT ->
                 runSection<List<TransactionGroup>>(keep, { it.recent }, { copy(recent = it) }) {

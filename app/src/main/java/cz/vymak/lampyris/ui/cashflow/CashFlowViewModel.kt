@@ -9,6 +9,7 @@ import cz.vymak.lampyris.ui.budgets.loadRowSpending
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.subscriptions.settlingRange
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -154,7 +155,8 @@ class CashFlowViewModel(
             val byCategory = async { optional { repository.expensesByCategory(start, end) } }
             val budgets = async { optional { repository.budgets(start, end) } }
             val subscriptions = async {
-                if (phase == CashFlowPhase.CURRENT) optional { repository.subscriptions(start, end) } else null
+                val due = settlingRange(period, today)
+                if (phase == CashFlowPhase.CURRENT) optional { repository.subscriptions(due.start, due.end) } else null
             }
             val loaded = budgets.await()
             val currency = primary.await()

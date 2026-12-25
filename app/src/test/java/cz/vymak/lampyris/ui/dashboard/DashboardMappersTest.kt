@@ -412,16 +412,6 @@ class DashboardMappersTest {
 
     // --- subscriptions ---
 
-    @Test
-    fun nextPeriodStartFollowsFrequencyAndSkip() {
-        val date = LocalDate.of(2026, 12, 12)
-        assertEquals(LocalDate.of(2027, 1, 12), nextPeriodStart(date, "monthly", 0))
-        assertEquals(LocalDate.of(2026, 12, 26), nextPeriodStart(date, "weekly", 1))
-        assertEquals(LocalDate.of(2027, 6, 12), nextPeriodStart(date, "half-year", 0))
-        assertEquals(LocalDate.of(2027, 12, 12), nextPeriodStart(date, "yearly", 0))
-        assertEquals(LocalDate.of(2027, 1, 12), nextPeriodStart(date, "something", 0))
-    }
-
     private fun subscription(
         id: String,
         payDates: List<LocalDate>,

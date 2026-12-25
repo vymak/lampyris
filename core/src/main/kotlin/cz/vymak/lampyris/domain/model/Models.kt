@@ -362,6 +362,8 @@ data class PaidDate(
     val transactionGroupId: String?,
     val transactionJournalId: String?,
     val date: LocalDate,
+    /** What was paid, in the subscription's currency when the payment has it; null when it is not known. */
+    val amount: Money? = null,
 )
 
 data class Tag(val id: String, val name: String, val description: String?, val date: LocalDate? = null)

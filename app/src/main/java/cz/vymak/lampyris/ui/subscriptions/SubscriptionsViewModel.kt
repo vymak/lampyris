@@ -93,8 +93,9 @@ class SubscriptionsViewModel(
             try {
                 val data = coroutineScope {
                     val primary = async { primaryCurrencyOrNull() }
-                    val subscriptions = repository.subscriptions(period.start, period.end)
-                    buildSubscriptionsData(subscriptions, period, today(), primary.await())
+                    val day = today()
+                    val range = settlingRange(period, day)
+                    buildSubscriptionsData(repository.subscriptions(range.start, range.end), period, day, primary.await())
                 }
                 _uiState.update {
                     if (it.period == period) it.copy(content = LoadState.Success(data), isRefreshing = false) else it

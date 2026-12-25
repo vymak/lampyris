@@ -84,8 +84,8 @@ class NotificationRulesTest {
     @Test
     fun theCheckPeriodLooksBackForEarlyPayments() {
         val period = subscriptionCheckPeriod(today, leadDays = 3)
-        assertEquals(LocalDate.of(2026, 11, 27), period.start)
-        assertEquals(LocalDate.of(2026, 12, 14), period.end)
+        assertEquals(LocalDate.of(2026, 7, 24), period.start, "also far enough to know how long ahead it is usually paid")
+        assertEquals(LocalDate.of(2027, 1, 28), period.end)
     }
 
     // ---- Budgets ----

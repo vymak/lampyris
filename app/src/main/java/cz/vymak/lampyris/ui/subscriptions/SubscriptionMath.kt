@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.model.PaidDate
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.format.nameCollator
+import cz.vymak.lampyris.ui.regular.isRunning
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.Collator
@@ -18,12 +19,14 @@ import kotlin.math.abs
  *
  * Firefly III semantics (docs/API_NOTES.md, section 6): `pay_dates` are the expected dates in the period that lie
  * strictly AFTER the last paid date in the period; `paid_dates` are the matched transactions in the period. The ledger
- * of the demo and of the offline mode does the same (DemoLedger.toDomain).
+ * of the demo and of the offline mode does the same (DemoLedger.toDomain). A payment a few days before or after the
+ * period settles a date in it too, so the subscriptions are loaded for a wider range ([settlingRange]) and what is not
+ * paid yet comes from their own dates ([openDates]).
  */
 
 /** Payment state of a subscription in the selected period. */
 enum class SubscriptionStatus {
-    /** Paid in the period and nothing else is expected in it. */
+    /** Paid in the period, or around it for a date in it, and nothing else is expected in it. */
     PAID,
 
     /** A payment is still expected in the period (today or later). */
@@ -43,11 +46,13 @@ enum class SubscriptionStatus {
 @Immutable
 data class SubscriptionItem(
     val subscription: Subscription,
-    /** (min + max) / 2, the amount used for the totals. */
+    /** What a payment not made yet counts for in the totals ([expectedPayment]). */
     val averageAmount: BigDecimal,
     val status: SubscriptionStatus,
     /** Payments matched in the period, oldest first. */
     val paidDates: List<PaidDate>,
+    /** Payments made before or after the period for a date in it, oldest first. They count in the totals of their own period. */
+    val paidAround: List<PaidDate>,
     /** Expected payment dates in the period that are not paid yet, oldest first. */
     val unpaidDates: List<LocalDate>,
     /** How many of [unpaidDates] lie before today. */
@@ -65,9 +70,11 @@ data class SubscriptionItem(
 @Immutable
 data class SubscriptionsSummary(
     val currency: Currency,
-    /** Paid plus still expected in the period (average amounts). */
+    /** Paid plus still expected in the period. */
     val expected: BigDecimal,
+    /** What the payments really cost. */
     val paid: BigDecimal,
+    /** What they are expected to cost. */
     val remaining: BigDecimal,
     /** Normalised monthly cost of all active subscriptions, independent of the period. */
     val monthlyTotal: BigDecimal,
@@ -101,6 +108,18 @@ private const val MAX_STEPS = 10_000
 internal fun Subscription.averageAmount(): BigDecimal {
     val scale = currency.decimals.coerceIn(0, 8) + 2
     return amountMin.add(amountMax).divide(BigDecimal(2), scale, RoundingMode.HALF_UP)
+}
+
+/**
+ * What a payment nobody has made yet will cost: the average, or as much as the last known one when that came as several
+ * parts of one transaction. The rule looks at every part by itself, so the range may be the one of a part.
+ */
+internal fun Subscription.expectedPayment(): BigDecimal {
+    val group = paidDates.maxByOrNull { it.date }?.transactionGroupId ?: return averageAmount()
+    val parts = paidDates.filter { it.transactionGroupId == group }
+    val known = parts.mapNotNull { part -> part.amount?.takeIf { it.currency.code == currency.code }?.amount }
+    val total = known.fold(BigDecimal.ZERO, BigDecimal::add)
+    return if (parts.size > 1 && known.size == parts.size && total > amountMax) total else averageAmount()
 }
 
 /** Calendar unit and its multiple for one step of [frequency] without skip; null for an unknown frequency. */
@@ -178,31 +197,19 @@ internal fun Subscription.monthlyCost(average: BigDecimal = averageAmount()): Bi
     return average.multiply(perStepNumerator).divide(perStepDenominator.multiply(steps), 8, RoundingMode.HALF_UP)
 }
 
-/** Builds the row model of [subscription] for [period]. */
+/** Builds the row model of [subscription], loaded for [settlingRange] of [period], for [period]. */
 internal fun buildSubscriptionItem(subscription: Subscription, period: Period, today: LocalDate): SubscriptionItem {
-    val average = subscription.averageAmount()
+    val average = subscription.expectedPayment()
     val paid = subscription.paidDates.filter { it.date in period }.sortedBy { it.date }
-    val lastPaid = paid.lastOrNull()?.date
+    val paidAround = subscription.paymentsAround(period).sortedBy { it.date }
     val active = subscription.active
-    val unpaid = if (!active) {
-        emptyList()
-    } else {
-        val serverUnpaid = subscription.payDates
-            .filter { it in period && (lastPaid == null || it.isAfter(lastPaid)) }
-            .distinct()
-            .sorted()
-        // A payment made a few days before its due date leaves that due date in pay_dates (it is after the last
-        // payment), so expected dates that a payment belongs to are removed. A late payment for the PREVIOUS due date
-        // does not settle this period's one.
-        val settled = subscription.settledOccurrences(period, paid.map { it.date })
-        if (settled == null) serverUnpaid else serverUnpaid.filterNot { it in settled }
-    }
+    val unpaid = subscription.openDates(period)
     val overdue = unpaid.count { it.isBefore(today) }
     val status = when {
         !active -> SubscriptionStatus.INACTIVE
         overdue > 0 -> SubscriptionStatus.OVERDUE
         unpaid.isNotEmpty() -> SubscriptionStatus.EXPECTED
-        paid.isNotEmpty() -> SubscriptionStatus.PAID
+        paid.isNotEmpty() || paidAround.isNotEmpty() -> SubscriptionStatus.PAID
         else -> SubscriptionStatus.NOT_DUE
     }
     val nextDate = when {
@@ -211,7 +218,8 @@ internal fun buildSubscriptionItem(subscription: Subscription, period: Period, t
         else -> {
             // Paid: the next payment comes after the period. Otherwise simply the next one from today.
             val from = if (status == SubscriptionStatus.PAID) maxOf(today, period.end.plusDays(1)) else today
-            subscription.nextExpectedMatch?.takeIf { !it.isBefore(from) } ?: subscription.nextOccurrence(from)
+            subscription.nextOpenDate(from)
+                ?: subscription.nextExpectedMatch?.takeIf { !it.isBefore(from) && subscription.isRunning(it) }
         }
     }
     val ended = subscription.endDate?.isBefore(today) == true
@@ -220,6 +228,7 @@ internal fun buildSubscriptionItem(subscription: Subscription, period: Period, t
         averageAmount = average,
         status = status,
         paidDates = paid,
+        paidAround = paidAround,
         unpaidDates = unpaid,
         overdueCount = overdue,
         nextDate = nextDate,
@@ -263,16 +272,26 @@ private class SummaryAccumulator(val currency: Currency) {
     var count = 0
 }
 
+/**
+ * What the payments of the period cost, both parts of a split transaction together. The average stands for a payment
+ * without an amount in the subscription's currency, once for all parts of its transaction.
+ */
+private fun SubscriptionItem.paidTotal(): BigDecimal {
+    val (known, others) = paidDates.partition { it.amount?.currency?.code == subscription.currency.code }
+    val transactions = others.count { it.transactionGroupId == null } + others.mapNotNull { it.transactionGroupId }.distinct().size
+    return known.mapNotNull { it.amount?.amount }.fold(averageAmount * BigDecimal(transactions), BigDecimal::add)
+}
+
 private fun buildSummaries(active: List<SubscriptionItem>, primaryCurrency: Currency?): List<SubscriptionsSummary> {
     val byCurrency = LinkedHashMap<String, SummaryAccumulator>()
     for (item in active) {
         val currency = item.subscription.currency
         val acc = byCurrency.getOrPut(currency.code) { SummaryAccumulator(currency) }
-        val paidCount = BigDecimal(item.paidDates.size)
-        val unpaidCount = BigDecimal(item.unpaidDates.size)
-        acc.paid += item.averageAmount * paidCount
-        acc.remaining += item.averageAmount * unpaidCount
-        acc.expected += item.averageAmount * (paidCount + unpaidCount)
+        val paid = item.paidTotal()
+        val remaining = item.averageAmount * BigDecimal(item.unpaidDates.size)
+        acc.paid += paid
+        acc.remaining += remaining
+        acc.expected += paid + remaining
         acc.monthly += item.monthlyCost ?: BigDecimal.ZERO
         acc.overdue += item.overdueCount
         acc.count++

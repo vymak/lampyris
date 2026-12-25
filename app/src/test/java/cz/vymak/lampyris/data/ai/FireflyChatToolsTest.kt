@@ -9,6 +9,8 @@ import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
+import cz.vymak.lampyris.domain.model.PaidDate
+import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Summary
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
@@ -330,6 +332,31 @@ class FireflyChatToolsTest {
             tools.call(FireflyChatTools.LIST_TRANSACTIONS, args("start" to "2026-12-01", "end" to "2026-12-10", "page" to 0))["error"],
         )
         assertNotNull(tools.call("delete_everything", args())["error"])
+    }
+
+    @Test
+    fun `a rent sent before the month is paid, as on the subscriptions screen`() = runTest {
+        val demo = DemoFireflyRepository(clock = clock, latencyMs = 0)
+        val rent = Subscription(
+            id = "1", name = "Nájem", currency = demo.primaryCurrency(), amountMin = BigDecimal(12000), amountMax = BigDecimal(12000),
+            date = LocalDate.of(2026, 1, 1), endDate = null, repeatFrequency = "monthly", skip = 0, active = true,
+            payDates = listOf(LocalDate.of(2026, 11, 1)), paidDates = emptyList(), nextExpectedMatch = null, notes = null, groupTitle = null,
+        )
+        val server = object : FireflyRepository by demo {
+            override suspend fun subscriptions(start: LocalDate, end: LocalDate): List<Subscription> {
+                val paid = listOf("2026-08-31", "2026-09-30", "2026-10-30").map(LocalDate::parse).filter { it in start..end }
+                return listOf(rent, rent.copy(active = false)).map { s -> s.copy(paidDates = paid.map { PaidDate("7", "7", it) }) }
+            }
+        }
+        suspend fun ask(start: String, end: String) = FireflyChatTools(server) { LocalDate.of(2026, 11, 10) }
+            .call(FireflyChatTools.LIST_SUBSCRIPTIONS, args("start" to start, "end" to end))["subscriptions"]!!.jsonArray.map { sub ->
+                listOf("expected_in_period", "paid_in_period", "paid_outside_for_period", "next_expected").map { sub.jsonObject[it]?.toString()?.replace("\"", "") }
+            }
+        val (november, off) = ask("2026-11-01", "2026-11-30")
+        assertEquals(listOf("[]", "[]", "[2026-10-30]", "2026-12-01"), november)
+        assertEquals(listOf("[]", null), listOf(off.first(), off.last()))
+        assertEquals(listOf("[]", "[2026-10-30]", "[2026-09-30]", "2026-12-01"), ask("2026-10-01", "2026-10-31").first())
+        assertEquals(listOf("[2026-12-01]", "[]", null, "2026-12-01"), ask("2026-12-01", "2026-12-31").first())
     }
 
     @Test

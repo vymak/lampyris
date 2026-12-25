@@ -507,15 +507,17 @@ private fun SubscriptionDetails(
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Spacer(Modifier.height(8.dp))
 
-        if (item.paidDates.isNotEmpty()) {
-            DetailsHeader(stringResource(R.string.subs_paid_header))
-            item.paidDates.forEach { paid -> PaidDateRow(paid = paid, onOpenTransaction = onOpenTransaction) }
+        // Paid a few days before or after the period: such a payment is shown too, or "paid" would have no reason.
+        val payments = (item.paidDates + item.paidAround).sortedBy { it.date }
+        if (payments.isNotEmpty()) {
+            DetailsHeader(stringResource(if (item.paidAround.isEmpty()) R.string.subs_paid_header else R.string.subs_status_paid))
+            payments.forEach { paid -> PaidDateRow(paid = paid, onOpenTransaction = onOpenTransaction) }
         }
         if (item.unpaidDates.isNotEmpty()) {
             DetailsHeader(stringResource(R.string.subs_expected_header))
             item.unpaidDates.forEach { date -> ExpectedDateRow(date = date, today = today) }
         }
-        if (item.paidDates.isEmpty() && item.unpaidDates.isEmpty() && item.status != SubscriptionStatus.INACTIVE) {
+        if (payments.isEmpty() && item.unpaidDates.isEmpty() && item.status != SubscriptionStatus.INACTIVE) {
             Text(
                 text = stringResource(R.string.subs_nothing_in_period),
                 style = MaterialTheme.typography.bodyMedium,

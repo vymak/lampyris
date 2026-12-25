@@ -7,6 +7,7 @@ import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
+import cz.vymak.lampyris.domain.model.PaidDate
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.ui.budgets.SpendingOnDays
 import cz.vymak.lampyris.ui.common.Period
@@ -350,8 +351,9 @@ class CashFlowModelsTest {
     fun plannedCountsOnlyActivePrimaryCurrencyPaymentsFromToday() {
         val subscriptions = listOf(
             subscription("1", "Telefon", "99.99", "100", payDates = listOf(LocalDate.of(2026, 12, 20))),
-            // Two weekly-like dates in the rest of the month.
-            subscription("2", "Úklid", "500", payDates = listOf(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 28))),
+            // Every two weeks: two dates in the rest of the month.
+            subscription("2", "Úklid", "500", payDates = listOf(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 28)))
+                .copy(date = LocalDate.of(2026, 12, 14), repeatFrequency = "weekly", skip = 1),
             // Overdue: before today.
             subscription("3", "Nájem", "15000", payDates = listOf(LocalDate.of(2026, 12, 5))),
             subscription("4", "Spotify", "10", payDates = listOf(LocalDate.of(2026, 12, 18)), currency = eur),
@@ -366,6 +368,23 @@ class CashFlowModelsTest {
         assertAmount("1100", data.planned)
         assertEquals(listOf("EUR"), data.omittedCurrencies)
         data.assertBalanced()
+    }
+
+    @Test
+    fun aPaymentMadeAroundTheMonthSettlesItsOwnDueDate() {
+        fun planned(date: String, today: LocalDate, vararg paid: String): Int {
+            val rent = subscription("1", "Nájem", "15000", payDates = emptyList())
+                .copy(date = LocalDate.parse(date), paidDates = paid.map { PaidDate(it, it, LocalDate.parse(it)) })
+            return buildCashFlowRiver(sources(subscriptions = listOf(rent)), today).plannedPayments.size
+        }
+        val first = LocalDate.of(2026, 12, 1)
+        // Sent at the end of the last month; not sent at all.
+        assertEquals(0, planned("2026-01-01", first, "2026-11-29"))
+        assertEquals(1, planned("2026-01-01", first))
+        // A late payment of the last month leaves the next one planned.
+        assertEquals(1, planned("2026-01-05", first, "2026-11-23"))
+        // An invoice always paid as soon as it comes is not planned again.
+        assertEquals(0, planned("2026-01-19", inDecember, "2026-09-06", "2026-10-06", "2026-11-06", "2026-12-06"))
     }
 
     @Test

@@ -1462,7 +1462,15 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             .filter { inRange(it.split.date.toLocalDate(), start, end) }
             .sortedBy { it.split.date.toInstant() }
             .map {
-                PaidDate(transactionGroupId = it.group.id, transactionJournalId = it.split.journalId, date = it.split.date.toLocalDate())
+                val split = it.split
+                val foreign = split.foreignCurrency?.takeIf { c -> split.currency.code != subscription.currency.code && c.code == subscription.currency.code }
+                val foreignAmount = split.foreignAmount.takeIf { foreign != null }
+                PaidDate(
+                    transactionGroupId = it.group.id,
+                    transactionJournalId = split.journalId,
+                    date = split.date.toLocalDate(),
+                    amount = Money(foreignAmount ?: split.amount, if (foreign != null && foreignAmount != null) foreign else split.currency),
+                )
             }
         // Like the server: with a payment in the range only what is expected after the last one.
         val lastPaid = paidDates.maxOfOrNull { it.date }

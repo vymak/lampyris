@@ -510,6 +510,7 @@ class DemoFireflyRepositoryTest {
         val gym = subscriptions.single { it.name == "Posilovna" }
         assertTrue(gym.payDates.isEmpty(), "paid already, like the server")
         assertEquals(listOf(monthStart), gym.paidDates.map { it.date })
+        assertEquals("890 CZK", gym.paidDates.single().amount!!.let { "${it.amount.toBigInteger()} ${it.currency.code}" })
         val paidGroup = repository.transaction(gym.paidDates.single().transactionGroupId!!)
         assertEquals(gym.id, paidGroup.first.subscriptionId)
         assertEquals(LocalDate.of(2027, 1, 1), gym.nextExpectedMatch)

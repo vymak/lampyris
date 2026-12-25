@@ -12,6 +12,7 @@ import cz.vymak.lampyris.data.api.dto.ChartDataSetDto
 import cz.vymak.lampyris.data.api.dto.CurrencyAttributes
 import cz.vymak.lampyris.data.api.dto.InsightEntryDto
 import cz.vymak.lampyris.data.api.dto.ListResponse
+import cz.vymak.lampyris.data.api.dto.PaidDateDto
 import cz.vymak.lampyris.data.api.dto.PiggyBankAttributes
 import cz.vymak.lampyris.data.api.dto.Resource
 import cz.vymak.lampyris.data.api.dto.SubscriptionAttributes
@@ -722,7 +723,7 @@ internal fun Resource<PiggyBankAttributes>.toPiggyBank(): PiggyBank {
  * dates outside it are dropped from [Subscription.payDates] and [Subscription.paidDates] (the server adds the next
  * expected date after the period). [Subscription.nextExpectedMatch] is the server's value when it lies inside the
  * period (the server itself only reports one inside the requested range), or else the first pay date on or after
- * [today] (which may lie after the period).
+ * [today] (which may lie after the period). The server goes on listing dates after the end date; nothing is paid then.
  */
 internal fun Resource<SubscriptionAttributes>.toSubscription(
     start: LocalDate,
@@ -732,7 +733,9 @@ internal fun Resource<SubscriptionAttributes>.toSubscription(
     val a = attributes
     val currency = currencyOf(a.currencyId, a.currencyCode, a.currencySymbol, a.currencyDecimalPlaces, a.currencyName)
         ?: UNKNOWN_CURRENCY
-    val payDates = a.payDates.mapNotNull { parseLocalDate(it) }.distinct().sortedBy { it.toEpochDay() }
+    val endDate = parseLocalDate(a.endDate)
+    fun beforeEnd(date: LocalDate): Boolean = endDate == null || !date.isAfter(endDate)
+    val payDates = a.payDates.mapNotNull { parseLocalDate(it)?.takeIf(::beforeEnd) }.distinct().sortedBy { it.toEpochDay() }
     val amountMin = (a.amountMin.toDecimalOrNull() ?: BigDecimal.ZERO).scaledTo(currency.decimals)
     fun inPeriod(date: LocalDate): Boolean = !date.isBefore(start) && !date.isAfter(end)
     return Subscription(
@@ -742,7 +745,7 @@ internal fun Resource<SubscriptionAttributes>.toSubscription(
         amountMin = amountMin,
         amountMax = a.amountMax.toDecimalOrNull()?.scaledTo(currency.decimals) ?: amountMin,
         date = parseLocalDate(a.date),
-        endDate = parseLocalDate(a.endDate),
+        endDate = endDate,
         repeatFrequency = a.repeatFreq.orEmpty(),
         skip = a.skip ?: 0,
         active = a.active ?: true,
@@ -753,15 +756,30 @@ internal fun Resource<SubscriptionAttributes>.toSubscription(
                 transactionGroupId = paid.transactionGroupId.blankToNull(),
                 transactionJournalId = paid.transactionJournalId.blankToNull(),
                 date = date,
+                amount = paid.amountIn(currency),
             )
         }.sortedBy { it.date.toEpochDay() },
-        nextExpectedMatch = parseLocalDate(a.nextExpectedMatch)?.takeIf(::inPeriod)
+        nextExpectedMatch = parseLocalDate(a.nextExpectedMatch)?.takeIf { inPeriod(it) && beforeEnd(it) }
             ?: payDates.firstOrNull { !it.isBefore(today) },
         notes = a.notes.blankToNull(),
         groupTitle = a.objectGroupTitle.blankToNull(),
         groupId = a.objectGroupId.blankToNull(),
         updatedOn = parseLocalDate(a.updatedAt),
     )
+}
+
+/** What was paid: the booked amount, or the foreign one when only that is in the [wanted] currency. */
+private fun PaidDateDto.amountIn(wanted: Currency): Money? {
+    fun money(amount: String?, currency: Currency?): Money? {
+        val value = amount.toDecimalOrNull()?.abs()
+        return if (value == null || currency == null) null else Money(value.scaledTo(currency.decimals), currency)
+    }
+    val booked = money(amount, currencyOf(currencyId, currencyCode, currencySymbol, currencyDecimalPlaces, null))
+    val foreign = money(
+        foreignAmount,
+        currencyOf(foreignCurrencyId, foreignCurrencyCode, foreignCurrencySymbol, foreignCurrencyDecimalPlaces, null),
+    )
+    return if (booked?.currency?.code != wanted.code && foreign?.currency?.code == wanted.code) foreign else booked
 }
 
 internal fun Resource<TagAttributes>.toTag(): Tag = Tag(

@@ -759,8 +759,8 @@ the "Zadat větou" sheet, so the transcript lands in it.
 - Settings: `NotificationSettingsRepository` (`AppContainer.notifications`), its own DataStore. Thresholds of low
   balances and the keys of shown notifications are stored per data source (`AppSettings.dataSourceKey`), so the demo
   never touches the server's.
-- `NotificationCheck.run(manual)` reads subscriptions (`today − 14 … today + lead days`, the rules of
-  `SubscriptionMath`), budgets (`budgets(today, today, limitSpendingFrom = today)`: each limit in its own period, 80 %
+- `NotificationCheck.run(manual)` reads subscriptions (`subscriptionCheckPeriod`: the payments around the days ahead too,
+  the rules of `DueDates.kt`), budgets (`budgets(today, today, limitSpendingFrom = today)`: each limit in its own period, 80 %
   and more than 100 %) and asset accounts (thresholds) and shows what is due (`NotificationRules`, pure). The periodic check (`NotificationCheckWorker`, every
   6 h, for a server with a network, offline without one, not in demo, UPDATE) shows each key once and nothing from 21:00
   to 8:00; "Zkontrolovat teď" (also demo) shows everything that applies now. Unreachable server or unreadable offline
@@ -903,14 +903,14 @@ Více right after Statistiky): a vertical river (Sankey) of one period, inspired
 - Phases: PAST (ended before today), CURRENT (contains today), FUTURE (loads nothing, empty state).
 - Required: `incomeExpenseHistory(start, end, YEAR)` (insight totals, one bucket per year clipped to the period).
   Optional (a failure marks the river `incomplete`): `incomeByRevenue`, `expensesByBudget`, `expensesByCategory`,
-  `budgets`, and for CURRENT `subscriptions`.
+  `budgets`, and for CURRENT `subscriptions` (of `settlingRange`).
 - Only the primary currency; other currencies are named in a note, never added.
 - Income = max(history, Σ sources); the rest of the income is "Ostatní příjmy". Spent = max(history, Σ budgets,
   Σ categories), so both breakdowns add up exactly to it: rows without an id plus the remainder are "Bez rozpočtu" /
   "Bez kategorie" (the demo leaves the no-budget row out). Top 4 sources and top 5 budgets/categories, the rest folded
   into "Ostatní" (all shown when one more fits).
 - CURRENT only: Planned = active subscriptions in the primary currency with unpaid dates from today to the end
-  (`buildSubscriptionItem`; overdue ones left out), each payment at its average rounded to the currency. Left in
+  (`openDates`; overdue ones left out), each payment at its expected amount rounded to the currency. Left in
   budgets = Σ max(what is left, 0) over the budgets with a limit (`BudgetRow.remaining`); overspending is already in
   Spent, so the hero says "Zbývá v rozpočtech" (not the KPI's netted "Zbývá utratit").
 - Outflows: Saved (PAST "Ušetřeno", CURRENT "Ušetříte") = income − spent − planned − left, else a Deficit source
@@ -1032,7 +1032,7 @@ Overview), `spentToday` (`summary(today, today)`, the watch drops it when the sn
 **Phone** (`app/.../wear/`): `WearSync.publish()` sends only when `AppSettings.wearSync` (Settings → Watch, shown only
 when `CapabilityClient` finds `lampyris_wear`) is on and a watch has the app; with the switch off it deletes the item.
 Data as the widget plus `transactions(page = 1)`, `budgets(month)`, asset accounts, `piggyBanks()` (active),
-`subscriptions(today, today + 30)` and `summary(today, today)`, each but the month's summary and the budgets (left to
+`loadUpcomingPayments` (30 days) and `summary(today, today)`, each but the month's summary and the budgets (left to
 spend) optional; without those two it sends nothing (the watch keeps the last figures; the worker retries up to 3 times) and, while hidden, `maskPublished()` rewrites the stored item
 without amounts (`WatchSnapshot.masked()`). Before `put` the settings are read again: a snapshot loaded before a
 sign-out, another server or Hide amounts is dropped. Only user-triggered sends are `setUrgent()`, the hourly one is not.
@@ -1174,6 +1174,18 @@ financial overview; its figures are loaded by `loadReport` and tested without dr
 (`ui/export/TransactionExport*`) makes both kinds (`ExportKind`), and the files live in the same cache directory.
 
 **Insights**: a slice or a row narrows to its transactions (`InsightsTransactions.kt`), kept in `SavedStateHandle`.
+
+**Which due date a payment of a subscription is for** (`ui/subscriptions/DueDates.kt`, the same rules as Lampyris web's
+`subscriptionPayments.ts`; the subscriptions, the Overview, the watch, the cash flow, the notifications and
+`list_subscriptions` of the chat): the last date until the day of the payment, or the next one when that is at most a
+quarter of the time between two dates away. What comes sooner is a late payment or the second half of one, unless the
+subscription is usually paid about so long ahead (up to two weeks, a quarterly or a rarer one more) or every date until
+then has had its payment. So the rent for the 1st sent on the 30th settles the 1st. For that `settlingRange` loads
+payments from 140 days before to 45 days after the days in question, and the dates come from the subscription itself
+(`occurrences`), because the server's `pay_dates` begin only after the last payment it was asked for. A payment counts in
+the totals of the month it was made in (`paidDates`); `paidAround` only says why the month is paid. The totals add up
+what was really paid (`PaidDate.amount`); a payment yet to come costs `expectedPayment`: the average of the range, or as
+much as the parts of the last one together. The monitor and the outlook have rules of their own (docs/OUTLOOK_NOTES.md).
 
 **What is left of the budgets** (`ui/budgets/BudgetModels.kt`, the same rules as Lampyris web's `budgetModels.ts`): in a
 period that contains today only the limits that end today or later count, and with them the ended ones that lie inside

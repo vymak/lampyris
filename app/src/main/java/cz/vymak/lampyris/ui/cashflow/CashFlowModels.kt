@@ -16,7 +16,8 @@ import cz.vymak.lampyris.ui.format.nameCollator
 import cz.vymak.lampyris.ui.insights.InsightRowKind
 import cz.vymak.lampyris.ui.insights.InsightsMode
 import cz.vymak.lampyris.ui.insights.insightsBreakdown
-import cz.vymak.lampyris.ui.subscriptions.buildSubscriptionItem
+import cz.vymak.lampyris.ui.subscriptions.expectedPayment
+import cz.vymak.lampyris.ui.subscriptions.openDates
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
@@ -454,7 +455,7 @@ private fun spentBreakdown(
 
 /**
  * Active subscriptions in [currency] with payments still expected from [today] to the end of [period] (overdue ones
- * are left out), each payment counted at its average amount rounded to the currency, earliest first. Subscriptions
+ * are left out), each payment counted at its expected amount rounded to the currency, earliest first. Subscriptions
  * in other currencies with expected payments go to [omitted].
  */
 private fun plannedPayments(
@@ -469,8 +470,7 @@ private fun plannedPayments(
     return subscriptions
         .filter { it.active }
         .mapNotNull { subscription ->
-            val item = buildSubscriptionItem(subscription, period, today)
-            val due = item.unpaidDates.filter { !it.isBefore(today) }
+            val due = subscription.openDates(period).filter { !it.isBefore(today) }
             when {
                 due.isEmpty() -> null
                 !subscription.currency.sameAs(currency) -> {
@@ -478,7 +478,7 @@ private fun plannedPayments(
                     null
                 }
                 else -> {
-                    val each = item.averageAmount.setScale(scale, RoundingMode.HALF_UP)
+                    val each = subscription.expectedPayment().setScale(scale, RoundingMode.HALF_UP)
                     PlannedPayment(subscription.id, subscription.name, due, each.multiply(BigDecimal(due.size)))
                 }
             }

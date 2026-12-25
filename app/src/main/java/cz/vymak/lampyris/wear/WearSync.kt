@@ -35,11 +35,11 @@ import cz.vymak.lampyris.ui.dashboard.SummaryData
 import cz.vymak.lampyris.ui.dashboard.UpcomingPayment
 import cz.vymak.lampyris.ui.dashboard.budgetProgress
 import cz.vymak.lampyris.ui.dashboard.dashboardAccounts
+import cz.vymak.lampyris.ui.dashboard.loadUpcomingPayments
 import cz.vymak.lampyris.ui.dashboard.pickPrimary
 import cz.vymak.lampyris.ui.dashboard.recentTransactions
 import cz.vymak.lampyris.ui.dashboard.sameAs
 import cz.vymak.lampyris.ui.dashboard.summaryData
-import cz.vymak.lampyris.ui.dashboard.upcomingPayments
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
@@ -153,11 +153,10 @@ class WearSync(
             val accounts = async {
                 runCatchingNonCancel { dashboardAccounts(repository.accounts(AccountListType.ASSET)) }
             }
-            val paymentsEnd = today.plusDays(WearProtocol.PAYMENT_DAYS)
             val piggyBanks = async { runCatchingNonCancel { repository.piggyBanks().filter { it.active } } }
             val payments = async {
                 runCatchingNonCancel {
-                    upcomingPayments(repository.subscriptions(today, paymentsEnd), today, paymentsEnd)
+                    loadUpcomingPayments(repository, today, today.plusDays(WearProtocol.PAYMENT_DAYS))
                 }
             }
             val spentToday = async { runCatchingNonCancel { repository.summary(today, today) } }

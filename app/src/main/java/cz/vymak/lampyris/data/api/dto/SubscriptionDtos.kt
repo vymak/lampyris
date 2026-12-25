@@ -45,5 +45,13 @@ data class PaidDateDto(
     @SerialName("transaction_journal_id") val transactionJournalId: String? = null,
     val date: String? = null,
     val amount: String? = null,
+    @SerialName("currency_id") val currencyId: String? = null,
     @SerialName("currency_code") val currencyCode: String? = null,
+    @SerialName("currency_symbol") val currencySymbol: String? = null,
+    @SerialName("currency_decimal_places") val currencyDecimalPlaces: Int? = null,
+    @SerialName("foreign_amount") val foreignAmount: String? = null,
+    @SerialName("foreign_currency_id") val foreignCurrencyId: String? = null,
+    @SerialName("foreign_currency_code") val foreignCurrencyCode: String? = null,
+    @SerialName("foreign_currency_symbol") val foreignCurrencySymbol: String? = null,
+    @SerialName("foreign_currency_decimal_places") val foreignCurrencyDecimalPlaces: Int? = null,
 )

@@ -5,7 +5,8 @@ import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.ui.common.Period
-import cz.vymak.lampyris.ui.subscriptions.buildSubscriptionItem
+import cz.vymak.lampyris.ui.subscriptions.openDates
+import cz.vymak.lampyris.ui.subscriptions.settlingRange
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.LocalTime
@@ -14,9 +15,6 @@ import java.time.LocalTime
  * What the background check notifies about (pure logic, unit-tested). Each alert has a stable key: a key that was
  * already shown (SourceNotificationState.fired) is not shown again by the periodic check.
  */
-
-/** How far back the subscriptions are read: a payment made up to this many days early still settles its due date. */
-internal const val SUBSCRIPTION_LOOKBACK_DAYS: Long = 14
 
 /** Shown notifications are forgotten after this many days (a due date or budget period is long over by then). */
 internal const val FIRED_RETENTION_DAYS: Long = 90
@@ -34,24 +32,20 @@ internal data class DueSubscription(val subscription: Subscription, val dueDate:
     val key: String get() = "sub:${subscription.id}:$dueDate"
 }
 
-/** The period to read subscriptions for: from [SUBSCRIPTION_LOOKBACK_DAYS] back to [leadDays] ahead. */
-internal fun subscriptionCheckPeriod(today: LocalDate, leadDays: Int): Period =
-    Period(today.minusDays(SUBSCRIPTION_LOOKBACK_DAYS), today.plusDays(leadDays.coerceAtLeast(0).toLong()))
+private fun noticePeriod(today: LocalDate, leadDays: Int) = Period(today, today.plusDays(leadDays.coerceAtLeast(0).toLong()))
+
+/** The period to read subscriptions for: a payment made early settles its due date too ([settlingRange]). */
+internal fun subscriptionCheckPeriod(today: LocalDate, leadDays: Int): Period = settlingRange(noticePeriod(today, leadDays), today)
 
 /**
  * Unpaid payments due from [today] to [leadDays] days ahead, earliest first. Uses the same rules as the Subscriptions
- * screen ([buildSubscriptionItem]): a payment a few days early settles its own due date; overdue ones are not
+ * screen ([openDates]): a payment a few days early settles its own due date; overdue ones are not
  * "upcoming" (Firefly III itself can warn about those).
  */
 internal fun dueSubscriptions(subscriptions: List<Subscription>, today: LocalDate, leadDays: Int): List<DueSubscription> {
-    val period = subscriptionCheckPeriod(today, leadDays)
+    val period = noticePeriod(today, leadDays)
     return subscriptions
-        .filter { it.active }
-        .flatMap { subscription ->
-            buildSubscriptionItem(subscription, period, today).unpaidDates
-                .filter { !it.isBefore(today) && !it.isAfter(period.end) }
-                .map { DueSubscription(subscription, it) }
-        }
+        .flatMap { subscription -> subscription.openDates(period).map { DueSubscription(subscription, it) } }
         .sortedWith(compareBy<DueSubscription> { it.dueDate }.thenBy { it.subscription.name })
 }
 

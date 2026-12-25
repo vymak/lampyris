@@ -12,6 +12,7 @@ import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.subscriptions.settlingRange
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -125,7 +126,9 @@ class CashFlowViewModelTest {
 
         assertEquals(december, vm.state.value.period)
         assertEquals(CashFlowPhase.CURRENT, vm.data().phase)
-        assertEquals(setOf("history", "income", "byBudget", "byCategory", "budgets", "subscriptions"), callNames(december.start))
+        assertEquals(setOf("history", "income", "byBudget", "byCategory", "budgets"), callNames(december.start))
+        // Payments made around the month settle its due dates too.
+        assertEquals(setOf("subscriptions"), callNames(settlingRange(december, today).start))
         assertFalse(vm.data().incomplete)
     }
 

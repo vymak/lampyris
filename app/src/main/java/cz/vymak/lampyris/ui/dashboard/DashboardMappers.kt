@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.ui.dashboard
 
+import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.ChartSeries
@@ -15,11 +16,13 @@ import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.format.nameCollator
 import cz.vymak.lampyris.ui.insights.InsightsMode
 import cz.vymak.lampyris.ui.insights.insightsBreakdown
+import cz.vymak.lampyris.ui.subscriptions.expectedPayment
+import cz.vymak.lampyris.ui.subscriptions.openDates
+import cz.vymak.lampyris.ui.subscriptions.settlingRange
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
-import java.util.Locale
 import java.util.TreeMap
 
 /*
@@ -254,52 +257,32 @@ internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?, month: 
     )
 }
 
-/**
- * Start of the period after the one that begins on [date] for a subscription repeating every [skip] + 1
- * [frequency] units (daily, weekly, monthly, quarterly, half-year, yearly; unknown = monthly).
- */
-internal fun nextPeriodStart(date: LocalDate, frequency: String, skip: Int): LocalDate {
-    val step = (skip.coerceAtLeast(0) + 1).toLong()
-    return when (frequency.trim().lowercase(Locale.ROOT)) {
-        "daily" -> date.plusDays(step)
-        "weekly" -> date.plusWeeks(step)
-        "quarterly" -> date.plusMonths(3 * step)
-        "half-year", "half_year", "halfyear" -> date.plusMonths(6 * step)
-        "yearly" -> date.plusYears(step)
-        else -> date.plusMonths(step)
-    }
+/** Payments expected from [today] to [until] that nobody has made yet ([upcomingPayments]). */
+internal suspend fun loadUpcomingPayments(repository: FireflyRepository, today: LocalDate, until: LocalDate): List<UpcomingPayment> {
+    val range = settlingRange(Period(today, until), today)
+    return upcomingPayments(repository.subscriptions(range.start, range.end), today, until)
 }
 
 /**
- * Expected payments in [start]..[end] that are not paid yet, soonest first. A pay date counts as paid when a paid
- * date falls into its period (from the pay date up to the next expected date), as Firefly III matches them. Those up
- * to the last paid date of the period the list was loaded for are not in it at all ([Subscription.payDates]).
+ * Expected payments in [start]..[end] that are not paid yet, soonest first, by the rules of the subscriptions screen: one
+ * made a few days ahead settles its date. [subscriptions] are loaded for [settlingRange].
  */
 internal fun upcomingPayments(
     subscriptions: List<Subscription>,
     start: LocalDate,
     end: LocalDate,
 ): List<UpcomingPayment> = subscriptions
-    .filter { it.active }
     .flatMap { subscription ->
-        val average = (subscription.amountMin + subscription.amountMax)
-            .divide(BigDecimal(2))
+        val amount = subscription.expectedPayment()
             .setScale(subscription.currency.decimals.coerceIn(0, 8), RoundingMode.HALF_UP)
-        subscription.payDates
-            .distinct()
-            .filter { !it.isBefore(start) && !it.isAfter(end) }
-            .filter { payDate ->
-                val periodEnd = nextPeriodStart(payDate, subscription.repeatFrequency, subscription.skip)
-                subscription.paidDates.none { paid -> !paid.date.isBefore(payDate) && paid.date.isBefore(periodEnd) }
-            }
-            .map { payDate ->
-                UpcomingPayment(
-                    subscriptionId = subscription.id,
-                    name = subscription.name,
-                    date = payDate,
-                    amount = average.abs(),
-                    currency = subscription.currency,
-                )
-            }
+        subscription.openDates(Period(start, end)).map { payDate ->
+            UpcomingPayment(
+                subscriptionId = subscription.id,
+                name = subscription.name,
+                date = payDate,
+                amount = amount.abs(),
+                currency = subscription.currency,
+            )
+        }
     }
     .sortedWith(compareBy<UpcomingPayment> { it.date }.thenBy { it.name })
