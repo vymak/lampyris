@@ -1087,16 +1087,18 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
         val paidCount = HashMap<String, Int>()
         for (ref in index.splitsIn(start, end)) {
             val split = ref.split
+            // As in the charts and the categories beside it.
+            val money = inPrimary(split)
             when (split.type) {
                 TransactionType.WITHDRAWAL -> {
-                    spent.add(split.currency, split.amount.negate())
+                    spent.add(money.currency, money.amount.negate())
                     val subscriptionId = split.subscriptionId
                     if (subscriptionId != null) {
                         billsPaid.add(split.currency, split.amount)
                         paidCount[subscriptionId] = (paidCount[subscriptionId] ?: 0) + 1
                     }
                 }
-                TransactionType.DEPOSIT -> earned.add(split.currency, split.amount)
+                TransactionType.DEPOSIT -> earned.add(money.currency, money.amount)
                 else -> Unit
             }
         }

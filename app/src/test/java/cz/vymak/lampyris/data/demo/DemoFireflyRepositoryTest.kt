@@ -209,6 +209,10 @@ class DemoFireflyRepositoryTest {
 
         // What has no category is the rest of all expenses and incomes.
         val history = repository.incomeExpenseHistory(monthStart, monthEnd, ChartPeriod.YEAR).associate { line -> line.label to line.points.sumOf { it.value } }
+        val summary = repository.summary(monthStart, monthEnd)
+        assertEquals(listOf("CZK", "CZK", "CZK"), (summary.spent + summary.earned + summary.balance).map { it.currency.code })
+        assertSameAmount(history.getValue("spent").negate(), summary.spent.single().amount)
+        assertSameAmount(history.getValue("earned"), summary.earned.single().amount)
         val categories = repository.categories(monthStart, monthEnd)
         val without = repository.withoutCategory(monthStart, monthEnd)
         assertSameAmount(history.getValue("spent"), (categories.flatMap { it.spent } + without.spent).sumOf { it.amount })
