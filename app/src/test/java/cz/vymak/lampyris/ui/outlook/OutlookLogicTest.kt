@@ -400,6 +400,27 @@ class OutlookLogicTest {
     }
 
     @Test
+    fun `no transfer comes from or goes to an account archived since, but the look back does not know that yet`() {
+        for ((from, to) in listOf("z" to "a", "a" to "z")) {
+            val moved = (6..11).map { transfer("2026-%02d-24".format(it), "20000", from, to) }
+            fun source(active: Boolean, vararg recurrences: Recurrence) =
+                outlookSource(shopping("700", 30) + moved, listOf(account("a", "10000"), account("z", "10000", active = active)), recurrences = recurrences.toList())
+            fun scope(source: OutlookSource) = checkNotNull(outlookScope(source.accounts, "a", CZK))
+            fun dates(source: OutlookSource) = checkNotNull(outlook(source, scope(source), 60)).events.map { it.date.toString() }
+            assertEquals(listOf("2026-12-24", "2027-01-24"), dates(source(active = true)), from)
+            assertEquals(emptyList<String>(), dates(source(active = false)), from)
+            val then = lookBack(source(active = false), scope(source(active = false))).first()
+            assertEquals("2026-12-22", then.date.toString(), from)
+            assertTrue((then.expected.balance - then.actual).abs() < big("1000"), "$then")
+            // What the server makes by itself goes on until the user stops it.
+            val order = recurrence("r", "Transfer", "20000", 24, type = TransactionType.TRANSFER).let { one ->
+                one.copy(transactions = one.transactions.map { it.copy(sourceId = from, destinationId = to) })
+            }
+            assertEquals(listOf("2026-12-24", "2027-01-24"), dates(source(active = false, order)), from)
+        }
+    }
+
+    @Test
     fun `a credit card repaid in full is still behind until its statement comes`() {
         val salary = income(*(8..12).map { "2026-%02d-10".format(it) to "40000" }.toTypedArray())
         val daily = (0..100L).map { entry(TODAY.minusDays(it).toString(), "${50 + it % 40}", "Bakery ${it % 5}") }

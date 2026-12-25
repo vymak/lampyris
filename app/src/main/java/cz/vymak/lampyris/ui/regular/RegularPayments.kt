@@ -72,6 +72,8 @@ data class RegularPayment(
     val subscriptionIds: Set<String> = emptySet(),
     /** What the parts cost when one payment has several, each perhaps for somebody else. */
     val parts: List<BigDecimal> = emptyList(),
+    /** What is entered ahead and linked to its subscription is not among the [dates] any more. */
+    val isSettled: Boolean = false,
     /** Interest or a purchase on credit: the debt grows, nothing leaves the accounts until an instalment is paid. */
     val isFromLiability: Boolean = false,
 ) {
@@ -96,7 +98,7 @@ data class RegularPayment(
 
 /** What the calculations know about regular payments as of one day. */
 @Immutable
-class RegularPayments(
+class RegularPayments internal constructor(
     val asOf: LocalDate,
     val payments: List<RegularPayment>,
     /**
@@ -111,6 +113,8 @@ class RegularPayments(
     /** What the recurring transactions have made, running or not ([madeBy]). */
     made: List<HistoryEntry>,
     internal val knownUntil: KnownUntil,
+    /** The whole history with the links its parts should have, when something in it is entered ahead; else empty. */
+    internal val withAhead: LinkedParts,
 ) {
     /** What is linked to a subscription or looks like its payment, repeats or comes from a recurring transaction. */
     private val journals: Set<String> =
@@ -137,9 +141,9 @@ private fun silentPeriods(perYear: BigDecimal): Double =
 private const val SETTLING_DAYS = 45L
 
 /**
- * The regular payments as of [asOf] with their due dates up to [until]. [entries] is the history sorted by date; entries
- * after [asOf] are not looked at. [today]: the day the [recurrences] were read, later than [asOf] for a look back. [empty]: own
- * accounts without any money, when it is known: nothing more is paid from them.
+ * The regular payments as of [asOf] with their due dates up to [until]. [entries] is the history sorted by date; what comes
+ * after [asOf] only settles the dates of the subscription it is linked to. [today]: the day the [recurrences] were read, later
+ * than [asOf] for a look back. [empty]: own accounts without any money, when it is known: nothing more is paid from them.
  */
 internal fun regularPayments(
     entries: List<HistoryEntry>,
@@ -153,6 +157,8 @@ internal fun regularPayments(
     val (running, stopped) = subscriptions.partition { it.isRunning(asOf) }
     val past = entries.filter { !it.date.isAfter(asOf) }
     val linkedParts = past.linkedTo(subscriptions, recurrences, asOf)
+    val withAhead = if (past.size < entries.size) entries.linkedTo(subscriptions, recurrences, asOf) else LinkedParts(emptyList(), emptySet())
+    val ahead = withAhead.entries.filter { it.date.isAfter(asOf) && it.type == TransactionType.WITHDRAWAL && it.subscriptionId != null }.groupBy({ it.subscriptionId }, { it.date })
     val known = linkedParts.entries.asPayments(linkedParts.completed, keptContracts(linkedParts.entries, running, recurrences))
     val made = madeBy(recurrences, known, asOf)
     val ofRecurrences = made.values.flatMap { it.all }.journals()
@@ -178,7 +184,7 @@ internal fun regularPayments(
     fun Subscription.toRegular() =
         // The subscription may know better how often the payments come.
         taken[id]?.takeIf { paymentsPerYear()?.compareTo(BigDecimal(it.frequency.perYear)) == 0 }?.let { toRegular(it, asOf, until) }
-            ?: toRegular(paymentsOf(this), asOf, until, knownUntil)
+            ?: toRegular(paymentsOf(this), ahead[id].orEmpty(), asOf, until, knownUntil)
     val owned = paid.flatMap { paymentsOf(it).all }.journals()
     val inWholes = paid.flatMapTo(HashSet()) { one -> active.goingOnIn(paymentsOf(one).all, splits) }
     // Without any link its payments are those of its name and price that have ended.
@@ -237,7 +243,7 @@ internal fun regularPayments(
     }
     val payments = recurring.flatMap { one -> inParts[one]?.let { one.toRegular(it, asOf, until) } ?: listOf(one.toRegular()) } +
         unnamed.filter { it !in watched.values }.mapNotNull { it.toRegular() } + alone.map { it.toRegular(asOf, until) }
-    return RegularPayments(asOf, payments, alone, bySubscription, series + others, made.values.flatMap { it.all + it.earlier }, knownUntil)
+    return RegularPayments(asOf, payments, alone, bySubscription, series + others, made.values.flatMap { it.all + it.earlier }, knownUntil, withAhead)
 }
 
 /**
@@ -508,7 +514,8 @@ private fun Recurrence.dueDates(
     return (made + past + coming.take(left)).filter { it.isAfter(asOf) }.sorted()
 }
 
-private fun Subscription.toRegular(history: SubscriptionPayments, asOf: LocalDate, until: LocalDate, knownUntil: KnownUntil): RegularPayment? {
+/** [ahead]: the days of the payments entered ahead that are linked to this one; they settle their dates by the same rule. */
+private fun Subscription.toRegular(history: SubscriptionPayments, ahead: List<LocalDate>, asOf: LocalDate, until: LocalDate, knownUntil: KnownUntil): RegularPayment? {
     val perYear = paymentsPerYear() ?: return null
     val payments = history.priced
     val last = payments.lastOrNull()
@@ -518,7 +525,7 @@ private fun Subscription.toRegular(history: SubscriptionPayments, asOf: LocalDat
     val from = asOf.minusDays(SUBSCRIPTION_LATE_DAYS).let { day -> if (settled == null) day else minOf(day, settled) }
     // Some always come days after the date the subscription says, or long before it.
     val delay = history.habit
-    val open = (openDates(from.minusDays(delay), until.minusDays(delay), history.all.map { it.date }) ?: return null)
+    val open = (openDates(from.minusDays(delay), until.minusDays(delay), history.all.map { it.date } + ahead) ?: return null)
         .map { it.plusDays(delay) }.filter { !it.isBefore(from) && !it.isAfter(until) }
     val overdue = if (lastPaid == null) emptyList() else open.filter { !it.isAfter(asOf) && it.isAfter(lastPaid) }
     // One that did not come is waited for once; each of those nobody can know about has yet to be entered.
@@ -544,6 +551,7 @@ private fun Subscription.toRegular(history: SubscriptionPayments, asOf: LocalDat
         deviation = usualDeviation(comparable.map { it.amount }, change),
         description = last?.description,
         subscriptionIds = setOf(id),
+        isSettled = true,
         isFromLiability = last?.isFromLiability == true,
     )
 }

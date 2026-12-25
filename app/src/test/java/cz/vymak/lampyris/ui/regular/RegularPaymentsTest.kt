@@ -556,7 +556,7 @@ class RegularPaymentsTest {
         val television = (1..12).map { entry("2026-%02d-09".format(it), "320", "O2") }
         val phone = bills { listOf(Triple("O2", "500", "s"), Triple("O2", "300", "s")) }
         for (today in listOf("2026-12-09", "2026-12-11")) {
-            val result = regular(phone + television + shopping(today), listOf(mobile("800")), asOf = day(today))
+            val result = regular((phone + television).upTo(day(today)) + shopping(today), listOf(mobile("800")), asOf = day(today))
             assertEquals(listOf("320", "800"), prices(result), today)
             assertEquals("2026-12-12", result.payments.first { it.amount.compareTo(big("800")) == 0 }.days().first())
         }
@@ -1012,7 +1012,7 @@ class RegularPaymentsTest {
         val entered = entry("2027-01-15", "8000", "Landlord")
         val payments = regular(listOf(entered), recurrences = listOf(rent), until = day("2027-02-28")).payments
         assertEquals(listOf("2026-12-28", "2027-01-15", "2027-02-28"), payments.single().days())
-        val (events, _) = outlookEvents(listOf(entered), TODAY, 68, OutlookScope(null, setOf("a"), CZK, big("0")), payments)
+        val (events, _) = outlookEvents(LinkedParts(listOf(entered), emptySet()), TODAY, 68, OutlookScope(null, setOf("a"), CZK, big("0")), payments)
         assertEquals(
             listOf("2026-12-28" to OutlookEventKind.RECURRENCE, "2027-01-15" to OutlookEventKind.PLANNED, "2027-02-28" to OutlookEventKind.RECURRENCE),
             events.map { it.date.toString() to it.kind },

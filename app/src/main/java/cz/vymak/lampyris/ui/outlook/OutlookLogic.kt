@@ -1,7 +1,6 @@
 package cz.vymak.lampyris.ui.outlook
 
 import androidx.compose.runtime.Immutable
-import cz.vymak.lampyris.domain.matching.sameParty
 import cz.vymak.lampyris.domain.model.Account
 import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.Currency
@@ -10,31 +9,24 @@ import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.history.HistoryEntry
 import cz.vymak.lampyris.ui.history.TransactionHistory
-import cz.vymak.lampyris.ui.history.amountIn
 import cz.vymak.lampyris.ui.history.effect
 import cz.vymak.lampyris.ui.insights.sameAs
-import cz.vymak.lampyris.ui.regular.Fit
 import cz.vymak.lampyris.ui.regular.Kept
 import cz.vymak.lampyris.ui.regular.LinkedParts
 import cz.vymak.lampyris.ui.regular.RegularPayment
 import cz.vymak.lampyris.ui.regular.RegularPayments
 import cz.vymak.lampyris.ui.regular.RegularSource
-import cz.vymak.lampyris.ui.regular.UNKNOWN_PRICE
 import cz.vymak.lampyris.ui.regular.asPayments
-import cz.vymak.lampyris.ui.regular.fitOf
-import cz.vymak.lampyris.ui.regular.linkedTo
-import cz.vymak.lampyris.ui.regular.pair
-import cz.vymak.lampyris.ui.regular.priceDistance
 import cz.vymak.lampyris.ui.regular.regularPayments
 import cz.vymak.lampyris.ui.regular.samePrice
-import cz.vymak.lampyris.ui.regular.stepDays
-import cz.vymak.lampyris.ui.regular.textKey
+import cz.vymak.lampyris.ui.reserve.emptyAccounts
+import cz.vymak.lampyris.ui.reserve.isCreditCard
+import cz.vymak.lampyris.ui.reserve.ownMoney
 import java.math.BigDecimal
 import java.math.MathContext
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
-import kotlin.math.abs
 import kotlin.math.sqrt
 
 /*
@@ -75,15 +67,10 @@ private const val OFTEN = 4
 /** About 8 of 10 cases of a normal distribution lie within this many standard deviations. */
 private const val RANGE_DEVIATIONS = 1.28
 
-/** A payment entered ahead is the regular one up to so many times more or less, also when it is called otherwise. */
-private val SAME_NAME_STEP = BigDecimal(2)
-private val OTHER_NAME_STEP = BigDecimal("1.35")
-
 /** Due dates this many days behind the end are looked at too: a payment entered ahead may belong to one of them. */
 private const val BEHIND_END_DAYS = 15L
 
 private const val SAVING_ROLE = "savingAsset"
-private const val CREDIT_CARD_ROLE = "ccAsset"
 
 /** The accounts the outlook is for, with the money on them now. [accountId] null: the everyday accounts together. */
 @Immutable
@@ -112,13 +99,9 @@ internal fun outlookScope(accounts: List<Account>, accountId: String?, primary: 
         accountId = accountId,
         accountIds = chosen.mapTo(LinkedHashSet()) { it.id },
         currency = chosen.first().currency,
-        start = chosen.fold(BigDecimal.ZERO) { sum, account -> sum + account.money },
+        start = chosen.fold(BigDecimal.ZERO) { sum, account -> sum + account.ownMoney },
     )
 }
-
-/** What is really there: a virtual balance is no money. */
-private val Account.money: BigDecimal get() = balance - virtualBalance
-private val Account.isCreditCard: Boolean get() = role.equals(CREDIT_CARD_ROLE, ignoreCase = true)
 
 /** Everything that is not regular, as an average week. */
 @Immutable
@@ -405,26 +388,26 @@ data class Outlook(
 private fun <T> List<T>.sumOf(zero: BigDecimal, value: (T) -> BigDecimal): BigDecimal = fold(zero) { sum, one -> sum + value(one) }
 
 /**
- * The events of [scope] in the [horizon] days after [asOf], and how many regular payments have no known account. [completed]:
- * see [asPayments].
+ * The events of [scope] in the [horizon] days after [asOf], and how many regular payments have no known account. [ahead]: the
+ * history with what is entered ahead, linked as it should be.
  */
 internal fun outlookEvents(
-    entries: List<HistoryEntry>,
+    ahead: LinkedParts,
     asOf: LocalDate,
     horizon: Int,
     scope: OutlookScope,
     regular: List<RegularPayment>,
-    completed: Set<String> = emptySet(),
 ): Pair<List<OutlookEvent>, Int> {
     val end = asOf.plusDays(horizon.toLong())
     // Also those behind the end: a payment due just before it may have been entered for a day after it.
     fun isRegular(entry: HistoryEntry) = regular.any { it.partyId == entry.partyId && samePrice(it.amount, entry.amount) }
-    val planned = entries.asPayments(completed) { splits, together -> Kept.APART.takeIf { splits.any(::isRegular) && !isRegular(together) } }.filter { it.date.isAfter(asOf) }
-    val entered = enteredAhead(regular, planned)
+    val planned = ahead.entries.asPayments(ahead.completed) { splits, together -> Kept.APART.takeIf { splits.any(::isRegular) && !isRegular(together) } }.filter { it.date.isAfter(asOf) }
+    val expected = regular.associateWith { payment -> payment.dates.map { Due(payment, it) } }
+    val entered = enteredAhead(expected, ahead.entries.filter { it.date.isAfter(asOf) })
     val events = ArrayList<OutlookEvent>()
     var unassigned = 0
-    for (payment in regular) {
-        val dates = payment.dates.filterIndexed { index, due -> !due.date.isAfter(end) && (payment to index) !in entered }
+    for ((payment, dues) in expected) {
+        val dates = dues.filter { !it.date.date.isAfter(end) && it !in entered }.map { it.date }
         if (dates.isEmpty()) continue
         val effect = when {
             payment.hasOwnAccount -> payment.effect(scope.accountIds, scope.currency)
@@ -450,61 +433,6 @@ internal fun outlookEvents(
         events += OutlookEvent(entry.date, entry.description.ifBlank { entry.partyName.orEmpty() }, OutlookEventKind.PLANNED, effect)
     }
     return events.sortedBy { it.date } to unassigned
-}
-
-/**
- * The due dates (by their index) of [regular] payments that one of [planned] is entered for already. Each of these stands for
- * one at most, the nearest by day and price: a bonus from the employer is not the salary.
- */
-private fun enteredAhead(regular: List<RegularPayment>, planned: List<HistoryEntry>): Set<Pair<RegularPayment, Int>> {
-    if (planned.isEmpty()) return emptySet()
-    val subscriptions = regular.flatMapTo(HashSet()) { it.subscriptionIds }
-    val fits = regular.flatMap { payment ->
-        val own = planned.filter { it.canBe(payment, subscriptions) }.map { it to it.distanceFrom(payment, subscriptions) }
-        if (own.isEmpty()) return@flatMap emptyList()
-        val step = stepDays(payment.perYear)
-        payment.dates.flatMapIndexed { index, due ->
-            own.mapNotNull { (entry, difference) ->
-                val distance = when {
-                    // The transaction the app has made for this very date, however the user has changed its amount.
-                    due.isMade && entry.date == due.date -> 0.0
-                    difference == null -> null
-                    else -> fitOf(difference, abs(ChronoUnit.DAYS.between(entry.date, due.date)), step)
-                }
-                distance?.let { Fit(payment to index, entry.journalId, it) }
-            }
-        }
-    }
-    return pair(fits).keys
-}
-
-/** Whether this payment, entered ahead, goes to the same one as [payment]; what is linked to one of [subscriptions] is known. */
-private fun HistoryEntry.canBe(payment: RegularPayment, subscriptions: Set<String>): Boolean = when {
-    type != payment.type -> false
-    subscriptionId in subscriptions -> subscriptionId in payment.subscriptionIds
-    type == TransactionType.TRANSFER -> sourceId == payment.sourceId && destinationId == payment.destinationId
-    hasParty -> (partyId != null && partyId == payment.partyId) || sameParty(partyName, payment.partyName)
-    // The cash account is everybody without a name.
-    else -> partyId != null && partyId == payment.partyId && isCalledLike(payment)
-}
-
-private fun HistoryEntry.isCalledLike(payment: RegularPayment): Boolean =
-    textKey(description).let { it.isNotEmpty() && it == textKey(payment.description.orEmpty()) }
-
-/**
- * How far the price of this payment, entered ahead, is from [payment]; null when it is something else that goes to the same
- * one. Another name asks for a nearer price. What is linked or goes between two own accounts is known, however much it is, and
- * an income may have a bonus in it.
- */
-private fun HistoryEntry.distanceFrom(payment: RegularPayment, subscriptions: Set<String>): Double? {
-    val (usual, own) = payment.amountIn(currency)?.let { it to amount }
-        ?: amountIn(payment.currency, amount, currency, foreignAmount, foreignCurrency)?.let { payment.amount to it } ?: return UNKNOWN_PRICE
-    val difference = if (usual.signum() > 0) minOf((own - usual).abs().toDouble() / usual.toDouble(), 1.0) else 1.0
-    if (subscriptionId in subscriptions || type == TransactionType.TRANSFER) return difference
-    val isEnough = usual <= own * (if (isCalledLike(payment)) SAME_NAME_STEP else OTHER_NAME_STEP)
-    val isNotMore = type == TransactionType.DEPOSIT || own <= usual * (if (isCalledLike(payment)) SAME_NAME_STEP else OTHER_NAME_STEP)
-    if (isEnough && isNotMore) return difference
-    return payment.parts.mapNotNull { priceDistance(it, own) }.minOrNull()
 }
 
 /** Day by day from [start]: the events and an even share of what is usual. */
@@ -554,19 +482,19 @@ internal fun outlook(source: OutlookSource, scope: OutlookScope, horizon: Int, a
         asOf = asOf,
         until = asOf.plusDays(horizon + BEHIND_END_DAYS),
         today = history.today,
-        // A credit card has nothing on it after every repayment.
-        empty = source.accounts.filter { it.money.signum() == 0 && !it.isCreditCard }.mapTo(HashSet()) { it.id },
+        empty = emptyAccounts(source.accounts),
     )
     val weeks = irregularWeeks(entries, history.from, asOf, scope, regular) ?: return null
     val usual = usualSpending(weeks.spending, weeks.income)
-    // Only what is entered ahead needs its links here.
-    val linked = if (entries.any { it.date.isAfter(asOf) }) entries.linkedTo(source.subscriptions, source.recurrences, asOf) else LinkedParts(entries, emptySet())
-    val (dated, unassigned) = outlookEvents(linked.entries, asOf, horizon, scope, regular.payments, linked.completed)
+    // A transfer found from or to an account archived since does not come any more. A look back is about the days before.
+    val archived = if (asOf.isBefore(history.today)) emptySet() else source.accounts.filter { !it.active }.mapTo(HashSet()) { it.id }
+    val payments = regular.payments.filter { it.source != RegularSource.FOUND || it.type != TransactionType.TRANSFER || (it.sourceId !in archived && it.destinationId !in archived) }
+    val (dated, unassigned) = outlookEvents(regular.withAhead, asOf, horizon, scope, payments)
     // An account has no more than its money and what it should have got since; a credit card has.
     fun moneyOf(accountId: String): BigDecimal? {
         val account = source.accounts.firstOrNull { it.id == accountId && !it.isCreditCard } ?: return null
-        val late = regular.payments.flatMap { payment -> payment.dates.filter { it.late }.map { payment.effect(setOf(accountId), scope.currency) } }
-        return late.fold(account.money) { sum, effect -> sum + effect.max(BigDecimal.ZERO) }
+        val late = payments.flatMap { payment -> payment.dates.filter { it.late }.map { payment.effect(setOf(accountId), scope.currency) } }
+        return late.fold(account.ownMoney) { sum, effect -> sum + effect.max(BigDecimal.ZERO) }
     }
     val events = listOfNotNull(weeks.behind.toEvent(asOf, scope.currency.decimals, ::moneyOf)) + dated
     return Outlook(
