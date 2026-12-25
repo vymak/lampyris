@@ -7,10 +7,12 @@ import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RecurrenceTransaction
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.domain.recurrence.RepetitionRule
 import cz.vymak.lampyris.domain.recurrence.scheduleDates
 import cz.vymak.lampyris.ui.history.HistoryEntry
 import cz.vymak.lampyris.ui.history.amountIn
 import cz.vymak.lampyris.ui.insights.sameAs
+import cz.vymak.lampyris.ui.recurrences.isFinished
 import cz.vymak.lampyris.ui.recurrences.rule
 import cz.vymak.lampyris.ui.recurrences.upcomingOccurrences
 import cz.vymak.lampyris.ui.subscriptions.averageAmount
@@ -126,51 +128,223 @@ internal class MadePayments(
     val all: List<HistoryEntry> get() = byPart.flatten()
 }
 
+/** One that does not run any more: the last day it may have made a payment on, when it is known, and what others have made. */
+private class Over(val end: LocalDate?, val taken: Set<String>)
+
 /**
  * The payments of [known] that [recurrences], running or not, have made, by the id of each: for the same price on any day, for
- * a similar one the nearest to each of their dates. Other purchases of that payee are usual spending.
+ * a similar one the nearest to each of their dates. Other purchases of that payee are usual spending, and so is what comes after
+ * the end of one that is over.
  */
 internal fun madeBy(recurrences: List<Recurrence>, known: List<HistoryEntry>, asOf: LocalDate): Map<String, MadePayments> {
+    if (recurrences.isEmpty()) return emptyMap()
     // Names are compared once for each party, not for each of thousands of payments.
     val parties = known.groupBy { listOf(it.type.name, it.sourceId, it.destinationId, if (it.hasParty) it.partyName else it.description) }.values
-    return recurrences.associate { one -> one.id to one.madeOf(parties, asOf) }
+    val (over, running) = recurrences.partition { !it.active || it.isFinished(asOf) }
+    // The payments to others say until when an account is known: these may be made by the server.
+    val runningParts = running.flatMap { it.parts() }
+    val lastDays = HashMap<String, LocalDate>()
+    for (list in parties.sortedByDescending { it.last().date }) {
+        val account = list.first().ownAccountId ?: continue
+        if (account !in lastDays && runningParts.none { it.isTo(list.first()) }) lastDays[account] = list.last().date
+    }
+    fun Recurrence.knownDays(): ClosedRange<LocalDate> {
+        val account = transactions.firstOrNull()?.let { if (type == TransactionType.DEPOSIT) it.destinationId else it.sourceId }
+        return (known.firstOrNull()?.date ?: asOf)..(lastDays[account] ?: known.lastOrNull()?.date ?: asOf)
+    }
+    val made = running.associate { it.id to it.madeOf(parties, asOf, it.knownDays()) }
+    // What a running one has made does not say that one that is over goes on.
+    val taken = made.values.flatMapTo(HashSet()) { one -> one.all.map { it.journalId } }
+    return made + over.associate { it.id to it.madeOf(parties, asOf, it.knownDays(), Over(it.endOf(asOf), taken)) }
 }
 
-private fun Recurrence.madeOf(parties: Collection<List<HistoryEntry>>, asOf: LocalDate): MadePayments {
-    val rules = repetitions.map { it.rule() to it }
-    val dates = if (rules.any { it.first == null }) {
-        null
-    } else {
-        rules.flatMap { (rule, repetition) ->
-            scheduleDates(checkNotNull(rule), repetition.skip, repetition.weekend, firstDate, byCalendar)
-                .takeWhile { !it.isAfter(asOf.plusDays(SAME_DAY)) }.toList()
-        }.distinct().sorted()
+/** The last day this one may have made a payment on when it is over; null when nobody knows. */
+private fun Recurrence.endOf(asOf: LocalDate): LocalDate? {
+    val latest = lastMade
+    if (!active && latest != null) return latest
+    val count = nrOfRepetitions ?: 0
+    val dates = if (repeatUntil == null && latest == null && count > 0) datesAfter(firstDate.minusDays(1), asOf, asOf).take(count) else emptyList()
+    // One switched off before its end, which may be years away, has made nothing.
+    if (!active && (repeatUntil?.isAfter(asOf) ?: (dates.size < count))) return null
+    return repeatUntil ?: latest ?: dates.lastOrNull()
+}
+
+/** Every date of this one by its rules alone, up to [until]; null when the app cannot read one of them. */
+private fun Recurrence.scheduled(until: LocalDate): List<LocalDate>? {
+    val rules = repetitions.map { (it.rule() ?: return null) to it }
+    return rules.flatMap { (rule, repetition) ->
+        scheduleDates(rule, repetition.skip, repetition.weekend, firstDate, byCalendar).takeWhile { !it.isAfter(until) }.toList()
+    }.distinct().sorted()
+}
+
+/** The dates this one would have had before its first one, as far back as the history that is loaded goes. */
+private fun Recurrence.datesBefore(): List<LocalDate> {
+    val rules = repetitions.map { (it.rule() ?: return emptyList()) to it }
+    val first = nextDates(firstDate.minusDays(1)).firstOrNull() ?: return emptyList()
+    return rules.flatMap { (rule, repetition) ->
+        val (unit, periods) = when (rule) {
+            RepetitionRule.Daily -> ChronoUnit.DAYS to 420
+            is RepetitionRule.Weekly -> ChronoUnit.WEEKS to 60
+            is RepetitionRule.Monthly, is RepetitionRule.NthWeekday -> ChronoUnit.MONTHS to 14
+            is RepetitionRule.Yearly -> ChronoUnit.YEARS to 2
+        }
+        val every = repetition.skip.coerceAtLeast(0) + 1
+        val from = firstDate.minus((periods + every - 1) / every * every.toLong(), unit)
+        scheduleDates(rule, repetition.skip, repetition.weekend, from, byCalendar).takeWhile { it.isBefore(first) }.toList()
+    }.distinct().sorted()
+}
+
+/** So many dates after the end say whether the payments of a recurring transaction go on without it. */
+private const val LATER_DATES = 2
+
+/** They are compared with as many dates before it, but with so many at least. */
+private const val EARLIER_DATES = 4
+
+/** So many of one that never ended: fewer payments may still be its own. */
+private const val UNENDED_DATES = 6
+
+/** Payments at so many of the dates (a part of them) are no chance. */
+private const val HALF = 0.5
+
+/** A payment with how far its price is from the one it is compared with. */
+private class Priced(val entry: HistoryEntry, val difference: Double)
+
+/** Those of [payments] that cost from half to twice what this part does. */
+private fun RecurrencePart.pricedLike(payments: List<HistoryEntry>): List<Priced> =
+    payments.mapNotNull { entry -> priceDistanceTo(entry)?.let { Priced(entry, it) } }
+
+/** One of these payments for each of the [places] at most, no more than [off] days from it: the nearest by the price and the day. */
+private fun List<Priced>.nearestTo(places: List<LocalDate>, off: Double, step: Double): Map<LocalDate, HistoryEntry> {
+    val byId = associate { it.entry.journalId to it.entry }
+    val fits = flatMap { one ->
+        places.near(one.entry.date, off.toLong()).map { Fit(it, one.entry.journalId, one.difference + abs(ChronoUnit.DAYS.between(it, one.entry.date)) / step) }
     }
-    val step = dates.orEmpty().zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b) }.minOrNull()?.toDouble() ?: DAYS_IN_MONTH
+    return pair(fits).mapValues { byId.getValue(it.value) }
+}
+
+/** [days]: those anything is known of; [over]: set when this one does not run any more. */
+private fun Recurrence.madeOf(parties: Collection<List<HistoryEntry>>, asOf: LocalDate, days: ClosedRange<LocalDate>, over: Over? = null): MadePayments {
+    val end = over?.end
+    val dates = scheduled(asOf.plusDays(SAME_DAY))
+    val before = if (over == null) datesBefore() else emptyList()
+    val step = (before + dates.orEmpty()).zipWithNext { a, b -> ChronoUnit.DAYS.between(a, b) }.minOrNull()?.toDouble() ?: DAYS_IN_MONTH
+    val beforeKnown = before.filter { !it.isBefore(days.start.minusDays(step.toLong())) }
+    val passed = if (over == null) emptyList() else dates.orEmpty().filter { it in days }
+    // One switched off that has made nothing itself has no end: whether the user still pays by hand is told by its last dates.
+    val later = when {
+        end != null -> passed.filter { it.isAfter(end) }
+        passed.size >= UNENDED_DATES -> passed.takeLast(UNENDED_DATES)
+        else -> emptyList()
+    }
+    val lately = if (end == null) emptyList() else passed.filter { !it.isAfter(end) }.takeLast(maxOf(later.size, EARLIER_DATES))
+    val off = daysOff(step)
     val onDates = HashSet<String>()
+    val instead = ArrayList<Pair<LocalDate, HistoryEntry>>()
     val byPart = parts().map { part ->
-        val own = parties.filter { part.isTo(it.first()) }.flatten().mapNotNull { entry -> part.priceDistanceTo(entry)?.let { entry to it } }
-        // Cash is often called otherwise; then only the same price on the very days says it, of an income a similar one.
-        val cash = parties.filter { part.isCash(it.first()) && !part.isTo(it.first()) }.flatten()
-            .mapNotNull { entry -> part.priceDistanceTo(entry)?.takeIf { type == TransactionType.DEPOSIT || part.hasPriceOf(entry) }?.let { entry to it + SAME_PRICE_DISTANCE } }
+        val toPayee = parties.filter { part.isTo(it.first()) }.flatten()
+        val own = part.pricedLike(toPayee)
         // A rule the app cannot read has no dates to compare.
-        if (dates == null) return@map own.map { it.first }.onEach { onDates += it.journalId }
-        val byId = (own + cash).associate { (entry, _) -> entry.journalId to entry }
-        val near = pair(
-            (own + cash).flatMap { (entry, difference) ->
-                dates.near(entry.date, daysOff(step).toLong()).map { Fit(it, entry.journalId, difference + abs(ChronoUnit.DAYS.between(it, entry.date)) / step) }
-            },
-        ).values
-        onDates += near
-        (own.filter { it.second <= SAME_PRICE_DISTANCE }.map { it.first } + near.map(byId::getValue)).distinctBy { it.journalId }
+        if (dates == null) return@map own.map { it.entry }.onEach { onDates += it.journalId }
+        // Cash is often called otherwise; then only the same price on the very days says it, of an income a similar one.
+        val cash = part.pricedLike(parties.filter { part.isCash(it.first()) && !part.isTo(it.first()) }.flatten())
+            .filter { type == TransactionType.DEPOSIT || part.hasPriceOf(it.entry) }.map { Priced(it.entry, it.difference + SAME_PRICE_DISTANCE) }
+
+        // How many such payments came at each of the last dates beside its own: these are another habit.
+        val others = if (over == null) emptyList() else (own + cash).filter { it.entry.journalId !in over.taken }
+        fun countAt(places: List<LocalDate>) = others.count { places.near(it.entry.date, off.toLong()).isNotEmpty() }
+        val beside = if (lately.isEmpty()) 0.0 else (countAt(lately) - others.nearestTo(lately, off, step).size).toDouble() / lately.size
+        // With more of them later the user goes on by hand, so nothing stands for these payments any more: all of them say what is usual.
+        fun goesOn() = others.nearestTo(later, off, step).size * 2 >= later.size && countAt(later).toDouble() / later.size - beside >= HALF
+        if (later.size >= LATER_DATES && goesOn()) return@map emptyList()
+        fun isBefore(one: Priced) = end == null || !one.entry.date.isAfter(end.plusDays(off.toLong()))
+        // One that is over is not expected instead of the cash it would take. An income that has ended comes no more.
+        val candidates = (if (over != null && type != TransactionType.DEPOSIT) own else own + cash).filter(::isBefore)
+        val paid = candidates.nearestTo(if (end == null) dates else dates.filter { !it.isAfter(end) }, off, step).values
+        paid.mapTo(onDates) { it.journalId }
+        if (beforeKnown.isNotEmpty()) instead += byHandBefore(part, toPayee.filter { it.journalId !in onDates }, beforeKnown, dates, days.endInclusive, step)
+        (own.filter { it.difference <= SAME_PRICE_DISTANCE && isBefore(it) && beside < HALF }.map { it.entry } + paid).distinctBy { it.journalId }
     }
-    return MadePayments(byPart, onDates)
+    val earlier = instead.map { it.second }.sortedBy { it.date }
+    // One payment says nothing about the next one. The others came on their own day, which may be another one.
+    if (earlier.size < 2) return MadePayments(byPart, onDates, earlier)
+    val usualOff = instead.map { (date, entry) -> ChronoUnit.DAYS.between(date, entry.date) }.sorted().let { it[(it.size - 1) / 2] }
+    val last = instead.maxOf { it.first }
+    return MadePayments(byPart, onDates, earlier, before.filter { it.isAfter(last) }.map { if (abs(usualOff) <= off) it else it.plusDays(usualOff) })
+}
+
+/** About one payment in a period, and hardly more than two of them; a shop has more. */
+private const val ONCE = 1.34
+private const val TWICE = 2.5
+
+/** Paid on any day, a payment may be the second one between two dates: it may be so much of the time between them off. */
+private const val ANY_DAY = 0.75
+
+/** When fewer than this part of the payments are called like the recurring transaction, or like nothing, they are something else. */
+private const val CALLED_SO = 0.25
+
+/**
+ * What the user has paid by hand instead of the [part] of this one until its first of [dates], for less or more, by those of the
+ * dates [before] it. [others]: the payments to the same one it has not made on its dates; [until]: the last day known.
+ * - A period with a payment for its very price has it.
+ * - Fewer of them must have come since it began. What goes on beside it is something else: energies beside a garage. As long as
+ *   nobody knows, those of another name are; but one payer hardly ever starts to pay twice, nor do the user's own accounts.
+ * - Where only some of the payments fit, it is a shop. The day may be any only when there is about one in a period, or two of
+ *   which one comes no more.
+ */
+private fun Recurrence.byHandBefore(
+    part: RecurrencePart,
+    others: List<HistoryEntry>,
+    before: List<LocalDate>,
+    dates: List<LocalDate>,
+    until: LocalDate,
+    step: Double,
+): List<Pair<LocalDate, HistoryEntry>> {
+    val close = daysOff(step)
+    val half = (step / 2).toLong()
+    val anyDay = step * ANY_DAY
+    val (earlier, since) = others.partition { dates.isEmpty() || it.date.isBefore(dates.first()) }
+    val priced = part.pricedLike(earlier)
+    val (exactly, similar) = priced.partition { it.difference <= SAME_PRICE_DISTANCE }
+    val exact = exactly.nearestTo(before, anyDay, step)
+    val places = before.filter { it !in exact }
+    val fixed = if (exactly.size * TWICE >= priced.size) exact.toList() else emptyList()
+    val exactDays = exactly.map { it.entry.date }.sorted()
+    val byHand = similar.filter { exactDays.near(it.entry.date, anyDay.toLong()).isEmpty() }
+    if (byHand.isEmpty()) return fixed
+
+    fun HistoryEntry.isNear(list: List<LocalDate>, reach: Long) = list.near(date, reach).isNotEmpty()
+    val beside = since.filter { !part.hasPriceOf(it) }
+    // The period of the last date may not be over yet, and a payment just before the first one may be for either of them.
+    val begun = dates.filter { date ->
+        beside.any { it.isNear(listOf(date), half) } ||
+            (!date.plusDays(half).isAfter(until) && earlier.none { !part.hasPriceOf(it) && it.isNear(listOf(date), half) })
+    }
+    fun isFewer(reach: Long): Boolean {
+        fun rate(list: List<HistoryEntry>, places: List<LocalDate>) = list.count { it.isNear(places, reach) }.toDouble() / places.size
+        fun isLike(entry: HistoryEntry) = part.priceDistanceTo(entry) != null
+        // All of them too, because the energies may cost much less in summer.
+        return rate(earlier, before) - rate(beside, begun) >= HALF && rate(earlier.filter(::isLike), before) - rate(beside.filter(::isLike), begun) >= HALF
+    }
+    val named = byHand.filter { one ->
+        val entry = one.entry
+        listOf(title, entry.partyName).any { sameParty(it, entry.description) } || part.isCalledLike(entry) || textKey(entry.description).isEmpty()
+    }
+    val isCalledSo = named.size >= byHand.size * CALLED_SO
+    val isInstead = if (begun.isEmpty()) isCalledSo || type != TransactionType.WITHDRAWAL else isFewer(half) || (begun.size > 1 && isFewer(close.toLong()))
+    if (!isInstead) return fixed
+    val own = if (isCalledSo) named else byHand
+    val isAnyDay = type == TransactionType.DEPOSIT || own.size <= places.size * (if (begun.size > 1) TWICE else ONCE)
+    val found = own.nearestTo(places, if (isAnyDay) anyDay else close, step)
+    return if (found.size * TWICE >= own.size) exact.toList() + found.toList() else fixed
 }
 
 /** Those of these sorted dates that are at most [days] from [day]. */
 private fun List<LocalDate>.near(day: LocalDate, days: Long): List<LocalDate> {
     val from = binarySearch(day.minusDays(days)).let { if (it < 0) -it - 1 else it }
-    return subList(from, size).takeWhile { !it.isAfter(day.plusDays(days)) }
+    val until = day.plusDays(days)
+    var end = from
+    while (end < size && !this[end].isAfter(until)) end++
+    return subList(from, end)
 }
 
 /** The next dates after [asOf], whatever the end of the calculation is. */
