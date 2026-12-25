@@ -246,10 +246,16 @@ internal fun List<PaymentSeries>.withBeside(known: List<HistoryEntry>, owned: Se
     val withdrawals = known.filter { it.type == TransactionType.WITHDRAWAL && !it.isBought }
     val paid = withdrawals.filter { it.journalId in owned }.groupBy { it.payee() }
     val others = withdrawals.filter { it.subscriptionId == null && it.journalId !in owned && it.payee() in paid }
+    // Its next payment is the first one of a subscription: it goes on there.
+    fun PaymentSeries.isLinkedNow(own: List<HistoryEntry>) = own.filter { it.subscriptionId != null }.groupBy { it.subscriptionId }.values.any { ofOne ->
+        val first = ofOne.first()
+        val difference = priceDistance(expected, first.amount)
+        first.date.isAfter(last.date) && difference != null && fitOf(difference, abs(ChronoUnit.DAYS.between(next, first.date)), stepDays) != null
+    }
     val beside = findSeries(others, asOf).map { it.asKnownBy(knownUntil) }.filter { series ->
         val payee = series.last.payee()
         val own = paid[payee].orEmpty()
-        series.active && series.payments.filter { priceDistance(series.expected, it.amount) != null }
+        series.active && !series.isLinkedNow(own) && series.payments.filter { priceDistance(series.expected, it.amount) != null }
             .count { one -> own.any { abs(ChronoUnit.DAYS.between(one.date, it.date)) * 2 <= series.stepDays } } >= 2 &&
             series.isOther(own.first(), others.filter { it.payee() == payee })
     }

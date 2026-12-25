@@ -177,7 +177,16 @@ internal fun regularPayments(
 
     // The subscriptions with their payments. One nobody pays any more costs nothing, and what goes on is not its payment.
     val splits = known.unlinkedSplits()
-    val taken = seriesOfSubscriptions(running, linked, active, known, splits, ofRecurrences, knownUntil, asOf)
+    val alike = seriesOfSubscriptions(running, linked, active, known, splits, ofRecurrences, knownUntil, asOf)
+    // A service beside one that is paid may show only without the payments of that one.
+    val unpaid = running.filter { it.id !in linked && it.id !in alike }
+    val taken = if (unpaid.isEmpty()) {
+        alike
+    } else {
+        val ofOthers = (running.flatMap { linked[it.id]?.all.orEmpty() } + alike.values.flatMap { it.payments }).journals()
+        val beside = active.filter { !it.belongsTo(ofOthers) }.withBeside(known, ofOthers, asOf, knownUntil).filter { it !in active }
+        alike + seriesOfSubscriptions(unpaid, linked, beside, known, splits, ofRecurrences, knownUntil, asOf)
+    }
     val bySubscription = linked + running.filter { it.id in taken }.associate { it.id to (linked[it.id] ?: SubscriptionPayments.None).plus(taken.getValue(it.id), it) }
     fun paymentsOf(subscription: Subscription) = bySubscription[subscription.id] ?: SubscriptionPayments.None
     val paid = running.filter { !it.isSilent(paymentsOf(it), asOf, knownUntil) }

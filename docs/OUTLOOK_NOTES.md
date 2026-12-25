@@ -361,7 +361,9 @@ payees of subscriptions are looked through once more without those. Such a serie
 price (from half to twice) came within half a period of a payment of the subscription, and it has more payments than the one found
 before that ends with the same one. But the payments from before a rule linked them are the subscription's own: a series that
 began before its first payment needs at least two later ones for the same price as the one before, or something about like that
-first payment paid beside at least half of the early ones, in the same transaction or by itself.
+first payment paid beside at least half of the early ones, in the same transaction or by itself. It is no other service
+when its next payment is the first one of a subscription there: it goes on in that. A running subscription that has no payments
+yet, linked or found, may take such a service for its own.
 
 ◆ **A series is over** with
 
