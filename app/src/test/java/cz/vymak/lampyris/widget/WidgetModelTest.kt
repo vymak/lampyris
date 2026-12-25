@@ -23,16 +23,15 @@ class WidgetModelTest {
 
     private fun money(value: String) = Money(BigDecimal(value), czk)
 
-    private fun summary(left: String? = "8344.10", spent: String = "11754.40", earned: String = "51864") = SummaryData(
+    private fun summary(spent: String = "11754.40", earned: String = "51864") = SummaryData(
         netWorth = listOf(money("115097.50")),
         earned = money(earned),
         spent = money(spent),
-        leftToSpend = left?.let(::money),
         unpaidBills = null,
     )
 
     private fun snapshot(left: String? = "8344.10", key: String = server.serverUrl!!, of: YearMonth = month) =
-        widgetSnapshotOf(summary(left = left), key, of, updatedAt = now.toInstant(ZoneOffset.UTC).toEpochMilli())
+        widgetSnapshotOf(summary(), left?.let(::money), key, of, updatedAt = now.toInstant(ZoneOffset.UTC).toEpochMilli())
 
     @Test
     fun amountsSurviveTheSnapshotExactly() {

@@ -1634,7 +1634,7 @@ Related reads:
 | `earned-in-X` | Sum of deposits in the range | ≥ 0 |
 | `bills-paid-in-X` | Subscriptions paid in the range | Positive [sample] |
 | `bills-unpaid-in-X` | Subscriptions still expected in the range | Negative [sample] |
-| `left-to-spend-in-X` | Budget limits minus budgeted spending. The limits are those overlapping the **user's view-range period that contains `start`** (preference `viewRange`, e.g. `1M` = calendar month of `start`; not exactly start..end). Since v6.7.16 each limit's spending is taken for the limit's own period and budget, so only budgets with a limit count. Since v6.7.18 a limit in a non-primary currency subtracts its spending again when conversion is off. `sub_title` = per-day amount left, counted from today to `end`. | Positive, or negative when overspent |
+| `left-to-spend-in-X` | Budget limits minus budgeted spending. The limits are those overlapping the **user's view-range period that contains `start`** (preference `viewRange`, e.g. `1M` = calendar month of `start`; not exactly start..end). Since v6.7.16 each limit's spending is taken for the limit's own period and budget, so only budgets with a limit count. Since v6.7.18 a limit in a non-primary currency subtracts its spending again when conversion is off. `sub_title` = per-day amount left, counted from today to `end`. **The app does not show it** (with a yearly view range it is of the whole year), it counts it from the budgets (`leftToSpend` in `ui/budgets`). | Positive, or negative when overspent |
 | `net-worth-in-X` | Balance **at `end`** of active Asset/Default/Loan/Mortgage/Debt accounts with `include_net_worth` true or unset | Signed |
 
 **Which keys are present:**

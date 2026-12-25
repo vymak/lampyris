@@ -30,6 +30,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -243,16 +244,18 @@ private class Kpi(
     val onClick: (() -> Unit)? = null,
     /** A short line under the amount saying where it comes from. */
     val caption: String? = null,
+    val loading: Boolean = false,
 )
 
 /**
  * KPI tiles in a two-column grid: income, expenses, left to spend (only with budget limits) and unpaid
  * subscriptions (only when non-zero). Amounts in whole units so they fit the half-width tiles. Nothing is shown when
- * the summary failed (the hero shows that error).
+ * the summary failed (the hero shows that error), and no left to spend when the budgets did (their card shows it).
  */
 @Composable
 internal fun KpiGrid(
     summary: LoadState<SummaryData>,
+    budgets: LoadState<DashboardBudgets>,
     onOpenSubscriptions: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -290,7 +293,8 @@ internal fun KpiGrid(
                     valueColor = finance.expense,
                 ),
             )
-            data.leftToSpend?.let { left ->
+            val left = budgets.dataOrNull?.leftToSpend
+            if (left != null || budgets is LoadState.Loading) {
                 add(
                     Kpi(
                         key = "left",
@@ -299,8 +303,9 @@ internal fun KpiGrid(
                         icon = Icons.Rounded.Savings,
                         iconContainerColor = scheme.secondaryContainer,
                         iconContentColor = scheme.onSecondaryContainer,
-                        valueColor = if (left.amount.signum() < 0) finance.expense else Color.Unspecified,
+                        valueColor = if (left != null && left.amount.signum() < 0) finance.expense else Color.Unspecified,
                         caption = stringResource(R.string.dashboard_kpi_left_to_spend_caption),
+                        loading = budgets is LoadState.Loading,
                     ),
                 )
             }
@@ -328,12 +333,10 @@ internal fun KpiGrid(
                 ) {
                     row.forEach { tile ->
                         key(tile.key) {
-                            KpiTile(
-                                tile = tile,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .fillMaxHeight(),
-                            )
+                            val tileModifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                            if (tile.loading) KpiTileSkeleton(tileModifier) else KpiTile(tile = tile, modifier = tileModifier)
                         }
                     }
                 }
@@ -386,16 +389,13 @@ private fun KpiSkeleton() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         repeat(2) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                repeat(2) {
-                    SkeletonBlock(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(112.dp),
-                        shape = MaterialTheme.shapes.large,
-                        progress = progress,
-                    )
-                }
+                repeat(2) { KpiTileSkeleton(Modifier.weight(1f), progress) }
             }
         }
     }
+}
+
+@Composable
+private fun KpiTileSkeleton(modifier: Modifier = Modifier, progress: State<Float> = rememberShimmerProgress()) {
+    SkeletonBlock(modifier = modifier.height(112.dp), shape = MaterialTheme.shapes.large, progress = progress)
 }

@@ -221,8 +221,9 @@ data class Page<T>(
  * [balance] = earned + spent, [billsPaid] positive, [billsUnpaid] negative, [leftToSpend] budgeted minus budgeted
  * spending (negative when overspent) for the server's view-range period that contains the start date, [netWorth]
  * signed. [leftToSpend] is EMPTY when the server has no budget limits: Firefly III then sends the plain spent amount
- * under the same key (`no_available_budgets: true`), which is not "left to spend" and is dropped. Display code shows
- * spent/unpaid as absolute values with their own labels.
+ * under the same key (`no_available_budgets: true`), which is not "left to spend" and is dropped. The screens count
+ * what is left to spend from the budgets instead: the view range of the server is not the month they show. Display code
+ * shows spent/unpaid as absolute values with their own labels.
  */
 data class Summary(
     val balance: List<Money>,

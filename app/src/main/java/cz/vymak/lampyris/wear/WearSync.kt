@@ -26,12 +26,14 @@ import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
+import cz.vymak.lampyris.ui.budgets.leftToSpend
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.dashboard.BudgetProgress
 import cz.vymak.lampyris.ui.dashboard.SummaryData
 import cz.vymak.lampyris.ui.dashboard.UpcomingPayment
 import cz.vymak.lampyris.ui.dashboard.budgetProgress
 import cz.vymak.lampyris.ui.dashboard.dashboardAccounts
+import cz.vymak.lampyris.ui.dashboard.pickPrimary
 import cz.vymak.lampyris.ui.dashboard.recentTransactions
 import cz.vymak.lampyris.ui.dashboard.sameAs
 import cz.vymak.lampyris.ui.dashboard.summaryData
@@ -142,7 +144,7 @@ class WearSync(
             val primary = async { runCatchingNonCancel { repository.primaryCurrency() } }
             val summary = async { repository.summary(start, end) }
             val recent = async { runCatchingNonCancel { recentTransactions(repository.transactions(page = 1).items) } }
-            val budgets = async { runCatchingNonCancel { repository.budgets(start, end, limitSpendingFrom = start) } }
+            val budgets = async { repository.budgets(start, end, limitSpendingFrom = start) }
             val accounts = async {
                 runCatchingNonCancel { dashboardAccounts(repository.accounts(AccountListType.ASSET)) }
             }
@@ -156,12 +158,14 @@ class WearSync(
             }
             val spentToday = async { runCatchingNonCancel { repository.summary(today, today) } }
             val currency = primary.await()
+            val period = Period.month(month)
             watchSnapshotOf(
                 settings = app,
                 language = AppTexts.language.tag,
                 summary = summaryData(summary.await(), currency),
                 recent = recent.await().orEmpty(),
-                budgets = budgets.await()?.let { budgetProgress(it, currency, Period.month(month), today, max = Int.MAX_VALUE) }.orEmpty(),
+                leftToSpend = leftToSpend(budgets.await(), period, today).pickPrimary(currency),
+                budgets = budgetProgress(budgets.await(), currency, period, today, max = Int.MAX_VALUE),
                 accounts = accounts.await().orEmpty(),
                 piggyBanks = piggyBanks.await().orEmpty(),
                 payments = payments.await().orEmpty(),
@@ -278,6 +282,7 @@ internal fun watchSnapshotOf(
     budgets: List<BudgetProgress>,
     month: YearMonth,
     updatedAt: Long,
+    leftToSpend: Money? = null,
     primary: Currency? = null,
     accounts: List<Account> = emptyList(),
     piggyBanks: List<PiggyBank> = emptyList(),
@@ -295,10 +300,10 @@ internal fun watchSnapshotOf(
         demo = settings.connectionMode == ConnectionMode.DEMO,
         hidden = hidden,
         month = month.toString(),
-        leftToSpend = money(summary?.leftToSpend),
+        leftToSpend = money(leftToSpend),
         spent = money(summary?.spent),
         earned = money(summary?.earned),
-        hasBudgetLimits = summary?.leftToSpend != null,
+        hasBudgetLimits = leftToSpend != null,
         recent = recent.take(WearProtocol.MAX_TRANSACTIONS).map { group ->
             WatchTransaction(
                 id = group.id,

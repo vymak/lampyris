@@ -82,8 +82,6 @@ data class SummaryData(
     val earned: Money?,
     /** Spent this month as a positive amount, or null as for [earned]. */
     val spent: Money?,
-    /** Budgeted minus spent (negative when overspent); null hides the tile (no budget limits). */
-    val leftToSpend: Money?,
     /** Expected but unpaid subscriptions this month as a positive amount; null (or zero) hides the tile. */
     val unpaidBills: Money?,
 )
@@ -185,6 +183,8 @@ data class DashboardBudgets(
     val limited: List<BudgetProgress>,
     val unlimited: List<UnlimitedBudget> = emptyList(),
     val moreUnlimited: Int = 0,
+    /** Of all limits (see leftToSpend), negative when overspent; null hides the tile (no budget limits). */
+    val leftToSpend: Money? = null,
     val byId: Map<String, Budget> = emptyMap(),
 ) {
     val isEmpty: Boolean get() = limited.isEmpty() && unlimited.isEmpty()

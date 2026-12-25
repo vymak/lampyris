@@ -14,6 +14,8 @@ import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionListType
+import cz.vymak.lampyris.ui.budgets.leftToSpend
+import cz.vymak.lampyris.ui.common.Period
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.JsonArrayBuilder
 import kotlinx.serialization.json.JsonObject
@@ -29,7 +31,6 @@ import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
 import java.math.BigDecimal
 import java.time.LocalDate
-import java.time.YearMonth
 import java.time.format.DateTimeParseException
 
 /**
@@ -47,6 +48,7 @@ import java.time.format.DateTimeParseException
 class FireflyChatTools(
     private val repository: FireflyRepository,
     private val localSearch: Boolean = false,
+    private val today: () -> LocalDate = { LocalDate.now() },
 ) : ChatToolbox {
 
     override val tools: List<ChatTool> = buildList {
@@ -261,17 +263,17 @@ class FireflyChatTools(
     }
 
     private suspend fun summary(start: LocalDate, end: LocalDate): JsonObject {
+        val month = Period(start, end).takeIf { it.isWholeMonth }
         val summary = repository.summary(start, end)
+        // Of a year it would add up what months long over have left.
+        val left = month?.let { leftToSpend(repository.budgets(start, end, limitSpendingFrom = start), it, today()) }
         return buildJsonObject {
             putMoney("earned", summary.earned)
             putMoney("spent", summary.spent)
             putMoney("balance", summary.balance)
             putMoney("subscriptions_paid", summary.billsPaid)
             putMoney("subscriptions_unpaid", summary.billsUnpaid)
-            // Firefly III counts the budget limits of the month (its view range) that contains the first day, whatever
-            // the last one is: as a total of a year it would be January's.
-            val month = YearMonth.from(start)
-            if (start == month.atDay(1) && end == month.atEndOfMonth()) putMoney("left_to_spend", summary.leftToSpend)
+            if (left != null) putMoney("left_to_spend", left)
             putMoney("net_worth", summary.netWorth)
         }
     }

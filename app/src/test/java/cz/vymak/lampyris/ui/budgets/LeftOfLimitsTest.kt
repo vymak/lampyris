@@ -14,6 +14,7 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.domain.model.Summary
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.cashflow.CashFlowViewModel
 import cz.vymak.lampyris.ui.common.LoadState
@@ -21,6 +22,7 @@ import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.dashboard.DashboardBudgets
 import cz.vymak.lampyris.ui.dashboard.DashboardViewModel
 import cz.vymak.lampyris.ui.history.unsupported
+import cz.vymak.lampyris.widget.loadWidgetSnapshot
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -54,6 +56,10 @@ private class OneBudget(
         BigDecimal(payments.filter { (day) -> !day.isBefore(start) && !day.isAfter(end) }.sumOf { it.second })
 
     override suspend fun primaryCurrency() = CZK
+
+    /** Left to spend is of the yearly view set on the server. */
+    override suspend fun summary(start: LocalDate, end: LocalDate) =
+        Summary(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), listOf(Money(BigDecimal(25000), CZK)), emptyList())
 
     override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?) = listOf(
         Budget(
@@ -131,7 +137,9 @@ class LeftOfLimitsTest {
         val months = (1..12).map { Period.month(YearMonth.of(2026, it)) }
         val repository = OneBudget(10000, months, months.map { it.start to if (it == december) 5000 else 8000 })
         assertEquals(everywhere("5000", 12L, "416.66"), told(repository, Period.year(2026)))
-        assertEquals("5000", overview(repository).limited.single().remaining.plain())
+        assertEquals(listOf("5000", "5000"), overview(repository).let { listOf(it.leftToSpend?.amount, it.limited.single().remaining) }.map { it.plain() })
+        // The widget too, whatever the view range of the server is.
+        assertEquals("5000", loadWidgetSnapshot(repository, "server", today, updatedAt = 0).leftToSpend?.toMoney()?.amount.plain())
         advanceUntilIdle()
     }
 
@@ -142,8 +150,13 @@ class LeftOfLimitsTest {
         val payments = listOf("2026-12-02" to 500, "2026-12-09" to 900, "2026-12-15" to 800, "2026-12-20" to 300)
         val repository = OneBudget(1400, weeks, payments.map { (date, amount) -> day(date) to amount })
         assertEquals(everywhere("300", 1L, "300"), told(repository, december))
-        val card = overview(repository).limited.single()
-        assertEquals(listOf("300", "2500", "4200"), listOf(card.remaining, card.spent, card.limit).map { it.plain() })
+        val overview = overview(repository)
+        val card = overview.limited.single()
+        assertEquals(
+            listOf("300", "300", "2500", "4200"),
+            listOf(overview.leftToSpend?.amount, card.remaining, card.spent, card.limit).map { it.plain() },
+        )
+        assertEquals("300", loadWidgetSnapshot(repository, "server", today, updatedAt = 0).leftToSpend?.toMoney()?.amount.plain())
         advanceUntilIdle()
     }
 

@@ -98,7 +98,6 @@ private val PreviewState = DashboardUiState(
             netWorth = listOf(Money(BigDecimal("486210.55"), PreviewCzk), Money(BigDecimal("1250.00"), PreviewEur)),
             earned = Money(BigDecimal("58400.00"), PreviewCzk),
             spent = Money(BigDecimal("23718.40"), PreviewCzk),
-            leftToSpend = Money(BigDecimal("8281.60"), PreviewCzk),
             unpaidBills = Money(BigDecimal("1747.00"), PreviewCzk),
         ),
     ),
@@ -169,6 +168,7 @@ private val PreviewState = DashboardUiState(
                 UnlimitedBudget("24", "Dovolená", null),
             ),
             moreUnlimited = 2,
+            leftToSpend = Money(BigDecimal("8281.60"), PreviewCzk),
         ),
     ),
     upcoming = LoadState.Success(

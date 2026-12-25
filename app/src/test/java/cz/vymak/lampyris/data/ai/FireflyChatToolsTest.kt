@@ -4,6 +4,9 @@ import cz.vymak.lampyris.data.demo.DemoFireflyRepository
 import cz.vymak.lampyris.data.demo.DemoSearch
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.BudgetLimit
+import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.Summary
@@ -108,6 +111,25 @@ class FireflyChatToolsTest {
         assertNotNull(left("2026-12-01", "2026-12-31"))
         assertNull(left("2026-01-01", "2026-12-31"))
         assertNull(left("2026-12-01", "2026-12-10"))
+    }
+
+    @Test
+    fun `what is left to spend comes from the limits of that month, not from the view range of the server`() = runTest {
+        val demo = DemoFireflyRepository(clock = clock, latencyMs = 0)
+        val currency = demo.primaryCurrency()
+        val yearly = object : FireflyRepository by demo {
+            override suspend fun summary(start: LocalDate, end: LocalDate): Summary =
+                demo.summary(start, end).copy(leftToSpend = listOf(Money(BigDecimal(25000), currency)))
+
+            override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
+                assertEquals(start, limitSpendingFrom)
+                val limit = BudgetLimit("1", "1", start, end, BigDecimal(10000), currency, spent = BigDecimal(7000), period = null)
+                return listOf(demo.budgets(start, end).first().copy(limits = listOf(limit)))
+            }
+        }
+        val left = FireflyChatTools(yearly) { LocalDate.of(2026, 12, 10) }
+            .call(FireflyChatTools.GET_SUMMARY, args("start" to "2026-11-01", "end" to "2026-11-30"))["left_to_spend"]
+        assertEquals("3000", left!!.jsonArray.single().jsonObject["amount"]!!.jsonPrimitive.content)
     }
 
     @Test

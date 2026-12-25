@@ -36,7 +36,6 @@ class WatchSnapshotTest {
         netWorth = listOf(money("100000")),
         earned = money("51864"),
         spent = money("11754.40"),
-        leftToSpend = money("8343.60"),
         unpaidBills = null,
     )
 
@@ -60,7 +59,9 @@ class WatchSnapshotTest {
     }
 
     private fun snapshot(settings: AppSettings = server, recent: List<TransactionGroup> = (1..10).map { group("$it") }) =
-        watchSnapshotOf(settings, "cs", summary, recent, budgets, month, updatedAt = 1_000L, accounts = accounts)
+        watchSnapshotOf(
+            settings, "cs", summary, recent, budgets, month, updatedAt = 1_000L, leftToSpend = money("8343.60"), accounts = accounts,
+        )
 
     private fun account(id: String, balance: String) = Account(
         id = id, name = "Účet $id", type = AccountType.ASSET, role = "defaultAsset", currency = czk,

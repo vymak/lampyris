@@ -1032,8 +1032,8 @@ Overview), `spentToday` (`summary(today, today)`, the watch drops it when the sn
 **Phone** (`app/.../wear/`): `WearSync.publish()` sends only when `AppSettings.wearSync` (Settings → Watch, shown only
 when `CapabilityClient` finds `lampyris_wear`) is on and a watch has the app; with the switch off it deletes the item.
 Data as the widget plus `transactions(page = 1)`, `budgets(month)`, asset accounts, `piggyBanks()` (active),
-`subscriptions(today, today + 30)` and `summary(today, today)`, each but the month's summary optional; a failed summary sends nothing (the watch keeps
-the last figures; the worker retries up to 3 times) and, while hidden, `maskPublished()` rewrites the stored item
+`subscriptions(today, today + 30)` and `summary(today, today)`, each but the month's summary and the budgets (left to
+spend) optional; without those two it sends nothing (the watch keeps the last figures; the worker retries up to 3 times) and, while hidden, `maskPublished()` rewrites the stored item
 without amounts (`WatchSnapshot.masked()`). Before `put` the settings are read again: a snapshot loaded before a
 sign-out, another server or Hide amounts is dropped. Only user-triggered sends are `setUrgent()`, the hourly one is not.
 Triggers in `AppContainer`: writes (`publishSoon`, 10 s, no network constraint), `WatchLook` changes (data source;
@@ -1183,6 +1183,9 @@ spending of those days when they are only a part of the period. The limit and th
 it (`LeftNote` says why they do not add up), and the bar and the percentage are theirs. The projection of the detail is
 compared with the limit only when the limits reach the end of the period, and its pace counts what was spent up to today
 (`periodSoFar`); a payment entered ahead is added once.
+"Zbývá utratit" (the tile of the Overview, the widget, the watch, `left_to_spend` of the chat) is `leftToSpend` of the same
+file: of every limit that reaches into the month and is not over the whole amount minus the spending of its own period.
+The `left-to-spend` of `summary/basic` is not used, it is of the view range set in the web interface of the server.
 
 **Budget planning** (`BudgetPlanRoute`, `ui/plan`): `BudgetPlanLogic` (pure) is a port of Lampyris web's `planLogic.ts`; keep
 both the same. One month at a time (the web has a table on wide windows). A cell is a `Limit` with exactly the month's

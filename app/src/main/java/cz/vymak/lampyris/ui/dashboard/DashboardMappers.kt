@@ -10,6 +10,7 @@ import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Summary
 import cz.vymak.lampyris.domain.model.spentIn
+import cz.vymak.lampyris.ui.budgets.leftToSpend
 import cz.vymak.lampyris.ui.budgets.notOver
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.format.nameCollator
@@ -60,13 +61,7 @@ internal fun List<Money>.pickPrimary(primary: Currency?): Money? =
 private fun resolveCurrency(primary: Currency?, vararg lists: List<Money>): Currency? =
     primary ?: lists.firstNotNullOfOrNull { it.firstOrNull()?.currency }
 
-/**
- * Summary of the current month for the hero and KPI tiles.
- *
- * Firefly III sends "left to spend" even without budget limits: it then falls back to the (negative) spent amount
- * (`no_available_budgets`, not exposed in the domain model). That case is recognised by `leftToSpend == spent <= 0`
- * and hidden, because "Zbývá utratit −5 000 Kč" would be misleading.
- */
+/** Summary of the current month for the hero and KPI tiles; what is left to spend comes from the budgets. */
 internal fun summaryData(summary: Summary, primary: Currency?): SummaryData {
     val currency = resolveCurrency(primary, summary.netWorth, summary.earned, summary.spent)
     fun zero(): Money? = currency?.let { Money(BigDecimal.ZERO, it) }
@@ -78,10 +73,6 @@ internal fun summaryData(summary: Summary, primary: Currency?): SummaryData {
     val netWorth = listOfNotNull(netWorthPrimary ?: zero()) + netWorthOthers
 
     val spentRaw = summary.spent.pickPrimary(currency)
-    val left = summary.leftToSpend.pickPrimary(currency)?.takeUnless { l ->
-        val spentAmount = spentRaw?.takeIf { it.currency.sameAs(l.currency) }?.amount ?: BigDecimal.ZERO
-        l.amount.signum() <= 0 && l.amount.compareTo(spentAmount) == 0
-    }
     val unpaid = summary.billsUnpaid.pickPrimary(currency)
         ?.let { Money(it.amount.abs(), it.currency) }
         ?.takeIf { it.amount.signum() != 0 }
@@ -90,7 +81,6 @@ internal fun summaryData(summary: Summary, primary: Currency?): SummaryData {
         netWorth = netWorth,
         earned = summary.earned.pickPrimary(currency)?.let { Money(it.amount.abs(), it.currency) } ?: zero(),
         spent = spentRaw?.let { Money(it.amount.abs(), it.currency) } ?: zero(),
-        leftToSpend = left,
         unpaidBills = unpaid,
     )
 }
@@ -247,6 +237,7 @@ internal fun budgetProgress(
 /**
  * The dashboard's budget section: [budgetProgress] for the budgets with a limit, plus up to [MAX_UNLIMITED_BUDGETS]
  * active budgets without a limit this month (the most spent first, then by name), so the user can set one there.
+ * [budgets] are loaded with the spending of their limits.
  */
 internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?, month: Period, today: LocalDate): DashboardBudgets {
     val collator = nameCollator()
@@ -271,6 +262,7 @@ internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?, month: 
         limited = budgetProgress(budgets, primary, month, today),
         unlimited = unlimited.take(MAX_UNLIMITED_BUDGETS),
         moreUnlimited = (unlimited.size - MAX_UNLIMITED_BUDGETS).coerceAtLeast(0),
+        leftToSpend = leftToSpend(budgets, month, today).pickPrimary(primary),
         byId = budgets.associateBy { it.id },
     )
 }

@@ -251,6 +251,23 @@ internal fun Budget.toRow(primary: Currency, period: Period, asOf: AsOf? = null)
     )
 }
 
+/**
+ * "Zbývá utratit" of a [month], per currency: of its limits (in the current month those that are not over) the whole
+ * amount minus what was spent in the limit's own period; empty without any limit. The server's left-to-spend has the
+ * limits of the view range set in its web interface (a week, a year), whatever is asked for. [budgets] are loaded with
+ * the spending of their limits.
+ */
+internal fun leftToSpend(budgets: List<Budget>, month: Period, today: LocalDate): List<Money> =
+    budgets.filter { it.active }
+        .flatMap { budget ->
+            val limits = budget.limits.filter { overlapDays(it, month) > 0L }
+            val running = limits.notOver(month, today)
+            limits.map { it.currency to if (it in running) it.amount - (it.spent ?: BigDecimal.ZERO) else BigDecimal.ZERO }
+        }
+        .groupBy({ it.first.code }, { it })
+        .values
+        .map { left -> Money(left.map { it.second }.sum(), left.first().first) }
+
 /** Days left in [period] including [today], or null when [today] is outside the period. */
 internal fun daysLeftIn(period: Period, today: LocalDate): Long? =
     if (today in period) ChronoUnit.DAYS.between(today, period.end) + 1 else null

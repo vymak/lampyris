@@ -304,6 +304,7 @@ internal fun DashboardContent(
                 item(key = "kpi", contentType = "kpi") {
                     KpiGrid(
                         summary = state.summary,
+                        budgets = state.budgets,
                         onOpenSubscriptions = onOpenSubscriptions,
                         modifier = Modifier.padding(top = 12.dp),
                     )

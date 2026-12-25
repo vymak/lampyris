@@ -22,6 +22,9 @@ import cz.vymak.lampyris.di.networkConstraints
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.ui.budgets.leftToSpend
+import cz.vymak.lampyris.ui.common.Period
+import cz.vymak.lampyris.ui.dashboard.pickPrimary
 import cz.vymak.lampyris.ui.dashboard.summaryData
 import java.time.LocalDate
 import java.time.YearMonth
@@ -55,8 +58,8 @@ private val Context.widgetDataStore: DataStore<Preferences> by preferencesDataSt
 )
 
 /**
- * Keeps the home screen widget filled: loads this month's figures from the current data source (one call, the same
- * summary as the Overview), stores them and redraws every widget. Does nothing while no widget is placed.
+ * Keeps the home screen widget filled: loads this month's figures from the current data source (the same as on the
+ * Overview), stores them and redraws every widget. Does nothing while no widget is placed.
  *
  * Refreshes: when a widget is added, about every hour, soon after a write in the app and when the app goes to the
  * background (unless the figures are only minutes old). Settings that change only the look (Hide amounts, app lock,
@@ -106,16 +109,7 @@ class WidgetUpdater(
         if (!hasWidgets()) return
         if (key != null) {
             try {
-                val month = YearMonth.from(LocalDate.now())
-                val primary = try {
-                    repository.primaryCurrency()
-                } catch (e: CancellationException) {
-                    throw e
-                } catch (_: Exception) {
-                    null
-                }
-                val summary = summaryData(repository.summary(month.atDay(1), month.atEndOfMonth()), primary)
-                val snapshot = widgetSnapshotOf(summary, key, month, System.currentTimeMillis())
+                val snapshot = loadWidgetSnapshot(repository, key, LocalDate.now(), System.currentTimeMillis())
                 document.update { JSON.encodeToString(WidgetSnapshot.serializer(), snapshot) }
             } catch (e: CancellationException) {
                 throw e
@@ -205,6 +199,26 @@ class WidgetUpdater(
         const val PERIOD_MINUTES = 60L
         const val SOON_DELAY_SECONDS = 10L
     }
+}
+
+/** The figures of [today]'s month, the same as on the Overview; fails when the summary or the budgets cannot be loaded. */
+internal suspend fun loadWidgetSnapshot(
+    repository: FireflyRepository,
+    dataSourceKey: String,
+    today: LocalDate,
+    updatedAt: Long,
+): WidgetSnapshot {
+    val primary = try {
+        repository.primaryCurrency()
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        null
+    }
+    val month = Period.thisMonth(today)
+    val summary = summaryData(repository.summary(month.start, month.end), primary)
+    val left = leftToSpend(repository.budgets(month.start, month.end, limitSpendingFrom = today), month, today).pickPrimary(primary)
+    return widgetSnapshotOf(summary, left, dataSourceKey, YearMonth.from(today), updatedAt)
 }
 
 internal fun widgetRefreshRequest(delaySeconds: Long, needsNetwork: Boolean): OneTimeWorkRequest =

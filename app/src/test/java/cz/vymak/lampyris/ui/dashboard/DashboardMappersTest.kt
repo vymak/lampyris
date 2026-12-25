@@ -42,7 +42,6 @@ class DashboardMappersTest {
         spent: List<Money> = emptyList(),
         earned: List<Money> = emptyList(),
         billsUnpaid: List<Money> = emptyList(),
-        leftToSpend: List<Money> = emptyList(),
         netWorth: List<Money> = emptyList(),
     ) = Summary(
         balance = emptyList(),
@@ -50,7 +49,7 @@ class DashboardMappersTest {
         earned = earned,
         billsPaid = emptyList(),
         billsUnpaid = billsUnpaid,
-        leftToSpend = leftToSpend,
+        leftToSpend = emptyList(),
         netWorth = netWorth,
     )
 
@@ -63,7 +62,6 @@ class DashboardMappersTest {
                 spent = listOf(eur("-10"), czk("-2500.50")),
                 earned = listOf(czk("40000")),
                 billsUnpaid = listOf(czk("-1747")),
-                leftToSpend = listOf(czk("8000")),
                 netWorth = listOf(eur("1250"), czk("486210.55")),
             ),
             primary = czk,
@@ -73,33 +71,13 @@ class DashboardMappersTest {
         assertAmount("2500.50", data.spent?.amount, "spent is shown positive")
         assertEquals("CZK", data.spent?.currency?.code)
         assertAmount("40000", data.earned?.amount)
-        assertAmount("8000", data.leftToSpend?.amount)
         assertAmount("1747", data.unpaidBills?.amount, "unpaid bills are shown positive")
     }
 
     @Test
-    fun summaryHidesLeftToSpendFallbackAndZeroUnpaidBills() {
-        // Without budget limits Firefly III reports "left to spend" = spent (negative).
-        val data = summaryData(
-            summary(
-                spent = listOf(czk("-5000")),
-                leftToSpend = listOf(czk("-5000.000000")),
-                billsUnpaid = listOf(czk("0")),
-                netWorth = listOf(czk("1000")),
-            ),
-            primary = czk,
-        )
-        assertNull(data.leftToSpend)
-        assertNull(data.unpaidBills)
-    }
-
-    @Test
-    fun summaryKeepsOverspentLeftToSpend() {
-        val data = summaryData(
-            summary(spent = listOf(czk("-5000")), leftToSpend = listOf(czk("-1200"))),
-            primary = czk,
-        )
-        assertAmount("-1200", data.leftToSpend?.amount)
+    fun summaryHidesZeroUnpaidBills() {
+        val month = summary(spent = listOf(czk("-5000")), billsUnpaid = listOf(czk("0")), netWorth = listOf(czk("1000")))
+        assertNull(summaryData(month, primary = czk).unpaidBills)
     }
 
     @Test
@@ -294,11 +272,17 @@ class DashboardMappersTest {
 
     // --- budgets ---
 
-    private fun limit(amount: String, spent: String?, currency: Currency = czk) = BudgetLimit(
-        id = "l$amount",
+    private fun limit(
+        amount: String,
+        spent: String?,
+        currency: Currency = czk,
+        start: String = "2026-12-01",
+        end: String = "2026-12-31",
+    ) = BudgetLimit(
+        id = "l$amount$start",
         budgetId = "b",
-        start = LocalDate.of(2026, 12, 1),
-        end = LocalDate.of(2026, 12, 31),
+        start = LocalDate.parse(start),
+        end = LocalDate.parse(end),
         amount = BigDecimal(amount),
         currency = currency,
         spent = spent?.let { BigDecimal(it) },
@@ -359,6 +343,45 @@ class DashboardMappersTest {
         assertEquals(7, result.byId.size)
         assertFalse(result.isEmpty)
         assertTrue(dashboardBudgets(emptyList(), czk, december, today).isEmpty)
+    }
+
+    private fun left(vararg budgets: Budget, primary: Currency? = czk, today: LocalDate = LocalDate.of(2026, 12, 20)) =
+        dashboardBudgets(budgets.toList(), primary, december, today).leftToSpend?.let { "${it.amount.toPlainString()} ${it.currency.code}" }
+
+    @Test
+    fun leftToSpendIsWhatTheLimitsOfTheMonthHaveMinusWhatWasSpentInTheirOwnPeriods() {
+        val food = budget("1", listOf(limit("10000", "7000")), listOf(czk("7000")))
+        assertEquals("3000 CZK", left(food))
+        // A year counts whole; a budget without a limit and an inactive one do not.
+        val insurance = budget("2", listOf(limit("12000", "10000", start = "2026-01-01")), listOf(czk("10000")))
+        val inactive = budget("4", listOf(limit("900", "0")), active = false)
+        assertEquals("5000 CZK", left(food, insurance, budget("3", emptyList(), listOf(czk("500"))), inactive))
+        assertEquals("-700 CZK", left(budget("1", listOf(limit("10000", "11200"))), budget("2", listOf(limit("500", "0")))))
+        assertNull(left(budget("1", emptyList(), listOf(czk("5000")))), "not told without a limit")
+    }
+
+    @Test
+    fun leftToSpendSaysTheSameAsTheBudgetsAboutWeeksThatAreOver() {
+        val pocketMoney = budget(
+            "1",
+            listOf(
+                limit("1400", "400", start = "2026-12-07", end = "2026-12-13"),
+                limit("1400", "200", start = "2026-12-14", end = "2026-12-20"),
+            ),
+            listOf(czk("600")),
+        )
+        val shown = dashboardBudgets(listOf(pocketMoney), czk, december, LocalDate.of(2026, 12, 16))
+        assertAmount("1200", shown.leftToSpend?.amount)
+        assertAmount("1200", shown.limited.single().remaining)
+        // The new week has no limit yet.
+        assertEquals("0 CZK", left(pocketMoney, today = LocalDate.of(2026, 12, 21)))
+    }
+
+    @Test
+    fun leftToSpendIsInThePrimaryCurrencyOrInTheOneTheLimitsHave() {
+        val koruna = budget("1", listOf(limit("1000", "100")))
+        val euro = budget("2", listOf(limit("50", "20", eur)))
+        assertEquals(listOf("900 CZK", "30 EUR", "30 EUR"), listOf(left(euro, koruna), left(euro), left(euro, primary = null)))
     }
 
     @Test

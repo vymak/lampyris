@@ -43,12 +43,18 @@ data class WidgetSnapshot(
     val updatedAt: Long,
 )
 
-/** The snapshot of [summary] for [month] of [dataSourceKey]. */
-fun widgetSnapshotOf(summary: SummaryData, dataSourceKey: String, month: YearMonth, updatedAt: Long): WidgetSnapshot =
+/** The snapshot of [summary] and [leftToSpend] (null without budget limits) for [month] of [dataSourceKey]. */
+fun widgetSnapshotOf(
+    summary: SummaryData,
+    leftToSpend: Money?,
+    dataSourceKey: String,
+    month: YearMonth,
+    updatedAt: Long,
+): WidgetSnapshot =
     WidgetSnapshot(
         dataSourceKey = dataSourceKey,
         month = month.toString(),
-        leftToSpend = summary.leftToSpend?.let(WidgetMoney::of),
+        leftToSpend = leftToSpend?.let(WidgetMoney::of),
         spent = summary.spent?.let(WidgetMoney::of),
         earned = summary.earned?.let(WidgetMoney::of),
         updatedAt = updatedAt,
