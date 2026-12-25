@@ -1,8 +1,9 @@
 # Year in review, payment monitor, emergency fund and balance outlook
 
-Spec shared by the Android app and Lampyris web. Both implement the same rules, and both test suites contain the
-examples from the last section, so the two apps give the same numbers for the same data. Everything is computed on the
-device from data Firefly III already has; nothing is written and nothing is sent anywhere else.
+Spec shared by the Android app and Lampyris web. Both implement these rules, and both test suites contain the examples from
+the last section, so the two apps give the same numbers for the same data, except where they differ on purpose ("Where the two
+apps differ" at the end of section 2). Everything is computed on the device from data Firefly III already has; nothing is
+written and nothing is sent anywhere else.
 
 Firefly III itself will not do forecasting (docs: "What Firefly III is not", *Prediction, forecasting, future
 gazing*), because one-off expenses spoil predictions. The outlook therefore shows a range, says which one-off expenses it
@@ -22,13 +23,12 @@ the quick search; the payment monitor also opens from the subscriptions screen.
 Texts: Android `strings_year.xml`, `strings_regular.xml`, `strings_reserve.xml`, `strings_outlook.xml`, imported into the
 web by `tools/import-strings.mjs` (they are NOT in its `OWN_TEXTS`).
 
-The rules marked with ▲ (payments of a subscription nobody linked, prices in a foreign currency, due payments in days
-nobody has entered yet, hidden payments that change their key) came with Android 0.20.0; Lampyris web has them since its
-sync with that version, not in 0.14.0. The rules marked with ◆ (which days are known, splits, what is one payment and what
-is not, payments entered ahead) came after Android 0.20.0; Lampyris web has them since December 2026 and says in its
-`ANDROID_SYNC.md` where it differs on purpose, and here is one more difference ("Parts nobody linked"). `households.txt`
-has none of these cases, so its results are the same in both. What belongs to Lampyris Plus is a matter of the Android app
-only (`PLUS_NOTES.md`).
+The rules marked with ▲ (payments of a subscription nobody linked, prices in a foreign currency, due payments in days nobody
+has entered yet, hidden payments that change their key) came with Android 0.20.0; Lampyris web has them since its sync with
+that version, not in 0.14.0. The rules marked with ◆ (which days are known, splits, what is one payment and what is not,
+payments entered ahead) came after Android 0.20.0; Lampyris web has them since December 2026 and lists in its `ANDROID_SYNC.md`
+where it differs. `households.txt` has none of these cases, so its results are the same in both. What belongs to Lampyris Plus
+is a matter of the Android app only (`PLUS_NOTES.md`).
 
 ## 1. Transaction history
 
@@ -74,17 +74,37 @@ has not stopped spending. So every calculation asks for each own account until w
 
 ◆ **Whole payments.** Everything in this section works with payments, not splits. The splits of one transaction with the same
 type, currency, own account and subscription are one payment: those linked to a subscription whatever their party, the others
-when they have the same one. Amounts and foreign amounts add up, the name is that of the largest split, the journal id that of
-the last one. They stay apart
+when they have the same one (on the cash account also the same description without numbers). Amounts and foreign amounts add up,
+the name is that of the largest split, the journal id that of the last one. They stay apart for incomes: a salary and a bonus are
+two kinds of them. More than 8 splits to one party are a receipt entered by its items and always one payment.
 
-- for incomes: a salary and a bonus are two kinds of them;
-- when one split alone costs the same (2 %) as the payment to that party before it (of the first one, after it), all of
-  them together do not, and they do not come for the same sum before or after either: a phone bought with the monthly bill
-  is no new price of the bill. When they are linked, only that split stays the payment of the subscription;
-- when they are contracts paid at once: they are not linked, and one split has the party and the price of what a
-  recurrence sends to one payee (2.3), or each has the price of some running subscription without any payment, and all of
-  them together have neither. Such prices of subscriptions say nothing when a recurrence to that payee is nearer to the
-  whole than to any split.
+**The user keeps them** as contracts that are only paid at once when they are not linked, and one split has the party and the
+price of what a recurrence sends to one payee (2.3), or each has the price of some running subscription without any payment. They
+are kept together when all of them have such a price. Such prices of subscriptions say nothing when a recurrence to that payee is
+nearer to the whole than to any split.
+
+**What was only bought with a bill** is told by up to 12 payments to the same party before it, the nearest first (of the first
+ones by those after it), also by those linked to a subscription when no split here is linked. Amounts are the same up to 2 %.
+
+1. A split that was the whole payment the last time its price was paid, and that has been there at least as often as the others,
+   is the bill, unless all splits together have cost the same as often. What was paid more than once goes first. An operator sells
+   covers too and a landlord gets the energies, so the very last payment alone says little. When that payment had a few crowns
+   more, the price has to have come alone more often than not.
+2. Otherwise splits are left out while the bill has more of them than the last one with a split for the same price and the rest
+   costs more nearly what that one did. A part that was divided stays.
+3. When nothing is left out, but the last two payments with the same splits have one price and something for more than twice as
+   much came instead of the missing part (and for more than a quarter of the rest), that is a settlement and no new price: the
+   payment costs what the last one did, or only its own splits when the missing part is at most a tenth of them.
+4. What would be left out is a part of the bill all the same when it goes on: the next payment with the bill has as many splits,
+   and all of them cost the same, or the others are called the same (otherwise than the bill) for at most 4 times more or less, or
+   the next two have others from half to twice as much. Energies are never the same, but a cover may be bought a month after a
+   phone.
+
+What is left out is no payment of a subscription, has no rhythm and is usual spending, unless its price is paid there alone too.
+
+**A fixed price with something else beside it each time.** When the payments to a party do not repeat (2.1), but one split of each
+does, for the most frequent price (in at least half of those with several splits; of the others the nearest one), only that split
+is the payment. Not when the user keeps all of them together.
 
 A `subscriptionId` that no subscription has is no link: a server keeps it on the payments of a deleted one.
 
@@ -104,7 +124,8 @@ of it, what costs the same (2 %) first. Before all others go
 
 - the linked splits, unless they are not from half to twice the price, because then they are new parts, or the place is of a
   part that was only completed the last time and another split costs the same as that;
-- what nobody had linked on the last bill (transaction) nor on one of the two before it: it stays what it is.
+- what nobody had linked on the last bill (transaction) and on one of the two before it: it stays what it is. What was on two of
+  the last bills has one place, for its later price.
 
 There are also places for what nobody had linked on the last bill only; for the parts of other subscriptions whose last
 payment was on the same bill, when they **wait** for the next one (no linked payment is less than half a period away, and
@@ -122,11 +143,8 @@ payment for a price in its range (2 %), both with the days from their date as a 
   around the last one is expected again a period later. Contracts kept by themselves as subscriptions with one split have
   their places here too.
 
-Splits linked this way are parts of the payment whatever one of them costs (the exception for a purchase on the bill above is
-not for them). Payments entered ahead are completed in the same way.
-
-(Lampyris web has a simpler rule for this, `withAllParts`: up to the usual number of splits, those nearest to the usual
-sum. It takes another service on the bill, the price of another subscription or a second flat for a part.)
+Splits linked this way are parts of the payment whatever one of them costs (what is said of a purchase on the bill above is not
+for them). Payments entered ahead are completed in the same way.
 
 ### 2.1 Series found in the history
 
@@ -204,15 +222,16 @@ account has a transaction on that day or later, or, unless it is behind, any acc
 ended: it is never shown or projected, but its payments still do not count as usual spending.
 
 **Expected amount**: the last amount when the last two differ by at most 2 % of the earlier one or when there is a price
-change (2.2), else the lower median of the last 6.
+change (2.2), else the lower median of the last 6. ◆ Of these only those since the payment has had as many splits as the last one
+count, when there are at least two: heating that comes with the rent since October is in the price from November.
 
 ◆ An income that comes once for quite another price (more than 10 %) after a steady one is not the expected amount and no
 price change yet: a bonus is in it, or a part is missing. It is when it comes again.
 
-◆ **Twice a month is not every two weeks.** A series of every 2 weeks that took more than 2 days longer than 14 days each,
-and whose payments all lie within 3 days of two days of the month, with at least 3 on each, is two monthly ones (keys with
-`|` and the day after them): two contracts, or two wages, for much the same price half a month apart. What really comes
-every two weeks moves through the month.
+◆ **Twice a month is not every two weeks.** A series of every 2 weeks that took more than 2 days longer than 14 days each, and
+whose payments all lie within 3 days of two days of the month, with at least 3 on each, is two monthly ones (keys with `|` and
+the smallest amount, as for a cluster, then `|` and the day): two contracts, or two wages, for much the same price half a month
+apart. What really comes every two weeks moves through the month.
 
 **Deviation**: 0 while the last two amounts are the same or after a price change, else the sample standard deviation of the
 last 6 amounts (of an income by months: of its sums).
@@ -286,7 +305,8 @@ These payments settle the date and are no usual spending.
 
 ◆ **A series is the payment of a running subscription** when its last payment is linked to or taken by it (a new rule does not
 link the older ones), or more than half of them are. Otherwise a running subscription takes one of the found withdrawal series
-that come as often, all subscriptions together by the smallest distance (as above):
+that come about as often (0.8 to 1.25 times: every four weeks looks like every month), all subscriptions together by the smallest
+distance (as above):
 
 - **by its name** (`sameParty` with the party or the last description), when the next date is at most 31 days (or half a
   period) from one of its own and the subscription has no payment of its own within half a period of one of the series
@@ -294,21 +314,46 @@ that come as often, all subscriptions together by the smallest distance (as abov
   2 % off), or the subscription has no payment of its own, then on any day; or it is from half to twice its last one, and
   the difference of the price as a part of it and the days as a part of these 31 (or half a period) are together at most
   0.75. In two currencies without a rate the price is not compared;
-- **by its day and price**, when it has no payment at all: a date at most 5 days off and the expected amount from its
-  minimum to its maximum (or 2 % off), or two payments of the series in a row were, when it does not begin after the last
-  one: it was made for the price before the last rise. Otherwise a rent just added under another name would count twice.
+- **by its day and price**, when it has no payment at all: a date at most 5 days off, and one of these. Otherwise a rent just
+  added under another name would count twice.
+  - The expected amount is from its minimum to its maximum (or 2 % off).
+  - One split of each of the last two payments is: a subscription for the rent only has the services with it. Not when a
+    recurrence has made the last payment; then the user keeps all of it already.
+  - Two payments of the series in a row were, when it does not begin after the last one: it was made for the price before the last
+    rise.
 
-It then has the price, the account and the days of these payments, until its end date. A name goes before any day and price.
+  Not when somebody called like the subscription was paid instead: from half to twice its price for each of its last 3 due dates,
+  one of these near (the difference of the price and the days ÷ 31 at most 0.55), hardly anything else, and not stopped since. A
+  new contract often begins with a fee or half a month, which is no series yet;
+- **as a whole transaction**, when it has no payment at all and the splits go to several payees, each with a series of its own: an
+  instalment has the principal for one and the interest for another one. All unlinked splits of a payment together have to be
+  nearer to its price than those that fit it alone, none of them may be the payment of another subscription, and the subscription
+  is called like one of the series, or two payments in a row have cost what it says.
+
+It then has the price, the account and the days of these payments, until its end date; when they do not come quite as often, the
+subscription knows better how often and when. A name goes before any day and price.
+
+◆ **Linked for the first time**, the splits of one transaction for several payees become one payment, called like the largest of
+them, and the series of the others would seem to have stopped just before it. So each part of the first such payment is the next
+one of the nearest series of its payee, from half to twice its price: at most 5 days (or a sixth of the period) from its next
+date, or half a period when the transaction before cost as much altogether.
 
 ◆ **A series is over** with
 
-- a subscription that was switched off, when some of its payments were linked to it, or none was and the name, the
-  frequency and the price fit (from half to twice when that day is known, else its range); not when something was paid
-  after the day the subscription was last changed (`updated_at` of a server, kept offline too), because then it goes on.
-  When nobody knows that day, only the payments without a link after linked ones go on;
-- a subscription past its end date, when it was linked or fits like that, and with a recurrence that is finished, for the
-  same party and price (2 %): when the last payment is at most half a period after that end (of a recurrence the last date
-  it has made, else its end date). In a look back only what had ended by then.
+- a subscription that was switched off, since the day it was last changed (`updated_at` of a server, kept offline too), or one
+  past its end date, when some of its payments were linked to it, or none was, the name, the frequency and the price fit (from
+  half to twice when that day is known, else its range) and it was not paid beside the payments of the subscription. When nobody
+  knows the day, only payments without a link after linked ones go on;
+- a recurrence that is finished, for the same party and price (2 %), since the last date it has made, else its end date.
+
+**The last invoices** may come after that day: one, or two of a monthly payment when both come until the end of the next month (it
+ended before the day it is paid on), and after them one settlement for another price than the steady one. Nothing later than 60
+days (for an end date somebody has set also half a period). Any other payment says that it goes on. In a look back only what had
+ended by then is over.
+
+**Only the same name** says less when the subscription has payments of its own (without a link: those of an ended series of its
+name and price): a new rent is called like the old one. Then the series is over only until its first payment after that day,
+unless just the merchant has another name now.
 
 What goes on without its subscription, or has only its name (a new rent called like the old one), is a found series.
 
@@ -319,12 +364,27 @@ dates the nearest one at most 5 days off (half a period when it comes more often
 to twice as much. The cash account stands for everybody without a name: there the description has to be the same (without
 numbers), or both the day and the price (of an income a similar one). Other purchases of that party are usual spending.
 
+**After its end** (switched off, or finished) it takes nothing more, and cash only by its description, except as an income. When
+such payments go on after the end (at two of the later dates at least and at half of them, not counting what has always come
+beside its own), the user pays by hand now, and all of them are usual spending. One that was switched off and has never made
+anything has no end; its last 6 dates say the same.
+
+**Before it began** a running one stands for what the user has paid by hand, for from half to twice as much, one payment for each
+of the dates it would have had. A payment for its very price goes first. Of the others there have to be fewer since it began, by at
+least one in two periods: what goes on beside it is something else, energies beside a garage. While nobody knows that, those called
+otherwise than the recurrence, its transactions and the party are something else too, but not incomes and transfers. The day may be
+any for an income, and when there are hardly more payments than periods (or 2.5 times as many once two of its dates are over), else
+at most 5 days off; at least two of five have to fit, or it is a shop. These payments are no usual spending. Until the first date
+they are expected on their usual day, unless the next one is missing for good or the last one belongs to something else.
+
 ◆ **A recurrence is the same payment** as a subscription it is linked to, or as one that fits: the party of its last
 payment, or without any payment its name against the party, the title or the description; the same currency; as often (0.8
 to 1.25 times; a rule the app cannot read says nothing); the price from half to twice; and the day at most 5 days off, or
 further (up to half a period) when the difference of the price and the days ÷ 31 are together at most 0.55. Not when they
 are two contracts:
 
+- the subscription costs something else, and within 5 days of one of its last 3 payments that party also got just what the
+  recurrence says;
 - the subscription has payments in the last 130 days (or 1.5 periods when that is longer), and in at least two of their
   periods (or in all when these are fewer) another payment to that party is nearer to the recurrence, by the price as a
   part of it and the days as a part of the period together, or, when the subscription costs something else than the
@@ -332,8 +392,10 @@ are two contracts:
 - the subscription has none, but at least two payments near its dates (or as many as the recurrence got) are left when the
   recurrence has got one for each period on its own days; on the same days only those for the price of the subscription
   count;
-- the subscription took a series only by its day and price, and it is not called like the recurrence: unless it has one
-  price, the same as the recurrence, and the same day (1 off at most);
+- the subscription took a series only by its day and price, it is not called like the recurrence, and either the recurrence has
+  not made the last payment, or somebody else was paid what the subscription costs on two of its last 3 dates (a shop where the
+  sum is never the same is nobody). Unless it costs the same as the recurrence (the middle of a range does) on the same day (1 off
+  at most);
 - the recurrence has yet to begin, for another price (more than 2 %) and called otherwise than the subscription.
 
 In the same way each part of it is the same payment as a found series, unless its subscription is paid already. For an
@@ -342,13 +404,18 @@ when there are some (none of a subscription, nor for the exact price of another 
 is another one; when one is, or when there are none although it was due and the series is the only one of that payee or
 comes on its days, the series is its payment for whatever price. Each stands for one at most, the nearest first.
 
+**A salary in parts**: when no income of a payer is about as much as the recurrence (10 %), but the largest of them together are,
+it stands for all of these. They come on their days, each for its share of what the recurrence says. Not when the recurrence has
+made its payment lately or the payer has another one.
+
 It then replaces them, with two exceptions:
 
 - until its first date (minus half a period) the payment comes as it did, when the recurrence has made nothing yet and no
-  other running one that has begun is linked to the same subscription or has made the last payment;
+  other running one that has begun is linked to the same subscription or has made the last payment. What is late counts as
+  tomorrow, but in days nobody has entered yet (1.1) as the day it was due;
 - when its amount was the steady price before (twice in a row) but the last two payments are another one, that one counts,
-  unless the recurrence was changed after the last payment (`updated_at`; when it is not known: unless it makes these
-  payments itself). One other payment has a bonus or a settlement in it.
+  unless the recurrence was changed after the last payment and after the day the server made it, which changes it too
+  (`updated_at`; when it is not known: unless it makes these payments itself). One other payment has a bonus or a settlement in it.
 
 ◆ **What somebody keeps is taken out of a found series** that is left: when at least 2 of its last 4 payments are of a
 subscription above or on the dates of a running recurrence, series are looked for again among the others. One odd wage
@@ -357,6 +424,17 @@ among weekly ones would otherwise leave four monthly series beside the recurrenc
 **Unsettled dates** of a subscription in a range: its `occurrences` that no payment settles by `settledOccurrences`. Only
 the payments from 45 days before the range on are looked at, and a payment more than half a period away from the nearest
 expected date settles nothing (it is from before the subscription's first date, e.g. of one just added in the monitor).
+
+### Where the two apps differ
+
+On purpose, because each way is right for other households. Everything else is meant to be the same.
+
+- **Which date a payment is for** (Android `openDates`, web `dueDatesOf`). Android gives each payment to the nearest date and
+  expects a subscription that is always paid long before its date on that earlier day. The web takes the last date until the
+  payment, or the next one when that is near or usually paid so early, and expects the date the subscription says.
+- **A recurrence and a subscription for the same payee** (Android `sameAsSubscriptions`, web `paysOff`). Android takes them for one
+  payment for any price from half to twice and also some days apart, unless the history shows two. The web asks for about the same
+  day, and for a price the subscription has or had, a small correction, or that the recurrence has made its last payment.
 
 ### 2.4 Payment monitor
 
@@ -378,8 +456,9 @@ Only withdrawals. Three sections, hidden when empty:
    them. Signing out forgets them.
 
 A hidden series disappears from all three sections, but still counts in the total, the emergency fund and the outlook.
-▲ One more purchase can split the payments of a merchant by amount or join them again, which changes the key (2.1). So a
-hidden merchant hides also its parts, and a hidden part the whole merchant once it is one series.
+▲ One more purchase can split the payments of a merchant by amount or join them again, and ◆ what comes every two weeks may turn
+out to be two monthly payments. Both change the key (2.1), so a hidden key hides also its parts (their keys begin with it and
+`|`), and a hidden part the whole.
 
 Above them the total: yearly cost of all regular withdrawals of 2.3 in the primary currency, and per month.
 
