@@ -41,7 +41,7 @@
     <string name="settings_default_account_hint">Předvyplní se jako zdrojový účet nové transakce.</string>
     <string name="settings_default_account_none">Žádný</string>
     <string name="settings_default_account_missing">Vybraný účet není dostupný</string>
-    <string name="settings_default_account_empty">Nemáte žádný aktivní účet aktiv.</string>
+    <string name="settings_default_account_empty">Nemáte žádný aktivní účet.</string>
 
     <!-- Connection -->
     <string name="settings_section_connection">Připojení</string>

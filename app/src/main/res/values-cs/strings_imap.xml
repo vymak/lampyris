@@ -9,7 +9,7 @@
     <string name="imap_remove">Odebrat schránku</string>
     <string name="imap_remove_title">Odebrat e-mailovou schránku?</string>
     <string name="imap_remove_text">Lampyris zapomene server, heslo i pravidla. E-maily ve schránce zůstanou, jak jsou.</string>
-    <string name="imap_keywords_on">Zpracované e-maily dostanou ve schránce příznak $LampyrisImported a příště se přeskočí.</string>
+    <string name="imap_keywords_on">Zpracované e-maily se ve schránce označí jako importované ($LampyrisImported) a příště se přeskočí.</string>
     <string name="imap_keywords_off">Poštovní server neumí vlastní příznaky e-mailů: zpracované e-maily si Lampyris pamatuje jen v tomto telefonu.</string>
     <string name="imap_mailbox_title">E-mailová schránka</string>
     <string name="imap_provider">Poskytovatel</string>

@@ -14,7 +14,7 @@
         <item quantity="other">On · %d apps</item>
     </plurals>
     <string name="payments_summary_blocked">On, but it cannot work: allow notification access and Lampyris notifications</string>
-    <string name="payments_intro">When your bank or wallet app announces a card payment, Lampyris offers to add it. It reads only the notifications of the apps you choose, recognizes the payment on your phone and sends nothing until you save the transaction yourself.</string>
+    <string name="payments_intro">When your bank or wallet app notifies you of a card payment, Lampyris offers to add it. It reads only the notifications of the apps you choose, recognizes the payment on your phone, and sends nothing until you save the transaction yourself.</string>
     <string name="payments_section_access">Access</string>
     <string name="payments_access_title">Notification access</string>
     <string name="payments_access_granted">Allowed</string>
@@ -24,13 +24,13 @@
     <string name="payments_app_info">App info</string>
     <string name="payments_section_offers">Offers</string>
     <string name="payments_enabled">Offer to add payments</string>
-    <string name="payments_enabled_supporting">After a payment, a Lampyris notification opens a filled-in transaction</string>
+    <string name="payments_enabled_supporting">After a payment, a Lampyris notification opens a pre-filled transaction</string>
     <string name="payments_notifications_blocked">Lampyris notifications are off, so no offer would show. Tap to open their settings.</string>
     <string name="payments_section_apps">Apps</string>
     <string name="payments_apps_empty">None yet. Choose your bank or wallet app, for example Google Wallet.</string>
     <string name="payments_add_app">Add an app</string>
     <string name="payments_remove_app">Remove %1$s</string>
-    <string name="payments_picker_title">Apps that announce payments</string>
+    <string name="payments_picker_title">Apps that notify you of payments</string>
     <string name="payments_picker_search">Search apps</string>
     <string name="payments_picker_empty">No app matches</string>
     <string name="payments_section_test">Try it</string>

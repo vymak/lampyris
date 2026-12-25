@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Offline mode without a server, its backup and restore (prefix local_). -->
 <resources>
-    <string name="local_title">Data only in this phone</string>
+    <string name="local_title">Data on this phone only</string>
     <string name="local_start">Start on this phone</string>
     <string name="local_start_supporting">No account or sign-up. Everything stays private on your device.</string>
     <string name="local_restore">Restore from backup</string>
@@ -9,17 +9,17 @@
     <string name="local_currency_text">Totals and charts use this currency. It can\'t be changed later.</string>
     <string name="local_currency_confirm">Start</string>
     <string name="local_currency_fixed">An account with transactions or recurring transactions can\'t change its currency.</string>
-    <string name="local_info">Your data is encrypted and stored only in this phone. Only the AI (it sends data to Google Gemini) and email statements connect to the internet, and only if you set them up. A watch with the Lampyris app also gets this month\'s figures, account balances, recent transactions, budgets, piggy banks and upcoming payments.</string>
+    <string name="local_info">Your data is encrypted and stored only on this phone. Only the AI (it sends data to Google Gemini) and email statements connect to the internet, and only if you set them up. A watch with the Lampyris app also gets this month\'s numbers, account balances, recent transactions, budgets, piggy banks, and upcoming payments.</string>
     <string name="local_backup">Back up</string>
     <string name="local_backup_never">Never backed up. If you lose the phone or uninstall the app, the data is gone.</string>
     <string name="local_backup_done">Last backup: %1$s</string>
     <string name="local_backup_none_needed">Nothing to back up yet.</string>
-    <string name="local_restore_supporting">Replaces the data in this phone with a backup file.</string>
+    <string name="local_restore_supporting">Replaces the data on this phone with a backup file.</string>
     <string name="local_delete">Delete all data</string>
-    <string name="local_delete_supporting">Ends the mode without a server.</string>
+    <string name="local_delete_supporting">Ends on-device mode.</string>
     <string name="local_unreadable">The data can\'t be read</string>
     <string name="local_backup_password_title">Backup password</string>
-    <string name="local_backup_password_text">Without this password nobody can restore the backup, not even the author of Lampyris. Keep it somewhere other than this phone.\n\nIn the backup: all data with attachments, templates, low balance limits, the default account, the planned income and your choices in the statistics. Not in it: other settings (look, lock, notifications), the AI key and the mailbox.</string>
+    <string name="local_backup_password_text">Without this password nobody can restore the backup, not even the author of Lampyris. Keep it somewhere other than this phone.\n\nIn the backup: all data with attachments, templates, low balance limits, the default account, the planned income, and your choices in the statistics. Not in it: other settings (appearance, lock, notifications), the AI key, and the mailbox.</string>
     <string name="local_backup_password_lost">The phone closed Lampyris meanwhile, so the password is needed once more. The place you chose stays.</string>
     <string name="local_password">Password</string>
     <string name="local_password_again">Password again</string>
@@ -30,10 +30,10 @@
     <string name="local_choose_place">Choose where to save</string>
     <string name="local_restore_title">Restore the backup</string>
     <string name="local_restore_text">Enter the password the backup was made with.</string>
-    <string name="local_restore_replaces">The backup replaces all Lampyris data in this phone, including templates and low balance limits, and this can\'t be undone. When it finishes, open screens close.</string>
+    <string name="local_restore_replaces">The backup replaces all Lampyris data on this phone, including templates and low balance limits, and this can\'t be undone. When it finishes, open screens close.</string>
     <string name="local_restore_confirm">Restore</string>
     <string name="local_delete_title">Delete all data?</string>
-    <string name="local_delete_text">All your data in Lampyris will be deleted for good: accounts, transactions, budgets, piggy banks, subscriptions, rules, attachments and templates. It can only come back from a backup file. The mailbox for email statements is removed too.</string>
+    <string name="local_delete_text">All your data in Lampyris will be deleted for good: accounts, transactions, budgets, piggy banks, subscriptions, rules, attachments, and templates. It can only come back from a backup file. The mailbox for email statements is removed too.</string>
     <string name="local_delete_not_backed_up">You have changes that are not in any backup.</string>
     <string name="local_delete_confirm">Delete for good</string>
     <string name="local_backup_first">Back up first</string>
@@ -41,7 +41,7 @@
     <string name="local_message_backup_failed">The backup failed and the file at the chosen place can\'t be used. Back up again, to another place if needed.</string>
     <string name="local_progress">%1$s done. Keep the app open until it finishes.</string>
     <string name="local_reading">Reading the backup file…</string>
-    <string name="local_message_cancelled">Restore cancelled. Nothing has changed.</string>
+    <string name="local_message_cancelled">Restore canceled. Nothing has changed.</string>
     <string name="local_message_restored">The backup is restored.</string>
     <string name="local_restored_text">Lampyris now shows the data from the backup.</string>
     <string name="local_message_wrong_password">Wrong password, or the file is damaged. Nothing has changed.</string>
@@ -49,14 +49,14 @@
     <string name="local_message_not_a_backup">This isn\'t a Lampyris backup.</string>
     <string name="local_message_too_new">The backup is from a newer version of Lampyris. Update the app and try again.</string>
     <string name="local_message_file">The file could not be read or saved. Try another place.</string>
-    <string name="local_error_title">Data in the phone</string>
-    <string name="local_error_unreadable">The data stored in this phone can\'t be decrypted or read. Nothing has been deleted. You can restore a backup in Settings.</string>
+    <string name="local_error_title">Data on this phone</string>
+    <string name="local_error_unreadable">The data stored on this phone can\'t be decrypted or read. Nothing has been deleted. You can restore a backup in Settings.</string>
     <string name="local_error_not_saved">The change could not be saved to the phone, so it was not made. Check the free space.</string>
     <string name="local_error_key_failed">The phone could not create the key that protects your data. Nothing was changed. Restart the phone and try again.</string>
     <string name="local_error_date_in_doubt">First settle whether the phone\'s date is right (More, at the top). Nothing was changed.</string>
     <string name="local_error_restoring">A backup is being restored, so the change was not saved. You can make changes again once the restore finishes.</string>
-    <string name="local_error_file_unreadable">This attachment is missing in the phone or damaged. Your other data is fine.</string>
-    <string name="local_error_not_available">This isn\'t available without a server.</string>
+    <string name="local_error_file_unreadable">This attachment is missing on this phone or damaged. Your other data is fine.</string>
+    <string name="local_error_not_available">This isn\'t available in on-device mode.</string>
     <string name="local_error_deleted_by_rule">One of your rules deleted this transaction right after it was saved.</string>
     <string name="local_notif_check_info">Lampyris checks your data about every 6 hours and shortly after you save something, also without the internet. No notifications come between 9 pm and 8 am.</string>
 
@@ -67,7 +67,7 @@
     <string name="local_budgets_auto_note">Lampyris creates the limits of later periods at the start of each period, at the latest when you open the app.</string>
     <string name="local_recur_trigger_no_rules">A real transaction “%1$s” for %2$s will now be created with today\'s date, for the occurrence on %3$s. Your rules won\'t apply to it, because they are turned off for this recurring transaction. It won\'t be created again for this occurrence. You can edit or delete it afterward like any other transaction.</string>
     <string name="local_subs_delete_text">The subscription “%1$s” will be deleted. Transactions are kept, only without the link to it. Rules that assign transactions to it remain but stop working; delete them in the Rules section if needed. This can\'t be undone.</string>
-    <string name="local_export_hint">The file is made in this phone. A split transaction has one row in the file for each of its splits.</string>
+    <string name="local_export_hint">The file is created on this phone. A split transaction has one row in the file for each of its splits.</string>
     <string name="local_search_no_results_text">Try another word. Transactions can also be searched by operators, e.g. category:Groceries or amount_more:1000.</string>
 
     <!-- The phone's date is earlier than the data -->
@@ -81,8 +81,8 @@
     <string name="local_date_waiting">It is earlier than your data, so no recurring transactions or automatic limits are made. Tap to settle it.</string>
 
     <plurals name="local_message_backup_missing">
-        <item quantity="one">%1$d attachment is missing or damaged in the phone, so the backup doesn\'t have it either.</item>
-        <item quantity="other">%1$d attachments are missing or damaged in the phone, so the backup doesn\'t have them either.</item>
+        <item quantity="one">%1$d attachment is missing or damaged on this phone, so the backup doesn\'t have it either.</item>
+        <item quantity="other">%1$d attachments are missing or damaged on this phone, so the backup doesn\'t have them either.</item>
     </plurals>
     <plurals name="local_backup_changes">
         <item quantity="one">%1$d change since then</item>

@@ -34,7 +34,7 @@
     <string name="reconcile_correct_own">A reconciliation transaction is created. It counts neither as income nor as an expense.</string>
     <string name="reconcile_correct_deposit">It is created as an ordinary deposit and counts as income. A correction outside the income is possible through the API only for an account that has had one made in the web interface of Firefly III.</string>
     <string name="reconcile_correct_withdrawal">It is created as an ordinary withdrawal and counts as an expense. A correction outside the expenses is possible through the API only for an account that has had one made in the web interface of Firefly III.</string>
-    <string name="reconcile_correction_text">Balance correction for the statement %1$s – %2$s</string>
+    <string name="reconcile_correction_text">Balance correction for the statement %1$s–%2$s</string>
     <string name="reconcile_correction_party">Balance correction</string>
     <string name="reconcile_demo_account">%1$s reconciliation (%2$s)</string>
     <string name="reconcile_failed">Transactions that could not be marked: %1$d. %2$s</string>
@@ -51,7 +51,7 @@
     <string name="reconcile_fits_gap">The transactions on the statement match, but the balance of the account does not because of the older difference.</string>
     <string name="reconcile_done_gap">The transactions of the statement up to %1$s are reconciled, but the balance of the account differs because of the older difference.</string>
     <string name="reconcile_pdf_gap">The transactions match, but the balance is off by %1$s from before the statement.</string>
-    <string name="reconcile_changed">The transactions have changed meanwhile; nothing was written. Check the difference and confirm again.</string>
+    <string name="reconcile_changed">Transactions changed in the meantime; nothing was saved. Check the difference and confirm again.</string>
     <string name="reconcile_correct_action">Correct the difference</string>
     <string name="reconcile_no_balance">The balance of the account as of %1$s could not be determined.</string>
     <string name="reconcile_too_many">The period has too many transactions. Choose a shorter one.</string>

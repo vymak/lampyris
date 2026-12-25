@@ -2,7 +2,7 @@
 <!-- Year in review (prefix year_). Rules: docs/OUTLOOK_NOTES.md. -->
 <resources>
     <string name="year_title">Year in review</string>
-    <string name="year_more_description">Your year in figures and a picture to share</string>
+    <string name="year_more_description">Your year in numbers and a shareable image</string>
     <string name="year_until">Until %1$s</string>
     <string name="year_previous">Previous year</string>
     <string name="year_next">Next year</string>
@@ -35,11 +35,11 @@
     <string name="year_empty_title">Nothing in this year</string>
     <string name="year_empty_message">Choose another year with the arrows above.</string>
     <string name="year_none_title">There are no transactions yet</string>
-    <string name="year_share">Share picture</string>
-    <string name="year_share_title">Picture to share</string>
-    <string name="year_share_note">The picture contains no amounts, accounts or merchants. It is made on this device.</string>
-    <string name="year_share_save">Save picture</string>
-    <string name="year_share_failed">The picture could not be created.</string>
+    <string name="year_share">Share image</string>
+    <string name="year_share_title">Shareable image</string>
+    <string name="year_share_note">The image contains no amounts, accounts, or merchants. It\'s created on this device.</string>
+    <string name="year_share_save">Save image</string>
+    <string name="year_share_failed">The image couldn\'t be created.</string>
     <string name="year_card_heading">My year in numbers</string>
     <string name="year_card_saved">of income saved</string>
     <string name="year_card_top">Most went on %1$s</string>
@@ -60,6 +60,6 @@
         <item quantity="one">day without spending</item>
         <item quantity="other">days without spending</item>
     </plurals>
-    <string name="year_figures">On the picture to share</string>
+    <string name="year_figures">Included on the shared image</string>
     <string name="year_figures_top">Biggest category</string>
 </resources>

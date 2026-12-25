@@ -10,14 +10,14 @@
     <string name="plus_owned_text">Unlocked for good, no subscription. Thank you for supporting Lampyris.</string>
     <string name="plus_owned_features">What you have unlocked</string>
     <string name="plus_intro_title">See further ahead and back</string>
-    <string name="plus_intro_text">Plus adds the details behind the figures you already see for free. You pay once, there is no subscription.</string>
+    <string name="plus_intro_text">Plus adds the details behind the numbers you already see for free. You pay once—there\'s no subscription.</string>
     <string name="plus_demo_text">In the demo, everything from Plus except the AI is open, so you can try it.</string>
     <string name="plus_features">What Plus adds</string>
-    <string name="plus_outlook">30, 60 and 90 days ahead, the lowest point, “What if I buy something?” and how accurate the outlook would have been. Needs 8 weeks of transactions. Free: 7 days.</string>
-    <string name="plus_monitor">The names, old and new prices of payments that changed, and a list of those missing among your subscriptions. Free: what did not come, and how many there are of the rest.</string>
-    <string name="plus_reserve">Your goal, the pace of saving, what your expenses consist of and how long you would manage with regular payments only. Free: how long the money lasts.</string>
-    <string name="plus_year">Months, categories, merchants, the largest payment, net worth and what changed the most against last year. Free: the summary and the picture to share.</string>
-    <string name="plus_monthly">6 and 12 months, budgets, merchants and tags, the change against last year and a CSV file. Free: categories of the last 3 months.</string>
+    <string name="plus_outlook">30, 60, and 90 days ahead, the lowest point, “What if I buy something?” and how accurate the outlook would have been. Needs 8 weeks of transactions. Free: 7 days.</string>
+    <string name="plus_monitor">The names, old and new prices of payments that changed, and a list of those missing among your subscriptions. Free: missing payments, and how many there are of the rest.</string>
+    <string name="plus_reserve">Your goal, the pace of saving, what your expenses consist of, and how long your savings would last with regular payments only. Free: how long the money lasts.</string>
+    <string name="plus_year">Months, categories, merchants, the largest payment, net worth, and what changed the most against last year. Free: the summary and the shareable image.</string>
+    <string name="plus_monthly">6 and 12 months, budgets, merchants, and tags, the change against last year, and a CSV file. Free: categories of the last 3 months.</string>
     <string name="plus_calendar">All the earlier months. Free: this month.</string>
     <string name="plus_ai">AI features</string>
     <string name="plus_ai_text">Receipts from a photo, entry by sentence or voice, rule suggestions and a chat. You need your own key from Google.</string>
@@ -95,7 +95,7 @@
     <string name="plus_monitor_cheaper">Went down in price</string>
     <string name="plus_monitor_unlisted">Not among your subscriptions</string>
     <string name="plus_monitor_found">What was found</string>
-    <string name="plus_monitor_missing">Did not come</string>
+    <string name="plus_monitor_missing">Missing</string>
     <string name="plus_monitor_dearer_year">%1$s more a year</string>
     <string name="plus_monitor_cheaper_year">%1$s less a year</string>
 
@@ -106,22 +106,22 @@
     <string name="plus_ai_what">What is the key?</string>
     <string name="plus_ai_what_text">A code Lampyris uses to sign in to Google AI on your behalf. You create it in Google AI Studio with a Google account.</string>
     <string name="plus_ai_why">Why is it not part of Plus?</string>
-    <string name="plus_ai_why_text">Data from receipts and transactions goes from your phone straight to Google. It never passes through a server of the author.</string>
+    <string name="plus_ai_why_text">Data from receipts and transactions goes from your phone straight to Google. It never passes through the developer\'s server.</string>
     <string name="plus_ai_cost">Will it cost me anything?</string>
-    <string name="plus_ai_cost_text">Google charges for the use of the AI by its own price list; it is not included in Plus. In the EU, Switzerland and the UK, Google\'s terms require a key with billing turned on. You can see what you spent in Google AI Studio. The AI depends on Google\'s service and terms, which may change.</string>
+    <string name="plus_ai_cost_text">Google charges for AI usage according to its pricing; it isn\'t included in Plus. In the EU, Switzerland, and the UK, Google\'s terms require a key with billing turned on. You can see what you spent in Google AI Studio. AI depends on Google\'s service and terms, which may change.</string>
     <string name="plus_ai_who">Who can use it?</string>
-    <string name="plus_ai_who_text">Under Google\'s terms only people aged 18 or older.</string>
-    <string name="plus_ai_pricing">Open Google\'s price list</string>
+    <string name="plus_ai_who_text">Under Google\'s terms, only people aged 18 or older.</string>
+    <string name="plus_ai_pricing">View Google\'s pricing</string>
     <string name="plus_ai_back">Back to Lampyris Plus</string>
     <string name="plus_guide_title">Turn on AI</string>
-    <string name="plus_guide_intro">You have Plus. What is left is to add a Google AI Studio key.</string>
+    <string name="plus_guide_intro">You have Plus. All that\'s left is to add a Google AI Studio key.</string>
     <string name="plus_guide_create">Create a key</string>
-    <string name="plus_guide_create_text">Sign in to Google AI Studio, accept the terms and create an API key. In the EU, Switzerland and the UK, Google\'s terms require a key with billing turned on.</string>
+    <string name="plus_guide_create_text">Sign in to Google AI Studio, accept the terms, and create an API key. In the EU, Switzerland, and the UK, Google\'s terms require a key with billing turned on.</string>
     <string name="plus_guide_copy">Copy it here</string>
-    <string name="plus_guide_copy_text">Lampyris verifies it and stores it encrypted on this phone only. It is never shown again.</string>
+    <string name="plus_guide_copy_text">Lampyris verifies it and stores it encrypted on this phone only. It\'s never shown again.</string>
     <string name="plus_guide_model">Choose a model</string>
     <string name="plus_guide_model_text">The recommended one is already selected.</string>
-    <string name="plus_guide_note">Do not send the key to anybody. You can remove it from Lampyris and cancel it in Google AI Studio at any time.</string>
+    <string name="plus_guide_note">Don\'t share the key with anyone. You can remove it from Lampyris and revoke it in Google AI Studio at any time.</string>
     <string name="plus_guide_insert">Insert the key</string>
     <string name="plus_guide_later">Do it later</string>
     <string name="plus_guide_about">What the key is and what it costs</string>
@@ -129,8 +129,8 @@
     <!-- The card on the Overview -->
     <string name="plus_finding_open">Show</string>
     <string name="plus_finding_close">Close and do not show again</string>
-    <string name="plus_finding_review">Your %1$s in figures</string>
-    <string name="plus_finding_review_text">What you earned, spent and saved, with a picture to share.</string>
+    <string name="plus_finding_review">Your %1$s in numbers</string>
+    <string name="plus_finding_review_text">What you earned, spent, and saved, with a shareable image.</string>
     <string name="plus_finding_dearer_text">See how much that adds up to in a year.</string>
 
     <plurals name="plus_finding_dearer">
@@ -138,8 +138,8 @@
         <item quantity="other">%1$d regular payments went up in price</item>
     </plurals>
     <plurals name="plus_finding_missing">
-        <item quantity="one">%1$d regular payment did not come</item>
-        <item quantity="other">%1$d regular payments did not come</item>
+        <item quantity="one">%1$d regular payment is missing</item>
+        <item quantity="other">%1$d regular payments are missing</item>
     </plurals>
     <plurals name="plus_monitor_link">
         <item quantity="one">Payment monitor: %1$d finding</item>

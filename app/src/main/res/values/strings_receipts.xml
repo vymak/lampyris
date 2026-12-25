@@ -11,7 +11,7 @@
     <string name="receipts_pick_files">Files</string>
     <string name="receipts_no_photo_picker">No app for picking photos was found.</string>
     <string name="receipts_no_file_picker">No app for picking files was found.</string>
-    <string name="receipts_no_ai">AI is not set up, so you fill in the receipts manually. Set it up in Settings to have it read them.</string>
+    <string name="receipts_no_ai">AI isn\'t set up, so you enter receipts manually. Set it up in Settings to have it read them.</string>
     <string name="receipts_adding">Adding receipts…</string>
     <string name="receipts_rejected">Not added: %1$s</string>
     <string name="receipts_reason_type">%1$s (not an image or PDF)</string>
@@ -62,7 +62,7 @@
     <string name="receipts_fill_failed">The receipt is attached, but the category or budget could not be filled in.</string>
     <string name="receipts_attachment_failed">The transaction is saved, but the receipt could not be attached. Saving again only attaches the receipt.</string>
     <string name="receipts_save_failed">Not saved: %1$s</string>
-    <string name="receipts_save_unknown">The server did not answer, so the transaction may be saved. Saving again checks that first.</string>
+    <string name="receipts_save_unknown">The server didn\'t respond, so the transaction may be saved. Saving again checks that first.</string>
     <string name="receipts_file_missing">The receipt file is no longer on the phone. Remove the receipt and add it again.</string>
     <!-- Saving -->
     <string name="receipts_save_button">Save selected (%1$d)</string>
@@ -78,7 +78,7 @@
     <string name="receipts_confirm_finish">Saved transactions that only get their receipt: %1$d.</string>
     <string name="receipts_result">Saved: %1$d.</string>
     <string name="receipts_result_attached">Attached to existing ones: %1$d.</string>
-    <string name="receipts_result_failed">Not finished: %1$d – they stay selected.</string>
+    <string name="receipts_result_failed">Not finished: %1$d—they stay selected.</string>
     <!-- Editing one receipt -->
     <string name="receipts_edit_title">Edit the receipt</string>
     <string name="receipts_amount_in">Amount in %1$s</string>

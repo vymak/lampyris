@@ -38,7 +38,7 @@
     <string name="wear_payments">Nadcházející platby</string>
     <string name="wear_no_payments">V příštích 30 dnech vás nečeká žádná platba.</string>
     <string name="wear_spent_today">Dnes</string>
-    <string name="wear_even_pace">Rovnoměrně %1$s</string>
+    <string name="wear_even_pace">Tempo %1$s</string>
     <string name="wear_page">%1$d z %2$d</string>
 
     <!-- Tile and complication -->
@@ -52,7 +52,7 @@
     <string name="wear_complication_title_today">Dnes</string>
     <string name="wear_choose_budget">Vyberte rozpočet</string>
     <string name="wear_choose_account">Vyberte účet</string>
-    <string name="wear_choose_empty">Nejdříve otevřete Lampyris v telefonu, aby se do hodinek načetly rozpočty a účty.</string>
+    <string name="wear_choose_empty">Nejdřív otevřete Lampyris v telefonu, aby se do hodinek načetly rozpočty a účty.</string>
     <string name="wear_continue">Pokračovat</string>
     <string name="wear_preview_budget">Jídlo</string>
     <string name="wear_preview_account">Běžný účet</string>

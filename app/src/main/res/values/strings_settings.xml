@@ -41,7 +41,7 @@
     <string name="settings_default_account_hint">Prefilled as the source account of a new transaction.</string>
     <string name="settings_default_account_none">None</string>
     <string name="settings_default_account_missing">The selected account is not available</string>
-    <string name="settings_default_account_empty">You have no active asset account.</string>
+    <string name="settings_default_account_empty">You don\'t have an active account yet.</string>
 
     <!-- Connection -->
     <string name="settings_section_connection">Connection</string>

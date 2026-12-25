@@ -2,7 +2,7 @@
 <!-- Payment monitor (prefix regular_). Rules: docs/OUTLOOK_NOTES.md. -->
 <resources>
     <string name="regular_title">Payment monitor</string>
-    <string name="regular_more_description">Price increases, missing payments and forgotten subscriptions</string>
+    <string name="regular_more_description">Price increases, missing payments, and forgotten subscriptions</string>
     <string name="regular_total">Regular payments cost you</string>
     <string name="regular_per_year">%1$s a year</string>
     <string name="regular_per_month">%1$s a month</string>
@@ -12,7 +12,7 @@
     <string name="regular_from_to">%1$s → %2$s</string>
     <string name="regular_dearer_year">%1$s more a year</string>
     <string name="regular_cheaper_year">%1$s less a year</string>
-    <string name="regular_missing">Payments that did not come</string>
+    <string name="regular_missing">Missing payments</string>
     <string name="regular_missing_expected">Expected on %1$s</string>
     <string name="regular_found">Not among your subscriptions</string>
     <string name="regular_found_note">Payments that repeat in your transactions. Add them as subscriptions and Lampyris will remind you of them.</string>
@@ -30,7 +30,7 @@
     <string name="regular_freq_half_year">every 6 months</string>
     <string name="regular_freq_yearly">yearly</string>
     <string name="regular_all_good_title">Everything looks fine</string>
-    <string name="regular_all_good_message">No price changes, no missing payments and nothing repeating outside your subscriptions.</string>
+    <string name="regular_all_good_message">No price changes, no missing payments, and nothing repeating outside your subscriptions.</string>
     <string name="regular_none_title">No regular payments yet</string>
     <string name="regular_none_message">Regular payments appear here once there are a few months of transactions.</string>
     <string name="regular_incomplete">Only part of the transactions was loaded, so some payments may be missing here.</string>
@@ -41,7 +41,7 @@
     </plurals>
     <string name="regular_unjudged">Payments due from %1$s on can\'t be judged yet: you have not entered anything newer for their account. Transfers and recurring transactions don\'t count.</string>
     <plurals name="regular_missing_notes">
-        <item quantity="one">It may be late, cancelled or not entered yet.</item>
-        <item quantity="other">They may be late, cancelled or not entered yet.</item>
+        <item quantity="one">It may be late, canceled, or not entered yet.</item>
+        <item quantity="other">They may be late, canceled, or not entered yet.</item>
     </plurals>
 </resources>

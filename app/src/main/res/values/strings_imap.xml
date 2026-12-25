@@ -9,7 +9,7 @@
     <string name="imap_remove">Remove mailbox</string>
     <string name="imap_remove_title">Remove the mailbox?</string>
     <string name="imap_remove_text">Lampyris forgets the server, the password and the rules. The emails in the mailbox stay as they are.</string>
-    <string name="imap_keywords_on">Processed emails get the keyword $LampyrisImported in the mailbox and are skipped next time.</string>
+    <string name="imap_keywords_on">Processed emails get marked as imported ($LampyrisImported) in the mailbox and are skipped next time.</string>
     <string name="imap_keywords_off">The mail server has no custom keywords: Lampyris remembers the processed emails on this phone only.</string>
     <string name="imap_mailbox_title">Mailbox</string>
     <string name="imap_provider">Provider</string>
@@ -107,7 +107,7 @@
     <string name="imap_ack_kept">Emails left to process: %1$d (not imported yet, an error, rows left out or no account).</string>
     <string name="imap_error_auth_failed">Signing in to your email failed. Check the user and the app password.</string>
     <string name="imap_error_tls">No secure connection (TLS, STARTTLS or an invalid server certificate).</string>
-    <string name="imap_error_timeout">The mail server did not answer in time.</string>
+    <string name="imap_error_timeout">The mail server didn\'t respond in time.</string>
     <string name="imap_error_folder_missing">The folder does not exist.</string>
     <string name="imap_error_connect_failed">Could not connect to the mail server. Check the address and the port.</string>
     <string name="imap_error_imap_error">The mail server reported an error.</string>

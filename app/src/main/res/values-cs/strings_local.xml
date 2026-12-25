@@ -72,13 +72,13 @@
 
     <!-- The phone's date is earlier than the data -->
     <string name="local_date_title">Je v telefonu správné datum?</string>
-    <string name="local_date_text">Telefon ukazuje %1$s, ale Lampyris už běžel s datem %2$s. Dokud se to nevyřeší, nevytváří opakované transakce ani automatické limity rozpočtů.</string>
+    <string name="local_date_text">Telefon ukazuje %1$s, ale Lampyris už běžel s datem %2$s. Dokud se to nevyřeší, nevytváří opakované transakce ani automatické měsíční rozpočty.</string>
     <string name="local_date_wrong">Pokud je datum v telefonu špatně, opravte ho. Dál už všechno poběží samo.</string>
     <string name="local_date_settings">Otevřít nastavení data</string>
-    <string name="local_date_right">Pokud je správně, Lampyris odebere opakované transakce a automatické limity, které případně vytvořil na pozdější dny. Zůstanou ty, které jste upravili, a transakce, které pravidlo započítalo do pokladničky. Aktivní opakované transakce vytvoří ty svoje znovu, až jejich den přijde.</string>
+    <string name="local_date_right">Pokud je správně, Lampyris odebere opakované transakce a automatické měsíční rozpočty, které případně vytvořil na pozdější dny. Zůstanou ty, které jste upravili, a transakce, které pravidlo započítalo do pokladničky. Aktivní opakované transakce vytvoří ty svoje znovu, až jejich den přijde.</string>
     <string name="local_date_confirm">Datum je správné</string>
     <string name="local_date_later">Později</string>
-    <string name="local_date_waiting">Je dřívější než vaše data, opakované transakce ani automatické limity se proto nevytvářejí. Klepnutím to vyřešíte.</string>
+    <string name="local_date_waiting">Je dřívější než vaše data, opakované transakce ani automatické měsíční rozpočty se proto nevytvářejí. Klepnutím to vyřešíte.</string>
 
     <plurals name="local_message_backup_missing">
         <item quantity="one">%1$d příloha v telefonu chybí nebo je poškozená, proto není ani v záloze.</item>

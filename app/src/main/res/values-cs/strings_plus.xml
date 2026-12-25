@@ -108,7 +108,7 @@
     <string name="plus_ai_why">Proč není součástí Plus?</string>
     <string name="plus_ai_why_text">Data z účtenek a transakcí jdou z telefonu rovnou do Googlu. Přes server autora neprojdou.</string>
     <string name="plus_ai_cost">Bude mě to něco stát?</string>
-    <string name="plus_ai_cost_text">Používání AI účtuje Google podle svého ceníku a není v ceně Plus. V EU, Švýcarsku a Británii podmínky Googlu vyžadují klíč se zapnutou fakturací. Útratu uvidíte v Google AI Studio. AI závisí na službě a podmínkách Googlu, které se můžou změnit.</string>
+    <string name="plus_ai_cost_text">Používání AI účtuje Google podle svého ceníku a není v ceně Plus. V EU, Švýcarsku a Británii podmínky Googlu vyžadují klíč se zapnutým účtováním (fakturací). Útratu uvidíte v Google AI Studio. AI závisí na službě a podmínkách Googlu, které se mohou změnit.</string>
     <string name="plus_ai_who">Kdo ho může používat?</string>
     <string name="plus_ai_who_text">Podle podmínek Googlu jen lidé od 18 let.</string>
     <string name="plus_ai_pricing">Otevřít ceník Googlu</string>
@@ -116,7 +116,7 @@
     <string name="plus_guide_title">Zapnout AI</string>
     <string name="plus_guide_intro">Plus máte. Zbývá přidat klíč Google AI Studio.</string>
     <string name="plus_guide_create">Vytvořte klíč</string>
-    <string name="plus_guide_create_text">Přihlaste se do Google AI Studio, potvrďte podmínky a vytvořte klíč API. V EU, Švýcarsku a Británii podmínky Googlu vyžadují klíč se zapnutou fakturací.</string>
+    <string name="plus_guide_create_text">Přihlaste se do Google AI Studio, potvrďte podmínky a vytvořte klíč API. V EU, Švýcarsku a Británii podmínky Googlu vyžadují klíč se zapnutým účtováním (fakturací).</string>
     <string name="plus_guide_copy">Zkopírujte ho sem</string>
     <string name="plus_guide_copy_text">Lampyris ho ověří a uloží šifrovaně jen v telefonu. Potom už ho nezobrazí.</string>
     <string name="plus_guide_model">Vyberte model</string>
