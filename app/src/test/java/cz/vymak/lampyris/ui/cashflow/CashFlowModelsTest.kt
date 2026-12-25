@@ -273,6 +273,37 @@ class CashFlowModelsTest {
         assertAmount("1000", over.overspentTotal)
     }
 
+    /** On Sunday 20 December with a week of 700 of which 600 is spent, beside [months]: the limit and the spending of each. */
+    private fun besideAWeek(vararg months: Pair<String, String>): CashFlowData {
+        val week = Period(LocalDate.of(2026, 12, 14), LocalDate.of(2026, 12, 20))
+        val pocketMoney = budget("w", "Kapesné", limit = null, spent = "600")
+            .copy(limits = listOf(BudgetLimit("w", "w", week.start, week.end, d("700"), czk, d("600"), "weekly")))
+        val others = months.mapIndexed { i, (limit, spent) -> budget("m$i", "Měsíc $i", limit, spent) }
+        return buildCashFlowRiver(
+            sources(budgetList = others + pocketMoney, spending = mapOf(week to mapOf("w" to pocketMoney))),
+            LocalDate.of(2026, 12, 20),
+        )
+    }
+
+    @Test
+    fun theDaysAndTheAmountADayAreOfTheSameBudgets() {
+        // Overspent by more than the week has left: the week still has its 100, for today.
+        val week = besideAWeek("3000" to "3600")
+        assertAmount("100", week.left)
+        assertEquals(1L, week.daysLeft)
+        assertAmount("100", week.perDayLeft)
+        assertAmount("600", week.overspentTotal)
+        // 100 for today and 300 for 12 days: no number of days fits both.
+        val both = besideAWeek("3000" to "3600", "1000" to "700")
+        assertAmount("400", both.left)
+        assertNull(both.daysLeft)
+        assertAmount("125", both.perDayLeft)
+        // Nothing left at all: how long the limits run.
+        val none = buildCashFlowRiver(sources(budgetList = listOf(budget("m", "Měsíc", "3000", "3600"))), LocalDate.of(2026, 12, 20))
+        assertEquals(12L, none.daysLeft)
+        assertNull(none.perDayLeft)
+    }
+
     @Test
     fun sixBudgetsAreAllShownNineAreFolded() {
         val six = (1..6).map { named("$it", "R$it", "${1000 * it}") }

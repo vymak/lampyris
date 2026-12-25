@@ -360,9 +360,10 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
         emptyList()
     }
     val left = budgetsLeft.map { it.remaining }.sum()
-    val daysLeft = if (current) budgetsData?.totals?.daysLeft else null
+    val hasLimits = current && budgetsData?.totals?.hasLimits == true
     // One overspent budget takes nothing from the others here: only what is left is spread.
     val spread = spreadLeft(limitedRows.map { it.copy(remaining = it.remaining?.atLeastZero()) }, period, today, currency)
+    val daysLeft = if (hasLimits) spread.daysLeft else budgetsData?.totals?.daysLeft?.takeIf { current }
 
     // ---- Balance ----
     val out = spent + planned + left
@@ -401,7 +402,7 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
         byCategory = byCategory,
         plannedPayments = plannedPayments,
         budgetsLeft = budgetsLeft,
-        hasLimits = current && budgetsData?.totals?.hasLimits == true,
+        hasLimits = hasLimits,
         overspentTotal = overspentTotal,
         daysLeft = daysLeft,
         perDayLeft = if (current) spread.perDay else null,
