@@ -85,6 +85,9 @@ internal fun summaryData(summary: Summary, primary: Currency?): SummaryData {
     )
 }
 
+/** The accounts Firefly III makes the net worth of: active assets and liabilities (negative) that the user counts in it. */
+internal fun netWorthAccounts(accounts: List<Account>): List<Account> = accounts.filter { it.active && it.includeInNetWorth }
+
 /**
  * Sums the per-account balance series (chart/account/overview, one series per account) per date. Only series in the
  * primary currency are summed (other currencies cannot be added up); without a primary-currency series the currency

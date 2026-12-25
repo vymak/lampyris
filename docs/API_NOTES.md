@@ -537,7 +537,7 @@ interface ChartApi {
 - Chart endpoints do not filter accounts[] by account type (OpenAPI says other types are dropped) - code-derived.
 - Inactive accounts included with preselected=all/assets/liabilities - code-derived.
 - 1W ISO-week/year-boundary bucket collision in balance chart - code-derived.
-- Sign of liability balances in chart/account/overview not checked (user has no liability sample data in chart).
+- Liability balances in chart/account/overview have the sign of the net worth (a debt is negative): checked on a live server v6.7.23 by Lampyris web, the balances of the accounts in the net worth move as it does. The virtual balance is in every point of the chart and in no net worth, so only the changes are the same.
 - Cache invalidation of Steam::finalAccountBalanceInRange (CacheProperties) after new transactions was not checked.
 - docs.firefly-iii.org was not consulted for these endpoints (it delegates API reference to api-docs); the newest published OpenAPI file is v6.7.8, not v6.7.15.
 - The jump in sample values on 2026-12-10 is attributed to transactions dated that day (one reconciliation confirmed in search_tx.json); the other accounts' 12-10 transactions were not individually checked.

@@ -18,7 +18,7 @@ enum class DashboardSection {
     /** summary/basic: net worth (hero) and the KPI tiles. */
     SUMMARY,
 
-    /** Total asset balance over the last 30 days (hero sparkline and change). */
+    /** Balances of the accounts the net worth is made of over the last 30 days (hero sparkline and change). */
     BALANCE_TREND,
     ACCOUNTS,
     CASH_FLOW,
@@ -48,7 +48,7 @@ data class DashboardUiState(
     /** Any load is running, also a silent one. */
     val isLoading: Boolean = false,
     val summary: LoadState<SummaryData> = LoadState.Loading,
-    /** Success(null) = no asset account history to show. */
+    /** Success(null) = no account history to show. */
     val balanceTrend: LoadState<BalanceTrend?> = LoadState.Loading,
     /** The active ones. */
     val accounts: LoadState<List<Account>> = LoadState.Loading,
@@ -76,7 +76,7 @@ data class DashboardUiState(
 /** Values of summary/basic for the current month, already picked for the primary currency. */
 @Immutable
 data class SummaryData(
-    /** Net worth per currency, the primary currency first; empty when nothing is known. */
+    /** Net worth of today per currency, the primary currency first; empty when nothing is known. */
     val netWorth: List<Money>,
     /** Earned this month (positive), or null when the server sent nothing and no currency is known. */
     val earned: Money?,
@@ -86,7 +86,7 @@ data class SummaryData(
     val unpaidBills: Money?,
 )
 
-/** Sum of the active asset accounts' end-of-day balances, one value per day (oldest first). */
+/** Sum of the end-of-day balances of the accounts in the net worth, one value per day (oldest first). */
 @Immutable
 data class BalanceTrend(
     val values: List<BigDecimal>,

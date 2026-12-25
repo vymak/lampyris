@@ -180,12 +180,11 @@ class DashboardViewModel(
         return when (section) {
             DashboardSection.SUMMARY ->
                 runSection<SummaryData>(keep, { it.summary }, { copy(summary = it) }) {
-                    summaryData(repository.summary(monthStart, monthEnd), primary.await())
+                    loadSummary(repository, date) { primary.await() }
                 }
             DashboardSection.BALANCE_TREND ->
                 runSection<BalanceTrend?>(keep, { it.balanceTrend }, { copy(balanceTrend = it) }) {
-                    val series = repository.accountBalanceHistory(date.minusDays(TREND_DAYS), date, ChartPeriod.DAY)
-                    balanceTrend(series, primary.await())
+                    loadTrend(repository, date) { primary.await() }
                 }
             DashboardSection.ACCOUNTS ->
                 runSection<List<Account>>(keep, { it.accounts }, { copy(accounts = it) }) {

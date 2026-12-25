@@ -62,8 +62,8 @@ import cz.vymak.lampyris.ui.theme.amountSmall
 import cz.vymak.lampyris.ui.theme.financeColors
 
 /**
- * The hero card: net worth of the current month (primary currency large, other currencies smaller), a sparkline of
- * the total asset balance over the last 30 days and its change. The summary error is shown inside the card; a
+ * The hero card: net worth of today (primary currency large, other currencies smaller), a sparkline of the balances it
+ * is made of over the last 30 days and their change. The summary error is shown inside the card; a
  * failed trend only hides the sparkline.
  */
 @Composable
