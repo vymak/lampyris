@@ -487,7 +487,7 @@ private val DIGIT_RUN = Regex("\\d[\\d *\\-/.]*\\d")            // mask when it 
 fun mask(s: String) = s.replace(IBAN, "[IBAN]").replace(CZ_ACCOUNT, "[účet]").replace(EMAIL, "[e-mail]")
     .replace(DIGIT_RUN) { m -> if (m.value.count(Char::isDigit) >= 6) "[číslo]" else m.value }
 ```
-Descriptions can still contain personal names. The sample has „Táta - telefon“ and „SOCIÁLNÍ POJIŠTĚNÍ - VYMĚTALÍK“. Show a „Co se odešle“ preview of the exact JSON before the first send.
+Descriptions can still contain personal names, for example „Máma - telefon“ or „POJIŠTĚNÍ - NOVÁK“. Show a „Co se odešle“ preview of the exact JSON before the first send.
 
 Grouping key: `(type, lowercase(counterparty), lowercase(masked description with digits removed and whitespace collapsed))`. Sort by count descending.
 
