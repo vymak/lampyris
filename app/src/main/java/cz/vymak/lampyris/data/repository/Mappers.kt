@@ -755,6 +755,7 @@ internal fun Resource<SubscriptionAttributes>.toSubscription(
         notes = a.notes.blankToNull(),
         groupTitle = a.objectGroupTitle.blankToNull(),
         groupId = a.objectGroupId.blankToNull(),
+        updatedOn = parseLocalDate(a.updatedAt),
     )
 }
 

@@ -27,9 +27,15 @@ class SubscriptionPayments(
     val adopted: List<HistoryEntry> = emptyList(),
     /** Nothing else is bought there, so the amounts of [adopted] are its price and no chance purchase. */
     private val onlyPayments: Boolean = true,
-    /** How many days after its due date a payment usually comes; never negative. */
-    val usualDelay: Long = 0,
+    /** How many days after its due date a payment usually comes; negative when it comes before. */
+    private val delay: Long = 0,
 ) {
+    /** So many days after the due date it is not late yet; never negative. */
+    val usualDelay: Long get() = delay.coerceAtLeast(0)
+
+    /** So many days off the due date it is expected; before it only when it is by far and more than once. */
+    val habit: Long get() = if (delay < -EARLY_DAYS && all.size > 1) delay else usualDelay
+
     /** Everything that settles a due date. */
     val all: List<HistoryEntry> = if (adopted.isEmpty()) linked else (linked + adopted).sortedBy { it.date }
 
@@ -40,10 +46,20 @@ class SubscriptionPayments(
             return if (onlyPayments || repeats) all else linked
         }
 
+    /** With the payments of a [series] that turned out to be [subscription]. */
+    internal fun plus(series: PaymentSeries, subscription: Subscription): SubscriptionPayments {
+        val own = all.mapTo(HashSet()) { it.journalId }
+        val more = series.payments.filter { it.journalId !in own }
+        return SubscriptionPayments(linked, adopted + more, onlyPayments, subscription.usualDelay((all + more).sortedBy { it.date }))
+    }
+
     companion object {
         val None = SubscriptionPayments(emptyList())
     }
 }
+
+/** A payment that comes a few days sooner settles its date and moves nothing. */
+private const val EARLY_DAYS = 5L
 
 /** Where other things are bought too, an unlinked payment comes at most this many days from its usual day. */
 private const val ADOPTED_DAYS_OFF = 5L
@@ -104,7 +120,7 @@ internal fun subscriptionPayments(
     val byStrict = settled.ids() + strict.ids()
     return claims.associate { claim ->
         val adopted = (settled[claim] ?: strict[claim]).orEmpty()
-        claim.id to SubscriptionPayments(claim.linked, adopted, claim in alone || claim.isAlone(byStrict), claim.habit.coerceAtLeast(0))
+        claim.id to SubscriptionPayments(claim.linked, adopted, claim in alone || claim.isAlone(byStrict), claim.habit)
     } + ended.associate { it.id to SubscriptionPayments(linkedById.getValue(it.id)) }
 }
 
@@ -146,10 +162,13 @@ private fun HistoryEntry.isOneOf(others: List<HistoryEntry>): Boolean {
 }
 
 /** How many days after its due date a payment usually comes; negative when it comes before. */
-private fun Subscription.usualDelay(paid: List<HistoryEntry>): Long {
+internal fun Subscription.usualDelay(paid: List<HistoryEntry>): Long {
+    val period = stepDays(paymentsPerYear() ?: return 0)
     val delays = paid.takeLast(6).mapNotNull { entry ->
         occurrences(entry.date.minusDays(HABIT_DAYS), entry.date.plusDays(HABIT_DAYS)).orEmpty()
             .map { ChronoUnit.DAYS.between(it, entry.date) }.minByOrNull { abs(it) }
+            // Further away it is from before the first date.
+            ?.takeIf { abs(it) * 2 <= period + 1 }
     }.sorted()
     return if (delays.isEmpty()) 0 else delays[(delays.size - 1) / 2]
 }

@@ -5,6 +5,7 @@ import cz.vymak.lampyris.domain.InsightChoices
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.time.LocalDate
 
 class InsightChoicesCodecTest {
@@ -26,6 +27,8 @@ class InsightChoicesCodecTest {
             missing = setOf("missing:2"),
             missingDay = null,
             years = setOf(2026),
+            used = listOf(Findings.Used("1", LocalDate.of(2026, 12, 20), LocalDate.of(2026, 12, 28)), Findings.Used("2", LocalDate.of(2026, 12, 1), null)),
+            booked = listOf(Findings.Booked("9", "Landlord", BigDecimal("12000.50"))),
         ),
         closedFindings = setOf("review:2025"),
     )

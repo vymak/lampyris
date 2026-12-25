@@ -159,6 +159,7 @@ data class RecurrenceAttributes(
     val repetitions: List<RecurrenceRepetitionDto> = emptyList(),
     @Serializable(with = FlexibleListSerializer::class)
     val transactions: List<RecurrenceTransactionDto> = emptyList(),
+    @SerialName("updated_at") val updatedAt: String? = null,
 )
 
 /** [moment] is always a string; [weekend] 1..4; [description] is localized server text (display only). */

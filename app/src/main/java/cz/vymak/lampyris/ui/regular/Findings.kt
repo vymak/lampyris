@@ -7,6 +7,7 @@ import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.history.HistoryEntry
 import cz.vymak.lampyris.ui.subscriptions.occurrences
+import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.Month
 import java.time.YearMonth
@@ -57,6 +58,9 @@ internal fun findingsOf(regular: RegularPayments, subscriptions: List<Subscripti
         asked = today,
         years = entries.filter { !it.date.isAfter(today) }.groupBy { it.date.year }
             .filterValues { ofYear -> ofYear.distinctBy { YearMonth.from(it.date) }.size >= REVIEW_MIN_MONTHS }.keys,
+        used = regular.knownUntil.used,
+        booked = regular.payments.filter { it.source == RegularSource.RECURRENCE }
+            .flatMap { one -> (one.parts + one.amount).map { Findings.Booked(one.partyId, one.partyName, it) } },
     )
 }
 
@@ -100,7 +104,7 @@ internal fun Findings.askFrom(today: LocalDate, known: Set<String> = emptySet())
 
 /** The overdue payments of [today] that are not in [recent], every transaction since [askFrom]; the [known] ones stay. */
 internal fun Findings.stillMissing(recent: List<HistoryEntry>, today: LocalDate, known: Set<String> = emptySet()): Set<String> {
-    val knownUntil = KnownUntil(recent.filter { !it.date.isAfter(today) })
+    val knownUntil = knownUntil(recent.filter { !it.date.isAfter(today) }, today)
     val paid = paidBy(recent)
     return expected.mapNotNullTo(LinkedHashSet()) { one ->
         val due = one.overdue(today) ?: return@mapNotNullTo null
@@ -108,6 +112,23 @@ internal fun Findings.stillMissing(recent: List<HistoryEntry>, today: LocalDate,
         val isMissing = if (one.id in known) id in missing else knownUntil.reaches(one.account, due.plusDays(one.delay)) && one.id !in paid
         id.takeIf { isMissing }
     }
+}
+
+/**
+ * The same as in the look through the whole history ([knownUntil]): a few [recent] transactions do not say how often an account
+ * is used, so this is kept from then, and only the last day is new.
+ */
+private fun Findings.knownUntil(recent: List<HistoryEntry>, today: LocalDate): KnownUntil {
+    fun isBooked(entry: HistoryEntry) = booked.any { one ->
+        samePrice(one.amount, entry.amount) && ((one.partyId != null && one.partyId == entry.partyId) || (one.partyName != null && one.partyName == entry.partyName))
+    }
+    val says = if (used.isEmpty()) recent else recent.filter { it.type != TransactionType.TRANSFER && !isBooked(it) }
+    val now = says.lastDays()
+    val used = used.map { one ->
+        val until = now[one.account]?.takeIf { it.isAfter(one.until) } ?: return@map one
+        one.copy(until = until, behindFrom = one.behindFrom?.plusDays(ChronoUnit.DAYS.between(one.until, until)))
+    }
+    return KnownUntil(today, now + used.associate { it.account to it.until }, used)
 }
 
 /** The ids of the subscriptions with an overdue payment nobody has [known] of today. */
@@ -130,17 +151,23 @@ internal fun Findings.checkedAgainst(subscriptions: List<Subscription>, today: L
  * is at most one of those expected at the same merchant, as in the look through the whole history ([pair]).
  */
 private fun Findings.paidBy(recent: List<HistoryEntry>): Set<String> {
-    val withdrawals = recent.filter { it.type == TransactionType.WITHDRAWAL }
+    fun isExpected(entry: HistoryEntry) = expected.any { one -> one.partyId == entry.partyId && one.amount?.let { samePrice(it, entry.amount) } == true }
+    val withdrawals = recent.asPayments { splits, together -> splits.any(::isExpected) && !isExpected(together) }
+        .filter { it.type == TransactionType.WITHDRAWAL }
     val linked = withdrawals.filter { it.subscriptionId != null }.groupBy { it.subscriptionId }
     val (paid, open) = expected.partition { one -> one.subscriptionId != null && linked[one.subscriptionId].orEmpty().any { it.date.isAfter(one.lastPaid) } }
     val known = expected.mapNotNullTo(HashSet()) { it.subscriptionId }
+    // What came in parts for several payees may have come so again, and nobody has linked them.
+    val totals = withdrawals.filter { it.subscriptionId == null }.groupBy { it.groupId to it.currency.code }.filterValues { it.size > 1 }.mapValues { it.value.total() }
     val fits = open.flatMap { one ->
-        withdrawals.filter { it.date.isAfter(one.lastPaid) && it.subscriptionId !in known }.mapNotNull { entry -> one.fit(entry) }
+        withdrawals.filter { it.date.isAfter(one.lastPaid) && it.subscriptionId !in known }
+            .mapNotNull { entry -> one.fit(entry, totals[entry.groupId to entry.currency.code]) }
     }
     return paid.mapTo(HashSet()) { it.id } + pair(fits).keys.map { it.id }
 }
 
-private fun Findings.Expected.fit(entry: HistoryEntry): Fit<Findings.Expected, HistoryEntry>? {
+/** [together]: what [entry] and the other splits of its transaction cost. */
+private fun Findings.Expected.fit(entry: HistoryEntry, together: BigDecimal?): Fit<Findings.Expected, HistoryEntry>? {
     // Some merchants put another number into their name every time.
     fun plain(text: String?) = text?.replace(NUMBERS, " ")
     val sameMerchant = (partyId != null && entry.partyId == partyId) ||
@@ -148,16 +175,15 @@ private fun Findings.Expected.fit(entry: HistoryEntry): Fit<Findings.Expected, H
     if (!sameMerchant) return null
     val price = amount?.takeIf { currency.equals(entry.currency.code, ignoreCase = true) }
     // A coffee at the merchant is not the subscription.
-    val difference = if (price == null) UNKNOWN_PRICE else priceDistance(price, entry.amount) ?: return null
+    val difference = if (price == null) UNKNOWN_PRICE else (entry.parts.map { it.amount } + listOfNotNull(entry.amount, together)).mapNotNull { priceDistance(price, it) }.minOrNull() ?: return null
     // Linked to a subscription added since the last look: it was made for a payment that repeats, for the same price.
-    if (entry.subscriptionId != null && (subscriptionId != null || difference > SAME_PRICE)) return null
+    if (entry.subscriptionId != null && (subscriptionId != null || difference > ABOUT_SAME_PRICE)) return null
     val days = dues.minOf { abs(ChronoUnit.DAYS.between(it.plusDays(delay), entry.date)) }
     return Fit(this, entry, difference + days / DAYS_IN_MONTH)
 }
 
-/** Distances of [fit]: a price nobody stored, and how far a payment for the same price may be. */
-private const val UNKNOWN_PRICE = 0.05
-private const val SAME_PRICE = 0.1
+/** How far a payment for the same price may be. */
+private const val ABOUT_SAME_PRICE = 0.1
 private const val DAYS_IN_MONTH = 31.0
 
 /** What the card is about; [ids] are what closing it forgets. */

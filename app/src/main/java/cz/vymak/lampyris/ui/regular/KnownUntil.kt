@@ -1,0 +1,127 @@
+package cz.vymak.lampyris.ui.regular
+
+import cz.vymak.lampyris.domain.Findings
+import cz.vymak.lampyris.domain.model.TransactionType
+import cz.vymak.lampyris.ui.history.HistoryEntry
+import java.time.LocalDate
+import java.time.temporal.ChronoUnit
+
+/*
+ * Until when the transactions of an account are known. Somebody who imports a statement once a month has not missed the
+ * payments of this month, has not stopped paying the rent and has not stopped spending. Pure; the rules are in
+ * docs/OUTLOOK_NOTES.md, section 1.1.
+ */
+
+/** The account of a payment has to have a transaction so many days after the due date: a weekend moves a payment. */
+private const val SETTLED_DAYS = 2L
+
+/** Transactions of other accounts this many days after the due date say that the user goes on entering them. */
+private const val ALIVE_DAYS = 7L
+
+/** An account is really used with payments on so many days among so many before the last one. */
+private const val USED_LEAST = 5
+private const val PACE_DAYS = 56L
+
+/** What happened in fewer days than these says nothing about how often an account is used. */
+private const val PACE_LEAST_DAYS = 28L
+
+/**
+ * Such an account is behind after more than so many days without a transaction, and so many times more than is usual there;
+ * the more beside another one that goes on: a card may just be out of use for a while.
+ */
+private const val GAP_DAYS = 7L
+private const val GAP_TIMES = 4
+private const val GAP_TIMES_BESIDE = 6
+
+/** When the others go on for so long, the account is no longer used: a statement comes every month. */
+private const val CLOSED_DAYS = 45L
+
+private val PAYMENTS = setOf(TransactionType.WITHDRAWAL, TransactionType.DEPOSIT)
+
+/**
+ * [lastDays]: the last day that says something about each account; [used]: the accounts that are really used, only these
+ * can be behind; [complete]: nothing is missing, because [asOf] is a day in the past and there are later transactions.
+ */
+class KnownUntil(
+    private val asOf: LocalDate,
+    private val lastDays: Map<String, LocalDate>,
+    val used: List<Findings.Used>,
+    private val complete: Boolean = false,
+) {
+    /** The last day anything was entered on. */
+    private val last: LocalDate? = used.maxOfOrNull { it.until } ?: lastDays.values.maxOrNull()
+
+    private val behind: Set<String> = if (complete) {
+        emptySet()
+    } else {
+        used.filter { it.behindFrom?.isAfter(asOf) == false && !checkNotNull(last).minusDays(CLOSED_DAYS).isAfter(it.until) }.mapTo(HashSet()) { it.account }
+    }
+
+    /** Whether transactions of [account] have yet to be entered: they stop too long ago for how often it is used. */
+    fun isBehind(account: String?): Boolean = account in behind
+
+    /** The last day the transactions of [account] are known of: today, unless it [isBehind]. */
+    fun knownDay(account: String): LocalDate = if (isBehind(account)) lastDays.getValue(account) else asOf
+
+    /** The last due date whose payment from [account] would be known by now; null when nothing is known. */
+    fun settledThrough(account: String?): LocalDate? {
+        if (complete) return asOf
+        val own = lastDays[account]?.minusDays(SETTLED_DAYS)
+        return if (isBehind(account)) own else listOfNotNull(own, last?.minusDays(ALIVE_DAYS)).maxOrNull()
+    }
+
+    /** Whether a payment from [account] due on [day] would be known by now. */
+    fun reaches(account: String?, day: LocalDate): Boolean = settledThrough(account)?.isBefore(day) == false
+
+    /** Whether all of [day] is known, so a payment waited for until then will not come any more. */
+    fun isPast(account: String?, day: LocalDate): Boolean = reaches(account, day.minusDays(SETTLED_DAYS))
+}
+
+/**
+ * Until when [entries], the history up to [asOf], is known. Where the user really uses an account, neither transfers, which may
+ * come from the statement of the other one, nor what a server enters by itself ([booked], by journals) say that the user is up
+ * to date. [regular]: the regular payments; [left]: accounts that are no longer used.
+ */
+internal fun knownUntil(
+    entries: List<HistoryEntry>,
+    asOf: LocalDate,
+    regular: Set<String>,
+    booked: Set<String>,
+    left: Set<String>,
+): KnownUntil {
+    val entered = entries.filter { it.type in PAYMENTS && it.journalId !in booked }
+    // A corrected balance is right on that day, whatever has been entered.
+    val corrected = entries.filter { it.type !in PAYMENTS && it.type != TransactionType.TRANSFER }
+    val correctedOn = corrected.lastDays()
+    val byAccount = entered.filter { it.ownAccountId != null }.groupBy { it.ownAccountId.orEmpty() }
+    val used = byAccount.mapNotNull { (account, own) ->
+        val last = own.last().date
+        val isOnlyOne = byAccount.none { (other, payments) -> other != account && payments.last().date.isAfter(last.plusDays(ALIVE_DAYS)) }
+        // When another account has gone on, a rent or lessons that stop say that they have ended, not that a statement is missing.
+        val days = own.filter { it.date.isAfter(last.minusDays(PACE_DAYS)) && (isOnlyOne || it.journalId !in regular) }.mapTo(HashSet()) { it.date }.size
+        if (days < USED_LEAST) return@mapNotNull null
+        val span = (ChronoUnit.DAYS.between(own.first().date, last) + 1).coerceIn(PACE_LEAST_DAYS, PACE_DAYS)
+        val silence = maxOf(GAP_DAYS, span * (if (isOnlyOne) GAP_TIMES else GAP_TIMES_BESIDE) / days)
+        val until = maxOf(last, correctedOn[account] ?: last)
+        Findings.Used(account, until, until.plusDays(silence + 1).takeIf { account !in left })
+    }
+    return KnownUntil(asOf, (if (used.isEmpty()) entries else entered + corrected).lastDays(), used)
+}
+
+/** The last day of each account in these entries. */
+internal fun List<HistoryEntry>.lastDays(): Map<String, LocalDate> {
+    val result = HashMap<String, LocalDate>()
+    for (entry in this) for (account in listOfNotNull(entry.sourceId, entry.destinationId)) result.merge(account, entry.date, ::maxOf)
+    return result
+}
+
+/** The accounts whose regular payments have gone on from another one since their own last transaction. */
+internal fun leftAccounts(series: List<PaymentSeries>, entries: List<HistoryEntry>): Set<String> {
+    val last = HashMap<String, LocalDate>()
+    for (entry in entries) if (entry.type != TransactionType.TRANSFER) entry.ownAccountId?.let { last.merge(it, entry.date, ::maxOf) }
+    return series.flatMapTo(HashSet()) { one ->
+        val now = one.last.ownAccountId
+        one.payments.mapNotNull { it.ownAccountId }.groupingBy { it }.eachCount()
+            .filter { (account, count) -> account != now && count >= 2 && last[account]?.isBefore(one.last.date) == true }.keys
+    }
+}

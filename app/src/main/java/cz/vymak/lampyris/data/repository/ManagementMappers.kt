@@ -356,6 +356,7 @@ internal fun Resource<RecurrenceAttributes>.toRecurrence(): Recurrence? {
         description = a.description.textOrNull(),
         firstDate = firstDate,
         latestDate = parseLocalDate(a.latestDate),
+        updatedOn = parseLocalDate(a.updatedAt),
         repeatUntil = repeatUntil,
         nrOfRepetitions = a.nrOfRepetitions?.takeIf { it > 0 },
         applyRules = a.applyRules ?: true,

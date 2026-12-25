@@ -138,6 +138,7 @@ class ReserveViewModel(
                             recurrences = regular.recurrences,
                             asOf = regular.history.today,
                             until = regular.history.today,
+                            empty = accountList.filter { (it.balance - it.virtualBalance).signum() == 0 }.mapTo(HashSet()) { it.id },
                         ).payments
                         reserveData(accountList, totalList, payments, regular.primary, now)
                     }

@@ -38,7 +38,15 @@ internal data class StoredFindings(
     val missingDay: String? = null,
     val asked: String? = null,
     val years: Set<Int> = emptySet(),
+    val used: List<StoredUsed> = emptyList(),
+    val booked: List<StoredBooked> = emptyList(),
 )
+
+@Serializable
+internal data class StoredUsed(val account: String, val until: String, val behind: String? = null)
+
+@Serializable
+internal data class StoredBooked(val partyId: String? = null, val party: String? = null, val amount: String)
 
 @Serializable
 internal data class StoredDearer(val id: String, val key: String, val since: String)
@@ -76,6 +84,8 @@ private fun StoredFindings.toFindings(): Findings? = runCatching {
         missingDay = missingDay?.let(LocalDate::parse),
         asked = asked?.let(LocalDate::parse),
         years = years,
+        used = used.map { Findings.Used(it.account, LocalDate.parse(it.until), it.behind?.let(LocalDate::parse)) },
+        booked = booked.map { Findings.Booked(it.partyId, it.party, BigDecimal(it.amount)) },
     )
 }.getOrNull()
 
@@ -93,6 +103,8 @@ private fun Findings.toStored() = StoredFindings(
     missingDay = missingDay?.toString(),
     asked = asked?.toString(),
     years = years,
+    used = used.map { StoredUsed(it.account, it.until.toString(), it.behindFrom?.toString()) },
+    booked = booked.map { StoredBooked(it.partyId, it.partyName, it.amount.toPlainString()) },
 )
 
 internal object InsightChoicesCodec {

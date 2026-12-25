@@ -35,6 +35,7 @@ data class SubscriptionAttributes(
     @Serializable(with = FlexibleListSerializer::class)
     @SerialName("pay_dates") val payDates: List<String> = emptyList(),
     @SerialName("next_expected_match") val nextExpectedMatch: String? = null,
+    @SerialName("updated_at") val updatedAt: String? = null,
 )
 
 /** A transaction matched to a subscription; amounts are positive. */

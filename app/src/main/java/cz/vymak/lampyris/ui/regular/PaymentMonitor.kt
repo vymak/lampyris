@@ -6,7 +6,6 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.RepeatFrequency
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.TransactionType
-import cz.vymak.lampyris.ui.history.HistoryEntry
 import cz.vymak.lampyris.ui.insights.sameAs
 import cz.vymak.lampyris.ui.subscriptions.SubscriptionPrefill
 import java.math.BigDecimal
@@ -134,32 +133,11 @@ internal const val MISSING_AFTER_DAYS = 4L
 /** How far back a subscription's missing payment is still worth a mention. */
 internal const val MISSING_WITHIN_DAYS = 35L
 
-/** The account of a payment has to have a transaction so many days after the due date: a weekend moves a payment. */
-private const val SETTLED_DAYS = 2L
-
-/** Transactions of other accounts this many days after the due date say that the user goes on entering them. */
-private const val ALIVE_DAYS = 7L
-
-/** Until when transactions are known: a payment cannot be missing in days nobody has entered or imported yet. */
-class KnownUntil(entries: List<HistoryEntry>) {
-    private val byAccount = HashMap<String, LocalDate>()
-
-    /** The day of the last transaction; null without any. */
-    val last: LocalDate? = entries.maxOfOrNull { it.date }
-
-    init {
-        for (entry in entries) for (account in listOfNotNull(entry.sourceId, entry.destinationId)) {
-            byAccount.merge(account, entry.date, ::maxOf)
-        }
-    }
-
-    /** Whether a payment from [account] due on [day] would be known by now. */
-    fun reaches(account: String?, day: LocalDate): Boolean =
-        byAccount[account]?.isBefore(day.plusDays(SETTLED_DAYS)) == false || last?.isBefore(day.plusDays(ALIVE_DAYS)) == false
-}
-
-/** [usualDay]: when it should have come by its habit, which may be days after the due date. */
-private class Overdue(val item: MissingItem, val account: String?, val usualDay: LocalDate)
+/**
+ * [usualDay]: when it should have come by its habit, which may be days after the due date; [lastChance]: until when it is
+ * worth a mention.
+ */
+private class Overdue(val item: MissingItem, val account: String?, val usualDay: LocalDate, val lastChance: LocalDate? = null)
 
 internal fun paymentMonitor(
     regular: RegularPayments,
@@ -197,10 +175,10 @@ internal fun paymentMonitor(
                     Overdue(item, last.sourceId, due.plusDays(delay))
                 }
         } + shown.filter { !it.next.isAfter(latest) }
-            .map { Overdue(MissingItem(it.key, it.party, it.expected, it.currency, it.next, it.last.journalId), it.last.sourceId, it.next) }
+            .map { Overdue(MissingItem(it.key, it.party, it.expected, it.currency, it.next, it.last.journalId), it.last.sourceId, it.next, it.lastChance) }
         ).filter { one ->
         regular.knownUntil.reaches(one.account, one.usualDay).also { if (!it) unjudged += one.item.expected }
-    }.map { it.item }
+    }.filter { it.lastChance?.isBefore(asOf) != true }.map { it.item }
 
     return MonitorData(
         changes = changes.sortedWith(

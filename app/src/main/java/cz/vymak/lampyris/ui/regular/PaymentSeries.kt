@@ -78,7 +78,7 @@ data class PaymentSeries(
     val next: LocalDate,
     /** The day of the month it is usually paid on; null for weekly ones. */
     val typicalDay: Int?,
-    /** False once a payment did not come in time: the series has ended. */
+    /** False once a payment did not come in time and would be known by now: the series has ended. */
     val active: Boolean,
     val priceChange: PriceChange?,
     /** How much the amount usually differs (a standard deviation); 0 with one price. */
@@ -89,6 +89,9 @@ data class PaymentSeries(
     val party: String get() = if (last.hasParty) last.partyName.orEmpty() else last.description
     val currency: Currency get() = last.currency
     val yearlyCost: BigDecimal get() = expected * BigDecimal(frequency.perYear)
+
+    /** The last day the payment due on [next] is waited for. */
+    internal val lastChance: LocalDate get() = next.plusDays(frequency.grace)
 
     /** The due dates from [next] to [until]. */
     fun dates(until: LocalDate): List<LocalDate> =
@@ -160,7 +163,7 @@ private const val NEW_PRICE_DAYS = 5L
 private val NUMBERS = Regex("[0-9]+")
 
 /** What a payment is called, without the numbers in it ("Mzda 11/2026" and "Mzda 12/2026" are the same). */
-private fun textKey(text: String): String = simplifyParty(text.replace(NUMBERS, " "))
+internal fun textKey(text: String): String = simplifyParty(text.replace(NUMBERS, " "))
 
 /** The party's part of a [PaymentSeries.key]: a cluster of amounts of one merchant has its smallest amount after it. */
 private fun groupOf(key: String): String = key.split('|').take(3).joinToString("|")
@@ -180,13 +183,37 @@ private fun HistoryEntry.groupKey(): String =
 /** The key of what [text] says, or null when it says nothing. */
 private fun HistoryEntry.textGroupKey(text: String): String? = textKey(text).takeIf { it.isNotEmpty() }?.let { keyOf("text:$it") }
 
-/** Every series in [entries] (sorted by date) as of [asOf], also those that have ended. */
+/** Every series in [entries] (sorted by date) as of [asOf], also those that have ended when every day is known. */
 internal fun findSeries(entries: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
     val (incomes, payments) = entries
         .filter { !it.date.isAfter(asOf) && it.type in SERIES_TYPES }
         .partition { it.type == TransactionType.DEPOSIT }
     return findIncomes(incomes, asOf) + findPayments(payments.filter { it.hasParty }, asOf)
 }
+
+/** Payments twice a month stay so many days around their two days, those every two weeks move through the month. */
+private const val DAY_MOVES = 3L
+
+/**
+ * This series, or two monthly ones when it only looks like one every two weeks: two contracts or two wages for much the same
+ * price half a month apart. Each comes at least three times.
+ */
+internal fun PaymentSeries.byDay(asOf: LocalDate): List<PaymentSeries> {
+    // Twice a month takes longer, also in February, when the days of two months are the same.
+    val everyTwoWeeks = SeriesFrequency.BIWEEKLY.days * (payments.size - 1)
+    if (frequency != SeriesFrequency.BIWEEKLY || ChronoUnit.DAYS.between(payments.first().date, last.date) <= everyTwoWeeks + 2) return listOf(this)
+    fun isOn(entry: HistoryEntry, day: Int) = daysApart(nominalMonth(entry.date, day).atDayClamped(day), entry.date) <= DAY_MOVES
+    val one = typicalDay(payments.map { it.date })
+    val (first, others) = payments.partition { isOn(it, one) }
+    if (first.size < SeriesFrequency.MONTHLY.atLeast || others.size < SeriesFrequency.MONTHLY.atLeast) return listOf(this)
+    val other = typicalDay(others.map { it.date })
+    if (!others.all { isOn(it, other) }) return listOf(this)
+    return listOf(first to one, others to other).map { (half, day) -> series("$key|$day", half, asOf, SeriesFrequency.MONTHLY, day) }
+}
+
+/** This series as far as the days are known: what nobody has entered yet is no end. */
+internal fun PaymentSeries.asKnownBy(knownUntil: KnownUntil): PaymentSeries =
+    if (active || knownUntil.isPast(last.ownAccountId, lastChance)) this else copy(active = true)
 
 // ---- Withdrawals and transfers ----
 
@@ -245,7 +272,9 @@ private fun joinPrices(found: List<PaymentSeries>, payments: List<HistoryEntry>,
     for (series in found.sortedBy { it.payments.first().date }) {
         if (series.payments.all { it.journalId in used }) continue
         val own = series.payments.mapTo(HashSet()) { it.journalId }
-        val others = payments.filter { it.journalId !in own && it.journalId !in used }
+        // What another service has been paid for all along is no new price of this one.
+        val beside = found.filter { it !== series && it.payments.first().date.isBefore(series.last.date) }.flatMapTo(HashSet()) { one -> one.payments.map { it.journalId } }
+        val others = payments.filter { it.journalId !in own && it.journalId !in used && it.journalId !in beside }
         var joined = series
         while (true) {
             val last = joined.last
@@ -303,7 +332,7 @@ private fun incomeSeries(key: String, payments: List<HistoryEntry>, asOf: LocalD
     return listOfNotNull(incomeByMonths(key, payments, asOf))
 }
 
-private fun List<HistoryEntry>.total(): BigDecimal = fold(BigDecimal.ZERO) { sum, entry -> sum + entry.amount }
+internal fun List<HistoryEntry>.total(): BigDecimal = fold(BigDecimal.ZERO) { sum, entry -> sum + entry.amount }
 
 /** Every monthly income in [payments]: after the first one the rest is tried again (an advance and the rest of a salary). */
 private fun incomeSeriesOf(key: String, payments: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
@@ -433,6 +462,13 @@ private fun series(key: String, payments: List<HistoryEntry>, asOf: LocalDate, f
         nominalMonth(last, typicalDay).plusMonths(frequency.months).atDayClamped(typicalDay)
     }
     val change = priceChange(payments, BigDecimal(frequency.perYear), asOf)
+    // One quite different income after a steady one has a bonus in it, or a part is missing. It is a new wage when it comes again.
+    if (change != null && payments.last().type == TransactionType.DEPOSIT && change.sinceJournalId == payments.last().journalId &&
+        change.difference.abs() > change.old * MOVING_PRICE
+    ) {
+        val usual = payments.dropLast(1)
+        return series(key, usual, usual.last().date, frequency, typicalDay).copy(payments = payments, next = next, active = !asOf.isAfter(next.plusDays(frequency.grace)))
+    }
     return PaymentSeries(
         key = key,
         type = payments.last().type,

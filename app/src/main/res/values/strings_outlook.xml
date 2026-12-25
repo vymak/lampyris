@@ -20,6 +20,12 @@
     <string name="outlook_one_off">One-off expenses</string>
     <string name="outlook_other_income">Irregular income</string>
     <string name="outlook_per_month">about %1$s a month</string>
+    <!-- %1$s is a list of accounts, each written as outlook_unknown_account. -->
+    <string name="outlook_unknown_days">Not everything has been entered yet: %1$s. The outlook counts the regular payments due since then and the usual spending of these days as if they all came tomorrow.</string>
+    <!-- %1$s is the name of an account, %2$s the day of its last transaction. -->
+    <string name="outlook_unknown_account">%1$s until %2$s</string>
+    <string name="outlook_unknown_usual">Usual spending of the days not entered yet</string>
+    <string name="outlook_kind_unknown_days">Estimate from the past weeks</string>
     <string name="outlook_income_average">Income has no regular date here, so the outlook counts with its average: about %1$s a month.</string>
     <string name="outlook_no_income">No regular income was recognized on these accounts, so only the average of the others counts. The outlook will be more accurate when you enter your salary as a recurring transaction.</string>
     <string name="outlook_no_income_action">Enter income</string>

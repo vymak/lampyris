@@ -249,6 +249,8 @@ internal data class DemoSubscription(
     val active: Boolean,
     val order: Int = 0,
     val groupId: String? = null,
+    /** The day it was last changed; null for one stored before that was kept. */
+    val updatedOn: LocalDate? = null,
 )
 
 /** The [index]-th expected payment (0 = [DemoSubscription.date]). */

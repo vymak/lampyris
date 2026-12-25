@@ -1477,6 +1477,7 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
             notes = subscription.notes,
             groupTitle = group?.title,
             groupId = group?.id,
+            updatedOn = subscription.updatedOn,
         )
     }
 

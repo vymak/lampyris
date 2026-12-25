@@ -13,7 +13,7 @@ import java.time.LocalDate
  * balance outlook and the year in review. Pure; the rules are in docs/OUTLOOK_NOTES.md, section 1.
  */
 
-/** One split on the day of its group. [amount] is positive. */
+/** One split on the day of its group, or several of them that are one payment ([parts]). [amount] is positive. */
 data class HistoryEntry(
     val date: LocalDate,
     val type: TransactionType,
@@ -31,7 +31,11 @@ data class HistoryEntry(
     val categoryId: String? = null,
     val categoryName: String? = null,
     val subscriptionId: String? = null,
+    /** The splits this payment is put together of; empty for a single one. */
+    val parts: List<HistoryEntry> = emptyList(),
 ) {
+    val journalIds: List<String> get() = if (parts.isEmpty()) listOf(journalId) else parts.map { it.journalId }
+
     /** Who was paid, or who paid: the source of a deposit, else the destination. */
     val partyId: String? get() = if (type == TransactionType.DEPOSIT) sourceId else destinationId
     val partyName: String? get() = if (type == TransactionType.DEPOSIT) sourceName else destinationName

@@ -872,7 +872,7 @@ private fun DemoLedger.checkSubscription(draft: SubscriptionDraft, existing: Dem
 }
 
 internal fun DemoLedger.createSubscription(draft: SubscriptionDraft, today: LocalDate): Subscription {
-    val subscription = checkSubscription(draft, existing = null).copy(id = nextId(DemoLedger.KIND_SUBSCRIPTION))
+    val subscription = checkSubscription(draft, existing = null).copy(id = nextId(DemoLedger.KIND_SUBSCRIPTION), updatedOn = today)
     subscriptions += subscription
     invalidate()
     return toDomain(subscription, today.withDayOfMonth(1), today.withDayOfMonth(today.lengthOfMonth()), today)
@@ -884,7 +884,7 @@ internal fun DemoLedger.createSubscription(draft: SubscriptionDraft, today: Loca
  */
 internal fun DemoLedger.updateSubscription(id: String, draft: SubscriptionDraft, today: LocalDate): Subscription {
     val existing = requireSubscription(id)
-    val updated = checkSubscription(draft, existing)
+    val updated = checkSubscription(draft, existing).copy(updatedOn = today)
     subscriptions[subscriptions.indexOfFirst { it.id == id }] = updated
     if (updated.name != existing.name) {
         rewriteSplits { if (it.subscriptionId == id) it.copy(subscriptionName = updated.name) else it }

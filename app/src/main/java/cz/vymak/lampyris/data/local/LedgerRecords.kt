@@ -225,6 +225,7 @@ private data class SubscriptionRecord(
     val active: Boolean = true,
     val order: Int = 0,
     val groupId: String? = null,
+    val updatedOn: String? = null,
 )
 
 @Serializable
@@ -275,6 +276,7 @@ private data class RecurrenceRecord(
     val notes: String? = null,
     val repetitions: List<RepetitionRecord>,
     val transactions: List<RecurrenceTransactionRecord>,
+    val updatedOn: String? = null,
 )
 
 @Serializable
@@ -764,6 +766,7 @@ internal object LedgerRecords {
         active = active,
         order = order,
         groupId = groupId,
+        updatedOn = updatedOn?.toString(),
     )
 
     private fun SubscriptionRecord.toSubscription(id: String, currencyOf: (String) -> Currency) = DemoSubscription(
@@ -781,6 +784,7 @@ internal object LedgerRecords {
         active = active,
         order = order,
         groupId = groupId,
+        updatedOn = updatedOn?.let(LocalDate::parse),
     )
 
     private fun DemoRule.toRecord() = RuleRecord(
@@ -816,6 +820,7 @@ internal object LedgerRecords {
         description = description,
         firstDate = firstDate.toString(),
         latestDate = latestDate?.toString(),
+        updatedOn = updatedOn?.toString(),
         repeatUntil = repeatUntil?.toString(),
         nrOfRepetitions = nrOfRepetitions,
         applyRules = applyRules,
@@ -848,6 +853,7 @@ internal object LedgerRecords {
         description = description,
         firstDate = LocalDate.parse(firstDate),
         latestDate = latestDate?.let(LocalDate::parse),
+        updatedOn = updatedOn?.let(LocalDate::parse),
         repeatUntil = repeatUntil?.let(LocalDate::parse),
         nrOfRepetitions = nrOfRepetitions,
         applyRules = applyRules,

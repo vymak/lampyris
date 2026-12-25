@@ -150,6 +150,7 @@ private fun LazyListScope.outlookItems(
     }
     val trial = state.trial
     val shown = trial ?: plain
+    if (plain.behind.isNotEmpty()) item(key = "unknownDays") { UnknownDaysNote(plain.behind, view.accounts) }
     when (view.incomeKind) {
         IncomeKind.REGULAR -> Unit
         IncomeKind.AVERAGE -> item(key = "averageIncome") {
@@ -193,6 +194,13 @@ private fun LazyListScope.outlookItems(
     }
     item(key = "events") { Events(plain, view.plus) }
     if (view.checks.isNotEmpty()) item(key = "checks") { Checks(view.checks, plain) }
+}
+
+/** The outlook of a stale balance: which accounts end before today and what it does about it. */
+@Composable
+private fun UnknownDaysNote(behind: Map<String, LocalDate>, accounts: List<Account>) {
+    val until = accounts.mapNotNull { account -> behind[account.id]?.let { stringResource(R.string.outlook_unknown_account, account.name, formatDate(it)) } }
+    InfoBanner(text = stringResource(R.string.outlook_unknown_days, until.joinToString()))
 }
 
 @Composable
@@ -385,12 +393,18 @@ private fun Events(outlook: Outlook, plus: Boolean) {
                     OutlookEventKind.RECURRENCE -> R.string.outlook_kind_recurrence
                     OutlookEventKind.FOUND -> R.string.outlook_kind_found
                     OutlookEventKind.PLANNED -> R.string.outlook_kind_planned
+                    OutlookEventKind.UNKNOWN_DAYS -> R.string.outlook_kind_unknown_days
                 },
             )
+            val isEstimate = event.kind == OutlookEventKind.UNKNOWN_DAYS
             val date = if (event.late) stringResource(R.string.outlook_late) else formatDate(event.date)
             // Which payments are missing among the subscriptions is what the payment monitor finds with Plus.
-            val supporting = if (event.kind == OutlookEventKind.FOUND && !plus) date else "$date · $kind"
-            ValueRow(label = event.name, supporting = supporting) {
+            val supporting = when {
+                isEstimate -> kind
+                event.kind == OutlookEventKind.FOUND && !plus -> date
+                else -> "$date · $kind"
+            }
+            ValueRow(label = if (isEstimate) stringResource(R.string.outlook_unknown_usual) else event.name, supporting = supporting) {
                 MoneyText(
                     event.effect, outlook.currency,
                     style = MaterialTheme.typography.amountListItem, colorBySign = true, showPlusSign = true,

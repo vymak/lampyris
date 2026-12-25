@@ -190,10 +190,10 @@ class OutlookViewModel(
                     horizon = horizon,
                     outlook = outlook,
                     hasScope = scope != null,
-                    checks = scope?.takeIf { plus }?.let { lookBack(source, it) }.orEmpty(),
+                    checks = scope?.takeIf { plus }?.let { lookBack(source, it, outlook) }.orEmpty(),
                     plus = plus,
                     lowerLater = !plus && outlook != null && scope.let { outlook(source, it, OUTLOOK_HORIZONS.last()) }.isLowerThan(outlook),
-                    canLookBack = !plus && outlook != null && lookBack(source, scope).isNotEmpty(),
+                    canLookBack = !plus && outlook != null && lookBack(source, scope, outlook).isNotEmpty(),
                     incomeKind = (if (plus) outlook else scope?.let { outlook(source, it, OUTLOOK_HORIZONS.first()) })?.incomeKind ?: IncomeKind.NONE,
                 )
             }

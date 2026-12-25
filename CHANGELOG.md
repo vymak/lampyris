@@ -9,6 +9,23 @@
   between two currencies mixed its amounts up. Only with a server.
 - **Accounts made by the setup wizard of Firefly III** count again in the total balance, the balance outlook and the
   emergency fund, and editing such an account in Lampyris no longer takes it out of your net worth on the server.
+- **When your transactions are not up to date** (a statement imported once a month), the balance outlook, the payment monitor and
+  the emergency fund no longer lose your regular payments and income. The outlook says which account ends when, and counts the
+  payments due since then and the usual spending of those days. What a server enters by itself and transfers from another
+  account do not count as "up to date", so the monitor no longer says that a payment did not come when it only has not been
+  entered yet.
+- **A payment you keep both as a subscription and as a recurring transaction** counts once, also without a link between them.
+- **Regular payments that were left out:** an income, a transfer or a new contract called like one of your subscriptions, payments
+  of a deleted subscription, other payments to somebody whom a recurring transaction pays, and a second contract at the same
+  company. In turn, a subscription nobody has paid for more than three periods no longer counts, although it is still on.
+- **A payment entered as several splits** (rent and services, a mortgage) counts whole, not only its smaller part, also when a
+  rule stops linking one of them to the subscription because its price has changed.
+- **A payment entered ahead** replaces only the one it is entered for: a bonus no longer hides the salary, and a payment
+  entered for another day no longer counts twice.
+- **Transfers between accounts in two currencies** stay in the outlook of the other account when their amount changes.
+- **A December bonus in the salary** is no longer expected every month: an income has a new amount when it comes twice, or
+  when it changes by a few percent.
+- **Two payments a month to the same company** (school on the 5th and the 20th) are two monthly payments, not one every two weeks.
 
 ## 0.20.0 – 2026-12-23
 

@@ -533,6 +533,8 @@ class DemoManagementRepositoryTest {
         val gymSplits = allTransactions(demo).flatMap { it.splits }.filter { it.subscriptionId == gym.id }
         assertTrue(gymSplits.isNotEmpty() && gymSplits.all { it.subscriptionName == "Fitko" })
         assertTrue(management.rules().single { it.title == "Posilovna" }.actions.any { it.type == "link_to_bill" && it.value == "Fitko" })
+        assertNull(gym.updatedOn)
+        assertNotNull(demo.subscriptions(monthStart, monthEnd).single { it.id == gym.id }.updatedOn, "the day it was changed")
 
         management.deleteSubscription(gym.id)
         assertTrue(demo.subscriptions(monthStart, monthEnd).none { it.id == gym.id })

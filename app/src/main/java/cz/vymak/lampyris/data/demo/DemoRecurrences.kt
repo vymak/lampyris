@@ -163,6 +163,7 @@ private fun DemoLedger.toDomain(
         description = recurrence.description,
         firstDate = recurrence.firstDate,
         latestDate = recurrence.latestDate,
+        updatedOn = recurrence.updatedOn,
         repeatUntil = recurrence.repeatUntil,
         nrOfRepetitions = recurrence.nrOfRepetitions,
         applyRules = recurrence.applyRules,
@@ -357,7 +358,7 @@ internal fun DemoLedger.createRecurrence(draft: RecurrenceDraft, today: LocalDat
     requireCertainDate(today)
     settleRecurrences(today)
     val id = nextId(DemoLedger.KIND_RECURRENCE)
-    recurrences += checkRecurrence(draft, draft.type, existing = null).copy(id = id)
+    recurrences += checkRecurrence(draft, draft.type, existing = null).copy(id = id, updatedOn = today)
     return changed(id, today)
 }
 
@@ -379,7 +380,7 @@ internal fun DemoLedger.updateRecurrence(id: String, draft: RecurrenceDraft, tod
             AppTexts.string(R.string.demo_recurrence_complex),
         )
     }
-    val updated = checkRecurrence(draft, existing.type, existing)
+    val updated = checkRecurrence(draft, existing.type, existing).copy(updatedOn = today)
     recurrences[recurrences.indexOfFirst { it.id == id }] = updated
     return changed(id, today)
 }

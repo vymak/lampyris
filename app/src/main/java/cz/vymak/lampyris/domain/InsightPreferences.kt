@@ -39,7 +39,16 @@ data class Findings(
     val asked: LocalDate? = null,
     /** The years with enough transactions for a review. */
     val years: Set<Int> = emptySet(),
+    /** The own accounts that are really used, to know whether a payment did not come or is not entered yet. */
+    val used: List<Used> = emptyList(),
+    /** What the recurring transactions make: the server enters these payments, so they say nothing about the user. */
+    val booked: List<Booked> = emptyList(),
 ) {
+    /** The last transaction of [account] was on the day [until]; without another one it is behind from the day [behindFrom], if ever. */
+    data class Used(val account: String, val until: LocalDate, val behindFrom: LocalDate?)
+
+    data class Booked(val partyId: String?, val partyName: String?, val amount: BigDecimal)
+
     data class Dearer(
         val id: String,
         /** Of the series or the subscription, for the payments the user has hidden. */

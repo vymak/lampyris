@@ -20,6 +20,12 @@
     <string name="outlook_one_off">Jednorázové výdaje</string>
     <string name="outlook_other_income">Nepravidelné příjmy</string>
     <string name="outlook_per_month">asi %1$s za měsíc</string>
+    <!-- %1$s is a list of accounts, each written as outlook_unknown_account. -->
+    <string name="outlook_unknown_days">Transakce zatím nejsou zapsané všechny: %1$s. Pravidelné platby splatné od té doby a obvyklé utrácení za tyto dny počítá výhled tak, jako by přišly všechny zítra.</string>
+    <!-- %1$s is the name of an account, %2$s the day of its last transaction. -->
+    <string name="outlook_unknown_account">%1$s do %2$s</string>
+    <string name="outlook_unknown_usual">Obvyklé utrácení za nezapsané dny</string>
+    <string name="outlook_kind_unknown_days">Odhad z minulých týdnů</string>
     <string name="outlook_income_average">Příjmy tu nechodí v pravidelný den, výhled proto počítá s jejich průměrem: asi %1$s za měsíc.</string>
     <string name="outlook_no_income">Na těchto účtech se nepodařilo poznat žádný pravidelný příjem, počítá se jen průměr ostatních příjmů. Přesnější bude výhled, když výplatu zadáte jako opakovanou transakci.</string>
     <string name="outlook_no_income_action">Zadat příjem</string>

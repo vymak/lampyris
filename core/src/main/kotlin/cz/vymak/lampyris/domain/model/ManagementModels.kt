@@ -367,6 +367,8 @@ data class Recurrence(
      * like it.
      */
     val createdOccurrences: Map<LocalDate, LocalDate> = emptyMap(),
+    /** The day it was last changed, when it is known; a server also counts the day it made a transaction. */
+    val updatedOn: LocalDate? = null,
 ) {
     /** Next future occurrence over all repetitions, or null. */
     val nextOccurrence: LocalDate? get() = repetitions.flatMap { it.occurrences }.minOrNull()

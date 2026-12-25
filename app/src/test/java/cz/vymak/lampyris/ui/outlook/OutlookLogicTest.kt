@@ -26,6 +26,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.math.BigDecimal
 import java.time.LocalDate
 
 class OutlookLogicTest {
@@ -206,6 +207,176 @@ class OutlookLogicTest {
         assertEquals(listOf(OutlookEventKind.PLANNED, OutlookEventKind.FOUND), events.map { it.kind })
         assertEquals("Rent with heating", events.first().name)
         assertAmount("-8200", events.first().effect)
+    }
+
+    @Test
+    fun `a payment entered ahead stands for one due date of one payment`() {
+        fun income(date: String, amount: String) = entry(date, amount, "Employer", type = TransactionType.DEPOSIT)
+        val salary = (8..12).map { income("2026-%02d-10".format(it), "42000") }
+        fun events(vararg planned: HistoryEntry, regular: List<HistoryEntry> = salary) =
+            source(shopping("700", 14) + regular + planned).let { checkNotNull(outlook(it, everyday(it), 30)).events }.map { "${it.date} ${it.kind} ${it.effect.toPlainString()}" }
+        // A bonus from the employer is not the salary.
+        assertEquals(listOf("2027-01-10 FOUND 42000", "2027-01-12 PLANNED 5000"), events(income("2027-01-12", "5000")))
+        assertEquals(listOf("2027-01-10 FOUND 42000", "2027-01-12 PLANNED 25000"), events(income("2027-01-12", "25000").copy(description = "Bonus")))
+        assertEquals(listOf("2027-01-12 PLANNED 45000"), events(income("2027-01-12", "45000").copy(description = "January")))
+        assertEquals(listOf("2027-01-12 PLANNED 90000"), events(income("2027-01-12", "90000").copy(description = "January and a bonus")))
+        // Paid sooner for the same price.
+        assertEquals(listOf("2026-12-30 PLANNED 42000"), events(income("2026-12-30", "42000")))
+        // Two contracts at one company: the entered one stands for the one that costs as much.
+        val insurance = monthly("2026-08", 8, *Array(5) { "4800" }, party = "Insurance") + monthly("2026-08", 10, *Array(5) { "1200" }, party = "Insurance")
+        assertEquals(listOf("2027-01-08 FOUND -4800", "2027-01-09 PLANNED -1200"), events(entry("2027-01-09", "1200", "Insurance"), regular = insurance))
+        // One entry does not pay two weeks.
+        val weekly = (0..11L).map { entry(day("2026-12-18").minusWeeks(it).toString(), "350", "Lessons") }
+        assertEquals(
+            listOf("2026-12-26 PLANNED -350", "2027-01-01 FOUND -350", "2027-01-08 FOUND -350", "2027-01-15 FOUND -350"),
+            events(entry("2026-12-26", "350", "Lessons"), regular = weekly),
+        )
+    }
+
+    @Test
+    fun `a payment entered ahead in parts nobody linked counts once`() {
+        // Since November the rule links none of them, and each month is called otherwise.
+        fun paid(date: String, isLinked: Boolean, internet: String) = listOf("Operator" to "451", "Internet a.s." to internet).map { (party, amount) ->
+            entry(date, amount, party, groupId = date, subscriptionId = "s".takeIf { isLinked }, description = "$party ${day(date).month}")
+        }
+        val bills = (1..12).flatMap { paid("2026-%02d-05".format(it), it < 11, if (it < 11) "175" else "204") }
+        val phone = subscription("s", "Mobil", "2026-01-05", min = "626")
+        fun events(vararg planned: HistoryEntry) = source(shopping("700", 14) + bills + planned, subscriptions = listOf(phone))
+            .let { checkNotNull(outlook(it, everyday(it), 30)).events }.map { "${it.date} ${it.kind} ${it.effect.toPlainString()}" }
+        assertEquals(listOf("2027-01-05 SUBSCRIPTION -655"), events())
+        assertEquals(listOf("2027-01-04 PLANNED -655"), events(*paid("2027-01-04", false, "204").toTypedArray()))
+    }
+
+    @Test
+    fun `a linked payment entered ahead stands for its subscription whatever it costs`() {
+        val gym = subscription("s", "Gym", "2026-01-28", "500")
+        val paid = monthly("2026-08", 28, "500", "500", "500", "500", party = "Fitness", subscriptionId = "s")
+        fun events(planned: HistoryEntry, recurrences: List<Recurrence> = emptyList()) =
+            source(shopping("700", 14) + paid + planned, subscriptions = listOf(gym), recurrences = recurrences)
+                .let { checkNotNull(outlook(it, everyday(it), 30)).events }.map { "${it.date} ${it.kind} ${it.effect.toPlainString()}" }
+        val yearly = entry("2026-12-29", "5400", "Fitness", subscriptionId = "s")
+        assertEquals(listOf("2026-12-29 PLANNED -5400"), events(yearly))
+        // The same when a recurring transaction pays it.
+        val recurring = recurrence("r", "Gym", "500", 28, party = "Fitness")
+        assertEquals(listOf("2026-12-29 PLANNED -5400"), events(yearly, listOf(recurring)))
+        // Without the link it is something else that is bought there, and linked to another subscription it stands for that one.
+        assertEquals(2, events(entry("2026-12-29", "5400", "Fitness")).size)
+        val swimming = subscription("t", "Swimming", "2026-01-27", "500")
+        val both = source(
+            shopping("700", 14) + paid + monthly("2026-08", 27, "500", "500", "500", "500", party = "Fitness", subscriptionId = "t") + entry("2026-12-28", "500", "Fitness", subscriptionId = "t"),
+            subscriptions = listOf(gym, swimming),
+        )
+        assertEquals(listOf("Gym", "Fitness"), checkNotNull(outlook(both, everyday(both), 14)).events.map { it.name })
+    }
+
+    @Test
+    fun `a payment due behind the end is not mistaken for one due before it`() {
+        // Seven days: the first one is due on the 28th, the second one on the 30th and entered for that day.
+        val paid = monthly("2026-08", 28, "449", "449", "449", "449", party = "Operator") + monthly("2026-08", 30, "599", "599", "599", "599", party = "Operator")
+        val source = source(shopping("700", 14) + paid + entry("2026-12-30", "599", "Operator"))
+        assertEquals(listOf("2026-12-28"), checkNotNull(outlook(source, everyday(source), 7)).events.map { it.date.toString() })
+    }
+
+    @Test
+    fun `how much a payment differs is told in the currency of the account`() {
+        // About 450 euros in crowns every month; the crowns differ by hundreds.
+        val saved = listOf("11200", "11400", "10600", "11000", "10200").mapIndexed { i, amount ->
+            transfer("2026-%02d-05".format(8 + i), amount, "a", "e").copy(foreignAmount = big(amount).divide(big("25")), foreignCurrency = EUR)
+        }
+        val euros = (0..60L).map { entry(TODAY.minusDays(2 * it).toString(), "${3 + it * it % 11}", "Shop ${it % 7}", account = "e", currency = EUR) }
+        val source = source(saved + euros, listOf(account("a", "90000"), account("e", "500", currency = EUR)))
+        val event = checkNotNull(outlook(source, checkNotNull(outlookScope(source.accounts, "e", CZK)), 30)).events.single()
+        assertTrue(event.effect > big("400") && event.deviation in 5.0..40.0, "$event")
+    }
+
+    @Test
+    fun `days nobody has entered yet do not make the outlook better`() {
+        val rent = monthly("2026-06", 5, *Array(6) { "12000" }, party = "Landlord")
+        val salary = (6..11).map { entry("2026-%02d-10".format(it), "42000", "Employer", type = TransactionType.DEPOSIT) }
+        // Every third day until the end of November, then nothing: the next statement comes in January.
+        val days = (0..60L).map { entry(day("2026-11-30").minusDays(3 * it).toString(), "300", "Shop") }
+        val source = source(days + rent + salary)
+        val outlook = checkNotNull(outlook(source, everyday(source), 30))
+        assertEquals(mapOf("a" to day("2026-11-30")), outlook.behind)
+        // Weeks with two and three purchases; the empty ones after November would make it 610.
+        assertTrue((outlook.usual.perWeek - big("700")).abs() < big("15"), outlook.usual.perWeek.toPlainString())
+        // December's rent and salary are missing in the balance as well as January's, and so are 22 days of shopping.
+        assertEquals(
+            listOf("2026-12-23 UNKNOWN_DAYS true", "2026-12-23 FOUND true", "2026-12-23 FOUND true", "2027-01-05 FOUND false", "2027-01-10 FOUND false"),
+            outlook.events.map { "${it.date} ${it.kind} ${it.late}" },
+        )
+        assertTrue((outlook.events.first().effect + big("2200")).abs() < big("50"), outlook.events.first().effect.toPlainString())
+        assertTrue((outlook.end.balance - big("${10000 + 2 * 30000 - 52 * 100}")).abs() < big("200"), outlook.end.balance.toPlainString())
+        // Nobody knows the balance of the last 30 days, so they are not compared.
+        assertEquals(listOf("2026-11-22", "2026-10-23"), lookBack(source, everyday(source)).map { it.date.toString() })
+    }
+
+    @Test
+    fun `only the account that is behind gets what is missing there`() {
+        val accounts = listOf(account("a", "10000"), account("b", "5000"))
+        // Both are used every other day; the statement of the second one ends in November and pays the rent.
+        fun days(account: String, until: String, amount: String) = (0..60L).map { entry(day(until).minusDays(2 * it).toString(), amount, "Shop", account = account) }
+        val rent = (8..11).map { entry("2026-%02d-05".format(it), "9000", "Landlord", account = "b") }
+        val source = source(days("a", "2026-12-22", "200") + days("b", "2026-11-30", "100") + rent, accounts)
+        val both = checkNotNull(outlook(source, everyday(source), 30))
+        assertEquals(mapOf("b" to day("2026-11-30")), both.behind)
+        assertEquals(listOf("UNKNOWN_DAYS true", "FOUND true", "FOUND false"), both.events.map { "${it.kind} ${it.late}" })
+        // 22 days of the second one only.
+        assertTrue((both.events.first().effect + big("1100")).abs() < big("60"), both.events.first().effect.toPlainString())
+        assertEquals(emptyMap<String, LocalDate>(), checkNotNull(outlook(source, checkNotNull(outlookScope(accounts, "a", CZK)), 30)).behind)
+        // An account that is hardly ever used is only quiet, and one that is silent for months is not used any more.
+        for (quiet in listOf(rent, days("b", "2026-09-12", "100"))) {
+            val calm = source(days("a", "2026-12-22", "200") + quiet, accounts)
+            assertEquals(emptyMap<String, LocalDate>(), checkNotNull(outlook(calm, everyday(calm), 30)).behind)
+        }
+        // What the server enters by itself and the other side of a transfer do not say that the user has entered anything.
+        val booked = recurrence("r", "Gym", "500", 15, party = "Fitness")
+        val automatic = (6..12).map { entry("2026-%02d-15".format(it), "500", "Fitness", account = "b") } + transfer("2026-12-20", "3000", "a", "b")
+        val late = source(days("a", "2026-12-22", "200") + days("b", "2026-11-30", "100") + rent + automatic, accounts, recurrences = listOf(booked))
+        assertEquals(setOf("b"), checkNotNull(outlook(late, everyday(late), 30)).behind.keys)
+    }
+
+    @Test
+    fun `an account that is no longer used takes nothing away`() {
+        fun days(account: String, from: String, until: String) = generateSequence(day(from)) { it.plusDays(2) }.takeWhile { !it.isAfter(day(until)) }
+            .map { entry(it.toString(), "600", "Shop ${it.dayOfMonth % 7}", account = account) }.toList()
+        val salary = income(*(8..12).map { "2026-%02d-10".format(it) to "40000" }.toTypedArray())
+        fun unknown(balance: String, entries: List<HistoryEntry>): BigDecimal? {
+            val source = source(entries + salary, listOf(account("a", "50000"), account("c", balance)))
+            return checkNotNull(outlook(source, everyday(source), 30)).events.singleOrNull { it.kind == OutlookEventKind.UNKNOWN_DAYS }?.effect
+        }
+        // The shopping goes from another account now: nothing is on the old one, or all of it is known from the new one.
+        val moved = days("c", "2026-06-01", "2026-11-25") + days("a", "2026-11-27", "2026-12-22")
+        assertNull(unknown("0", moved))
+        assertNull(unknown("9000", moved))
+        // A wallet nobody keeps up cannot lose more than there is in it; a statement that is late can.
+        val wallet = days("a", "2026-06-01", "2026-12-22") + days("c", "2026-06-02", "2026-11-26")
+        assertAmount("-350", checkNotNull(unknown("350", wallet)))
+        // Nor does one dear purchase elsewhere say that the shopping has moved.
+        assertTrue(checkNotNull(unknown("30000", wallet + entry("2026-12-10", "15000", "Television"))) < big("-7000"))
+        assertTrue(checkNotNull(unknown("30000", wallet)) < big("-7000"))
+    }
+
+    @Test
+    fun `a credit card repaid in full is still behind until its statement comes`() {
+        val salary = income(*(8..12).map { "2026-%02d-10".format(it) to "40000" }.toTypedArray())
+        val daily = (0..100L).map { entry(TODAY.minusDays(it).toString(), "${50 + it % 40}", "Bakery ${it % 5}") }
+        val card = (0..60L).map { entry(day("2026-11-30").minusDays(2 * it).toString(), "${300 + it * it % 700}", "Shop ${it % 7}", account = "c") }
+        for (balance in listOf("0", "-1")) {
+            val source = source(salary + daily + card + transfer("2026-12-15", "9000", "a", "c"), listOf(account("a", "50000"), account("c", balance, role = "ccAsset")))
+            assertEquals(setOf("c"), checkNotNull(outlook(source, everyday(source), 30)).behind.keys, balance)
+        }
+    }
+
+    @Test
+    fun `the look back counts with a recurring transaction that has ended since`() {
+        val loan = (1..12).map { entry("2026-%02d-10".format(it), "15000", "Bank") }
+        val wages = income(*(1..12).map { "2026-%02d-15".format(it) to "40000" }.toTypedArray())
+        val ended = recurrence("r", "Loan", "15000", 10, party = "Bank").copy(repeatUntil = day("2026-12-10"), latestDate = day("2026-12-10"))
+        val source = source(shopping("700", 50) + loan + wages, recurrences = listOf(ended), from = "2025-12-20")
+        val checks = lookBack(source, everyday(source))
+        assertEquals(3, checks.size)
+        for (check in checks) assertTrue((check.expected.balance - check.actual).abs() < big("1500"), "$check")
     }
 
     @Test

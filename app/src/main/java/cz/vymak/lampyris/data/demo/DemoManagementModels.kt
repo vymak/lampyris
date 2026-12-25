@@ -88,4 +88,6 @@ internal data class DemoRecurrence(
     val notes: String?,
     val repetitions: List<DemoRepetition>,
     val transactions: List<DemoRecurrenceTransaction>,
+    /** The day the user last changed it; null for one stored before that was kept. */
+    val updatedOn: LocalDate? = null,
 )

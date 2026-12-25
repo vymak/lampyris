@@ -22,10 +22,13 @@ the quick search; the payment monitor also opens from the subscriptions screen.
 Texts: Android `strings_year.xml`, `strings_regular.xml`, `strings_reserve.xml`, `strings_outlook.xml`, imported into the
 web by `tools/import-strings.mjs` (they are NOT in its `OWN_TEXTS`).
 
-The rules marked with ▲ (payments of a subscription nobody linked, prices in a foreign currency, due payments in days nobody
-has entered yet, hidden payments that change their key) came with Android 0.20.0; Lampyris web has them since its sync with
-that version, not in 0.14.0. `households.txt` has none of these cases, so its results are the same in both. What belongs to
-Lampyris Plus is a matter of the Android app only (`PLUS_NOTES.md`).
+The rules marked with ▲ (payments of a subscription nobody linked, prices in a foreign currency, due payments in days
+nobody has entered yet, hidden payments that change their key) came with Android 0.20.0; Lampyris web has them since its
+sync with that version, not in 0.14.0. The rules marked with ◆ (which days are known, splits, what is one payment and what
+is not, payments entered ahead) came after Android 0.20.0; Lampyris web has them since December 2026 and says in its
+`ANDROID_SYNC.md` where it differs on purpose, and here is one more difference ("Parts nobody linked"). `households.txt`
+has none of these cases, so its results are the same in both. What belongs to Lampyris Plus is a matter of the Android app
+only (`PLUS_NOTES.md`).
 
 ## 1. Transaction history
 
@@ -42,7 +45,88 @@ Lampyris Plus is a matter of the Android app only (`PLUS_NOTES.md`).
   both can apply. The amount of a side is the split's own amount when its currency is `currency`, else the foreign
   amount when its currency is, else the side counts as zero.
 
+### 1.1 ◆ Until when transactions are known
+
+Somebody who imports a statement once a month has not missed the payments of this month, has not stopped paying the rent and
+has not stopped spending. So every calculation asks for each own account until when it is known (`KnownUntil`).
+
+- An account **is really used** when it has withdrawals or deposits on at least 5 of the 56 days before its last one. When
+  another account has one more than 7 days after that last one, only those that are no regular payment (2.3) count: a rent
+  or lessons that stop say that they have ended, not that a statement is missing. What a recurring transaction has made
+  (2.3) never counts.
+- **Evidence.** When any account is really used, neither transfers, which may come from the statement of the other
+  account, nor what recurring transactions have made say that something was entered: a server makes these on its own. When
+  none is, everything counts. A corrected balance counts always, because it is right on that day. The last day of an
+  account is that of its last evidence.
+- A really used account **is behind** when its last day is more than 7 days ago and more than 4 times its usual spacing
+  (these up to 56 days, but at least 28, divided by the days with a payment); 6 times beside another account that goes on,
+  because a card may just be out of use for a while. Then it is known until its last day, else until today. Never behind,
+  only quiet, is an account that
+  - was **left**: a series (2.1) has at least 2 payments from it and its last one from another account after that day;
+  - has **no money** (balance without the virtual one is 0, no credit card; the outlook and the fund know it, the monitor
+    does not);
+  - is **closed**: another really used account has gone on for more than 45 days (a statement comes every month).
+- A payment due on day `d` **would be known by now** when its account has evidence on `d + 2` or later (a weekend moves a
+  payment), or, unless the account is behind, when any account has it on `d + 7` or later.
+- For the look back (4) every day is known.
+
 ## 2. Regular payments
+
+◆ **Whole payments.** Everything in this section works with payments, not splits. The splits of one transaction with the same
+type, currency, own account and subscription are one payment: those linked to a subscription whatever their party, the others
+when they have the same one. Amounts and foreign amounts add up, the name is that of the largest split, the journal id that of
+the last one. They stay apart
+
+- for incomes: a salary and a bonus are two kinds of them;
+- when one split alone costs the same (2 %) as the payment to that party before it (of the first one, after it), all of
+  them together do not, and they do not come for the same sum before or after either: a phone bought with the monthly bill
+  is no new price of the bill. When they are linked, only that split stays the payment of the subscription;
+- when they are contracts paid at once: they are not linked, and one split has the party and the price of what a
+  recurrence sends to one payee (2.3), or each has the price of some running subscription without any payment, and all of
+  them together have neither. Such prices of subscriptions say nothing when a recurrence to that payee is nearer to the
+  whole than to any split.
+
+A `subscriptionId` that no subscription has is no link: a server keeps it on the payments of a deleted one.
+
+**Parts nobody linked.** A rule looks at every split by itself, so when one gets dearer it may take only the others, or none.
+So the payments of the running subscriptions that have had one with more than one linked split are completed before the splits
+are put together, transaction by transaction from the oldest one. The aim is to do nothing where no link is missing.
+
+A **part** of the payments of a subscription is what goes to the same party for from half to twice the price of the last
+time, payment after payment. It has a **place** in the next one when it was linked (or completed) in more than half of the
+payments since it was first on the bill, linked or not, and at least twice (of what is paid less often than every 45 days
+once is enough when that was every payment so far). What was linked once by chance, a purchase or a part of every third
+month has none. A part that does not come keeps its place for 3 periods, but after more than 1.5 only for the same price
+(2 %).
+
+The splits of one transaction and all places are paired by the smallest distance (2.3): the difference of the price as a part
+of it, what costs the same (2 %) first. Before all others go
+
+- the linked splits, unless they are not from half to twice the price, because then they are new parts, or the place is of a
+  part that was only completed the last time and another split costs the same as that;
+- what nobody had linked on the last bill (transaction) nor on one of the two before it: it stays what it is.
+
+There are also places for what nobody had linked on the last bill only; for the parts of other subscriptions whose last
+payment was on the same bill, when they **wait** for the next one (no linked payment is less than half a period away, and
+the payment before was 1 to 3 periods ago); and for what the user keeps by itself: a running recurrence with a single
+split, unless it has made a payment for its price less than half a period away, and a running subscription without any
+payment for a price in its range (2 %), both with the days from their date as a part of the period.
+
+- **Some split of the transaction is linked** to the subscription: the splits in its places are linked to it too, when
+  they are in the same currency.
+- **None is linked:** the whole transaction is its payment or nothing of it. It is when the subscription waits, all parts
+  of the payment before (at least two) have their splits, the sum and the day fit as in 2.3 (at most 5 days off, or
+  further with the price at most 0.55), and no other splits for the same payees would bring the sum nearer to the usual
+  one (then a part may have been divided). Of all such transactions less than half a period away and all such bills the
+  nearest ones belong together, also those of another flat or contract nobody has linked: what looked like this bill
+  around the last one is expected again a period later. Contracts kept by themselves as subscriptions with one split have
+  their places here too.
+
+Splits linked this way are parts of the payment whatever one of them costs (the exception for a purchase on the bill above is
+not for them). Payments entered ahead are completed in the same way.
+
+(Lampyris web has a simpler rule for this, `withAllParts`: up to the usual number of splits, those nearest to the usual
+sum. It takes another service on the bill, the price of another subscription or a second flat for a part.)
 
 ### 2.1 Series found in the history
 
@@ -60,7 +144,8 @@ transfer both are own). A withdrawal whose party is Firefly III's cash account o
    a series; when that fails, as payments **once a month** (below) with at least 5 months, at most 10 days off, a spread of
    2 %, and none left over (one that was late once).
 4. Join prices: going through the found clusters by their first payment, a series goes on with the payment of the group
-   nearest to its next date (at most 5 days from it, costing from half to twice the last one), again and again. A cluster
+   nearest to its next date (at most 5 days from it, costing from half to twice the last one), again and again, ◆ but not
+   with one of another found series that began before: what another service has always cost is no new price. A cluster
    used up this way is no series of its own. So one of two services of a merchant can get dearer.
 5. A withdrawal group in which nothing was found and whose party has a number in its name ("SPOTIFY P1234") is put
    together with the others of the same name without numbers, and steps 2 to 4 are tried on them.
@@ -114,11 +199,20 @@ frequent one (a tie: the one used last); the last payment's nominal date is the 
 length) nearest to it in its own, the previous or the next month (a tie: the earlier); the next date is that month
 + 1, 3, 6 or 12 months on the typical day, clamped. Further dates continue the same way.
 
-**Active** while `asOf <= next + grace`. An inactive series has ended: it is never shown or projected, but its payments
-still do not count as usual spending.
+**Active** while `asOf <= next + grace`, ◆ and also after it until the days up to `next + grace` are known (1.1): the own
+account has a transaction on that day or later, or, unless it is behind, any account 5 days later. An inactive series has
+ended: it is never shown or projected, but its payments still do not count as usual spending.
 
 **Expected amount**: the last amount when the last two differ by at most 2 % of the earlier one or when there is a price
 change (2.2), else the lower median of the last 6.
+
+◆ An income that comes once for quite another price (more than 10 %) after a steady one is not the expected amount and no
+price change yet: a bonus is in it, or a part is missing. It is when it comes again.
+
+◆ **Twice a month is not every two weeks.** A series of every 2 weeks that took more than 2 days longer than 14 days each,
+and whose payments all lie within 3 days of two days of the month, with at least 3 on each, is two monthly ones (keys with
+`|` and the day after them): two contracts, or two wages, for much the same price half a month apart. What really comes
+every two weeks moves through the month.
 
 **Deviation**: 0 while the last two amounts are the same or after a price change, else the sample standard deviation of the
 last 6 amounts (of an income by months: of its sums).
@@ -128,7 +222,8 @@ units.
 
 ### 2.2 Price change
 
-For the payments of a series, or of a subscription (2.3, in the currency of the last one), sorted by date. "Same" means a difference of at most 2 % of the earlier amount.
+For the payments of a series, or of a subscription (2.3, in the currency of the last one), sorted by date. "Same" means a
+difference of at most 2 % of the earlier amount.
 
 - Walk back from the last payment while payments are the same as the last one. The payment before them is the old price.
 - The old price has to be steady: the one before it exists and is the same (for a payment at most once a year one is
@@ -159,14 +254,17 @@ One list for the outlook, the emergency fund and the monitor, in this order of p
    Without a server dates up to today, which only the look back asks about, count without the limit, and an occurrence that
    has its transaction is due on the day this one is dated on: one made early is over, or it falls together with the
    payment entered ahead.
-2. **Subscriptions**: active, not ended, not linked from a recurrence of point 1 (`subscriptionId`). Their payments are the
-   withdrawals with their `subscriptionId` and ▲ those nobody linked (below). Amount: the last
-   payment's by 2.1 "Expected amount", without payments the average of minimum and maximum. Own account: the source of the
-   last payment, null without one.
-3. **Found series**: active ones, unless they belong to
-   - a subscription: more than half of the payments have a `subscriptionId`, or `sameParty(subscription name, party)` or
-     `sameParty(subscription name, last description)` holds for any subscription, active or not;
-   - a running recurrence of the same type with the same party (id or `sameParty` of the names; for a transfer both ids).
+2. **Subscriptions**: active, not ended, ◆ not the same payment as a recurrence of point 1 (below). Their payments are the
+   withdrawals with their `subscriptionId` and ▲ those nobody linked (below). Amount: the last payment's by 2.1 "Expected
+   amount", without payments the average of minimum and maximum. Own account: the source of the last payment, null without
+   one. ◆ Dates: those of the subscription plus the median delay of the last 6 payments (0 when they come at most 5 days
+   sooner); of one that takes a series (below) everything is from the series. ◆ One that was paid and then not for more
+   than 3.5 periods (6.5 weekly, 5.5 every 2 weeks), all of them known (1.1), has ended although the user has left it on:
+   it costs nothing and owns no series. A payment that goes on elsewhere needs as many payments to be found there.
+3. **Found series**: active ones, ◆ unless they are the payment of one of the above or of something that is over (below).
+
+◆ **The foreign amount** of an expected payment is that of the last payment for the same amount, else the last one's in
+proportion. A transfer between currencies would otherwise have no effect on the other account.
 
 ▲ **Payments of a subscription nobody linked.** Firefly III links payments with a rule, usually one that takes only the old
 price, so the first dearer payment is not linked and looked like a missing one. After the first linked payment, each due
@@ -186,10 +284,75 @@ currency that costs from half to twice the linked payment before it:
 
 These payments settle the date and are no usual spending.
 
-▲ **A series belongs to a subscription** (point 3) also when its last payment is linked to or taken by a running one: a new
-rule does not link the older payments. A running subscription without any payment gets those of the found withdrawal series
-it was made for: as often, the expected amount from its minimum to its maximum, the next date at most 5 days from one of
-its own. Otherwise a rent just added under another name would count twice.
+◆ **A series is the payment of a running subscription** when its last payment is linked to or taken by it (a new rule does not
+link the older ones), or more than half of them are. Otherwise a running subscription takes one of the found withdrawal series
+that come as often, all subscriptions together by the smallest distance (as above):
+
+- **by its name** (`sameParty` with the party or the last description), when the next date is at most 31 days (or half a
+  period) from one of its own and the subscription has no payment of its own within half a period of one of the series
+  that is not among them: a second SIM card of the same operator is another payment. Either the price is in its range (or
+  2 % off), or the subscription has no payment of its own, then on any day; or it is from half to twice its last one, and
+  the difference of the price as a part of it and the days as a part of these 31 (or half a period) are together at most
+  0.75. In two currencies without a rate the price is not compared;
+- **by its day and price**, when it has no payment at all: a date at most 5 days off and the expected amount from its
+  minimum to its maximum (or 2 % off), or two payments of the series in a row were, when it does not begin after the last
+  one: it was made for the price before the last rise. Otherwise a rent just added under another name would count twice.
+
+It then has the price, the account and the days of these payments, until its end date. A name goes before any day and price.
+
+◆ **A series is over** with
+
+- a subscription that was switched off, when some of its payments were linked to it, or none was and the name, the
+  frequency and the price fit (from half to twice when that day is known, else its range); not when something was paid
+  after the day the subscription was last changed (`updated_at` of a server, kept offline too), because then it goes on.
+  When nobody knows that day, only the payments without a link after linked ones go on;
+- a subscription past its end date, when it was linked or fits like that, and with a recurrence that is finished, for the
+  same party and price (2 %): when the last payment is at most half a period after that end (of a recurrence the last date
+  it has made, else its end date). In a look back only what had ended by then.
+
+What goes on without its subscription, or has only its name (a new rent called like the old one), is a found series.
+
+◆ **What a recurrence sends to one payee** at once is one part of it: a mortgage has two, principal and interest. (Of an
+income every transaction is a part, because its splits stay apart.) **It has made** the payments of the same type and
+party as a part (id or `sameParty`; for a transfer both ids) for the same price (2 %) on any day, and for each of its
+dates the nearest one at most 5 days off (half a period when it comes more often than every 10 days) that costs from half
+to twice as much. The cash account stands for everybody without a name: there the description has to be the same (without
+numbers), or both the day and the price (of an income a similar one). Other purchases of that party are usual spending.
+
+◆ **A recurrence is the same payment** as a subscription it is linked to, or as one that fits: the party of its last
+payment, or without any payment its name against the party, the title or the description; the same currency; as often (0.8
+to 1.25 times; a rule the app cannot read says nothing); the price from half to twice; and the day at most 5 days off, or
+further (up to half a period) when the difference of the price and the days ÷ 31 are together at most 0.55. Not when they
+are two contracts:
+
+- the subscription has payments in the last 130 days (or 1.5 periods when that is longer), and in at least two of their
+  periods (or in all when these are fewer) another payment to that party is nearer to the recurrence, by the price as a
+  part of it and the days as a part of the period together, or, when the subscription costs something else than the
+  recurrence, by the day alone (at most 5 days off): its price may be an old or a new one;
+- the subscription has none, but at least two payments near its dates (or as many as the recurrence got) are left when the
+  recurrence has got one for each period on its own days; on the same days only those for the price of the subscription
+  count;
+- the subscription took a series only by its day and price, and it is not called like the recurrence: unless it has one
+  price, the same as the recurrence, and the same day (1 off at most);
+- the recurrence has yet to begin, for another price (more than 2 %) and called otherwise than the subscription.
+
+In the same way each part of it is the same payment as a found series, unless its subscription is paid already. For an
+income the day does not matter: people write the first. The payments the part has made in the last 1.5 periods decide:
+when there are some (none of a subscription, nor for the exact price of another recurrence) and none is in the series, it
+is another one; when one is, or when there are none although it was due and the series is the only one of that payee or
+comes on its days, the series is its payment for whatever price. Each stands for one at most, the nearest first.
+
+It then replaces them, with two exceptions:
+
+- until its first date (minus half a period) the payment comes as it did, when the recurrence has made nothing yet and no
+  other running one that has begun is linked to the same subscription or has made the last payment;
+- when its amount was the steady price before (twice in a row) but the last two payments are another one, that one counts,
+  unless the recurrence was changed after the last payment (`updated_at`; when it is not known: unless it makes these
+  payments itself). One other payment has a bonus or a settlement in it.
+
+◆ **What somebody keeps is taken out of a found series** that is left: when at least 2 of its last 4 payments are of a
+subscription above or on the dates of a running recurrence, series are looked for again among the others. One odd wage
+among weekly ones would otherwise leave four monthly series beside the recurrence.
 
 **Unsettled dates** of a subscription in a range: its `occurrences` that no payment settles by `settledOccurrences`. Only
 the payments from 45 days before the range on are looked at, and a payment more than half a period away from the nearest
@@ -200,15 +363,15 @@ expected date settles nothing (it is from before the subscription's first date, 
 Only withdrawals. Three sections, hidden when empty:
 
 1. **Price changes** (2.2) of subscriptions and found series; dearer ones first, then by the yearly difference.
-2. **Missing**: a subscription with at least one payment in the history and an unsettled date from `today - 35` to
-   `today - 4` that lies after its last payment (a later payment means the missed one is history); a found series whose
-   next date is 4 or more days ago and which is still active. Shows the latest such date and the
-   last amount paid (of a series the expected one). ▲ The 4 days count
-   from the due date plus the median delay of the last 6 linked payments (never less than the due date): some are always
-   charged a week later. Only when a payment due that day would be known by now: the
-   account that pays it has a transaction at least 2 days later, or any account one at least 7 days later. Otherwise the
-   monitor says from which day on payments cannot be judged, and never that everything is fine: somebody who imports a
-   statement once a month has not missed a payment.
+2. **Missing**: a subscription with at least one payment in the history and an unsettled date from `today - 35` to `today
+   - 4` that lies after its last payment (a later payment means the missed one is history); a found series whose next date
+   is 4 or more days ago, until the end of its grace time. Shows the latest such date and the last amount paid (of a
+   series the expected one). ▲ The 4 days count from the due date plus the median delay of the last 6 linked payments
+   (never less than the due date): some are always charged a week later. Only when a payment due that day would be known
+   by now (1.1). Otherwise the monitor says from which day on payments cannot be judged, and never that everything is
+   fine. The card of the Overview asks on the following days only for the few transactions since the due dates. They do
+   not say how often an account is used, so it keeps the really used accounts with their last days and the days they are
+   behind from, and what the recurrences make.
 3. **Not among subscriptions**: the found series of 2.3, by yearly cost. "Add" opens the subscription editor filled in
    with the party, the expected amount, the next date and the frequency (every 2 weeks = weekly, every 2); nothing is
    written until it is saved there. "Hide" keeps the key on the device, per data source; "Hidden (n)" shows and restores
@@ -254,10 +417,11 @@ Made-up households prove no more than that the rules work on what they contain. 
 - **Scope**: "Everyday accounts" (active asset accounts in the primary currency that count into net worth, without the
   role `savingAsset`; when none is left, with it) or one active asset account in its own currency. The start is the sum of
   `balance - virtualBalance`. **Horizon** 30, 60 or 90 days (30 at first).
-- **What is not regular**: entries up to `asOf` that belong to no regular payment (no `subscriptionId`, not in any series of
-  2.1, active or ended, not of any recurrence, active or not: same type and party), by week. Weeks are 7 days long and go
-  back from `asOf`: as many whole ones as fit since the accounts are really used, at most 52; entries before them are
-  ignored. Fewer than 8: "not enough history", no outlook.
+- **What is not regular**: entries up to `asOf` that belong to no regular payment (not of any subscription, not in any
+  series of 2.1, active or ended, ◆ not owned by any recurrence, active or not, 2.3), by week. Weeks are 7 days long and
+  go back from `asOf`, ◆ those of an account that is behind (1.1) from its last known day: as many whole ones as fit since
+  the accounts are really used (up to the earliest of these days, but at least 8), at most 52; entries before them are
+  ignored. Fewer than 8 up to the latest of these days: "not enough history", no outlook.
   - **Really used** since the first withdrawal, deposit or transfer with a non-zero effect on the scope after the last long
     silence: more than 42 days without one, at least 5 of them later, and more than 4 times their average spacing. An
     opening balance does not count. Otherwise two months of life after an old opening balance would be spread over a year of
@@ -265,22 +429,39 @@ Made-up households prove no more than that the rules work on what they contain. 
   - Spending `S`: withdrawals and transfers by `-effect` (a transfer into the scope lowers it). Income `I`: deposits.
   - **Usual spending**: the average of `S` clamped to `[Q1 - 1.5 IQR, Q3 + 1.5 IQR]` (quartiles by linear interpolation at
     `(n - 1) × p`).
-  - **One-off expenses**: the average of what is above that range, of one week at most 4 × usual spending. When usual spending
-    is 0 (most weeks are quiet) the limit is the upper edge of the usual range of the weeks with an expense, with at least 4. What is above
-    even that is shown as left out: one car must not weigh on a whole year.
+  - **One-off expenses**: the average of what is above that range, of one week at most 4 × usual spending. When usual
+    spending is 0 (most weeks are quiet) the limit is the upper edge of the usual range of the weeks with an expense, with
+    at least 4. What is above even that is shown as left out: one car must not weigh on a whole year.
   - **Irregular income**: the average of `I`, of one week at most the upper edge of the usual range of the weeks with an
     income when there are at least 4 of them, else 4 × usual spending.
   - `m` = usual spending + one-off expenses - irregular income; `s` = the sample standard deviation of the weeks made of
     the same three parts; `n` = the number of weeks.
-- **Events** from `asOf + 1` to the horizon: every date of the regular payments with a non-zero effect on the scope, and the
-  payments entered ahead (entries after `asOf`). What is over but unpaid becomes ONE event on `asOf + 1`, marked as late: a
-  subscription's unsettled dates from `asOf - 10` to `asOf` after its last payment (none without any payment in the
-  history: it may be paid and only not linked), and a found series' next date when it is not after `asOf`. A regular
-  date is dropped when a payment entered ahead has the same type and party (or subscription) within 5 days. A payment
-  without a known own account counts only in "Everyday accounts"; a single account says how many were left out.
+- **Events** from `asOf + 1` to the horizon: every date of the regular payments with a non-zero effect on the scope, and
+  the payments entered ahead (entries after `asOf`). What is over but unpaid becomes an event on `asOf + 1`, marked as
+  late: ONE for a subscription's unsettled dates from `asOf - 10` to `asOf` after its last payment (none without any
+  payment in the history: it may be paid and only not linked), and a found series' next date when it is not after `asOf`.
+  ◆ In the days nobody has entered yet (1.1) EVERY such date is an event, also older ones, and so is each date of a
+  recurrence without its transaction. A payment without a known own account counts only in "Everyday accounts"; a single
+  account says how many were left out.
+- ◆ **Unknown days**: for every account of the scope that is behind, its own `m` (of its own weeks) × days ÷ 7 is one more
+  event on `asOf + 1`, "usual spending of the days not entered yet", and its variance (below) adds to the range. The
+  screen names these accounts and their last days. Nothing for an account when the others have spent more in the middle
+  one of these weeks than they usually did before, by at least half of that: the shopping goes from another card now. And
+  no more than the money of the account with the late incomes it should have got, unless it is a credit card: a wallet
+  nobody keeps up loses only what is in it.
+- ◆ **Payments entered ahead** stand for the regular ones: each for one due date at most, of all payments together by the
+  smallest distance (2.3). They have the same type and party (cash: also the same description), or are linked to a
+  subscription of that payment; both days are at most 5 days apart (half a period when it comes more often than every 10
+  days), or up to half a period when the difference of the price and the days ÷ 31 are together at most 0.55. The price is
+  from half to twice when the description is the same (without numbers), else at most 1.35 times more or less: a bonus is
+  not the salary. An income may be more without a limit, because the bonus may be in it, and the price does not matter for
+  a transfer, a linked payment and the transaction the app has made for that very date. A late date counts as tomorrow.
+  Dates up to 15 days behind the horizon take part, so that a payment due later does not take the place of one due before
+  the end.
 - **Balance** of day `d` (1..horizon): `start + events up to d - m × w`, `w = d / 7`, rounded to the currency's decimals.
-  **Range**: ± `1.28 × sqrt(s² × (w + w² / n) + v)`, in floating point and rounded likewise; `w² / n` is how little is known
-  about the average itself, `v` the sum of the squared deviations (2.1) of the events up to that day. Meant for 8 of 10 cases; see 4.1 for what was measured.
+  **Range**: ± `1.28 × sqrt(s² × (w + w² / n) + v)`, in floating point and rounded likewise; `w² / n` is how little is
+  known about the average itself, `v` the sum of the squared deviations (2.1, ◆ in the currency of the scope) of the
+  events up to that day. Meant for 8 of 10 cases; see 4.1 for what was measured.
 - **Expected income and spending** until the end: the positive and the negative events and the averages for the whole time.
 - **What it says about income** for the everyday accounts: nothing with a regular deposit (2.3) that has a positive effect;
   with irregular income that makes the expected income at least half of the expected spending, that it counts with an
@@ -291,7 +472,8 @@ Made-up households prove no more than that the rules work on what they contain. 
 - **What if**: an amount and a day; subtracts the amount from that day on. Never stored.
 - **How it would have done**: for 30, 60 and 90 days back the same calculation as of that day, with only the entries up to
   it, 30 days ahead, against the real balance 30 days later (the start minus the later effects). Only when the history has
-  13 whole weeks before that day. Subscriptions and recurrences are today's.
+  13 whole weeks before that day, ◆ and only when the balance 30 days later is known (1.1). Subscriptions and recurrences are
+  today's.
 
 ### 4.1 How good it is
 
@@ -310,11 +492,55 @@ earning, 300 households). Error in months of spending, and how often the range w
 (The first version was measured on 8 of the ways; without invoices, advances and freelancers the error now is 0.21 after 30
 days.)
 
-Weak spots: invoices and freelance work (error about 1 after 90 days), payments seen only once (a yearly insurance in the first
-year), and a salary that moves around the last day. The payment monitor found all regular payments of these households
-and one wrong in about 30 of them (before: more than one in each). Real data differ; measure again after every change of
-the rules. `app/src/test/resources/outlook/households.txt` holds 12 households with the web's results, which the Android app
-has to repeat to the cent.
+Weak spots: invoices and freelance work (error about 1 after 90 days), payments seen only once (a yearly insurance in the
+first year), and a salary that moves around the last day. The payment monitor found all regular payments of these
+households and one wrong in about 30 of them (before: more than one in each). Real data differ; measure again after every
+change of the rules. `app/src/test/resources/outlook/households.txt` holds 12 households with the web's results, which the
+Android app has to repeat to the cent.
+
+### 4.2 ◆ How good it is when data are not ideal
+
+Three larger simulations (Android, December 2026): 78 kinds of households, 80 or 100 of each, whose whole future is
+generated, so the truth uses no rule of the app. Before = 0.20.0. "Regular money" is what the monitor and the emergency
+fund count, the mean error of a household; the outlook is the mean error in months of spending after 30 and 90 days. The
+last column is the same kind of household without the problem.
+
+| | before | now | without the problem |
+|---|---|---|---|
+| statement a month old: regular money out / in | 27 / 34 % | 3 / 2 % | 2 / 1 % |
+| – outlook | 0.56, 1.20 | 0.33, 0.57 | 0.30, 0.46 |
+| statement a quarter old: regular money | 71 / 85 % | 5 / 2 % | 2 / 1 % |
+| – outlook | 0.79, 1.65 | 0.48, 0.80 | 0.30, 0.46 |
+| one of two accounts 10 to 75 days old: outlook | 0.58, 1.00 | 0.49, 0.80 | 0.23, 0.47 |
+| the server makes the recurrences, the rest is weeks old: outlook | 0.98, 1.47 | 0.37, 0.51 | 0.20, 0.42 |
+| – wrong "did not come" in 100 households | 90 | 1 | 2 |
+| kept as a subscription and a recurrence without a link: regular money | 28 % | 1 % | 0 % |
+| a recurrence in a shop, for cash: usual spending lost | 22, 30 % | 0, 0 % | 0 % |
+| all 29 kinds of overlaps together: regular money | 7.6 % | 2.8 % | 0 % |
+| – outlook | 0.17, 0.35 | 0.14, 0.25 | 0.15, 0.25 |
+| rent and services in one transaction, linked: that payment | 71 % | 0 % | |
+| – outlook | 0.21, 0.55 | 0.13, 0.24 | 0.16, 0.28 |
+| a bonus entered ahead beside the salary: outlook after 30 days | 0.51 | 0.18 | 0.16 |
+| wage on an account in euros, exchanged every month: outlook | 0.38, 1.06 | 0.17, 0.33 | 0.16, 0.28 |
+
+14 500 random households with payments in parts and links lost at random, none of them used while the rule was made: the
+price of the subscription is more than 2 % off in 17 % (before 65 %), the monthly sum in 23 % (58 %). Another 12 000
+without a lost link, with prices that vary and other services on the bill: worse in 22, better in 24. 12 000 random payees
+with one to three contracts each, kept in any way: the yearly sum is off by 7.8 % (before 25.5 %). Another 800 households
+with nothing special give exactly the same as before. `RegularMoneyAccuracyTest` guards a small version of it.
+
+Known weak spots:
+
+- a hole in the middle of the data: the payments in it look like missed ones, and older payments than the hole may be lost;
+- an account more than 45 days behind while another one goes on, which looks like one that is no longer used;
+- a really quiet time longer than a week (and 4 times the usual spacing) looks like missing data until something is entered;
+- a rent of a flat the user has left, while its subscription is still on, counts beside the new one for up to 3.5 months;
+- a subscription switched off while its payments go on is known to go on only from the next payment after the switch;
+- two contracts for one price on one day at one company that nobody keeps count as usual spending; a kept one whose price
+  is more than twice what is paid counts beside it;
+- a payment entered ahead only in part, and a company whose name has fewer than 4 letters or has changed;
+- a payment in parts that loses all its links in the very month one of its parts ends, or one of them more than doubles
+  and the parts go to several payees: the rest is not recognized, as before.
 
 ## 5. Year in review
 
@@ -350,7 +576,7 @@ Amounts in CZK. `asOf` = 2026-12-22 unless given.
 6. One merchant, on the 3rd and the 17th of Sep–Dec with 59 and 129 → two monthly series, keys ending `|59` and `|129`.
 7. Insurance 2025-12-10 4800 and 2026-12-09 5400 → yearly (gap 364), next 2027-12-09, price change 600 a year.
 8. Monthly on the 1st, last payment 2026-12-01, `asOf` 2027-01-05 → next 2027-01-01, late by 4 days, missing; `asOf`
-   2027-01-14 → ended.
+   2027-01-14 → ended (◆ when these days are known, 1.1).
 9. Weekly spending 1000, 1200, 1100, 900, 1300, 1000, 1100, 9000: Q1 1000, Q3 1225, upper bound 1562.5 → usual spending
    1145.3125, one-off expenses 4581.25 / 8 = 572.65625, left out 2856.25.
 10. Start 10000, weekly sums all 700, rent 8000 on day 5, salary 30000 on day 10, horizon 30 → day 5 = 1500, lowest point
@@ -373,6 +599,28 @@ Amounts in CZK. `asOf` = 2026-12-22 unless given.
 16. A shop visited 8 times a month with one equal price a month → no series. Google 199 on the 4th (249 from November) and
     59 on the 20th → 249 with a price change and 59. "SPOTIFY P1000", "P1001" … 199 monthly → one series. 299 on the 5th,
     once on the 13th → one series. 1000 on 2025-12-01 and 1100 on 2026-12-17, or 1300 on 2026-12-02 → none.
-17. A real case: an opening balance on 2025-12-31, everyday spending for the last 9 weeks, invoices of 128000 on 2026-11-05 and
-    146000 on 2026-12-11 and three small refunds → 8 weeks, a regular income of 128000; the first version had 51 weeks, no
-    usual spending and no regular income.
+17. A real case: an opening balance on 2025-12-31, everyday spending for the last 9 weeks, invoices of 128000 on
+    2026-11-05 and 146000 on 2026-12-11 and three small refunds → 8 weeks, a regular income of 128000; the first version
+    had 51 weeks, no usual spending and no regular income.
+
+◆ In the Android tests `RegularPaymentsTest`, `OutlookLogicTest` and `PaymentSeriesTest`:
+
+18. Payments of 300 on the 5th of Aug–Nov, `asOf` 2027-01-03, shopping on every other day until 2026-12-16 → the series
+    goes on, until 2026-12-17 → ended; shopping only from another account until 2026-12-21 → goes on, until today → ended.
+19. Rent 12000 on the 5th, linked to a subscription "Bydlení" from the 5th, the 1st or the 15th, and a recurrence 12000 on
+    the 5th for the same landlord without a link → one payment. Two contracts of 1000 on the 5th at one insurer, one of
+    them linked, both paid every month → two. A recurrence of 12500 from 2027-03-05 → January and February come as before.
+20. Rent 12000 and services 3000 as splits, both linked → 15000. Calls 300 and internet 149 as splits, both linked, since
+    October the calls without a link → 449, no price change; for 350 → 499; with a recurrence of 300 for them → 149 and
+    300. Operator 500 on the 12th, in December with a second split of 5000 → 500, no price change. Contracts 943 and 1200
+    paid as two splits and kept as two recurrences → two payments, kept as nothing → one of 2143.
+21. A salary of 42000 on the 10th and 5000 or 25000 "Bonus" entered ahead for 2027-01-12 → both come; 45000 "January" or
+    90000 → only the one entered.
+22. A subscription "Netflix" 199 from the 1st without any payment, and NETFLIX.COM 259 on the 12th from another account →
+    one payment of 259 on the 12th from that account.
+23. A salary of 40000 kept as a recurrence, with 65000 or 85000 in December → 40000, once. A recurrence of 8000, paid
+    8000, 8000, 9500, 9500, 9500 → 9500. Energies 1500 linked until August and 3400 without a link since September → 3400.
+24. 1500 on the 5th and the 20th of every month to one payee → two monthly payments, however they are kept; 350 every two
+    weeks → one. A salary of 40000 with 80000 in December → 40000, with 42000 → 42000.
+25. 300 spent every third day until 2026-11-30, a salary of 42000 on the 10th and a rent of 12000 on the 5th, `asOf`
+    2026-12-22 → December's rent and salary and about 2200 of spending come tomorrow.

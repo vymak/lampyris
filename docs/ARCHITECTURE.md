@@ -1134,11 +1134,14 @@ transaction list over another screen, not its tab, so Back returns to the table)
 `OutlookRoute`; `ui/year`, `ui/regular`, `ui/reserve`, `ui/outlook`, shared parts in `ui/history`): the rules and the
 examples of the tests are in `docs/OUTLOOK_NOTES.md`, the same for Lampyris web except for those marked there; change them
 there first. The `*Logic`,
-`PaymentSeries`, `SubscriptionPayments`, `Pairing`, `RegularPayments` and `PaymentMonitor` files are pure. `TransactionHistoryStore` (one in `AppContainer`)
+`PaymentSeries`, `SubscriptionPayments`, `RecurrencePayments`, `SplitPayments`, `LinkedParts`, `KnownUntil`, `Pairing`,
+`RegularPayments` and `PaymentMonitor` files are pure. `TransactionHistoryStore` (one in `AppContainer`)
 keeps the transactions of the last 400 days and the next 90 in memory for 10 minutes; `changes` emits after it was
 dropped, so these screens collect it instead of `repository.changes` and never reload the old history. `HistoryEntry` is
-one split; `effect` is what it does to a set of accounts. `regularPayments` lists every regular payment once (recurring
-transactions, subscriptions, series found by `findSeries`) as of any day, which is also how the outlook looks back.
+one split; `effect` is what it does to a set of accounts, `asPayments` puts the splits of one payment together.
+`regularPayments` lists every regular payment once (recurring
+transactions, subscriptions, series found by `findSeries`) as of any day, which is also how the outlook looks back. Whatever
+says that a payment did not come or that nothing was spent asks `KnownUntil` first whether these days have been entered at all.
 `InsightPreferences` (own DataStore, per data source, removed on sign-out) keeps the hidden payments, the unticked
 accounts, the goal, what was found for the Overview and the cards closed there. `LineChart` has a `band` for the range. The
 picture of the year (`YearPicture`) is drawn on a Canvas from a `YearCard`, which has no amounts, accounts or merchants; it goes through `exportDirectory` like the other

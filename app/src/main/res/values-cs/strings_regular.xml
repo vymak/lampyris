@@ -41,7 +41,7 @@
         <item quantity="many">Skryté (%1$d)</item>
         <item quantity="other">Skryté (%1$d)</item>
     </plurals>
-    <string name="regular_unjudged">Platby splatné od %1$s zatím posoudit nejde: na jejich účtu není zapsaná novější transakce.</string>
+    <string name="regular_unjudged">Platby splatné od %1$s zatím posoudit nejde: na jejich účet jste od té doby nic nezapsali. Převody a opakované transakce se nepočítají.</string>
     <plurals name="regular_missing_notes">
         <item quantity="one">Mohla se opozdit, být zrušená, nebo ještě není zapsaná.</item>
         <item quantity="few">Mohly se opozdit, být zrušené, nebo ještě nejsou zapsané.</item>

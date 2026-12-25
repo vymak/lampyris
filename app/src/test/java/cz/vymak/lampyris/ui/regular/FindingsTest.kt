@@ -2,11 +2,14 @@ package cz.vymak.lampyris.ui.regular
 
 import cz.vymak.lampyris.domain.Findings
 import cz.vymak.lampyris.domain.InsightChoices
+import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.ui.history.HistoryEntry
+import cz.vymak.lampyris.ui.history.big
 import cz.vymak.lampyris.ui.history.day
 import cz.vymak.lampyris.ui.history.entry
 import cz.vymak.lampyris.ui.history.monthly
+import cz.vymak.lampyris.ui.history.recurrence
 import cz.vymak.lampyris.ui.history.sorted
 import cz.vymak.lampyris.ui.history.subscription
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -18,14 +21,78 @@ class FindingsTest {
 
     private val today = day("2026-12-22")
 
-    private fun look(entries: List<HistoryEntry>, asOf: LocalDate = today, subscriptions: List<Subscription> = emptyList()): Findings {
+    private fun look(
+        entries: List<HistoryEntry>,
+        asOf: LocalDate = today,
+        subscriptions: List<Subscription> = emptyList(),
+        recurrences: List<Recurrence> = emptyList(),
+    ): Findings {
         val sorted = entries.sorted()
-        return findingsOf(regularPayments(sorted, subscriptions, emptyList(), asOf, asOf.plusDays(90)), subscriptions, sorted)
+        return findingsOf(regularPayments(sorted, subscriptions, recurrences, asOf, asOf.plusDays(90)), subscriptions, sorted)
+    }
+
+    private fun shopping(until: String, account: String = "a", party: String = "Shop") =
+        (0..40L).map { entry(day(until).minusDays(it).toString(), "${100 + 37 * it % 90}", "$party${it % 7}".takeIf { party == "Shop" } ?: party, account = account) }
+
+    @Test
+    fun `an account used a few times a month is judged the same by all and by a few transactions`() {
+        // The rent and the gym are paid from the second account; the gym did not come in December.
+        val rent = monthly("2026-08", 5, *Array(5) { "9000" }, party = "Landlord").map { it.copy(sourceId = "b") }
+        val gym = monthly("2026-08", 10, *Array(4) { "890" }, party = "Fitness").map { it.copy(sourceId = "b") }
+        val found = look(rent + gym + shopping("2026-12-14"), day("2026-12-14"))
+        for (today in 17..20) {
+            val day = day("2026-12-$today")
+            val all = rent + gym + shopping("$day")
+            assertEquals(setOf("Fitness"), names(found, look(all, day).missing), "$day")
+            assertEquals(setOf("Fitness"), names(found, found.stillMissing(all.filter { !it.date.isBefore(checkNotNull(found.askFrom(day))) }, day)), "$day")
+        }
+    }
+
+    @Test
+    fun `what a server enters by itself does not say that a payment did not come`() {
+        val rent = monthly("2026-08", 5, *Array(5) { "9000" }, party = "Landlord")
+        val gym = monthly("2026-08", 10, *Array(4) { "890" }, party = "Fitness")
+        val booked = recurrence("r", "Phone", "499", 14, party = "Operator")
+        val phone = monthly("2026-08", 14, *Array(5) { "499" }, party = "Operator")
+        // The statement ends on 6 December, the server goes on.
+        val entered = shopping("2026-12-06") + rent + gym
+        val found = look(entered + phone.dropLast(1), day("2026-12-13"), recurrences = listOf(booked))
+        assertEquals(listOf(Findings.Booked("p:Operator", "Operator", big("499"))), found.booked)
+        val recent = (entered + phone).filter { it.date.isAfter(day("2026-11-10")) }
+        assertEquals(emptySet<String>(), found.stillMissing(recent, day("2026-12-19")))
+        assertEquals(setOf("Fitness"), names(found, found.stillMissing(recent + entry("2026-12-18", "65", "Coffee"), day("2026-12-19"))))
+        // Pocket money for cash is not everything that is bought for cash.
+        val cash = recurrence("r", "Pocket money", "1000", 1, party = "Cash account")
+        val other = look(gym + rent + shopping("2026-12-13", party = "Cash account"), day("2026-12-13"), recurrences = listOf(cash))
+        assertEquals(setOf("Fitness"), names(other, other.stillMissing(shopping("2026-12-19", party = "Cash account"), day("2026-12-19"))))
+    }
+
+    @Test
+    fun `a payment in two splits is the expected one`() {
+        val housing = monthly("2026-08", 5, *Array(4) { "600" }, party = "Insurer").flatMap { listOf(it, entry(it.date.toString(), "600", "Insurer", groupId = it.groupId)) }
+        val found = look(housing + shopping("2026-12-04"), day("2026-12-04"))
+        assertEquals("1200", found.expected.single().amount?.toPlainString())
+        val came = entry("2026-12-05", "600", "Insurer")
+        val later = shopping("2026-12-12")
+        assertEquals(emptySet<String>(), found.stillMissing(later + came + entry("2026-12-05", "600", "Insurer", groupId = came.groupId), day("2026-12-12")))
+        assertEquals(1, found.stillMissing(later, day("2026-12-12")).size)
     }
 
     private val netflix = monthly("2026-08", 5, "199", "199", "199", "239", "239", party = "Netflix")
     private val rent = monthly("2026-08", 15, "8000", "8000", "8000", "8000", party = "Landlord")
     private val coffee = entry("2026-12-20", "65", "Coffee")
+
+    @Test
+    fun `a payment in parts for several payees has come also without a link`() {
+        val parts = listOf("Jan Novák" to "5000", "SVJ Lipová" to "4000", "Energie" to "3000")
+        fun paid(date: String, link: String?) = parts.map { (party, amount) -> entry(date, amount, party, groupId = date, subscriptionId = link) }
+        val housing = listOf(subscription("s", "Bydlení", "2026-01-05", min = "12000"))
+        val found = look((6..11).flatMap { paid("2026-%02d-05".format(it), "s") } + shopping("2026-12-04"), day("2026-12-04"), housing)
+        assertEquals("12000", found.expected.single().amount?.toPlainString())
+        assertEquals(emptySet<String>(), found.stillMissing(shopping("2026-12-12") + paid("2026-12-05", null), day("2026-12-12")))
+        // Something small for one of them is something else.
+        assertEquals(1, found.stillMissing(shopping("2026-12-12") + entry("2026-12-05", "500", "Jan Novák"), day("2026-12-12")).size)
+    }
 
     @Test
     fun `a look finds the dearer and the missing payments with ids that stay`() {

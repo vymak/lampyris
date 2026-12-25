@@ -325,6 +325,8 @@ data class Subscription(
     val notes: String?,
     val groupTitle: String?,
     val groupId: String? = null,
+    /** The day it was last changed, when it is known; one that was switched off has been off since then at the latest. */
+    val updatedOn: LocalDate? = null,
 )
 
 data class PaidDate(

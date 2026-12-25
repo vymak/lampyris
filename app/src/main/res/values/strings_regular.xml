@@ -39,7 +39,7 @@
         <item quantity="one">Hidden (%1$d)</item>
         <item quantity="other">Hidden (%1$d)</item>
     </plurals>
-    <string name="regular_unjudged">Payments due from %1$s on can\'t be judged yet: their account has no newer transaction.</string>
+    <string name="regular_unjudged">Payments due from %1$s on can\'t be judged yet: you have not entered anything newer for their account. Transfers and recurring transactions don\'t count.</string>
     <plurals name="regular_missing_notes">
         <item quantity="one">It may be late, cancelled or not entered yet.</item>
         <item quantity="other">They may be late, cancelled or not entered yet.</item>
