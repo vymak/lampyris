@@ -292,7 +292,8 @@ class LiveServerParityTest {
             both("$step: by tag, $name") { extras.expensesByTag(start, end).map { it.text() }.sorted() }
             both("$step: income, $name") { extras.incomeByRevenue(start, end).map { it.text() }.sorted() }
             both("$step: budgets, $name") {
-                repo.budgets(start, end).map { b ->
+                // As the app asks where it shows what was spent against limits: what a server holds lacks their last day.
+                repo.budgets(start, end, limitSpendingFrom = start).map { b ->
                     "${b.name}|${b.active}|${b.spent.text()}|${b.autoBudgetType}|${b.autoBudgetAmount.text()}|${b.autoBudgetPeriod}|${b.notes}|" +
                         b.limits.sortedBy { it.start }.map { "${it.start}..${it.end} ${it.amount.text()} ${it.currency.code} spent ${it.spent.text()}" }
                 }

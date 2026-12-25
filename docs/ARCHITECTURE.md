@@ -1021,8 +1021,8 @@ lock), month, `leftToSpend`/`spent`/`earned` (`WatchMoney`, plain decimal
 strings), `hasBudgetLimits` (the headline is "Zbývá utratit" also while amounts are hidden), up to 8 recent transactions,
 up to 8 active asset accounts (`WatchAccount`: name and balance only, in `dashboardAccounts` order; never the account
 number or IBAN; `accounts` defaults to empty, so a watch reads snapshots of older phones), up to 6 budgets with a
-limit (`budgetProgress(..., max = Int.MAX_VALUE)`, most consumed first, ratio capped at 9.99
-since JSON has no Infinity), `budgetRatio` over **all** limited budgets in the primary currency (the RANGED_VALUE
+limit (`budgetProgress(..., max = Int.MAX_VALUE)`, most consumed first, what is `left` as on the phone, ratio capped at
+9.99 since JSON has no Infinity), `budgetRatio` over **all** limited budgets in the primary currency (the RANGED_VALUE
 complication), up to 8 active piggy banks (`WatchPiggyBank`: ratio saved / target capped at 1, null without a target,
 target date), up to 8 unpaid subscription payments of the next 30 days (`WatchPayment`, `upcomingPayments` as the
 Overview), `spentToday` (`summary(today, today)`, the watch drops it when the snapshot is from another day),
