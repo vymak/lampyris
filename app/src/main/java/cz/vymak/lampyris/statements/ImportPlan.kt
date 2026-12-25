@@ -353,17 +353,23 @@ internal object ImportPlan {
         val collected = liabilitiesByNumber(row.counterpartyAccount, liabilities)
         val numbered = (if (collected.size > 1) collected.filter { hadSameAmount(it.id) } else collected).singleOrNull()
         val isShared = collected.size > 1 && numbered == null
+        /** A liability with a number of its own is not paid off by a payment to another account, whatever its text. */
+        fun mayBePaid(liability: Account) =
+            row.counterpartyAccount == null || AccountNumbers.keys(liability.accountNumber, liability.iban).isEmpty()
         // One without a number is known from its earlier payments. Their text is enough for a loan or a mortgage: the bank
         // names the lender, which none of them has. A debt to a person is not told by it, a lunch may be paid back to anybody.
-        val known = numbered ?: history.onlyPartyOf(type, row.description).takeIf { !isShared }?.let(::owedTo)
-            ?.takeIf { it.active && LiabilityType.fromApi(it.liabilityType) in setOf(LiabilityType.LOAN, LiabilityType.MORTGAGE) }
+        val known = numbered ?: history.onlyPartyOf(type, row.description).takeIf { !isShared }?.let(::owedTo)?.takeIf {
+            it.active && mayBePaid(it) && LiabilityType.fromApi(it.liabilityType) in setOf(LiabilityType.LOAN, LiabilityType.MORTGAGE)
+        }
         val past = known?.let { history.lookup(type, it.name, null) } ?: history.lookup(type, row.counterpartyName, row.description)
         // A lender may be an ordinary payee too, for an insurance of the loan: again the one that had this amount before.
         val parties = past?.parties.orEmpty()
         val isMixed = parties.any { owedTo(it.id) != null || liabilityNamed(it.name, liabilities) != null }
         val paidBefore = if (isMixed) parties.filter { hadSameAmount(it.id) }.singleOrNull() else null
         // The most frequent of the loans on one account would be a guess.
-        val party = (paidBefore ?: past?.counterparty)?.takeUnless { isShared && owedTo(it.id) != null }
+        val party = (paidBefore ?: past?.counterparty)?.takeUnless { party ->
+            known == null && owedTo(party.id)?.let { isShared || !mayBePaid(it) } == true
+        }
         val name = party?.name ?: row.counterpartyName ?: row.description
         val sameName = if (known == null) liabilityNamed(name, liabilities) else null
         val namesake = sameName.takeIf { party?.id == null }
@@ -371,9 +377,13 @@ internal object ImportPlan {
         val isEither = sameName?.active == true && paidBefore == null &&
             parties.any { it.id != sameName.id && fold(it.name) == fold(sameName.name) }
         val liability = known ?: owedTo(party?.id) ?: namesake
+        // Without its number one that is closed is hardly paid off any more, and a debt to a person needs more than a text. One
+        // of the very name of the payee gets the payment on the server, also when it has another number.
+        val isDebtByText = LiabilityType.fromApi(liability?.liabilityType) == LiabilityType.DEBT && row.counterpartyName.orNullIfBlank() == null
+        val isDoubtful = liability != null && numbered == null && (!liability.active || !mayBePaid(liability) || isDebtByText)
         return Counterparty(
             liability = liability,
-            isUnsureLiability = isShared || isEither || (namesake != null && (namesake.name != name.trim() || !namesake.active)),
+            isUnsureLiability = isShared || isEither || isDoubtful || (namesake != null && namesake.name != name.trim()),
             name = liability?.name ?: name,
             id = party?.id.takeIf { liability == null },
             past = past,

@@ -432,6 +432,50 @@ class ImportPlanTest {
     }
 
     @Test
+    fun `a payment to another account than that of the loan is no instalment, whatever its text says`() {
+        val mortgage = liability("9", "Hypotéka", number = "555/0100", type = "mortgage")
+        val paid = stored("p", W, "2026-11-05", "4990", party = "Hypotéka", partyId = "9", description = "Splátka", category = "Bydlení")
+        fun planned(party: String?, account: String?, liability: Account = mortgage) = plan(
+            statementRow(0, "2026-12-05", "-300", party = party, partyAccount = account, description = "Splátka"), liabilities = listOf(liability), history = listOf(paid),
+        ).single().let { listOf(it.liability?.id, it.counterparty, it.categoryName) }
+        assertEquals(listOf(null, "Jan Novák", "Bydlení"), planned("Jan Novák", "777/0800"))
+        assertEquals(listOf(null, "Splátka", "Bydlení"), planned(null, "777/0800"))
+        assertEquals(listOf(null, "Jan Novák", "Bydlení"), planned("Jan Novák", "777/0800", mortgage.copy(accountNumber = null, iban = "CZ65 0800 0000 1920 0014 5399")))
+        // The server gives it to the mortgage by the very name, so the user has a look.
+        assertEquals("9", planned("Hypotéka", "777/0800").first())
+        val named = plan(statementRow(0, "2026-12-05", "-300", party = "Hypotéka", partyAccount = "777/0800"), liabilities = listOf(mortgage)).single()
+        assertEquals(listOf("9", true, false), listOf(named.liability?.id, named.isUnsureLiability, named.selected))
+        // Without an account in the row, or without a number of the loan, there is only the text.
+        assertEquals("9", planned("KOMERCNI BANKA", null).first())
+        assertEquals("9", planned("KOMERCNI BANKA", "777/0800", mortgage.copy(accountNumber = null)).first())
+    }
+
+    @Test
+    fun `a closed liability not known by its number is left to the user`() {
+        val closed = liability("9", "Hypotéka", number = "555/0100", type = "mortgage").copy(active = false)
+        val paid = stored("p", W, "2026-11-05", "4990", party = "Hypotéka", partyId = "9", description = "Komerční banka")
+        fun planned(account: String?) = plan(
+            statementRow(0, "2026-12-05", "-49", party = "Komerční banka", partyAccount = account, description = "Poplatek"),
+            liabilities = listOf(closed), history = listOf(paid),
+        ).single().let { listOf(it.liability?.id, it.isUnsureLiability, it.selected) }
+        assertEquals(listOf("9", true, false), planned(null))
+        assertEquals(listOf("9", false, true), planned("555/0100"))
+    }
+
+    @Test
+    fun `a debt known only by the text of a row without a name is left to the user`() {
+        val debt = liability("8", "Dluh Petr", type = "debt")
+        fun planned(party: String?, description: String, liability: Account = debt) = plan(
+            statementRow(0, "2026-12-05", "-300", party = party, description = description), liabilities = listOf(liability),
+            history = listOf(stored("p", W, "2026-11-05", "150", party = "Dluh Petr", partyId = "8", description = "Oběd")),
+        ).single().let { listOf(it.liability?.id, it.isUnsureLiability, it.selected) }
+        assertEquals(listOf("8", true, false), planned(null, "Oběd"))
+        assertEquals(listOf("8", false, true), planned("Dluh Petr", "Oběd"))
+        // The text of a loan is enough.
+        assertEquals(listOf("8", false, true), planned(null, "Oběd", debt.copy(liabilityType = "loan")))
+    }
+
+    @Test
     fun `a stored instalment is found again`() {
         fun existing(date: String, amount: String = "4990", id: String = "9", party: String = "Půjčka na auto", externalId: String? = null) =
             stored("s", W, date, amount, party = party, partyId = id, description = "Splátka", externalId = externalId)
