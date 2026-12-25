@@ -68,7 +68,7 @@ class BudgetDetailViewModel(
     private var shownPeriod: Period? = null
 
     /** The user has picked the period or came with one; else it is the current month and goes on with it. */
-    private var chosen = savedState.keptPeriod() != null || initialPeriod != null
+    private var chosen = savedState.hasChosenPeriod() || initialPeriod != null
 
     private var loadJob: Job? = null
     private var chartJob: Job? = null
@@ -93,13 +93,12 @@ class BudgetDetailViewModel(
         load(LoadMode.UPDATE)
     }
 
-    /** The limit sheet opens for the shown period, which may be the current month nobody has chosen. */
-    fun onEditLimit() = savedState.keep(_state.value.period)
+    fun onEditLimit() = savedState.keepForSheet(_state.value.period)
 
     /** Without the sheet the current month goes on with the days again. */
     fun onLimitClosed() {
+        savedState.forgetSheet()
         if (chosen) return
-        savedState.forgetPeriod()
         if (Period.thisMonth(today()) != _state.value.period) onNewDay()
     }
 

@@ -149,6 +149,10 @@ fun BudgetsScreen(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var limitBudgetId by rememberSaveable { mutableStateOf<String?>(null) }
+    val closeLimit = {
+        viewModel.onLimitClosed()
+        limitBudgetId = null
+    }
 
     BudgetsContent(
         state = state,
@@ -179,22 +183,15 @@ fun BudgetsScreen(
             budget = limitBudget,
             start = state.period.start,
             end = state.period.end,
-            onDismiss = {
-                limitBudgetId = null
-                viewModel.onLimitClosed()
-            },
+            onDismiss = closeLimit,
             onSaved = {
-                limitBudgetId = null
-                viewModel.onLimitClosed()
+                closeLimit()
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.budgets_limit_changed)) }
             },
         )
     } else if (limitBudgetId != null && data != null && !state.isUpdating) {
         // The budget is gone (deleted elsewhere): forget the request instead of keeping it for later.
-        LaunchedEffect(limitBudgetId) {
-            limitBudgetId = null
-            viewModel.onLimitClosed()
-        }
+        LaunchedEffect(limitBudgetId) { closeLimit() }
     }
 }
 

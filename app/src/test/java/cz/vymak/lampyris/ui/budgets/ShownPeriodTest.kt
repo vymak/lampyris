@@ -128,6 +128,46 @@ class ShownPeriodTest {
     }
 
     @Test
+    fun `the period kept for the sheet is forgotten with it, unless the user has chosen it`() {
+        val november = Period.month(YearMonth.of(2026, 11))
+        val december = Period.month(YearMonth.of(2026, 12))
+        val nextYear = LocalDate.of(2027, 1, 2)
+        fun budgets(saved: SavedStateHandle, day: LocalDate = nextYear) = BudgetsViewModel(repository, saved) { day }
+        fun budget(saved: SavedStateHandle, day: LocalDate = nextYear) = BudgetDetailViewModel(repository, "1", { day }, savedState = saved)
+
+        val saved = SavedStateHandle()
+        budgets(saved, today).onEditLimit()
+        // Closed only after the process was ended and the sheet came back: still nobody's choice.
+        val again = restored(saved)
+        budgets(again).let {
+            assertEquals(december, it.state.value.period)
+            it.onLimitClosed()
+        }
+        assertEquals(january, budgets(restored(again)).state.value.period)
+        val inDetail = SavedStateHandle()
+        budget(inDetail, today).run {
+            onEditLimit()
+            onLimitClosed()
+        }
+        assertEquals(january, budget(restored(inDetail)).state.value.period)
+
+        val chosen = SavedStateHandle()
+        budgets(chosen, today).run {
+            setPeriod(november)
+            onEditLimit()
+            onLimitClosed()
+        }
+        assertEquals(november, budgets(restored(chosen)).state.value.period)
+        val chosenInDetail = SavedStateHandle()
+        budget(chosenInDetail, today).run {
+            setPeriod(november)
+            onEditLimit()
+            onLimitClosed()
+        }
+        assertEquals(november, budget(restored(chosenInDetail)).state.value.period)
+    }
+
+    @Test
     fun `figures of the period before do not stay below another one that fails to load`() {
         val budgets = BudgetsViewModel(repository) { today }
         assertEquals("SSSE", afterFailures(budgets::refresh, budgets::setPeriod) { budgets.state.value.content })

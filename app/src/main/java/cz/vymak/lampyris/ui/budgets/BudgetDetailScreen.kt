@@ -133,6 +133,10 @@ fun BudgetDetailScreen(
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     var showLimit by rememberSaveable { mutableStateOf(false) }
+    val closeLimit = {
+        viewModel.onLimitClosed()
+        showLimit = false
+    }
 
     BudgetDetailContent(
         state = state,
@@ -158,13 +162,9 @@ fun BudgetDetailScreen(
             budget = budget,
             start = state.period.start,
             end = state.period.end,
-            onDismiss = {
-                showLimit = false
-                viewModel.onLimitClosed()
-            },
+            onDismiss = closeLimit,
             onSaved = {
-                showLimit = false
-                viewModel.onLimitClosed()
+                closeLimit()
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.budgets_limit_changed)) }
             },
         )

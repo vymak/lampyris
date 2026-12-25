@@ -52,6 +52,7 @@ internal enum class LoadMode {
 
 private const val KEY_START = "budgets_start"
 private const val KEY_END = "budgets_end"
+private const val KEY_CHOSEN = "budgets_chosen"
 
 /** The period kept by [keep], null without one. */
 internal fun SavedStateHandle.keptPeriod(): Period? {
@@ -59,16 +60,29 @@ internal fun SavedStateHandle.keptPeriod(): Period? {
     return Period(LocalDate.parse(start), LocalDate.parse(get<String>(KEY_END) ?: return null))
 }
 
-/** The limit sheet with what is typed in it survives the end of the process: its period has to as well. */
-internal fun SavedStateHandle.keep(period: Period) {
+/** The period the user has chosen. */
+internal fun SavedStateHandle.keep(period: Period, chosen: Boolean = true) {
     set(KEY_START, period.start.toString())
     set(KEY_END, period.end.toString())
+    set(KEY_CHOSEN, chosen)
 }
 
-internal fun SavedStateHandle.forgetPeriod() {
-    remove<String>(KEY_START)
-    remove<String>(KEY_END)
+/**
+ * The limit sheet opens for the [shown] period, which may be one nobody has chosen. The sheet with what is typed in it
+ * survives the end of the process: its period has to as well, until the sheet is closed ([forgetSheet]).
+ */
+internal fun SavedStateHandle.keepForSheet(shown: Period) {
+    if (keptPeriod() == null) keep(shown, chosen = false)
 }
+
+/** The next start is on the current month again, unless the user has chosen another period. */
+internal fun SavedStateHandle.forgetSheet() {
+    if (hasChosenPeriod()) return
+    listOf(KEY_START, KEY_END, KEY_CHOSEN).forEach { remove<Any>(it) }
+}
+
+/** Whether the period kept is one the user has chosen, not only the one of an open limit sheet. */
+internal fun SavedStateHandle.hasChosenPeriod(): Boolean = keptPeriod() != null && get<Boolean>(KEY_CHOSEN) != false
 
 class BudgetsViewModel(
     private val repository: FireflyRepository,
@@ -82,9 +96,6 @@ class BudgetsViewModel(
     /** The period of the shown data: they stay while another one loads, but not as its own when that fails. */
     private var shownPeriod: Period? = null
 
-    /** The user has picked the period; else it is the current month and goes on with it. */
-    private var chosen = savedState.keptPeriod() != null
-
     private var loadJob: Job? = null
 
     /** Reloads on repository changes while the screen is visible, else once when it is shown again. */
@@ -97,19 +108,17 @@ class BudgetsViewModel(
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
-        chosen = true
         savedState.keep(period)
         _state.update { it.copy(period = period) }
         load(LoadMode.UPDATE)
     }
 
-    /** The limit sheet opens for the shown period, which may be the current month nobody has chosen. */
-    fun onEditLimit() = savedState.keep(_state.value.period)
+    fun onEditLimit() = savedState.keepForSheet(_state.value.period)
 
     /** Without the sheet the current month goes on with the days again. */
     fun onLimitClosed() {
-        if (chosen) return
-        savedState.forgetPeriod()
+        if (savedState.hasChosenPeriod()) return
+        savedState.forgetSheet()
         if (Period.thisMonth(today()) != _state.value.period) onNewDay()
     }
 
