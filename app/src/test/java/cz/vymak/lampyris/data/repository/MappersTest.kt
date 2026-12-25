@@ -1,7 +1,7 @@
 package cz.vymak.lampyris.data.repository
 
-import cz.vymak.lampyris.data.api.Fixtures
 import cz.vymak.lampyris.data.api.FireflyJson
+import cz.vymak.lampyris.data.api.Fixtures
 import cz.vymak.lampyris.data.api.dto.AccountAttributes
 import cz.vymak.lampyris.data.api.dto.AutocompleteAccountDto
 import cz.vymak.lampyris.data.api.dto.AutocompleteItemDto
@@ -24,7 +24,7 @@ import cz.vymak.lampyris.domain.model.ChartPoint
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.TransactionType
-import kotlinx.serialization.KSerializer
+import cz.vymak.lampyris.ui.reserve.ownMoney
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
@@ -35,6 +35,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import kotlinx.serialization.KSerializer
 
 class MappersTest {
 
@@ -113,6 +114,29 @@ class MappersTest {
         assertEquals(dec("50000.00"), own("CZK", "70000.00", "70000.00"))
         // The server has left it out of an account in another currency.
         assertEquals(dec("250000.00"), own("EUR", "10000.00", "250000.00"))
+    }
+
+    @Test
+    fun `what is really on an account is without the virtual balance only where the server has counted it`() {
+        val now = OffsetDateTime.parse("2026-12-20T12:00:00+01:00")
+        fun own(balance: String, inPrimary: String? = null, lastActivity: String? = "2026-12-09T00:00:00+01:00", currency: String = "CZK") = Resource(
+            type = "accounts",
+            id = "1",
+            attributes = AccountAttributes(
+                type = "asset", currencyCode = currency, primaryCurrencyCode = "CZK", virtualBalance = "20000.00", currentBalance = balance,
+                pcCurrentBalance = inPrimary, lastActivity = lastActivity,
+            ),
+        ).toAccount(now).ownMoney
+        assertEquals(dec("-7000.00"), own("13000.00"))
+        // A new card: the server says 0, not 20 000. Its first payment may be entered ahead.
+        assertEquals(dec("0.00"), own("0.00", lastActivity = null))
+        assertEquals(dec("0.00"), own("0.00", lastActivity = "2027-01-05T00:00:00+01:00"))
+        assertEquals(dec("-7000.00"), own("13000.00", lastActivity = "2027-01-05T00:00:00+01:00"))
+        // Fully drawn: also 0, but there are transactions.
+        assertEquals(dec("-20000.00"), own("0.00"))
+        // A server that converts leaves the virtual balance out of accounts in other currencies.
+        assertEquals(dec("-7000.00"), own("13000.00", inPrimary = "13000.00"))
+        assertEquals(dec("10000.00"), own("10000.00", inPrimary = "250000.00", currency = "EUR"))
     }
 
     @Test

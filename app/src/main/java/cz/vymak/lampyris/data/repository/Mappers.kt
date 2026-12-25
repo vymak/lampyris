@@ -210,7 +210,7 @@ internal fun isSystemAccountType(raw: String?): Boolean {
         accountTypeOf(raw) == AccountType.INITIAL_BALANCE || accountTypeOf(raw) == AccountType.RECONCILIATION
 }
 
-internal fun Resource<AccountAttributes>.toAccount(): Account {
+internal fun Resource<AccountAttributes>.toAccount(now: OffsetDateTime = OffsetDateTime.now()): Account {
     val a = attributes
     val currency = currencyOf(a.currencyId, a.currencyCode, a.currencySymbol, a.currencyDecimalPlaces, a.currencyName)
         ?: currencyOf(
@@ -223,15 +223,22 @@ internal fun Resource<AccountAttributes>.toAccount(): Account {
         ?: UNKNOWN_CURRENCY
     val balanceInPrimary = a.pcCurrentBalance.toDecimalOrNull()?.scaledTo(a.primaryCurrencyDecimalPlaces ?: currency.decimals)
     val virtualBalance = (a.virtualBalance.toDecimalOrNull() ?: BigDecimal.ZERO).scaledTo(currency.decimals)
-    // A server that converts leaves the virtual balance out of the accounts in other currencies (Steam::accountsBalancesOptimized).
+    val balance = (a.currentBalance.toDecimalOrNull() ?: BigDecimal.ZERO).scaledTo(currency.decimals)
+    val lastActivity = parseOffsetDateTime(a.lastActivity)
+    // The virtual balance is not in current_balance (v6.7.23, Steam::accountsBalancesOptimized) of an account without any
+    // transaction until now, where it is plain 0, and with conversion on of an account in another currency. last_activity is
+    // also of payments entered ahead: with 0 and such a date the account is far more likely a new one than one drawn to the
+    // last cent.
+    val isUnused = balance.signum() == 0 && (lastActivity == null || lastActivity.isAfter(now))
     val isForeign = a.primaryCurrencyCode?.equals(currency.code, ignoreCase = true) == false
+    val isWithoutVirtual = isUnused || (balanceInPrimary != null && isForeign)
     return Account(
         id = id,
         name = a.name.orEmpty(),
         type = accountTypeOf(a.type),
         role = a.accountRole.blankToNull(),
         currency = currency,
-        balance = (a.currentBalance.toDecimalOrNull() ?: BigDecimal.ZERO).scaledTo(currency.decimals),
+        balance = balance,
         balanceInPrimary = balanceInPrimary,
         active = a.active ?: true,
         includeInNetWorth = a.includeNetWorth ?: true,
@@ -240,9 +247,10 @@ internal fun Resource<AccountAttributes>.toAccount(): Account {
         liabilityType = a.liabilityType.blankToNull(),
         liabilityDirection = a.liabilityDirection.blankToNull(),
         notes = a.notes.blankToNull(),
-        lastActivity = parseOffsetDateTime(a.lastActivity),
+        lastActivity = lastActivity,
         virtualBalance = virtualBalance,
-        ownBalanceInPrimary = if (isForeign) balanceInPrimary else balanceInPrimary?.minus(virtualBalance),
+        ownBalance = balance.takeIf { isWithoutVirtual },
+        ownBalanceInPrimary = if (isWithoutVirtual) balanceInPrimary else balanceInPrimary?.minus(virtualBalance),
         order = a.order,
         groupTitle = a.objectGroupTitle.blankToNull(),
         groupId = a.objectGroupId.blankToNull(),

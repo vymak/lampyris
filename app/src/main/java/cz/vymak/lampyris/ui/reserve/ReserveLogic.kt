@@ -42,7 +42,7 @@ internal fun reserveMonths(today: LocalDate): List<MonthColumn> =
     monthsUntil(YearMonth.from(today).minusMonths(1), RESERVE_MONTHS, today)
 
 /** The money really on the account: a virtual balance is no savings. */
-internal val Account.ownMoney: BigDecimal get() = balance - virtualBalance
+internal val Account.ownMoney: BigDecimal get() = ownBalance ?: (balance - virtualBalance)
 
 /** The same in [primary]; null for an account in another currency nobody converts. */
 internal fun Account.ownMoneyIn(primary: Currency): BigDecimal? = if (currency.sameAs(primary)) ownMoney else ownBalanceInPrimary
