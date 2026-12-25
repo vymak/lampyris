@@ -213,10 +213,17 @@ private fun List<BigDecimal>.quantile(p: BigDecimal): BigDecimal {
 internal class IrregularWeeks(val spending: List<BigDecimal>, val income: List<BigDecimal>, val behind: List<UnknownDays> = emptyList())
 
 /**
- * So many [days] of [account] nobody has entered yet, and the weeks before them. [elsewhere]: how much more than usual the accounts
- * that are up to date have spent in these days, week by week, because the shopping may just go from another card now.
+ * So many [days] of [account] nobody has entered yet, and the weeks before them. [isElsewhere]: the shopping just goes from another
+ * card now, so what was bought in these days is known from there.
  */
-internal class UnknownDays(val account: String, val days: Int, val spending: List<BigDecimal>, val income: List<BigDecimal>, val elsewhere: BigDecimal)
+internal class UnknownDays(val account: String, val days: Int, val spending: List<BigDecimal>, val income: List<BigDecimal>, val isElsewhere: Boolean)
+
+/** What came and went in so many [weeks], the last one first, and how many purchases there were. */
+private class Weeks(weeks: Int) {
+    val spending = MutableList(weeks) { BigDecimal.ZERO }
+    val income = MutableList(weeks) { BigDecimal.ZERO }
+    val purchases = MutableList(weeks) { 0 }
+}
 
 /**
  * The day the accounts are really used from: the first of [dates] (oldest first) after the last long silence. An opening
@@ -257,31 +264,37 @@ internal fun irregularWeeks(
     val weeks = wholeWeeks(knownDays.values.min()).coerceIn(MIN_WEEKS, MAX_WEEKS)
     val irregular = known.filter { (entry, _) -> !entry.date.isBefore(first) && !regular.covers(entry) }
 
-    fun weeksOf(accounts: Set<String>): Pair<List<BigDecimal>, List<BigDecimal>> {
-        val spending = MutableList(weeks) { BigDecimal.ZERO }
-        val income = MutableList(weeks) { BigDecimal.ZERO }
+    fun weeksOf(accounts: Set<String>, withTransfers: Boolean = true): Weeks {
+        val result = Weeks(weeks)
         for ((entry, effect) in irregular) {
             val account = listOf(entry.sourceId, entry.destinationId).firstOrNull { it in accounts } ?: continue
             val day = knownDays.getValue(checkNotNull(account))
             val week = (ChronoUnit.DAYS.between(entry.date, day) / DAYS_OF_WEEK).toInt()
-            if (entry.date.isAfter(day) || week >= weeks) continue
-            if (entry.type == TransactionType.DEPOSIT) income[week] += effect else spending[week] -= effect
+            if (entry.date.isAfter(day) || week >= weeks || (entry.type == TransactionType.TRANSFER && !withTransfers)) continue
+            if (entry.type == TransactionType.DEPOSIT) result.income[week] += effect else result.spending[week] -= effect
+            if (entry.type == TransactionType.WITHDRAWAL) result.purchases[week]++
         }
-        return spending to income
+        return result
     }
-    val (spending, income) = weeksOf(scope.accountIds)
+    val all = weeksOf(scope.accountIds)
     val (behind, fresh) = knownDays.keys.partition { knownDays.getValue(it).isBefore(asOf) }
-    val (spentByFresh, earnedByFresh) = weeksOf(fresh.toSet())
-    return IrregularWeeks(spending, income, behind.map { account ->
+    val byFresh = if (behind.isEmpty()) emptyList() else weeksOf(fresh.toSet()).purchases
+    // A card somebody got in summer had no purchases before; those weeks do not say that there are more of them now.
+    val weeksUsed = byFresh.indexOfLast { it > 0 } + 1
+    fun List<Int>.perWeek() = sum().toDouble() / size.coerceAtLeast(1)
+    return IrregularWeeks(all.spending, all.income, behind.map { account ->
         val day = knownDays.getValue(account)
         val days = ChronoUnit.DAYS.between(day, asOf).toInt()
-        val (spent, earned) = weeksOf(setOf(account))
-        // One dear purchase is no shopping, so the middle week of them says how much more it is.
+        // A transfer since then is known from the other account, so what is put aside or topped up has nothing missing.
+        val isTransferred = irregular.any { (entry, _) -> entry.type == TransactionType.TRANSFER && entry.date.isAfter(day) && (entry.sourceId == account || entry.destinationId == account) }
+        val own = weeksOf(setOf(account), withTransfers = !isTransferred)
+        // The others have had at least half of its purchases a week more than before. How many there are differs less from week to
+        // week than what they cost, and a television is only one of them.
         val since = (days / DAYS_OF_WEEK).coerceIn(1, weeks)
-        val net = spentByFresh.zip(earnedByFresh, BigDecimal::subtract)
-        val before = if (weeks > since) usualSpending(spentByFresh.drop(since), earnedByFresh.drop(since)).drain else BigDecimal.ZERO
-        val more = net.take(since).sorted()[(since - 1) / 2] - before
-        UnknownDays(account, days, spent, earned, (more * BigDecimal(days)).divide(BigDecimal(DAYS_OF_WEEK), MathContext.DECIMAL64))
+        val usual = own.purchases.perWeek()
+        val before = byFresh.subList(since, if (weeksUsed - since >= MIN_WEEKS) weeksUsed else weeks)
+        val more = byFresh.take(since).perWeek() - before.perWeek()
+        UnknownDays(account, days, own.spending, own.income, isElsewhere = usual > 0 && more * 2 >= usual)
     })
 }
 
@@ -295,8 +308,7 @@ private fun List<UnknownDays>.toEvent(asOf: LocalDate, decimals: Int, moneyOf: (
     for (one in this) {
         val usual = usualSpending(one.spending, one.income)
         val expected = usual.drainIn(one.days)
-        // Another account has spent at least half of it more than usual: it is known from there.
-        if (expected.signum() > 0 && one.elsewhere * BigDecimal(2) >= expected) continue
+        if (expected.signum() > 0 && one.isElsewhere) continue
         val unknown = moneyOf(one.account)?.let { expected.min(it.max(BigDecimal.ZERO)) } ?: expected
         val part = if (expected.signum() == 0) 1.0 else unknown.toDouble() / expected.toDouble()
         spent += unknown

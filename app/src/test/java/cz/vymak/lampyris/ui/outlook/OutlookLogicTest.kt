@@ -358,6 +358,48 @@ class OutlookLogicTest {
     }
 
     @Test
+    fun `a transfer that is entered already is not expected in the days nobody has entered yet again`() {
+        // Something is put aside every month, on another day and another sum every time; the statement ends on 12 December.
+        val saved = listOf(
+            "02-11" to 14000, "03-27" to 6000, "04-08" to 12000, "05-19" to 15000, "06-30" to 7000, "07-14" to 10000, "08-26" to 5000, "09-09" to 13000, "10-23" to 8000, "11-04" to 11000,
+        ).map { (day, amount) -> transfer("2026-$day", "$amount", "a", "s") }
+        val bought = spent("2026-12-12", count = 160) { 300 }
+        fun look(vararg since: HistoryEntry) = outlookSource(bought + saved + since, listOf(account("a", "40000"), account("s", "90000", role = "savingAsset"))).look()
+        // Ten days: 1500 for shopping, and what is put aside on average, until it is known.
+        val known = look(transfer("2026-12-16", "12000", "a", "s"))
+        assertEquals(-1500.0, checkNotNull(known.unknownDays()).toDouble(), 50.0)
+        assertTrue(checkNotNull(look().unknownDays()) < -3000)
+        // The coming weeks count with it again.
+        assertTrue(known.usual.oneOff > big("1000"))
+    }
+
+    @Test
+    fun `a card out of use for a while takes nothing away beside dear purchases of before`() {
+        val paid = income(*(8..12).map { "2026-%02d-10".format(it) to "40000" }.toTypedArray())
+        // Every fifth week something dear is bought from the main account too, so its average week costs more than an ordinary one.
+        val dear = (0..4).map { entry(day("2026-11-05").minusDays(35L * it).toString(), "${8000 + 500 * it}", "Obchod ${"abcde"[it]}") }
+        val main = spent("2026-11-09", count = 60) { 250 + it * 37 % 100 }
+        val card = spent("2026-11-10", count = 60, from = "c") { 250 + it * 53 % 100 }
+        fun since(step: Int) = spent(TODAY.toString(), step, count = 60) { 250 + it * 41 % 100 }.filter { it.date.isAfter(day("2026-11-10")) }
+        fun lost(entries: List<HistoryEntry>) = outlookSource(paid + dear + main + card + entries, listOf(account("a", "50000"), account("c", "20000"))).look().unknownDays()
+        // Everything goes from the main account now, every day instead of every other day.
+        assertNull(lost(since(1)))
+        // As much as before from the main one, whatever one of the purchases cost: those of the card are not entered yet.
+        for (list in listOf(since(2), since(2) + entry("2026-12-01", "25000", "Lednice"))) assertEquals(-21 * 300.0, checkNotNull(lost(list)).toDouble(), 700.0)
+    }
+
+    @Test
+    fun `a card that is used only since summer has not taken the shopping over`() {
+        val paid = income(*(8..12).map { "2026-%02d-10".format(it) to "40000" }.toTypedArray()).map { it.copy(destinationId = "c") }
+        val main = spent("2026-11-30", step = 3, count = 110) { 300 }
+        // Somebody else in the household has it, for as many purchases a week as ever since.
+        fun lost(count: Int) = outlookSource(paid + main + spent(TODAY.toString(), count = count, from = "c") { 250 }, listOf(account("a", "50000"), account("c", "20000"))).look().unknownDays()
+        for (count in listOf(50, 60, 90, 160)) assertEquals(-22 * 100.0, checkNotNull(lost(count)).toDouble(), 150.0, "$count")
+        // One that came with the end of the statement has.
+        assertNull(lost(12))
+    }
+
+    @Test
     fun `a credit card repaid in full is still behind until its statement comes`() {
         val salary = income(*(8..12).map { "2026-%02d-10".format(it) to "40000" }.toTypedArray())
         val daily = (0..100L).map { entry(TODAY.minusDays(it).toString(), "${50 + it % 40}", "Bakery ${it % 5}") }
