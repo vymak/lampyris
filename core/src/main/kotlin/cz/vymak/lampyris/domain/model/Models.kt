@@ -358,6 +358,9 @@ data class Subscription(
     val updatedOn: LocalDate? = null,
 )
 
+/** Money out and in, positive, per currency. */
+data class SpentAndEarned(val spent: List<Money>, val earned: List<Money>)
+
 data class PaidDate(
     val transactionGroupId: String?,
     val transactionJournalId: String?,

@@ -174,6 +174,13 @@ interface FireflyApi {
     @GET("insight/income/category")
     suspend fun insightIncomeCategory(@Query("start") start: String, @Query("end") end: String): JsonElement
 
+    /** Bare array of [InsightEntryDto] totals per currency of deposits without a category (positive). */
+    @GET("insight/income/no-category")
+    suspend fun insightIncomeNoCategory(@Query("start") start: String, @Query("end") end: String): JsonElement
+
+    @GET("currencies")
+    suspend fun currencies(@Query("page") page: Int, @Query("limit") limit: Int): ListResponse<CurrencyAttributes>
+
     /**
      * Bare array of [InsightEntryDto] rows per (budget, currency), negative, unsorted. Without [budgets] the server
      * uses only ACTIVE budgets; pass every budget id (repeated `budgets[]=<id>`) to include inactive ones.

@@ -33,6 +33,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.model.AccountType
+import cz.vymak.lampyris.domain.model.TransactionListType
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.accounts.AccountDetailScreen
 import cz.vymak.lampyris.ui.accounts.AccountEditorScreen
@@ -44,6 +45,7 @@ import cz.vymak.lampyris.ui.budgets.BudgetsScreen
 import cz.vymak.lampyris.ui.cashflow.CashFlowScreen
 import cz.vymak.lampyris.ui.categories.CategoriesScreen
 import cz.vymak.lampyris.ui.categories.CategoryDetailScreen
+import cz.vymak.lampyris.ui.categories.CategoryDirection
 import cz.vymak.lampyris.ui.chat.ChatScreen
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.components.LocalSharedTransitionScope
@@ -376,6 +378,10 @@ private fun AppNavGraph(navController: NavHostController) {
             CategoriesScreen(
                 onBack = { navController.popFrom(entry) },
                 onOpenCategory = { id -> navController.navigateFrom(entry, CategoryDetailRoute(categoryId = id)) },
+                onOpenWithoutCategory = { direction, period ->
+                    val type = if (direction == CategoryDirection.EXPENSES) TransactionListType.WITHDRAWAL else TransactionListType.DEPOSIT
+                    navController.navigateFrom(entry, transactionsWithout("category", type, period))
+                },
             )
         }
 

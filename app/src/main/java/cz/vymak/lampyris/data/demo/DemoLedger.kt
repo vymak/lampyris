@@ -22,6 +22,7 @@ import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.PaidDate
 import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.PiggyBankAccount
+import cz.vymak.lampyris.domain.model.SpentAndEarned
 import cz.vymak.lampyris.domain.model.SplitDraft
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Suggestion
@@ -1345,6 +1346,16 @@ internal class DemoLedger(val currencies: LedgerCurrencies = DemoCurrencies) {
                 earned = nonZeroMoney(earnedById[category.id].orEmpty()),
             )
         }
+    }
+
+    fun withoutCategory(start: LocalDate, end: LocalDate): SpentAndEarned {
+        val splits = splitsIn(start, end).filter { it.categoryId == null }
+        fun sumOf(type: TransactionType): List<Money> {
+            val totals = LinkedHashMap<Currency, BigDecimal>()
+            splits.filter { it.type == type }.forEach { totals.add(it.currency, it.amount) }
+            return nonZeroMoney(totals)
+        }
+        return SpentAndEarned(sumOf(TransactionType.WITHDRAWAL), sumOf(TransactionType.DEPOSIT))
     }
 
     fun toDomain(category: DemoCategory, spent: List<Money>, earned: List<Money>): Category {

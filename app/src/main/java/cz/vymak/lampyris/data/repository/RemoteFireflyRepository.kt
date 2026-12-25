@@ -28,6 +28,8 @@ import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.MAX_LIMIT_PERIODS
 import cz.vymak.lampyris.domain.SettingsRepository
+import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.SpentAndEarned
 import cz.vymak.lampyris.domain.planBulkChange
 import cz.vymak.lampyris.domain.runBulk
 import cz.vymak.lampyris.domain.writeOutcomeUnknown
@@ -650,11 +652,7 @@ class RemoteFireflyRepository internal constructor(
         val (from, to) = ordered(start, end)
         coroutineScope {
             val rows = async { s.expensesByCategory(from, to) }
-            val none = async {
-                s.api.withoutForeignAmounts(
-                    s.api.insightExpenseNoCategory(from.toApi(), to.toApi()).insightRows(), InsightBreakdown.NO_CATEGORY, from, to,
-                )
-            }
+            val none = async { s.expensesWithoutCategory(from, to) }
             val primary = async { primaryOrNull(s) }
             namedAmounts(rows.await(), none.await(), NO_CATEGORY_NAME, CurrencyResolver(primary.await()))
         }
@@ -663,6 +661,9 @@ class RemoteFireflyRepository internal constructor(
     /** The rows by category add up to the totals: without the foreign amounts. */
     private suspend fun Session.expensesByCategory(from: LocalDate, to: LocalDate): List<InsightEntryDto> =
         api.withoutForeignAmounts(api.insightExpenseCategory(from.toApi(), to.toApi()).insightRows(), InsightBreakdown.CATEGORY, from, to)
+
+    private suspend fun Session.expensesWithoutCategory(from: LocalDate, to: LocalDate): List<InsightEntryDto> =
+        api.withoutForeignAmounts(api.insightExpenseNoCategory(from.toApi(), to.toApi()).insightRows(), InsightBreakdown.NO_CATEGORY, from, to)
 
     override suspend fun expensesByBudget(start: LocalDate, end: LocalDate): List<NamedAmount> = call { s ->
         val (from, to) = ordered(start, end)
@@ -763,6 +764,31 @@ class RemoteFireflyRepository internal constructor(
             val primary = async { primaryOrNull(s) }
             withInsightSums(categories.await(), expenses.await(), income.await(), CurrencyResolver(primary.await()))
         }
+    }
+
+    override suspend fun withoutCategory(start: LocalDate, end: LocalDate): SpentAndEarned = call { s ->
+        val (from, to) = ordered(start, end)
+        coroutineScope {
+            val expenses = async { s.expensesWithoutCategory(from, to) }
+            val income = async { s.api.insightIncomeNoCategory(from.toApi(), to.toApi()).insightRows() }
+            val primary = primaryOrNull(s)
+            // The rows have only a code: the symbol and the decimals of another currency are in the list of currencies.
+            val codes = (expenses.await() + income.await()).mapNotNull { it.currencyCode?.trim()?.uppercase() }.toSet()
+            val known = if (codes.all { it == primary?.code }) emptyMap() else currenciesByCode(s)
+            fun sums(rows: List<InsightEntryDto>): List<Money> = namedAmounts(emptyList(), rows, "", CurrencyResolver(primary)).map { sum ->
+                val currency = if (sum.currency.code == primary?.code) sum.currency else known[sum.currency.code] ?: sum.currency
+                Money(sum.amount.scaledTo(currency.decimals), currency)
+            }
+            SpentAndEarned(sums(expenses.await()), sums(income.await()))
+        }
+    }
+
+    private suspend fun currenciesByCode(s: Session): Map<String, Currency> = try {
+        allPages { page -> s.api.currencies(page, PAGE_SIZE) }.mapNotNull { it.attributes.toCurrency(it.id) }.associateBy { it.code.uppercase() }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        emptyMap()
     }
 
     override suspend fun categoryTransactions(

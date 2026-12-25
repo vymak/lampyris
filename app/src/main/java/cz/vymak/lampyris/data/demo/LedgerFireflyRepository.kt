@@ -16,6 +16,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.PiggyBank
+import cz.vymak.lampyris.domain.model.SpentAndEarned
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.Summary
@@ -216,6 +217,8 @@ abstract class LedgerFireflyRepository internal constructor(protected val clock:
     ): Page<TransactionGroup> = read { budgetTransactions(budgetId, page, start, end) }
 
     override suspend fun categories(start: LocalDate, end: LocalDate): List<Category> = read { categoryList(start, end) }
+
+    override suspend fun withoutCategory(start: LocalDate, end: LocalDate): SpentAndEarned = read { withoutCategory(start, end) }
 
     override suspend fun categoryTransactions(
         categoryId: String,

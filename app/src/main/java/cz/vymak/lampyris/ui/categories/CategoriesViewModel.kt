@@ -124,8 +124,9 @@ class CategoriesViewModel(
             try {
                 val data = coroutineScope {
                     val categories = async { repository.categories(period.start, period.end) }
+                    val without = async { repository.withoutCategory(period.start, period.end) }
                     val primary = async { repository.primaryCurrency() }
-                    CategoriesData(primary = primary.await(), categories = categories.await().distinctBy { it.id })
+                    CategoriesData(primary.await(), categories.await().distinctBy { it.id }, without.await())
                 }
                 shownPeriod = period
                 _state.update {

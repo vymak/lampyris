@@ -187,7 +187,8 @@ notifications/             channels and sink, NotificationRules + NotificationCh
 @Composable fun BudgetDetailScreen(budgetId: String, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
 // (both details take `initialPeriod: Period? = null`, see "Cash flow")
 // ui/categories
-@Composable fun CategoriesScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String) -> Unit)
+@Composable fun CategoriesScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String) -> Unit,
+    onOpenWithoutCategory: (direction: CategoryDirection, period: Period) -> Unit)   // the row "Bez kategorie": search
 @Composable fun CategoryDetailScreen(categoryId: String, onBack: () -> Unit, onOpenTransaction: (transactionId: String) -> Unit)
 // ui/piggybanks
 @Composable fun PiggyBanksScreen(onBack: () -> Unit)

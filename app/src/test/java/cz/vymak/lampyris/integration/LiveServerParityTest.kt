@@ -287,6 +287,7 @@ class LiveServerParityTest {
             }
             both("$step: list, $name") { titles { repo.transactions(it, start = start, end = end) } }
             both("$step: by category, $name") { repo.expensesByCategory(start, end).map { it.text() }.sorted() }
+            both("$step: without a category, $name") { repo.withoutCategory(start, end).let { "spent ${it.spent.text()} earned ${it.earned.text()}" }.let(::listOf) }
             both("$step: by budget, $name") { repo.expensesByBudget(start, end).map { it.text() }.sorted() }
             both("$step: by counterparty, $name") { extras.expensesByCounterparty(start, end).map { it.text() }.sorted() }
             both("$step: by tag, $name") { extras.expensesByTag(start, end).map { it.text() }.sorted() }

@@ -1,9 +1,12 @@
 package cz.vymak.lampyris.ui.categories
 
 import androidx.compose.runtime.Immutable
+import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Category
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
+import cz.vymak.lampyris.domain.model.SpentAndEarned
+import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.ui.charts.shareFractions
 import cz.vymak.lampyris.ui.format.nameCollator
 import java.math.BigDecimal
@@ -25,6 +28,7 @@ enum class CategoryDirection { EXPENSES, INCOME }
 /**
  * One category in the ranking.
  *
+ * @param id null for everything without a category, which has no detail.
  * @param amount spent (or earned) in [currency] (the primary currency), positive.
  * @param share part of the total of all ranked categories, 0..1.
  * @param sliceIndex index of the donut slice drawn for this category; null when it is folded into "Ostatní".
@@ -32,7 +36,7 @@ enum class CategoryDirection { EXPENSES, INCOME }
  */
 @Immutable
 data class CategoryRow(
-    val id: String,
+    val id: String?,
     val name: String,
     val amount: BigDecimal,
     val currency: Currency,
@@ -67,6 +71,7 @@ data class CategoryBreakdown(
 data class CategoriesData(
     val primary: Currency,
     val categories: List<Category>,
+    val without: SpentAndEarned = SpentAndEarned(emptyList(), emptyList()),
 ) {
     val isEmpty: Boolean get() = categories.isEmpty()
 }
@@ -125,37 +130,41 @@ internal fun List<Money>.otherThan(currency: Currency): List<Money> =
 
 /**
  * Ranks the categories by spent ([CategoryDirection.EXPENSES]) or earned amount in the [primary] currency and
- * builds the donut slices: all categories when they fit, otherwise the top [MAX_CATEGORY_SLICES] + "Ostatní".
+ * builds the donut slices: all categories when they fit, otherwise the top [MAX_CATEGORY_SLICES] + "Ostatní". What is
+ * [without] a category is one of the rows, so the total and the shares are those of the Overview.
  */
 internal fun categoryBreakdown(
     categories: List<Category>,
     primary: Currency,
     direction: CategoryDirection,
+    without: SpentAndEarned? = null,
 ): CategoryBreakdown {
     val collator = nameCollator()
-    data class Raw(val category: Category, val amount: BigDecimal, val others: List<Money>)
+    data class Raw(val id: String?, val name: String, val amount: BigDecimal, val others: List<Money>)
 
-    val raw = categories.map { category ->
-        val money = if (direction == CategoryDirection.EXPENSES) category.spent else category.earned
-        Raw(category, money.sumIn(primary), money.otherThan(primary))
+    fun rawOf(id: String?, name: String, spent: List<Money>, earned: List<Money>): Raw {
+        val money = if (direction == CategoryDirection.EXPENSES) spent else earned
+        return Raw(id, name, money.sumIn(primary), money.otherThan(primary))
     }
+    val raw = categories.map { rawOf(it.id, it.name, it.spent, it.earned) } +
+        listOfNotNull(without?.let { rawOf(null, AppTexts.string(R.string.data_no_category), it.spent, it.earned) })
     val active = raw
         .filter { it.amount.signum() > 0 || it.others.isNotEmpty() }
         .sortedWith(
-            compareByDescending<Raw> { it.amount }.thenComparator { a, b -> collator.compare(a.category.name, b.category.name) },
+            compareByDescending<Raw> { it.amount }.thenComparator { a, b -> collator.compare(a.name, b.name) },
         )
     val inactive = raw
-        .filter { it.amount.signum() <= 0 && it.others.isEmpty() }
-        .sortedWith { a, b -> collator.compare(a.category.name, b.category.name) }
+        .filter { it.id != null && it.amount.signum() <= 0 && it.others.isEmpty() }
+        .sortedWith { a, b -> collator.compare(a.name, b.name) }
 
     val total = active.fold(BigDecimal.ZERO) { acc, item -> acc.add(item.amount) }
     val shares = shareFractions(active.map { it.amount.toDouble() })
     val positive = active.filter { it.amount.signum() > 0 }
     val fits = positive.size <= MAX_CATEGORY_SLICES + 1
     val named = if (fits) positive else positive.take(MAX_CATEGORY_SLICES)
-    val sliceIndexById = named.withIndex().associate { (index, item) -> item.category.id to index }
+    val sliceIndexById = named.withIndex().associate { (index, item) -> item.id to index }
     val slices = buildList {
-        named.forEach { add(CategorySlice(it.category.id, it.category.name, it.amount)) }
+        named.forEach { add(CategorySlice(it.id, it.name, it.amount)) }
         if (!fits) {
             val rest = positive.drop(MAX_CATEGORY_SLICES).fold(BigDecimal.ZERO) { acc, item -> acc.add(item.amount) }
             add(CategorySlice(id = null, name = "", amount = rest, isOther = true))
@@ -167,19 +176,19 @@ internal fun categoryBreakdown(
         total = total,
         rows = active.mapIndexed { index, item ->
             CategoryRow(
-                id = item.category.id,
-                name = item.category.name,
+                id = item.id,
+                name = item.name,
                 amount = item.amount,
                 currency = primary,
                 share = shares.getOrElse(index) { 0f },
-                sliceIndex = sliceIndexById[item.category.id],
+                sliceIndex = sliceIndexById[item.id],
                 otherCurrencies = item.others,
             )
         },
         inactive = inactive.map { item ->
             CategoryRow(
-                id = item.category.id,
-                name = item.category.name,
+                id = item.id,
+                name = item.name,
                 amount = BigDecimal.ZERO,
                 currency = primary,
                 share = 0f,

@@ -132,7 +132,11 @@ import java.time.YearMonth
  * creates a new category in a bottom sheet (name, notes, group).
  */
 @Composable
-fun CategoriesScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String) -> Unit) {
+fun CategoriesScreen(
+    onBack: () -> Unit,
+    onOpenCategory: (categoryId: String) -> Unit,
+    onOpenWithoutCategory: (direction: CategoryDirection, period: Period) -> Unit,
+) {
     val container = LocalAppContainer.current
     val viewModel: CategoriesViewModel = viewModel { CategoriesViewModel(container.repository, container.management) }
     ReloadOnChangesWhileVisible(viewModel.changeGate)
@@ -179,7 +183,7 @@ fun CategoriesScreen(onBack: () -> Unit, onOpenCategory: (categoryId: String) ->
         onRetry = viewModel::retry,
         onToggleInactive = viewModel::toggleInactive,
         onTransientErrorShown = viewModel::onTransientErrorShown,
-        onOpenCategory = onOpenCategory,
+        onOpenCategory = { id -> if (id != null) onOpenCategory(id) else onOpenWithoutCategory(state.direction, state.period) },
         snackbarHostState = snackbarHostState,
         fabPadding = 88.dp,
         floatingActionButton = {
@@ -218,7 +222,7 @@ fun CategoriesContent(
     onRetry: () -> Unit,
     onToggleInactive: () -> Unit,
     onTransientErrorShown: () -> Unit,
-    onOpenCategory: (categoryId: String) -> Unit,
+    onOpenCategory: (categoryId: String?) -> Unit,
     modifier: Modifier = Modifier,
     today: LocalDate = LocalDate.now(),
     topBarActions: @Composable RowScope.() -> Unit = {},
@@ -310,9 +314,9 @@ private fun CategoriesList(
     bottomPadding: Dp,
     onDirectionChange: (CategoryDirection) -> Unit,
     onToggleInactive: () -> Unit,
-    onOpenCategory: (String) -> Unit,
+    onOpenCategory: (String?) -> Unit,
 ) {
-    val breakdown = remember(data, direction) { categoryBreakdown(data.categories, data.primary, direction) }
+    val breakdown = remember(data, direction) { categoryBreakdown(data.categories, data.primary, direction, data.without) }
     val palette = chartPalette()
     val otherColor = chartOtherColor()
     val sliceColors = remember(breakdown, palette, otherColor) {

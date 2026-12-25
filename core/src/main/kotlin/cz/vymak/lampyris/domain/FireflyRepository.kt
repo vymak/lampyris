@@ -13,6 +13,7 @@ import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.ServerInfo
+import cz.vymak.lampyris.domain.model.SpentAndEarned
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Suggestion
 import cz.vymak.lampyris.domain.model.Summary
@@ -196,6 +197,9 @@ interface FireflyRepository {
     suspend fun budgetTransactions(budgetId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup>
 
     suspend fun categories(start: LocalDate, end: LocalDate): List<Category>
+
+    /** Spent and earned without a category, like those of the [categories]. */
+    suspend fun withoutCategory(start: LocalDate, end: LocalDate): SpentAndEarned
 
     suspend fun categoryTransactions(categoryId: String, page: Int, start: LocalDate, end: LocalDate): Page<TransactionGroup>
 

@@ -260,6 +260,8 @@ class LocalExtrasTest {
         assertEquals(mapOf("CZK" to 1000, "EUR" to 100), extras.expensesByCounterparty(start, end).sums())
         assertEquals(mapOf("EUR" to 1000), extras.incomeByRevenue(start, end).sums())
         assertEquals(mapOf("CZK" to 1000, "EUR" to 100), repository.expensesByCategory(start, end).sums())
+        val without = repository.withoutCategory(start, end)
+        assertEquals(listOf("CZK 1000", "EUR 100") to listOf("EUR 1000"), listOf(without.spent, without.earned).map { list -> list.map { "${it.currency.code} ${it.amount.toInt()}" } }.let { (spent, earned) -> spent to earned })
     }
 
     @Test

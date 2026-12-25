@@ -1324,6 +1324,48 @@ class RemoteFireflyRepositoryTest {
     }
 
     @Test
+    fun `without a category a payment with a foreign amount is only in its own currency`() = runTest {
+        // Insight has 2500 Kč (= 100 €) and 10 € (= 250 Kč) in both currencies; 420 Kč, 30 € and 1500 ¥ are the rest.
+        val yen = """{"difference":"-1500","currency_id":"9","currency_code":"JPY"}"""
+        val euros = """"transaction_journal_id":"71","amount":"2500","currency_code":"CZK","foreign_amount":"100.00","foreign_currency_code":"EUR""""
+        val koruna = """"transaction_journal_id":"72","amount":"10","currency_code":"EUR","foreign_amount":"250.00","foreign_currency_code":"CZK""""
+        var expenses = "[${row("-3170.00", "CZK")},${row("-140.00", "EUR")},$yen]"
+        var found = listOf(euros, koruna)
+        val asked = java.util.Collections.synchronizedList(mutableListOf<String>())
+        route { request ->
+            asked += request.endpoint()
+            when (request.endpoint()) {
+                "currencies/primary" -> fixture("currency_primary.json")
+                "insight/expense/no-category" -> json(expenses)
+                "insight/income/no-category" -> json("[${row("12.50", "EUR")}]")
+                "search/transactions" -> {
+                    assertEquals("type:withdrawal has_no_category:true foreign_amount_more:0 date_after:2026-12-01 date_before:2026-12-31", request.query("query"))
+                    val page = request.query("page")!!
+                    found(page, found.size, found[page.toInt() - 1])
+                }
+                "currencies" -> json(
+                    """{"data":[{"type":"currencies","id":"2","attributes":{"code":"EUR","symbol":"€","decimal_places":2,"name":"Euro"}},
+                     {"type":"currencies","id":"9","attributes":{"code":"JPY","symbol":"¥","decimal_places":0,"name":"Yen"}}]}""",
+                )
+                else -> json("{}", 404)
+            }
+        }
+        suspend fun without() = repository().withoutCategory(LocalDate.of(2026, 12, 1), LocalDate.of(2026, 12, 31))
+        fun List<cz.vymak.lampyris.domain.model.Money>.shown() = map { "${it.amount.toPlainString()} ${it.currency.symbol}" }
+        assertEquals(listOf("2920.00 Kč", "1500 ¥", "40.00 €"), without().spent.shown())
+        assertEquals(listOf("12.50 €"), without().earned.shown())
+        // The same payment alone: no euros are left.
+        found = listOf(euros)
+        expenses = "[${row("-2500.00", "CZK")},${row("-100.00", "EUR")}]"
+        assertEquals(listOf("2500.00 Kč"), without().spent.shown())
+        // One currency: nothing to look for.
+        asked.clear()
+        expenses = "[${row("-2500.00", "CZK")}]"
+        assertEquals(listOf("2500.00 Kč"), without().spent.shown())
+        assertFalse("search/transactions" in asked)
+    }
+
+    @Test
     fun `a payment with a foreign amount is once in a category also on a single day`() = runTest {
         route { request ->
             when (request.endpoint()) {
