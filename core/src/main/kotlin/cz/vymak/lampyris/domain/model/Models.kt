@@ -165,10 +165,13 @@ data class SplitDraft(
     val budgetId: String? = null,
     val tags: List<String> = emptyList(),
     val notes: String? = null,
-    /** The currency of [amount], which is that of the own account. */
+    /** The currency of [amount]. On a create the own account decides it; on an update it is only written with [movedFrom]. */
     val currencyCode: String? = null,
-    /** On an update the currency the stored split is in (null = not known): the user may have picked an account in another. */
-    val storedCurrencyCode: String? = null,
+    /**
+     * Update only: the currencies the split is stored in, when it moves to an own account in another one. The server changes
+     * the account but keeps the currency of the amounts unless it is told the new one ([currencyCode]).
+     */
+    val movedFrom: StoredCurrencies? = null,
     val foreignAmount: BigDecimal? = null,
     val foreignCurrencyCode: String? = null,
     val subscriptionId: String? = null,
@@ -184,6 +187,9 @@ data class SplitDraft(
      */
     val dateOnly: Boolean = false,
 )
+
+/** The currencies of the amount and the foreign amount (null = none) of a stored split. */
+data class StoredCurrencies(val currencyCode: String, val foreignCurrencyCode: String?)
 
 /**
  * A new transaction on its way to a server. Who enters it keeps this until the server answers: without an answer nobody

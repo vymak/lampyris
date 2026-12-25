@@ -18,6 +18,7 @@ import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.LiabilityDirection
 import cz.vymak.lampyris.domain.model.LiabilityType
 import cz.vymak.lampyris.domain.model.RepeatFrequency
+import cz.vymak.lampyris.domain.model.StoredCurrencies
 import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.Suggestion
@@ -449,13 +450,37 @@ class OfflineEditorTest {
         val vm = editor(id = id, server = server)
         waitFor("the payment") { vm.state.value.isLoaded }
         vm.onAccountPick(PickerTarget.ASSET, suggestion(euros, API_TYPE_ASSET))
-        vm.onAmountChange(vm.split.key, "25")
+        // What was paid abroad is what the new account pays.
+        assertEquals("25" to "", vm.split.let { it.amount to it.foreignAmount })
         vm.onSave()
         waitFor("the draft") { sent != null }
         val split = sent!!.splits.single()
         assertEquals(euros.id, split.sourceId)
         assertEquals(0, BigDecimal("25").compareTo(split.amount))
         assertEquals("EUR", split.currencyCode)
-        assertEquals("CZK", split.storedCurrencyCode)
+        assertEquals(StoredCurrencies("CZK", "EUR"), split.movedFrom)
+        // The app's own ledger has always taken the currency of the account.
+        val moved = phone.repository.transaction(id).first
+        assertEquals("EUR" to null, moved.currency.code to moved.foreignAmount)
+        assertEquals(0, BigDecimal("25").compareTo(moved.amount))
+    }
+
+    /** The app's own ledger keeps an amount on both sides, so an instalment can move where a server could not follow. */
+    @Test
+    fun `an instalment moves to an account in another currency with the amount the loan gets`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka", "10000")
+        val euros = phone.account("Eura", "1000", currency = "EUR")
+        val mortgage = liability("Hypotéka")
+        val owed = phone.repository.account(mortgage.id).balance
+        val id = phone.repository.createTransaction(phone.expense(phone.split(bank, "100").copy(destinationId = mortgage.id, destinationName = null))).id
+        val vm = editor(id = id)
+        waitFor("the instalment") { vm.state.value.isLoaded }
+        vm.onAccountPick(PickerTarget.ASSET, suggestion(euros, API_TYPE_ASSET))
+        vm.onForeignAmountChange(vm.split.key, "100")
+        vm.onForeignCurrencyChange(vm.split.key, "CZK")
+        assertEquals(id, saved(vm, "4", "Splátka"))
+        assertEquals(0, BigDecimal("996").compareTo(phone.repository.account(euros.id).balance))
+        assertEquals(0, BigDecimal("100").compareTo(phone.repository.account(mortgage.id).balance - owed))
     }
 }

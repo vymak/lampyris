@@ -3,6 +3,7 @@ package cz.vymak.lampyris.ui.editor
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.AccountSuggestion
 import cz.vymak.lampyris.domain.model.Currency
+import cz.vymak.lampyris.domain.model.StoredCurrencies
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
 import cz.vymak.lampyris.domain.model.TransactionType
@@ -44,12 +45,13 @@ class EditorLogicTest {
         foreignCurrency: Currency? = null,
         budgetId: String? = null,
         subscriptionId: String? = null,
+        currency: Currency = czk,
     ) = TransactionSplit(
         journalId = journalId,
         type = type,
         date = stored,
         amount = BigDecimal(amount),
-        currency = czk,
+        currency = currency,
         foreignAmount = foreignAmount?.let(::BigDecimal),
         foreignCurrency = foreignCurrency,
         description = description,
@@ -496,31 +498,133 @@ class EditorLogicTest {
 
     @Test
     fun aStoredTransactionMovedToAnAccountInAnotherCurrencySaysBothCurrencies() {
-        val loaded = withdrawalGroup().toEditorForm(keepJournalIds = true, date = date, time = null, nextKey = keys())
-        val moved = loaded.copy(asset = euroAccount)
-        val sent = moved.toDraft(stored, moved.asset.currency, stored = loaded).splits
+        val group = withdrawalGroup()
+        val moved = opened(group).withPickedAccount(PickerTarget.ASSET, euroAccount)
+        val sent = moved.toDraft(stored, moved.asset.currency, stored = group).splits
         assertTrue(sent.isNotEmpty())
-        assertTrue(sent.all { it.currencyCode == "EUR" && it.storedCurrencyCode == "CZK" }, sent.toString())
+        assertTrue(sent.all { it.currencyCode == "EUR" && it.movedFrom == StoredCurrencies("CZK", null) }, sent.toString())
         // A split added in the editor is not stored yet.
         val added = moved.copy(splits = moved.splits + SplitForm(key = 99, amount = "1", description = "x"))
-        assertNull(added.toDraft(stored, moved.asset.currency, stored = loaded).splits.last().storedCurrencyCode)
+        assertNull(added.toDraft(stored, moved.asset.currency, stored = group).splits.last().movedFrom)
+    }
+
+    // ---- An own account in another currency ----
+
+    private val kwd = Currency(id = "3", code = "KWD", symbol = "KD", decimals = 3)
+
+    private fun group(vararg splits: TransactionSplit) = TransactionGroup(id = "641", title = null, splits = splits.toList())
+
+    private fun opened(group: TransactionGroup) = group.toEditorForm(keepJournalIds = true, date = date, time = LocalTime.of(14, 35), nextKey = keys())
+
+    private fun spent(
+        journalId: String = "11",
+        amount: String = "100",
+        currency: Currency = czk,
+        foreign: Pair<String, Currency>? = null,
+        to: AccountField = AccountField(text = "Albert", id = "20", type = API_TYPE_EXPENSE),
+        type: TransactionType = TransactionType.WITHDRAWAL,
+        from: AccountField = checking,
+    ) = split(
+        journalId, type, amount, "Nákup", from.id, from.text, from.type, to.id, to.text, to.type,
+        foreignAmount = foreign?.first, foreignCurrency = foreign?.second, currency = currency,
+    )
+
+    private fun moved(form: EditorForm, group: TransactionGroup) =
+        form.toDraft(stored, form.asset.currency, stored = group).splits.map { it.currencyCode to it.movedFrom }
+
+    private val fromCrowns = StoredCurrencies("CZK", null)
+
+    @Test
+    fun aSplitThatMovesSaysWhatItIsStoredIn() {
+        val expense = group(spent())
+        assertEquals(listOf("EUR" to fromCrowns), moved(opened(expense).withPickedAccount(PickerTarget.ASSET, euroAccount), expense))
+        val income = group(spent(type = TransactionType.DEPOSIT, from = AccountField(text = "Firma", id = "30", type = API_TYPE_REVENUE), to = checking))
+        assertEquals(listOf("EUR" to fromCrowns), moved(opened(income).withPickedAccount(PickerTarget.ASSET, euroAccount), income))
+        val transfer = group(spent(type = TransactionType.TRANSFER, amount = "2500", to = euroAccount, foreign = "100" to eur))
+        assertEquals(listOf("EUR" to StoredCurrencies("CZK", "EUR")), moved(opened(transfer).withSwappedAccounts(), transfer))
+    }
+
+    @Test
+    fun aSplitThatStaysKeepsTheCurrencyItIsStoredIn() {
+        val expense = group(spent())
+        assertEquals(listOf("CZK" to null), moved(opened(expense), expense))
+        assertEquals(listOf("CZK" to null), moved(opened(expense).withPickedAccount(PickerTarget.ASSET, savings), expense))
+        assertNull(opened(expense).withPickedAccount(PickerTarget.ASSET, euroAccount).toDraft(stored, eur).splits.single().movedFrom, "nothing stored")
+        // Stored in another currency than the first split, by hand or before the account got another one: it stays so.
+        val mixed = TransactionGroup(id = "641", title = "Nákup", splits = listOf(spent(), spent(journalId = "12", currency = eur)))
+        assertEquals(listOf("CZK" to null, "CZK" to null), moved(opened(mixed).let { form -> form.copy(splits = form.splits.map { it.copy(notes = "x") }) }, mixed))
+        // Only the split that really changes moves.
+        val picked = opened(mixed).withPickedAccount(PickerTarget.ASSET, euroAccount)
+        assertEquals(listOf("EUR" to fromCrowns, "EUR" to null), moved(picked, mixed))
+    }
+
+    @Test
+    fun theOnlyStoredSplitIsKnownInANewOneAndSoIsTheOtherSideOfAFormerTransfer() {
+        // The server changes the only stored split into the only one sent, whether it has its id or not.
+        val expense = group(spent())
+        val replaced = opened(expense).withPickedAccount(PickerTarget.ASSET, euroAccount).copy(splits = listOf(SplitForm(key = 9, amount = "4", description = "x")))
+        assertEquals(listOf("EUR" to fromCrowns), moved(replaced, expense))
+        val transfer = group(spent(type = TransactionType.TRANSFER, from = euroAccount, currency = eur, to = checking, foreign = "2500" to czk))
+        assertEquals(listOf("EUR" to StoredCurrencies("EUR", "CZK")), moved(opened(transfer).withType(TransactionType.DEPOSIT), transfer))
+    }
+
+    @Test
+    fun theAmountPaidAbroadIsTakenInTheCurrencyOfTheNewAccount() {
+        fun EditorForm.amounts() = splits.single().let { Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode) }
+        val abroad = opened(group(spent(foreign = "4" to eur)))
+        assertEquals(Triple("4", "", ""), abroad.withPickedAccount(PickerTarget.ASSET, euroAccount).amounts())
+        assertEquals(Triple("100", "4", "EUR"), abroad.withPickedAccount(PickerTarget.ASSET, euroAccount.copy(currency = kwd)).amounts())
+        assertEquals(Triple("100", "4", "EUR"), abroad.withPickedAccount(PickerTarget.ASSET, savings).amounts())
+        val transfer = opened(group(spent(type = TransactionType.TRANSFER, amount = "2500", to = euroAccount, foreign = "100" to eur)))
+        assertEquals(Triple("100", "", ""), transfer.withPickedAccount(PickerTarget.ASSET, euroAccount.copy(id = "6")).amounts())
+    }
+
+    @Test
+    fun aLiabilityInAnotherCurrencyIsNotLeftBehind() {
+        fun problems(form: EditorForm, group: TransactionGroup, server: Boolean = true) =
+            form.validate(form.asset.currency, server, group).values.map { it.res }
+        val loan = AccountField(text = "Půjčka", id = "8", type = "Loan")
+        val paidOff = group(spent(to = loan))
+        assertEquals(emptyList<Int>(), problems(opened(paidOff), paidOff))
+        val toEuros = opened(paidOff).withPickedAccount(PickerTarget.ASSET, euroAccount)
+        assertEquals(listOf(R.string.editor_error_liability_moved), problems(toEuros, paidOff))
+        assertEquals(emptyList<Int>(), problems(toEuros, paidOff, server = false), "the app's own ledger keeps both sides")
+        // Picked again, the liability is known with its currency; the other amount would not help.
+        val again = toEuros.copy(splits = toEuros.splits.map { it.copy(counterparty = loan.copy(currency = czk), foreignAmount = "100", foreignCurrencyCode = "CZK") })
+        assertEquals(listOf(R.string.editor_error_liability_moved), problems(again, paidOff))
+        // The loan is in euros itself: both sides are in euros then.
+        val inEuro = group(spent(amount = "2500", foreign = "100" to eur, to = loan))
+        assertEquals(emptyList<Int>(), problems(opened(inEuro).withPickedAccount(PickerTarget.ASSET, euroAccount), inEuro))
+
+        // Money from a liability is stored in the currency of the liability: -100 € on the loan, +2 500 Kč on the account.
+        val borrowed = group(spent(type = TransactionType.DEPOSIT, currency = eur, foreign = "2500" to czk, from = loan, to = checking))
+        val other = opened(borrowed).withPickedAccount(PickerTarget.ASSET, savings)
+        assertEquals(emptyList<Int>(), problems(other, borrowed))
+        val kept = other.toDraft(stored, czk, stored = borrowed).splits.single()
+        assertNull(kept.movedFrom)
+        assertEquals(listOf("100", "2500", "CZK"), listOf(kept.amount.toPlainString(), kept.foreignAmount?.toPlainString(), kept.foreignCurrencyCode))
+        val toEuro = opened(borrowed).withPickedAccount(PickerTarget.ASSET, euroAccount.copy(id = "6"))
+        assertEquals(emptyList<Int>(), problems(toEuro, borrowed))
+        val sent = toEuro.toDraft(stored, eur, stored = borrowed).splits.single()
+        assertEquals(listOf("EUR", null, null), listOf(sent.currencyCode, sent.foreignAmount, sent.foreignCurrencyCode))
+        assertEquals(StoredCurrencies("EUR", "CZK"), sent.movedFrom)
+        assertEquals(
+            listOf(R.string.editor_error_liability_moved),
+            problems(opened(borrowed).withPickedAccount(PickerTarget.ASSET, euroAccount.copy(currency = kwd)), borrowed),
+        )
     }
 
     @Test
     fun aStoredTransactionSaysWhichSubscriptionItIsLinkedTo() {
-        val loaded = form(
-            splits = listOf(
-                SplitForm(key = 1, journalId = "70", amount = "199", description = "Netflix", subscriptionId = "8", subscriptionName = "Netflix"),
-                SplitForm(key = 2, journalId = "71", amount = "10", description = "Poplatek"),
-            ),
-        )
+        val group = group(spent(journalId = "70").copy(subscriptionId = "8", subscriptionName = "Netflix"), spent(journalId = "71"))
+        val loaded = opened(group)
         val edited = loaded.copy(
             splits = listOf(loaded.splits[1], loaded.splits[0].copy(subscriptionId = null), SplitForm(key = 3, amount = "1", description = "x")),
         )
-        val sent = edited.toDraft(stored, czk, stored = loaded).splits
+        val sent = edited.toDraft(stored, czk, stored = group).splits
         assertEquals(listOf(null, "8", null), sent.map { it.storedSubscriptionId })
         assertEquals(listOf<String?>(null, null, null), sent.map { it.subscriptionId })
-        assertEquals(listOf("8", null), loaded.toDraft(stored, czk, stored = loaded).splits.map { it.subscriptionId })
+        assertEquals(listOf("8", null), loaded.toDraft(stored, czk, stored = group).splits.map { it.subscriptionId })
     }
 
     @Test

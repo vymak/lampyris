@@ -43,6 +43,7 @@ import cz.vymak.lampyris.domain.model.RuleGroupDraft
 import cz.vymak.lampyris.domain.model.RuleTrigger
 import cz.vymak.lampyris.domain.model.RuleTriggerMoment
 import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.StoredCurrencies
 import cz.vymak.lampyris.domain.model.SubscriptionDraft
 import cz.vymak.lampyris.domain.model.TagDraft
 import cz.vymak.lampyris.domain.model.TransactionDraft
@@ -345,7 +346,8 @@ class LiveServerWriteTest {
         val split = group.first
         val draft = SplitDraft(
             journalId = split.journalId, date = split.date, amount = BigDecimal(amount), description = split.description,
-            sourceId = split.sourceId, destinationId = split.destinationId, storedCurrencyCode = split.currency.code,
+            sourceId = split.sourceId, destinationId = split.destinationId,
+            movedFrom = StoredCurrencies(split.currency.code, split.foreignCurrency?.code),
         )
         return repo.updateTransaction(group.id, TransactionDraft(type = split.type, splits = listOf(change(draft))))
     }
@@ -540,7 +542,7 @@ class LiveServerWriteTest {
             type = TransactionType.WITHDRAWAL,
             splits = listOf(
                 SplitDraft(journalId = split.journalId, date = split.date, amount = split.amount, description = "$prefix Netflix upravený",
-                    sourceId = split.sourceId, destinationId = split.destinationId, currencyCode = "CZK", storedCurrencyCode = "CZK",
+                    sourceId = split.sourceId, destinationId = split.destinationId, currencyCode = "CZK",
                     subscriptionId = wanted, storedSubscriptionId = stored),
             ),
         )

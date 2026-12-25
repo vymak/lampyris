@@ -9,6 +9,7 @@ import cz.vymak.lampyris.domain.model.AccountType
 import cz.vymak.lampyris.domain.model.CreateAttempt
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.StoredCurrencies
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.TransactionSplit
@@ -116,6 +117,28 @@ internal fun EditorForm.foreignDecimalsOf(split: SplitForm): Int =
 /** The foreign amount of [split]; null when it is empty or malformed. */
 internal fun EditorForm.foreignAmountOf(split: SplitForm): BigDecimal? =
     evaluateAmount(split.foreignAmount, maxFractionDigits = foreignDecimalsOf(split))
+
+/**
+ * [split] of this form for an own account in [currency]: a foreign amount in that currency is what the account pays, so it
+ * becomes the amount (100 Kč with 4 € abroad, moved to the account in euros). A liability keeps its own amount.
+ */
+private fun EditorForm.withAmountIn(split: SplitForm, currency: Currency?): SplitForm {
+    val before = asset.currency ?: return split
+    if (currency == null || before.code.equals(currency.code, ignoreCase = true)) return split
+    val foreign = otherOwnCurrency(split)?.code ?: split.foreignCurrencyCode.trim()
+    if (split.foreignAmount.isBlank() || !foreign.equals(currency.code, ignoreCase = true) || split.counterparty.isLiability) return split
+    return split.copy(amount = split.foreignAmount, foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
+}
+
+/** The own account picked in the sheet; a transfer destination that no longer fits is cleared. */
+internal fun EditorForm.withPickedAccount(target: PickerTarget, field: AccountField): EditorForm = when (target) {
+    PickerTarget.DESTINATION -> copy(destination = field)
+    PickerTarget.ASSET -> copy(
+        asset = field,
+        destination = if (type == TransactionType.TRANSFER && !isTransferCompatible(field, destination)) AccountField() else destination,
+        splits = splits.map { withAmountIn(it, field.currency) },
+    )
+}.withoutLeftForeignAmounts(this)
 
 /**
  * A transfer in the other direction. Between accounts in different currencies the amounts change places as well: each
@@ -526,10 +549,14 @@ internal fun EditorForm.withType(newType: TransactionType): EditorForm {
 
 /**
  * Local checks before sending: positive amounts, descriptions, the own account(s), different transfer accounts, a
- * counterparty that goes with the own account ([counterpartyProblem], which needs [server]), a group title for split
- * transactions and complete foreign amounts.
+ * counterparty that goes with the own account ([counterpartyProblem], which needs [server], and [isLiabilityLeftBehind]
+ * for the [stored] transaction being edited), a group title for split transactions and complete foreign amounts.
  */
-internal fun EditorForm.validate(assetCurrency: Currency?, server: Boolean = false): Map<FieldKey, LocalError> {
+internal fun EditorForm.validate(
+    assetCurrency: Currency?,
+    server: Boolean = false,
+    stored: TransactionGroup? = null,
+): Map<FieldKey, LocalError> {
     val errors = LinkedHashMap<FieldKey, LocalError>()
     if (isFullyEditable) {
         if (asset.id == null) {
@@ -549,6 +576,7 @@ internal fun EditorForm.validate(assetCurrency: Currency?, server: Boolean = fal
     }
     for (split in splits) {
         val problem = counterpartyProblem(split, server)
+            ?: R.string.editor_error_liability_moved.takeIf { server && isLiabilityLeftBehind(split, stored) }
         if (problem != null) errors[FieldKey(EditorField.COUNTERPARTY, split.key)] = LocalError(problem, eager = true)
         val foreignRequired = problem == null && otherOwnCurrency(split) != null
         val amountKey = FieldKey(EditorField.AMOUNT, split.key)
@@ -619,17 +647,64 @@ internal fun EditorForm.dateTime(
 internal fun EditorForm.isDateOnly(original: OffsetDateTime?, originalDate: LocalDate?, originalTime: LocalTime?): Boolean =
     time == null && !(original != null && date == originalDate && originalTime == null)
 
+/** [split] as it is in the [stored] transaction. The server also changes the only stored split into the only one sent. */
+private fun EditorForm.storedSplit(split: SplitForm, stored: TransactionGroup?): TransactionSplit? = when {
+    stored == null -> null
+    split.journalId == null -> stored.splits.singleOrNull()?.takeIf { splits.size == 1 }
+    else -> stored.splits.firstOrNull { it.journalId == split.journalId }
+}
+
+/**
+ * The currency of the own account's side of a stored split. Money from a liability is stored in the currency of the
+ * liability (TransactionJournalFactory::getCurrencyByAccount), the own account's side is then the foreign amount.
+ */
+private val TransactionSplit.ownSideCurrency: Currency
+    get() = foreignCurrency?.takeIf { type == TransactionType.DEPOSIT && isLiabilityType(sourceType) && foreignAmount != null } ?: currency
+
+/**
+ * Whether [split], stored as [before], gets an own account in another currency than its side of [before] is in: another
+ * account was picked since [stored] was loaded, or the same one, which is in another currency now.
+ */
+private fun EditorForm.isMovedToAnotherCurrency(before: TransactionSplit, stored: TransactionGroup): Boolean {
+    val own = asset.currency ?: return false
+    val storedId = if (before.type == TransactionType.DEPOSIT) before.destinationId else before.sourceId
+    val picked = asset.id != storedId || !own.code.equals(stored.first.currency.code, ignoreCase = true)
+    return picked && !own.code.equals(before.ownSideCurrency.code, ignoreCase = true)
+}
+
+/** The currencies [split] is stored in ([SplitDraft.movedFrom]), when its own account's side gets another one. */
+private fun EditorForm.movedFrom(split: SplitForm, stored: TransactionGroup?): StoredCurrencies? {
+    val before = storedSplit(split, stored) ?: return null
+    if (stored == null || asset.currency == null) return null
+    // The other side of a transfer between currencies has a currency of its own, which a payment must not keep.
+    val wasBetweenCurrencies = before.type == TransactionType.TRANSFER && type != TransactionType.TRANSFER && before.foreignAmount != null
+    if (!wasBetweenCurrencies && !isMovedToAnotherCurrency(before, stored)) return null
+    return StoredCurrencies(before.currency.code, before.foreignCurrency?.code)
+}
+
+/**
+ * Whether a stored payment to or from a liability would move to an own account in another currency than both have now. The
+ * server changes the currency of both sides at once, so the liability would no longer count the payment.
+ */
+private fun EditorForm.isLiabilityLeftBehind(split: SplitForm, stored: TransactionGroup?): Boolean {
+    val before = storedSplit(split, stored) ?: return false
+    if (stored == null || type == TransactionType.TRANSFER || !split.counterparty.isLiability) return false
+    if (!isMovedToAnotherCurrency(before, stored)) return false
+    val paid = before.foreignCurrency?.takeIf { before.type == TransactionType.WITHDRAWAL && before.foreignAmount != null } ?: before.currency
+    return !(split.counterparty.currency ?: paid).code.equals(asset.currency?.code, ignoreCase = true)
+}
+
 /**
  * The draft for the repository. Expects a form without [validate] errors. Accounts picked from suggestions are sent
  * by id, typed ones by name (the server finds or creates expense/revenue accounts); an empty counterparty of a stored
- * split is sent as "", so that a cleared one is really removed. Rules and webhooks run. [stored]: the form of the edited
- * transaction as it was loaded.
+ * split is sent as "", so that a cleared one is really removed. Rules and webhooks run. [stored]: the transaction being
+ * edited.
  */
 internal fun EditorForm.toDraft(
     dateTime: OffsetDateTime,
     assetCurrency: Currency?,
     dateOnly: Boolean = false,
-    stored: EditorForm? = null,
+    stored: TransactionGroup? = null,
 ): TransactionDraft {
     val withdrawal = type == TransactionType.WITHDRAWAL
     val storedLinks = stored?.splits.orEmpty().associate { it.journalId to it.subscriptionId }
@@ -642,7 +717,10 @@ internal fun EditorForm.toDraft(
                 TransactionType.DEPOSIT -> split.counterparty to asset
                 else -> asset to destination
             }
-            val foreignAmount = foreignAmountOf(split)?.takeIf { it.signum() > 0 }
+            val moved = movedFrom(split, stored)
+            // Moved to the currency of the liability, both sides are in it: the former amount beside it goes.
+            val joinsLiability = moved != null && split.counterparty.isLiability && !isLiabilityLeftBehind(split, stored)
+            val foreignAmount = foreignAmountOf(split)?.takeIf { it.signum() > 0 && !joinsLiability }
             val noName = if (split.journalId != null) "" else null
             val foreignCode = otherOwnCurrency(split)?.code
                 ?: split.foreignCurrencyCode.trim().uppercase().ifEmpty { null }
@@ -660,7 +738,7 @@ internal fun EditorForm.toDraft(
                 tags = mergeTags(split.tags, parseTagInput(split.tagInput)),
                 notes = split.notes.trim().ifEmpty { null },
                 currencyCode = assetCurrency?.code,
-                storedCurrencyCode = if (split.journalId != null) stored?.asset?.currency?.code else null,
+                movedFrom = moved,
                 foreignAmount = if (foreignCode != null) foreignAmount else null,
                 foreignCurrencyCode = if (foreignAmount != null) foreignCode else null,
                 subscriptionId = if (withdrawal) split.subscriptionId else null,

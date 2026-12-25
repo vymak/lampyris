@@ -8,6 +8,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.PiggyBank
 import cz.vymak.lampyris.domain.model.PiggyBankAccount
 import cz.vymak.lampyris.domain.model.SplitDraft
+import cz.vymak.lampyris.domain.model.StoredCurrencies
 import cz.vymak.lampyris.domain.model.TransactionDraft
 import cz.vymak.lampyris.domain.model.TransactionType
 import kotlinx.serialization.json.JsonArray
@@ -241,24 +242,36 @@ class WriteRequestsTest {
         assertEquals("8", billOf(stored = null, wanted = "8", journalId = null).str("bill_id"))
     }
 
-    /** An expense the user edits; the stored one was in CZK. */
-    private fun edited(currency: String?, foreign: Pair<String, String>? = null, type: TransactionType = TransactionType.WITHDRAWAL, journalId: String? = "9") =
+    /** An expense the user edits; [from] = it was stored in other currencies than its new own account has. */
+    private fun edited(
+        currency: String?,
+        foreign: Pair<String, String>? = null,
+        type: TransactionType = TransactionType.WITHDRAWAL,
+        journalId: String? = "9",
+        from: StoredCurrencies? = StoredCurrencies("CZK", null),
+    ) =
         TransactionDraft(
             type = type,
             splits = listOf(
                 SplitDraft(journalId = journalId, date = date, amount = BigDecimal("25"), description = "Hotel", sourceId = "2", destinationId = "10",
-                    currencyCode = currency, storedCurrencyCode = "CZK",
+                    currencyCode = currency, movedFrom = from,
                     foreignAmount = foreign?.let { BigDecimal(it.first) }, foreignCurrencyCode = foreign?.second),
             ),
         )
 
     @Test
-    fun `update sends the currency of the own account, a create leaves it to the server`() {
+    fun `update sends the currency of a split that moves to another one, a create leaves it to the server`() {
         // Without it the server changes the account and the number and keeps 25 CZK.
         val euros = json(WriteRequests.updateTransaction(edited("EUR"))).split(0)
         assertEquals("25", euros.str("amount"))
         assertEquals("EUR", euros.str("currency_code"))
-        assertEquals("CZK", json(WriteRequests.updateTransaction(edited("CZK"))).split(0).str("currency_code"))
+        assertEquals("0", euros.str("foreign_amount"))
+        assertFalse(euros.containsKey("foreign_currency_code"))
+        // Both amounts of a transfer whose accounts changed places.
+        val swapped = json(WriteRequests.updateTransaction(edited("EUR", "2500" to "CZK", TransactionType.TRANSFER, from = StoredCurrencies("CZK", "EUR")))).split(0)
+        assertEquals(listOf("EUR", "2500", "CZK"), listOf("currency_code", "foreign_amount", "foreign_currency_code").map { swapped.str(it) })
+        // A split that stays may be stored in another currency than the form shows.
+        assertFalse(json(WriteRequests.updateTransaction(edited("CZK", from = null))).split(0).containsKey("currency_code"))
         assertFalse(json(WriteRequests.updateTransaction(edited(null))).split(0).containsKey("currency_code"))
         assertFalse(json(WriteRequests.createTransaction(edited("EUR", journalId = null))).split(0).containsKey("currency_code"))
         // A system type keeps what it has.
@@ -269,17 +282,19 @@ class WriteRequestsTest {
     fun `a foreign amount is cleared also when the split changes to its currency`() {
         // The server compares the foreign currency (the stored one unless another is sent) with the new currency first
         // and stops when they are equal: 625 CZK (25 EUR) changed to 25 EUR would keep its foreign 25 EUR.
+        val from = StoredCurrencies("CZK", "EUR")
         for (foreign in listOf(null, "25" to "EUR", "25" to " eur ")) {
-            val split = json(WriteRequests.updateTransaction(edited("EUR", foreign))).split(0)
+            val split = json(WriteRequests.updateTransaction(edited("EUR", foreign, from = from))).split(0)
             assertEquals("0", split.str("foreign_amount"), "$foreign")
             assertEquals("CZK", split.str("foreign_currency_code"), "$foreign")
         }
         // Another foreign amount goes as it is.
-        val dollars = json(WriteRequests.updateTransaction(edited("EUR", "27" to "USD"))).split(0)
+        val dollars = json(WriteRequests.updateTransaction(edited("EUR", "27" to "USD", from = from))).split(0)
         assertEquals("27" to "USD", dollars.str("foreign_amount") to dollars.str("foreign_currency_code"))
-        // The same currency as before: nothing in the way of clearing. A new split has nothing to clear.
-        assertFalse(json(WriteRequests.updateTransaction(edited("CZK"))).split(0).containsKey("foreign_currency_code"))
-        assertFalse(json(WriteRequests.updateTransaction(edited("EUR", journalId = null))).split(0).containsKey("foreign_currency_code"))
+        // Another foreign currency, or the same currency as before: nothing in the way of clearing.
+        for (other in listOf(StoredCurrencies("CZK", "USD"), StoredCurrencies("EUR", "CZK"), null)) {
+            assertFalse(json(WriteRequests.updateTransaction(edited("EUR", from = other))).split(0).containsKey("foreign_currency_code"), "$other")
+        }
     }
 
     @Test

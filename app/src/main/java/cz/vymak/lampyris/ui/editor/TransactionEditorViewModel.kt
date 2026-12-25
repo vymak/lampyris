@@ -65,7 +65,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
-import java.time.OffsetDateTime
 import java.time.ZoneId
 import java.time.temporal.ChronoUnit
 
@@ -193,8 +192,11 @@ class TransactionEditorViewModel(
         if (attempt != null) unanswered += Unanswered(draft, attempt)
     }
 
-    /** Stored date of the edited transaction, sent back unchanged unless the user changes date or time. */
-    private var originalDateTime: OffsetDateTime? = null
+    /**
+     * The edited transaction as it is stored. Its date is sent back unchanged unless the user changes the date or time, and
+     * it decides what else is a change.
+     */
+    private var original: TransactionGroup? = null
 
     private val _state = MutableStateFlow(derive(initialState()))
     val state: StateFlow<EditorUiState> = _state.asStateFlow()
@@ -379,7 +381,7 @@ class TransactionEditorViewModel(
             val id = if (mode == EditorMode.EDIT) transactionId else duplicateOf
             val group = repository.transaction(requireNotNull(id))
             val form = if (mode == EditorMode.EDIT) {
-                originalDateTime = group.date
+                original = group
                 group.toEditorForm(
                     keepJournalIds = true,
                     date = group.date.toFormDate(),
@@ -551,7 +553,7 @@ class TransactionEditorViewModel(
     }
 
     private fun derive(state: EditorUiState): EditorUiState {
-        val local = state.form.validate(state.assetCurrency, server)
+        val local = state.form.validate(state.assetCurrency, server, original)
         val visible = LinkedHashMap<FieldKey, FieldError>()
         for ((key, error) in local) {
             if (error.eager || key in state.touched) visible[key] = FieldError.Local(error.res)
@@ -1029,21 +1031,9 @@ class TransactionEditorViewModel(
         pickerJob?.cancel()
         setState { state ->
             if (!state.isLoaded || state.saving) return@setState state.copy(picker = null)
-            val form = state.form
-            val newForm = when (target) {
-                PickerTarget.ASSET -> {
-                    val destination = if (form.type == TransactionType.TRANSFER && !isTransferCompatible(field, form.destination)) {
-                        AccountField()
-                    } else {
-                        form.destination
-                    }
-                    form.copy(asset = field, destination = destination)
-                }
-                PickerTarget.DESTINATION -> form.copy(destination = field)
-            }.withoutLeftForeignAmounts(form)
             val cleared = if (target == PickerTarget.ASSET) EditorField.ASSET else EditorField.DESTINATION
             state.copy(
-                form = newForm,
+                form = state.form.withPickedAccount(target, field),
                 picker = null,
                 serverErrors = state.serverErrors.filterKeys {
                     it.field != cleared && it.field != EditorField.FOREIGN_AMOUNT && it.field != EditorField.FOREIGN_CURRENCY
@@ -1084,7 +1074,7 @@ class TransactionEditorViewModel(
         // Sent before without an answer: it stays as it was. The payee it has created may be known by now, but with its id
         // instead of the name it would be another transaction.
         val form = if (attemptOf(draftOf(typed)) != null) typed else typed.withExistingNames(knownCounterparties.values, knownCategories, knownTags)
-        val local = form.validate(state.assetCurrency, server)
+        val local = form.validate(state.assetCurrency, server, original)
         if (local.isNotEmpty()) {
             setState { it.copy(form = form, touched = it.touched + local.keys) }
             _events.trySend(EditorEvent.Message(R.string.editor_fix_errors))
@@ -1130,12 +1120,12 @@ class TransactionEditorViewModel(
     }
 
     private fun draftOf(form: EditorForm): TransactionDraft {
-        val stored = baseline
+        val loaded = baseline
         return form.toDraft(
-            dateTime = form.dateTime(original = originalDateTime, originalDate = stored?.date, originalTime = stored?.time),
+            dateTime = form.dateTime(original = original?.date, originalDate = loaded?.date, originalTime = loaded?.time),
             assetCurrency = form.asset.currency ?: _state.value.primaryCurrency,
-            dateOnly = form.isDateOnly(originalDateTime, stored?.date, stored?.time),
-            stored = stored,
+            dateOnly = form.isDateOnly(original?.date, loaded?.date, loaded?.time),
+            stored = original,
         )
     }
 

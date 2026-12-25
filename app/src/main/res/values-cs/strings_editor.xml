@@ -76,6 +76,7 @@
     <string name="editor_error_foreign_amount_liability">Zadejte částku v měně závazku</string>
     <string name="editor_error_liability_pair">Mezi dvěma závazky je možný jen převod</string>
     <string name="editor_error_liability_currency">Příjem ze závazku v jiné měně lze zadat jen ve webovém rozhraní Firefly III</string>
+    <string name="editor_error_liability_moved">Platbu se závazkem v jiné měně nejde přesunout na účet v této měně. Smažte ji a zadejte znovu.</string>
     <string name="editor_error_currency_required">Zadejte kód měny</string>
 
     <!-- Receipt scanning (AI) -->

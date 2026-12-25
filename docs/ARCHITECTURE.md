@@ -501,6 +501,11 @@ offered. A pair that stops fitting after a change of the account or the type sta
 (`counterpartyProblem`). A server is asked for the liabilities in a request of their own (`autocompleteCounterparties`):
 its answer has 20 rows and the payees come first.
 
+An own account picked in another currency takes the known foreign amount in its currency as the amount
+(`EditorForm.withPickedAccount`). A stored split then says what it was stored in (`SplitDraft.movedFrom`), because the server
+has to be told the new currency (API_NOTES 4.4). It changes both sides at once, so with a server a payment to or from a
+liability in another currency than the new account is refused (`isLiabilityLeftBehind`).
+
 A new transaction whose answer never came (`writeOutcomeUnknown`) may be stored. The transaction editor therefore keeps what
 was sent (`CreateAttempt`, from `createTransaction(draft, earlier, onSend)`) with the draft, in `unanswered` and, while the form
 still says the same (`TransactionDraft.saysTheSameAs`: an account picked again or "85,00" for "85" is no change), in its saved state (`EditorSnapshot`), also during the save. The same transaction saved again repeats that request

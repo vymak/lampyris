@@ -77,10 +77,10 @@ data class TransactionWriteRequest(
 )
 
 /**
- * One split of [TransactionWriteRequest]. [currencyCode] only on PUT: a create takes the currency of the own account
- * whatever is sent, an update keeps the stored one unless it is told, also when the account changes to one in another
- * currency. [reconciled] only where it is meant: echoing `reconciled: true` would block edits of reconciled splits.
- * `bill_id` is the subscription link (v6.7.15 ignores `subscription_id` on input).
+ * One split of [TransactionWriteRequest]. [currencyCode] only on a PUT that moves the split to an own account in another
+ * currency: a create takes the currency of the own account whatever is sent, an update keeps the stored one unless it is
+ * told, also when the account changes. [reconciled] only where it is meant: echoing `reconciled: true` would block edits
+ * of reconciled splits. `bill_id` is the subscription link (v6.7.15 ignores `subscription_id` on input).
  */
 @Serializable
 data class TransactionSplitWrite(

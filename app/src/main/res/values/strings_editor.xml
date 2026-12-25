@@ -76,6 +76,7 @@
     <string name="editor_error_foreign_amount_liability">Enter the amount in the liability\'s currency</string>
     <string name="editor_error_liability_pair">Between two liabilities, only a transfer is possible</string>
     <string name="editor_error_liability_currency">Income from a liability in another currency can only be entered in the Firefly III web interface</string>
+    <string name="editor_error_liability_moved">A payment to or from a liability in another currency can\'t be moved to an account in this currency. Delete it and enter it again.</string>
     <string name="editor_error_currency_required">Enter a currency code</string>
 
     <!-- Receipt scanning (AI) -->
