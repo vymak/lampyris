@@ -996,7 +996,7 @@ Field-by-field behaviour on PUT:
 | Field | Effect |
 |---|---|
 | `name` | renames. The queued listener also rewrites rule triggers (`*account_is/contains/starts/ends`) and actions (`set_source_account`, `set_destination_account`, `convert_*`) that hold the old name [UAI renameRules] |
-| `active` | bool; `false` also removes the account from the `frontpageAccounts` preference [AUS updatePreferences]. null gives 422 |
+| `active` | bool; `false` also removes the account from the `frontpageAccounts` preference [AUS updatePreferences]. null gives 422. The app sends it only when the user changes it, so an old form does not bring back an account archived elsewhere |
 | `iban` | null or `""` clears it (the response shows `iban: null`); otherwise stored with spaces stripped [AUS updateAccount] |
 | `bic`, `account_number` | null clears the meta (an empty string deletes it) [AMF crud] |
 | `interest` | must be numeric 0..100; null gives 422 |

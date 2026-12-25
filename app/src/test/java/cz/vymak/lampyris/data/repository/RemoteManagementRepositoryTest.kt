@@ -342,6 +342,28 @@ class RemoteManagementRepositoryTest {
     }
 
     @Test
+    fun `an account is archived or brought back only by the user's choice`() = runTest {
+        on("GET", "accounts/5", "mgmt_account_asset.json")
+        on("PUT", "accounts/5", "account_single.json")
+        val repository = repository()
+        val draft = repository.accountDraft("5").let { it.copy(storedActive = it.active) }
+        requests()
+        suspend fun sent(draft: AccountDraft): JsonElement? {
+            repository.updateAccount("5", draft)
+            return requests().writes().single().jsonBody()["active"]
+        }
+        assertNull(sent(draft.copy(notes = "x")))
+        assertEquals(JsonPrimitive(false), sent(draft.copy(active = false)))
+        // Archived on the web since the form was opened: only its name changes here.
+        val archived = Fixtures.read("mgmt_account_asset.json").replace("\"active\": true", "\"active\": false")
+        routes["GET accounts/5"] = { json(archived) }
+        assertNull(sent(draft.copy(name = "Jiný název")))
+        // Not known what it was before (a save without an answer): compared with what the server has now.
+        assertEquals(JsonPrimitive(true), sent(draft.copy(storedActive = null)))
+        assertNull(sent(draft.copy(active = false, storedActive = null)))
+    }
+
+    @Test
     fun `an account left out by the user stays so and can be counted again`() = runTest {
         accountLeftOut(stored = "0")
         val repository = repository()

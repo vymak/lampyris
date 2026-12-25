@@ -260,8 +260,9 @@ internal fun AccountForm.toDraft(original: AccountDraft?, fractionDigits: Int, s
             null
         },
         active = active,
+        // Put back to what they were, both are compared with what the server has now; another choice always counts as one.
+        storedActive = original?.active?.takeUnless { storedUnknown && it == active },
         includeInNetWorth = includeInNetWorth,
-        // Put back to what it was, it is compared with what the server has now; another choice always counts as one.
         storedInNetWorth = original?.storedInNetWorth?.takeUnless { storedUnknown && it == includeInNetWorth },
         notes = notes.trim().ifEmpty { null },
         monthlyPaymentDate = if (isCreditCard) monthlyPaymentDate else null,

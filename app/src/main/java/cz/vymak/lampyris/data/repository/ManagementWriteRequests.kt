@@ -109,8 +109,8 @@ internal object ManagementWriteRequests {
      * are sent: an unchanged opening balance is not rewritten, a cleared one is deleted (`opening_balance: null`), a
      * cleared virtual balance is reset (`null`), an unchanged one is left out (the API refuses a negative one, which
      * the server's web form can store), cleared IBAN/BIC/number/notes are removed, the role (with the credit
-     * card fields) and the net worth flag only when they change. Never sends `type` (the family comes from [current],
-     * [AccountDraft.type] is ignored), `order`, location or `object_group_id`.
+     * card fields), the net worth flag and whether it is active only when they change. Never sends `type` (the family
+     * comes from [current], [AccountDraft.type] is ignored), `order`, location or `object_group_id`.
      * For liabilities `liability_direction` is always sent, because the server needs it next to an opening balance.
      */
     fun updateAccount(draft: AccountDraft, current: AccountDetailAttributes): JsonObject {
@@ -120,7 +120,8 @@ internal object ManagementWriteRequests {
         val name = requireText(draft.name, "name", maxLength = 1024)
         return buildJsonObject {
             put("name", name)
-            put("active", draft.active)
+            // An old form must not bring back an account archived elsewhere meanwhile.
+            if (draft.active != (draft.storedActive ?: current.active ?: true)) put("active", draft.active)
             // Never echoed: `false` in [current] also stands for no value at all, and such an account counts. Sent back,
             // the server would leave it out from then on.
             val counted = draft.storedInNetWorth ?: current.includeNetWorth ?: true

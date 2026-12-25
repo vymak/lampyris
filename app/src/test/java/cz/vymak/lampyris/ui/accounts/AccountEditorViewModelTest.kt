@@ -68,6 +68,7 @@ class AccountEditorViewModelTest {
         vm.onSave()
         advanceUntilIdle()
         assertEquals("EUR" to null, sent.last().let { it.currencyCode to it.groupTitle })
+        assertEquals(true, sent.last().storedActive, "not changed: not sent")
 
         vm.onCurrencyChange("CZK")
         assertTrue(vm.state.value.canSave)
@@ -75,7 +76,7 @@ class AccountEditorViewModelTest {
         vm.onSave()
         advanceUntilIdle()
         assertEquals("CZK" to "Rodina", sent.last().let { it.currencyCode to it.groupTitle })
-        assertEquals(null, sent.last().storedInNetWorth)
+        assertEquals(null to null, sent.last().let { it.storedInNetWorth to it.storedActive })
     }
 
     /** For an account of the server's wizard the server says "left out" when it only has no value: the choice must be sent. */
