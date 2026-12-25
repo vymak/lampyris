@@ -91,7 +91,8 @@ Lampyris is an unofficial client. It is not affiliated with the Firefly III proj
 - Search, filters by type and period, and daily totals.
 - Bulk edits: long press a transaction, select more and set their category, budget or tags, or delete them.
 - Receipts: add many receipt photos and PDFs at once. A receipt whose payment is already recorded is attached to
-  it, the others become new expenses. With AI set up the receipts are read for you.
+  it, the others become new expenses. With AI set up the receipts are read for you. A receipt AI is not sure about, or one
+  without a date it could read, is not selected until you correct or tick it.
 - Attachments: take a photo or pick a file, open it in another app, and delete it.
 - Transaction links, for example a refund or a reimbursement.
 - CSV export for a chosen period: the server prepares the file (without a server the app does), and the app then shares

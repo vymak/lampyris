@@ -4,34 +4,141 @@
 
 ### Fixed
 
+**Saving to the server**
+
 - **A transaction moved to an account in another currency:** the amount is now stored in the currency of the new account.
   Until now the server kept the old one, so 25 € in the form became 25 Kč, and swapping the accounts of a transfer
-  between two currencies mixed its amounts up. Only with a server.
+  between two currencies mixed its amounts up. When the transaction already has an amount in that currency (100 Kč with
+  4 € paid abroad, or an instalment of a loan in euros), it is filled in, and picking the former account again brings the
+  amounts back. With a server, an instalment can't be moved to an account in another currency than the loan, because the
+  loan would stop counting it; the app says so.
 - **Accounts made by the setup wizard of Firefly III** count again in the total balance, the balance outlook and the
-  emergency fund, and editing such an account in Lampyris no longer takes it out of your net worth on the server.
+  emergency fund, also on a slow server with many accounts, and editing such an account in Lampyris no longer takes it out
+  of your net worth on the server.
 - **Saving a transaction again after the server didn't answer** no longer makes a second one when you saved another transaction
   meanwhile, when Android closed the app, or when you touched the field of a new payee. A form that was being saved when the app
   was closed comes back filled in and says that the transaction may have been saved already.
 - **An account whose currency you change** keeps its opening balance. Until now the server left it in the old currency, so the
   account showed a balance of 0. If that has happened to you, change the opening balance, save, and set it back.
 - **Payments of a subscription you have deleted** can be edited and duplicated again; the server refused every change of them.
+- **An account archived on the web** no longer comes back when you save it in a form opened before that.
+- **A deposit to a piggy bank** is no longer confirmed without being made when the same amount was added elsewhere since the
+  list was loaded. The app says that the amount has changed and loads it again.
+- **A foreign amount changed to the currency of the transaction itself** is removed when you save. Until now the app said it
+  was saved and the server kept the former one.
+
+**Transaction editor**
+
+- **A second template** replaces the amount of the first one. Until now lunch picked after the rent cost as much as the rent.
+  An amount you typed stays.
+- **A new transaction left open past midnight** gets the current date and time when you come back to it. One you have already
+  started keeps its day, and the app says which one.
+- **The calculator** reads three decimals beside × and ÷ as decimals, so an exchange rate or a weight no longer gives a
+  thousand times more, and “=” no longer changes a foreign amount in a currency with three decimals.
+
+**Overview, budgets and statistics**
+
+- **What is left of your budgets** counts only limits that haven't ended yet. Until now a year of monthly limits added what
+  earlier months hadn't spent, so the budgets and the cash flow allowed several times more per day than you had. A weekly
+  automatic limit is no longer spread over the whole month, and its pace isn't compared with weeks that have no limit yet.
+- **Left to spend** on the overview, the widget and the watch, and in the AI chat, is really of this month, also when
+  Firefly III is set to show a week or a year.
+- **Purchases on the last day of a budget limit** count on the overview, on the watch, in notifications and in the AI chat too,
+  so a limit exceeded on the 31st no longer goes unnoticed. Limits that lie inside each other (weeks and a whole month) count
+  every payment once.
+- **Net worth on the overview** is today's: payments entered ahead no longer lower it in advance. Its change over 30 days
+  includes your loans, so paying one off is no longer shown as a loss.
+- **The total balance of your accounts** no longer includes credit limits (virtual balances).
+- **The daily average and the projection of a budget** no longer multiply payments entered ahead.
+- **A limit for a budget in another currency** is offered in the currency of its automatic amount, not in your primary one.
+- **Budget planning** knows weekly, quarterly, yearly and other automatic limits. Copying a month no longer adds a second
+  limit to them.
+- **When another month fails to load,** budgets and categories show the error instead of the previous month's figures, and a
+  limit you were typing when Android closed the app is no longer saved to another month.
+- **Categories** include what has no category, so the total and the shares are the same as on the overview. Tap the row to see
+  those transactions.
+- **A payment in another currency** counts once in the statistics, the cash flow and the monthly comparison. An invoice paid to
+  an account in euros was shown as an income in your primary currency too.
+- **If Firefly III converts amounts to your primary currency,** categories, budgets, the calendar and the year in review count
+  payments in other currencies too, so they agree with the overview.
+- **The year in review and the PDF overview** compare only the months you had already recorded, so the second year no longer
+  looks several times more expensive. The year and the monthly comparison are shown in the currency of your accounts when
+  there's nothing in your primary one.
+- **After a night with the app open,** the budgets, the cash flow, the subscriptions, the calendar and other screens count with
+  the new day and move on to the new month. The sum of a day in the list of transactions is shown only once the whole day is
+  loaded.
+
+**Subscriptions**
+
+- **A subscription paid a few days early or late** settles its own due date. A rent sent on the 30th is no longer overdue for
+  the whole next month, and a payment you've already made isn't announced again on the overview, on the watch or in
+  notifications.
+- **What you've paid for subscriptions** is the sum of the real payments, not the average of the range you entered.
+- **A subscription that has ended** is no longer expected or overdue.
+
+**Regular payments, balance outlook, payment monitor and emergency fund**
+
 - **When your transactions are not up to date** (a statement imported once a month), the balance outlook, the payment monitor and
-  the emergency fund no longer lose your regular payments and income. The outlook says which account ends when, and counts the
-  payments due since then and the usual spending of those days. What a server enters by itself and transfers from another
-  account do not count as "up to date", so the monitor no longer says that a payment did not come when it only has not been
-  entered yet.
+  the emergency fund no longer lose your regular payments and income, also beside a card you enter every day. The outlook says
+  which account ends when, and counts the payments due since then and the usual spending of those days. The monitor no longer
+  says that a payment did not come when it only has not been entered yet.
 - **A payment you keep both as a subscription and as a recurring transaction** counts once, also without a link between them.
+  A new recurring transaction also stands for what you have paid by hand until it begins, and what you pay after one has ended is
+  usual spending again.
 - **Regular payments that were left out:** an income, a transfer or a new contract called like one of your subscriptions, payments
   of a deleted subscription, other payments to somebody whom a recurring transaction pays, and a second contract at the same
-  company. In turn, a subscription nobody has paid for more than three periods no longer counts, although it is still on.
+  company. In turn, a subscription nobody has paid for more than three periods no longer counts, although it is still on, and the
+  last invoices after the end of a contract no longer bring it back.
 - **A payment entered as several splits** (rent and services, a mortgage) counts whole, not only its smaller part, also when a
-  rule stops linking one of them to the subscription because its price has changed.
-- **A payment entered ahead** replaces only the one it is entered for: a bonus no longer hides the salary, and a payment
-  entered for another day no longer counts twice.
-- **Transfers between accounts in two currencies** stay in the outlook of the other account when their amount changes.
+  rule stops linking one of them to the subscription because its price has changed. A purchase on a bill is no new price of it.
+- **A payment entered ahead** replaces only the one it is entered for: a bonus, a 13th salary or a settlement no longer hides the
+  salary or the rent, and a payment entered for another day or under the name of another month no longer counts twice.
+- **Transfers between accounts in two currencies** stay in the outlook of the other account when their amount changes, and no
+  transfer is expected from or to an account you have archived.
 - **A December bonus in the salary** is no longer expected every month: an income has a new amount when it comes twice, or
   when it changes by a few percent.
 - **Two payments a month to the same company** (school on the 5th and the 20th) are two monthly payments, not one every two weeks.
+  A payment you have hidden in the monitor stays hidden when that is found out.
+- **Loans and credit:** interest charged to a loan no longer shortens the emergency fund, what you buy on credit counts once
+  together with its instalments, and the fund keeps the regular payments from a credit card that is repaid in full. A new credit
+  card without any payment no longer lowers the outlook by its whole limit.
+- **The emergency fund in more currencies** counts your accounts and regular payments in other currencies when Firefly III
+  converts them.
+
+**Statement import and e-mails**
+
+- **Equal payments in the e-mail sync:** a new payment is no longer taken for a stored one of the same amount on a near day, so
+  it isn't left out and its e-mail isn't marked as processed. When it can't be told, Lampyris asks you.
+- **Daily and monthly statements** of one format that only number their payments (GPC and some camt.053 files) no longer import
+  a payment twice, and neither does a transfer that comes in three statements. Equal payments of two bank accounts you keep as
+  one account are both imported.
+- **Card payments in another currency from e-mails** are compared with the statement in their own currency: 10 € is no longer
+  taken for a payment of 10 Kč. One imported before the statement came is no longer added again at the bank's final rate;
+  Lampyris shows it as similar and asks.
+- **An instalment of your loan or mortgage** in an imported statement now pays the loan off instead of creating an expense
+  account. When it isn't certain, you choose. A shop named like your loan stays a shop.
+- **Imported payments keep the payee from the statement.** Until now somebody you had paid before with the same message could
+  take their place. A transfer to an account you have closed is imported as a transfer, not as an expense.
+- **A payment between three currencies** can no longer be imported with a wrong amount; Lampyris says why.
+- **Two e-mail rules for one bank:** card payments are read also when a rule for statements comes first.
+- **Leaving a statement review with your changes** asks first, and a payment you enter by hand while reviewing a statement is no
+  longer imported a second time.
+
+**Receipts, rules and reconciliation**
+
+- **A receipt of a purchase divided into categories,** or of one paid from an account in another currency, is attached to it
+  instead of becoming a second expense.
+- **A receipt AI is not sure about,** or one without a date it could read, is no longer selected until you correct or tick it.
+- **Receipts saved again after the server didn't answer** are each stored once, also two equal tickets, and no longer take a
+  payment to somebody else; Lampyris asks you.
+- **A receipt in another currency** fills in the foreign amount in the editor and asks for the amount in the currency of the
+  account. Until now 12.40 € was filled in as 12.40 Kč.
+- **Amounts in rules:** “1,250” is now a thousand, not 1.25. Check the rules where you have entered an amount with a thousands
+  separator.
+- **Testing a rule:** its result can be applied only to the period it was tested for. When the server doesn't answer while rules
+  are being applied, Lampyris says that they may still be running instead of asking you to try again. Rules created from AI
+  suggestions after you had applied the first ones can be applied too.
+- **Reconciling a new account:** its opening balance is no longer reported as an older difference.
 
 ## 0.20.0 – 2026-12-23
 

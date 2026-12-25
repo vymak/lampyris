@@ -92,7 +92,8 @@ Lampyris je neoficiální klient. Není spojena s projektem Firefly III ani s je
 - Vyhledávání, filtry podle typu a období a denní bilance.
 - Hromadné úpravy: podržte transakci, vyberte další a nastavte jim kategorii, rozpočet nebo štítky, nebo je smažte.
 - Účtenky: přidejte najednou víc fotek a PDF. Účtenka, jejíž platba už je zapsaná, se k ní přiloží, z ostatních
-  vzniknou nové výdaje. S nastavenou AI se účtenky samy přečtou.
+  vzniknou nové výdaje. S nastavenou AI se účtenky samy přečtou. Účtenka, u které si AI není jistá nebo na ní nenašla
+  datum, se předem nevybere, dokud ji neopravíte nebo nezaškrtnete.
 - Přílohy: vyfocení nebo výběr souboru, otevření v jiné aplikaci a smazání.
 - Propojení transakcí, například vrácení peněz nebo náhrada.
 - Export do CSV za zvolené období: soubor připraví server (bez serveru sama aplikace), aplikace ho pak sdílí nebo uloží.
