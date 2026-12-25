@@ -630,7 +630,7 @@ class TransactionEditorViewModel(
 
     override fun onAmountChange(splitKey: Long, text: String) {
         val clean = amountInputFilter(text)
-        updateSplit(splitKey, FieldKey(EditorField.AMOUNT, splitKey)) { it.copy(amount = clean) }
+        updateSplit(splitKey, FieldKey(EditorField.AMOUNT, splitKey)) { it.copy(amount = clean, templateAmount = null) }
     }
 
     override fun onDescriptionChange(splitKey: Long, text: String) {

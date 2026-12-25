@@ -161,13 +161,13 @@ internal fun EditorForm.withSwappedAccounts(): EditorForm {
 }
 
 /**
- * This split with a new [amount] filled in by the AI. A foreign amount belongs to the amount it was entered with: once
- * that is replaced, it says nothing (a duplicated payment abroad, then another receipt).
+ * This split with a new [amount] filled in by the AI or a template. A foreign amount belongs to the amount it was entered
+ * with: once that is replaced, it says nothing (a duplicated payment abroad, then another receipt).
  */
 internal fun SplitForm.withFilledAmount(amount: String): SplitForm = if (amount == this.amount) {
     this
 } else {
-    copy(amount = amount, foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
+    copy(amount = amount, templateAmount = null, foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
 }
 
 // ---- Account helpers ----

@@ -66,6 +66,8 @@ data class SplitForm(
     /** Journal id of an existing split (edit mode); null for a new split. */
     val journalId: String? = null,
     val amount: String = "",
+    /** What a template filled into [amount]; null once the user or the AI changed it. The next template replaces it. */
+    val templateAmount: String? = null,
     val description: String = "",
     /** Destination of a withdrawal, source of a deposit; unused for transfers. */
     val counterparty: AccountField = AccountField(),

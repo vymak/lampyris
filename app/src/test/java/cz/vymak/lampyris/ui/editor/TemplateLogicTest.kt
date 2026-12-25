@@ -130,6 +130,38 @@ class TemplateLogicTest {
         assertEquals("", euro.splits.first().amount)
     }
 
+    private fun EditorForm.first() = splits.first()
+
+    private fun EditorForm.changed(change: (SplitForm) -> SplitForm) = copy(splits = splits.map(change))
+
+    @Test
+    fun `the next template replaces the amount of the previous one, not one the user typed`() {
+        fun lunch(amount: String? = "145") = ResolvedTemplate(template(amount = amount).copy(description = "Oběd v menze"), asset = checking)
+        val rent = emptyForm().withTemplate(ResolvedTemplate(template(amount = "15000").copy(description = "Nájem"), asset = checking), czk)
+        assertEquals("15000" to "Nájem", rent.first().let { it.amount to it.description })
+        assertEquals("145" to "Oběd v menze", rent.withTemplate(lunch(), czk).first().let { it.amount to it.description })
+        // A template without an amount, or one in another currency, leaves the field empty, not with the rent.
+        assertEquals("" to null, rent.withTemplate(lunch(amount = null), czk).first().let { it.amount to it.templateAmount })
+        assertEquals("", rent.withTemplate(lunch().copy(asset = euroAccount), czk).first().amount)
+        val typed = rent.changed { it.copy(amount = "15200", templateAmount = null) }
+        assertEquals("15200", typed.withTemplate(lunch(), czk).first().amount)
+    }
+
+    @Test
+    fun `the foreign amount of what was there before goes with the amount a template fills in`() {
+        fun SplitForm.abroad() = copy(foreignAmount = "20", foreignCurrencyCode = "EUR", knownForeignCurrency = eur)
+        fun EditorForm.amounts() = first().let { listOf(it.amount, it.foreignAmount, it.foreignCurrencyCode, it.knownForeignCurrency) }
+        val rent = ResolvedTemplate(template(amount = "15000"), asset = checking)
+        // "Lunch for 20 euros" as a sentence fills only the foreign amount.
+        val sentence = emptyForm().changed { it.abroad() }
+        assertEquals(listOf("15000", "", "", null), sentence.withTemplate(rent, czk).amounts())
+        val second = emptyForm().withTemplate(ResolvedTemplate(template(), asset = checking), czk).changed { it.abroad() }
+        assertEquals(listOf("15000", "", "", null), second.withTemplate(rent, czk).amounts())
+        // Without an amount to fill, what the user entered stays whole.
+        val typed = sentence.changed { it.copy(amount = "500") }
+        assertEquals(listOf("500", "20", "EUR", eur), typed.withTemplate(rent, czk).amounts())
+    }
+
     @Test
     fun `a missing own account keeps the preselected one`() {
         val preselected = emptyForm().copy(asset = savings)

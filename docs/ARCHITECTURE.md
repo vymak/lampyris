@@ -962,8 +962,9 @@ fully editable) opens a sheet; `TransactionEditorViewModel.onTemplatePick/onTemp
 server creates it again), the category, the active budget (looked up by id: it may have been renamed) and the tags must
 still exist — saving by name would create them again — else they are left out; either way
 `EditorEvent.TemplateApplied(missing = true)` says so; offline the stored values are kept) and apply the pure `EditorForm.withTemplate`
-(`ui/editor/TemplateLogic.kt`): the amount only into an empty field and only in the template's currency; date and
-time stay. Undo reuses `beforeScan` (`onReceiptUndo`) from the snackbar.
+(`ui/editor/TemplateLogic.kt`): the amount only into an empty field or over the one an earlier template filled in
+(`SplitForm.templateAmount`), and only in the template's currency; a foreign amount goes with the amount it belonged to; date
+and time stay. Undo reuses `beforeScan` (`onReceiptUndo`) from the snackbar.
 
 **Spending pace and calendar** (`ui/spending`). `loadWithdrawals` pages `transactions(type = WITHDRAWAL)` with
 `mergePage` (at most `MAX_SPENDING_PAGES` = 20, else `complete = false`, shown as a note). `dailyExpenses` sums

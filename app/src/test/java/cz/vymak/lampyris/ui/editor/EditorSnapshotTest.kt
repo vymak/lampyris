@@ -33,7 +33,7 @@ class EditorSnapshotTest {
                 notes = "Řádek 1\nŘádek 2", foreignAmount = "50", foreignCurrencyCode = "EUR", knownForeignCurrency = eur,
                 subscriptionId = "8", subscriptionName = "Netflix",
             ),
-            SplitForm(key = 5, amount = "80", description = "Drogerie"),
+            SplitForm(key = 5, amount = "80", templateAmount = "80", description = "Drogerie"),
         ),
     )
 

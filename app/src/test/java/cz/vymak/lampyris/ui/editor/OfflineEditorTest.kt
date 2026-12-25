@@ -29,6 +29,7 @@ import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.files.CachedFile
 import cz.vymak.lampyris.ui.TestScreens
 import cz.vymak.lampyris.ui.history.unsupported
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
@@ -215,6 +216,47 @@ class OfflineEditorTest {
         filled.onTemplatePick("t")
         waitFor("the filled form") { filled.form.asset.id == bank.id && !filled.state.value.applyingTemplate }
         assertEquals(mortgage.id, filled.split.counterparty.id)
+    }
+
+    @Test
+    fun `a template wins over an earlier payment that is still being looked up`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val earlier = phone.repository.createTransaction(
+            phone.expense(phone.split(bank, "55", "Káva").copy(destinationName = "Kavárna", categoryName = "Kavárny")),
+        )
+        val meal = phone.repository.createTransaction(
+            phone.expense(phone.split(bank, "145", "Oběd").copy(destinationName = "Menza", categoryName = "Jídlo")),
+        )
+        templateList.value = listOf(TransactionTemplate.of(meal, "Oběd", "t")!!)
+        for (isEarlierFirst in listOf(true, false)) {
+            val payment = CompletableDeferred<Unit>()
+            val lookup = CompletableDeferred<Unit>()
+            val asked = mutableListOf<String>()
+            val server = object : FireflyRepository by phone.repository {
+                override suspend fun transaction(id: String): TransactionGroup {
+                    payment.await()
+                    return phone.repository.transaction(id).also { asked += id }
+                }
+                override suspend fun autocompleteCategories(query: String): List<Suggestion> {
+                    if (query == "Jídlo") lookup.await()
+                    return phone.repository.autocompleteCategories(query)
+                }
+            }
+            val vm = editor(account = bank.id, server = server)
+            waitFor("the templates") { vm.state.value.templates.isNotEmpty() && !vm.form.asset.isBlank }
+            vm.onDescriptionPick(vm.split.key, SuggestionItem(earlier.id, "Káva"))
+            vm.onTemplatePick("t")
+            if (isEarlierFirst) {
+                payment.complete(Unit)
+                waitFor("the earlier payment") { vm.split.counterparty.text == "Kavárna" }
+            }
+            lookup.complete(Unit)
+            waitFor("the template") { !vm.state.value.applyingTemplate }
+            payment.complete(Unit)
+            waitFor("the answer") { asked == listOf(earlier.id) }
+            assertEquals(listOf("Oběd", "Menza", "Jídlo", "145"), vm.split.let { listOf(it.description, it.counterparty.text, it.category, it.amount) })
+        }
     }
 
     @Test

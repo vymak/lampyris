@@ -31,8 +31,9 @@ internal data class ResolvedTemplate(
 /**
  * The form filled from [resolved]: the type, the own account (kept as it was when the template's is gone), the
  * counterparty or transfer destination, description, category, budget, tags and notes. The amount is filled only when
- * the field is still empty and the template's currency is the own account's ([primaryCurrency] until an account is
- * known); an amount in another currency would be wrong. Date and time stay. Only for a single split.
+ * the field is still empty or holds what an earlier template filled in, and the template's currency is the own account's
+ * ([primaryCurrency] until an account is known); an amount in another currency would be wrong. Date and time stay. Only
+ * for a single split.
  */
 internal fun EditorForm.withTemplate(resolved: ResolvedTemplate, primaryCurrency: Currency?): EditorForm {
     if (isSplit || !isFullyEditable) return this
@@ -40,14 +41,15 @@ internal fun EditorForm.withTemplate(resolved: ResolvedTemplate, primaryCurrency
     val typed = withType(template.type)
     val asset = resolved.asset ?: typed.asset
     val currency = asset.currency ?: primaryCurrency
-    val first = typed.splits.first()
+    val before = typed.splits.first()
+    // The amount of the previous template belongs to that payment, not to this one.
+    val first = if (before.templateAmount != null && before.amount == before.templateAmount) before.withFilledAmount("") else before
     val amount = template.amount
         ?.takeIf { first.amount.isBlank() && currency != null && currency.code.equals(template.currencyCode, ignoreCase = true) }
         ?.let { formatAmountPlain(it, currency?.decimals ?: 2) }
     val transfer = template.type == TransactionType.TRANSFER
     val withdrawal = template.type == TransactionType.WITHDRAWAL
-    val filled = first.copy(
-        amount = amount ?: first.amount,
+    val filled = (if (amount == null) first else first.withFilledAmount(amount).copy(templateAmount = amount)).copy(
         description = template.description.ifBlank { first.description },
         counterparty = if (transfer) AccountField() else resolved.other ?: AccountField(),
         category = resolved.category.orEmpty(),
@@ -78,4 +80,6 @@ internal fun templateFilledFields(splitKey: Long): Set<FieldKey> = setOf(
     FieldKey(EditorField.SUBSCRIPTION, splitKey),
     FieldKey(EditorField.TAGS, splitKey),
     FieldKey(EditorField.NOTES, splitKey),
+    FieldKey(EditorField.FOREIGN_AMOUNT, splitKey),
+    FieldKey(EditorField.FOREIGN_CURRENCY, splitKey),
 )
