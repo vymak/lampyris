@@ -59,8 +59,11 @@ class BudgetDetailViewModel(
     private val savedState: SavedStateHandle = SavedStateHandle(),
 ) : ViewModel() {
 
+    /** The period the screen was opened with, until the user goes back to the current month. */
+    private val given = initialPeriod?.takeUnless { savedState.followsCurrentMonth() }
+
     private val _state = MutableStateFlow(
-        BudgetDetailUiState(period = savedState.keptPeriod() ?: initialPeriod ?: Period.thisMonth(today())),
+        BudgetDetailUiState(period = savedState.keptPeriod() ?: given ?: Period.thisMonth(today())),
     )
     val state: StateFlow<BudgetDetailUiState> = _state.asStateFlow()
 
@@ -68,7 +71,7 @@ class BudgetDetailViewModel(
     private var shownPeriod: Period? = null
 
     /** The user has picked the period or came with one; else it is the current month and goes on with it. */
-    private var chosen = savedState.hasChosenPeriod() || initialPeriod != null
+    private var chosen = savedState.hasChosenPeriod() || given != null
 
     private var loadJob: Job? = null
     private var chartJob: Job? = null
@@ -87,8 +90,7 @@ class BudgetDetailViewModel(
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
-        chosen = true
-        savedState.keep(period)
+        chosen = savedState.choose(period, today())
         _state.update { it.copy(period = period) }
         load(LoadMode.UPDATE)
     }

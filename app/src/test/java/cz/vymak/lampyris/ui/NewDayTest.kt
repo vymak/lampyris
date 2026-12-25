@@ -162,6 +162,37 @@ class NewDayTest {
     }
 
     @Test
+    fun `going back to the current month in the budgets is no choice`() {
+        val budgetId = runBlocking { demo.budgets(december.start, december.end).first().id }
+        fun restored(saved: SavedStateHandle) = SavedStateHandle(saved.keys().associateWith { saved.get<Any>(it) })
+        today = LocalDate.of(2026, 12, 31)
+        val saved = SavedStateHandle()
+        val budgets = BudgetsViewModel(repository, saved) { today }
+        budgets.setPeriod(november)
+        budgets.setPeriod(december)
+        budgets.changeGate.openOn("2027-01-01")
+        assertEquals(january, budgets.state.value.period)
+        assertEquals(january, BudgetsViewModel(repository, restored(saved)) { today }.state.value.period)
+
+        // Also in a detail opened with another month, such as that of the cash flow.
+        today = LocalDate.of(2026, 12, 31)
+        val inDetail = SavedStateHandle()
+        fun detail(state: SavedStateHandle) = BudgetDetailViewModel(repository, budgetId, { today }, november, state)
+        val budget = detail(inDetail)
+        assertEquals(november, budget.state.value.period)
+        budget.setPeriod(december)
+        budget.changeGate.openOn("2027-01-01")
+        assertEquals(january, budget.state.value.period)
+        assertEquals(january, detail(restored(inDetail)).state.value.period)
+        // The limit sheet changes nothing about it, and another choice counts again.
+        budget.onEditLimit()
+        budget.onLimitClosed()
+        assertEquals(january, detail(restored(inDetail)).state.value.period)
+        budget.setPeriod(december)
+        assertEquals(december, detail(restored(inDetail)).state.value.period)
+    }
+
+    @Test
     fun `the river of a month that is over tells what was saved`() {
         today = LocalDate.of(2026, 12, 31)
         val cashFlow = CashFlowViewModel(repository, extras) { today }

@@ -53,12 +53,27 @@ internal enum class LoadMode {
 private const val KEY_START = "budgets_start"
 private const val KEY_END = "budgets_end"
 private const val KEY_CHOSEN = "budgets_chosen"
+private const val KEY_CURRENT = "budgets_current"
 
 /** The period kept by [keep], null without one. */
 internal fun SavedStateHandle.keptPeriod(): Period? {
     val start = get<String>(KEY_START) ?: return null
     return Period(LocalDate.parse(start), LocalDate.parse(get<String>(KEY_END) ?: return null))
 }
+
+/**
+ * The user has picked [period]. The current month is no choice: it goes on with the days, also on a screen that was opened with
+ * another period ([followsCurrentMonth]). Returns whether it is one.
+ */
+internal fun SavedStateHandle.choose(period: Period, today: LocalDate): Boolean {
+    val isChoice = period != Period.thisMonth(today)
+    if (isChoice) keep(period) else forgetPeriod()
+    set(KEY_CURRENT, !isChoice)
+    return isChoice
+}
+
+/** The user went back to the current month, whatever period the screen was opened with. */
+internal fun SavedStateHandle.followsCurrentMonth(): Boolean = get<Boolean>(KEY_CURRENT) == true
 
 /** The period the user has chosen. */
 internal fun SavedStateHandle.keep(period: Period, chosen: Boolean = true) {
@@ -77,9 +92,10 @@ internal fun SavedStateHandle.keepForSheet(shown: Period) {
 
 /** The next start is on the current month again, unless the user has chosen another period. */
 internal fun SavedStateHandle.forgetSheet() {
-    if (hasChosenPeriod()) return
-    listOf(KEY_START, KEY_END, KEY_CHOSEN).forEach { remove<Any>(it) }
+    if (!hasChosenPeriod()) forgetPeriod()
 }
+
+private fun SavedStateHandle.forgetPeriod() = listOf(KEY_START, KEY_END, KEY_CHOSEN).forEach { remove<Any>(it) }
 
 /** Whether the period kept is one the user has chosen, not only the one of an open limit sheet. */
 internal fun SavedStateHandle.hasChosenPeriod(): Boolean = keptPeriod() != null && get<Boolean>(KEY_CHOSEN) != false
@@ -108,7 +124,7 @@ class BudgetsViewModel(
 
     fun setPeriod(period: Period) {
         if (period == _state.value.period) return
-        savedState.keep(period)
+        savedState.choose(period, today())
         _state.update { it.copy(period = period) }
         load(LoadMode.UPDATE)
     }
