@@ -178,7 +178,10 @@ internal class ImapClient(
 
     private class Scan(private val imap: ImapConnection, private val processed: Set<String>, private val since: LocalDate) {
 
-        private class Picked(val mail: ImapConnection.Envelope, val rule: MailRule, val trackingId: String)
+        private class Picked(val mail: ImapConnection.Envelope, val rules: List<MailRule>, val trackingId: String)
+
+        /** What [rule] reads in an e-mail: the attachments it takes and, for card payments, the text. */
+        private class Readable(val rule: MailRule, val files: List<MailPart>, val text: MailPart?)
 
         private val messages = mutableListOf<MailMessage>()
         private val folderErrors = LinkedHashMap<String, ImapError>()
@@ -230,7 +233,7 @@ internal class ImapClient(
             truncated = truncated || cut
             searched += envelopes.size
             return envelopes.mapNotNull { mail ->
-                val rule = MailRules.match(rules, mail.from, mail.subject) ?: return@mapNotNull null
+                val matching = MailRules.matching(rules, mail.from, mail.subject).ifEmpty { return@mapNotNull null }
                 matched++
                 val trackingId = mail.messageId ?: "$folder:${mailbox.uidValidity}:${mail.uid}"
                 if (!seen.add(trackingId)) return@mapNotNull null
@@ -238,30 +241,26 @@ internal class ImapClient(
                     alreadyProcessed++
                     null
                 } else {
-                    Picked(mail, rule, trackingId)
+                    Picked(mail, matching, trackingId)
                 }
             }
         }
 
         private fun read(folder: String, mailbox: ImapConnection.Mailbox, picked: Picked): MailMessage? {
             val parts = imap.parts(picked.mail.uid)
-            val files = parts.filter { it.fileName != null }
-            val wanted = files.filter { MailRules.wantsAttachment(it.fileName.orEmpty(), picked.rule.extensions) }
-            val wantsBody = picked.rule.cardPayments != CardPayments.OFF
-            // A forwarded message is an attachment, not the text of this one.
-            val texts = parts.filter { !it.nested && !it.isAttachment && it.fileName == null }
-            val textPart = (texts.firstOrNull { it.type == "text/html" } ?: texts.firstOrNull { it.type == "text/plain" })
-                ?.takeIf { wantsBody }
-            if (wanted.isEmpty() && textPart == null) {
-                files.mapNotNullTo(otherAttachments) { it.fileName?.take(MAX_NAME_LENGTH) }
+            val readable = readableBy(picked.rules, parts)
+            if (readable == null) {
+                parts.mapNotNullTo(otherAttachments) { it.fileName?.take(MAX_NAME_LENGTH) }
+                // Its copy in another folder may belong to a rule that can use it.
+                seen -= picked.trackingId
                 return null
             }
-            val attachments = wanted.map { part ->
+            val attachments = readable.files.map { part ->
                 val data = imap.download(picked.mail.uid, part, MAX_FILE_BYTES)
                 totalBytes += data?.size ?: 0
                 MailAttachment(part.fileName.orEmpty(), data, tooLarge = imap.isTooLarge(part, MAX_FILE_BYTES))
             }
-            val body = textPart?.let { part ->
+            val body = readable.text?.let { part ->
                 imap.download(picked.mail.uid, part, MAX_BODY_BYTES)
                     ?.let { MailBody(html = part.type == "text/html", text = MimeText.text(it, part.charset)) }
             }
@@ -273,11 +272,22 @@ internal class ImapClient(
                 from = picked.mail.from,
                 subject = picked.mail.subject,
                 date = picked.mail.date,
-                ruleId = picked.rule.id,
+                ruleId = readable.rule.id,
                 attachments = attachments,
-                wantsBody = wantsBody,
+                wantsBody = readable.rule.cardPayments != CardPayments.OFF,
                 body = body,
             )
+        }
+
+        /** The first of [rules] with something to read in an e-mail of these [parts]; null when none finds anything. */
+        private fun readableBy(rules: List<MailRule>, parts: List<MailPart>): Readable? {
+            // A forwarded message is an attachment, not the text of this one.
+            val texts = parts.filter { !it.nested && !it.isAttachment && it.fileName == null }
+            val text = texts.firstOrNull { it.type == "text/html" } ?: texts.firstOrNull { it.type == "text/plain" }
+            return rules.map { rule ->
+                val files = parts.filter { part -> part.fileName?.let { MailRules.wantsAttachment(it, rule.extensions) } == true }
+                Readable(rule, files, text.takeIf { rule.cardPayments != CardPayments.OFF })
+            }.firstOrNull { it.files.isNotEmpty() || it.text != null }
         }
     }
 

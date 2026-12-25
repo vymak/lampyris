@@ -1115,7 +1115,8 @@ store something in common, the formats must not diverge: `external_id` of import
   near days break easily, so change them in both and measure lost and doubled payments on random mailboxes first.
 - `data/imap/`: our own small IMAP client (no library). `ImapConnection` is always TLS or STARTTLS with the host name
   checked and has size limits for everything it reads; `ImapClient` adds timeouts and closes the socket on
-  cancellation. Mail is read with `BODY.PEEK` and marked only by `acknowledge`. Errors carry no server text.
+  cancellation. Of the rules that match the sender and the subject, the first one with an attachment or a text it can read
+  gets the e-mail (two rules for one bank: statements and card payments). Mail is read with `BODY.PEEK` and marked only by `acknowledge`. Errors carry no server text.
   `DataStoreMailImportStore`: DataStore "mail_import", passwords encrypted with the Keystore alias `lampyris_mail`.
   A sync runs only when the user starts it, not in demo mode. `LiveImapTest` (opt-in) runs against GreenMail.
 - AI: `suggestCategories` and `readMailPayments` (`data/ai/ImportAi.kt`), each with its own consent

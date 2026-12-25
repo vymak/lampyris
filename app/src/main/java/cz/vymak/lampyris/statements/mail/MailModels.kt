@@ -78,8 +78,12 @@ internal object MailRules {
 
     fun subjectMatches(contains: String, subject: String?): Boolean = fold(subject.orEmpty()).contains(fold(contains))
 
-    fun match(rules: List<MailRule>, from: String?, subject: String?): MailRule? =
-        rules.firstOrNull { senderMatches(it.from, from) && subjectMatches(it.subject, subject) }
+    /**
+     * The rules that pick an e-mail, in their order. All of them: only its content says which one can use it (two rules for
+     * one bank, statements and card payments).
+     */
+    fun matching(rules: List<MailRule>, from: String?, subject: String?): List<MailRule> =
+        rules.filter { senderMatches(it.from, from) && subjectMatches(it.subject, subject) }
 
     /** "Výpis.GPC" → "gpc"; "" when the name has no extension. */
     fun extensionOf(name: String): String {

@@ -62,9 +62,10 @@ class EmailSyncTest {
             MailRule("monthly", from = "*@csob.cz", subject = "měsíční"),
             MailRule("any", from = "*@csob.cz"),
         )
-        assertEquals("monthly", MailRules.match(rules, "v@csob.cz", "MESICNI výpis")?.id)
-        assertEquals("any", MailRules.match(rules, "v@csob.cz", "Denní výpis")?.id)
-        assertNull(MailRules.match(rules, "v@fio.cz", "Výpis"))
+        fun matching(from: String, subject: String) = MailRules.matching(rules, from, subject).map { it.id }
+        assertEquals(listOf("monthly", "any"), matching("v@csob.cz", "MESICNI výpis"))
+        assertEquals(listOf("any"), matching("v@csob.cz", "Denní výpis"))
+        assertEquals(emptyList<String>(), matching("v@fio.cz", "Výpis"))
         assertTrue(MailRules.wantsAttachment("vypis.ZIP", listOf("gpc")))
         assertFalse(MailRules.wantsAttachment("podminky.pdf", listOf("gpc")))
     }

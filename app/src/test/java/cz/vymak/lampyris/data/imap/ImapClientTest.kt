@@ -149,6 +149,79 @@ class ImapClientTest {
         assertFalse(server.commands.any { it.contains("STORE") || it.contains("BODY[") })
     }
 
+    // ---- Two rules for one bank ----
+
+    private val statements = MailRule("statements", from = "*@csob.cz")
+    private val cards = MailRule("cards", from = "*@csob.cz", subject = "Platba kartou", extensions = emptyList(), cardPayments = CardPayments.CSOB)
+
+    /** A mailbox of e-mails with a text and maybe a file: folder → UID → subject and the name of the file. */
+    private fun mails(folders: Map<String, Map<Int, Pair<String, String?>>>): FakeImapServer {
+        var folder = emptyMap<Int, Pair<String, String?>>()
+        return serve { command ->
+            val uid = Regex("UID FETCH (\\d+) \\(UID BODY").find(command)?.groupValues?.get(1)?.toInt()
+            val file = folder[uid]?.second
+            when {
+                command.startsWith("SELECT") -> {
+                    folder = folders.getValue(command.substringAfter('"').substringBefore('"'))
+                    selected to "OK done"
+                }
+                command.startsWith("UID SEARCH") -> listOf("* SEARCH ${folder.keys.joinToString(" ")}") to "OK done"
+                "FLAGS INTERNALDATE" in command -> folder.map { (id, mail) -> envelope(id, "info@csob.cz", mail.first) } to "OK done"
+                "BODYSTRUCTURE" in command -> {
+                    val text = "(\"text\" \"html\" (\"charset\" \"utf-8\") NIL NIL \"7bit\" 4 1 NIL NIL NIL NIL)"
+                    val attached = file?.let { "(\"application\" \"octet-stream\" (\"name\" \"$it\") NIL NIL \"base64\" 8 NIL (\"attachment\" (\"filename\" \"$it\")) NIL NIL)" }
+                    listOf("* 1 FETCH (UID $uid BODYSTRUCTURE ($text${attached.orEmpty()} \"mixed\" (\"boundary\" \"b\") NIL NIL NIL))") to "OK done"
+                }
+                "BODY.PEEK[1]" in command -> listOf("* 1 FETCH (UID $uid BODY[1]<0> ${literal("text")})") to "OK done"
+                "BODY.PEEK[2]" in command -> listOf("* 1 FETCH (UID $uid BODY[2]<0> ${literal("ZGF0YQ==")})") to "OK done"
+                else -> mailbox(command)
+            }
+        }
+    }
+
+    private suspend fun picked(server: FakeImapServer, vararg rules: MailRule) = server.client().scan(account, rules.toList(), emptySet(), 90)
+
+    @Test
+    fun `an e-mail goes to the first rule that can use it`() = runBlocking {
+        val inbox = mapOf(1 to ("Vypis z uctu" to "vypis.gpc"), 2 to ("Moje info - Platba kartou" to null), 3 to ("Moje info - Platba kartou" to "podminky.pdf"))
+        val server = mails(mapOf("INBOX" to inbox))
+        for (rules in listOf(arrayOf(statements, cards), arrayOf(cards, statements))) {
+            server.commands.clear()
+            val scan = picked(server, *rules)
+            assertEquals(listOf(1L to "statements", 2L to "cards", 3L to "cards"), scan.messages.map { it.uid to it.ruleId })
+            assertEquals(false to null, scan.messages[0].let { it.wantsBody to it.body })
+            assertEquals(0 to "text", scan.messages[1].let { it.attachments.size to it.body?.text })
+            assertEquals(ScanStats(searched = 3, matched = 3), scan.stats)
+            // One question for the parts of each e-mail, however many rules match it.
+            assertEquals(3, server.commands.count { "BODYSTRUCTURE" in it })
+        }
+    }
+
+    @Test
+    fun `when two rules can use an e-mail their order decides`() = runBlocking {
+        val server = mails(mapOf("INBOX" to mapOf(4 to ("Platba kartou" to "vypis.gpc"))))
+        assertEquals("statements", picked(server, statements, cards).messages.single().ruleId)
+        assertEquals("cards", picked(server, cards, statements).messages.single().ruleId)
+    }
+
+    @Test
+    fun `a rule of another folder reads the copy of an e-mail nobody could use before`() = runBlocking {
+        val copy = "Moje info - Platba kartou" to "podminky.pdf"
+        // Both have one Message-ID.
+        val server = mails(mapOf("INBOX" to mapOf(5 to copy), "Banka" to mapOf(5 to copy)))
+        val labelled = cards.copy(id = "labelled", folder = "Banka")
+        assertEquals("Banka" to "labelled", picked(server, statements, labelled).messages.single().let { it.folder to it.ruleId })
+        // A copy of an e-mail already read is still left out.
+        assertEquals("INBOX" to "cards", picked(server, cards, labelled).messages.single().let { it.folder to it.ruleId })
+    }
+
+    @Test
+    fun `the scan says which attachments no rule takes`() = runBlocking {
+        val scan = picked(mails(mapOf("INBOX" to mapOf(6 to ("Vypis" to "vypis.pdf")))), statements, cards)
+        assertTrue(scan.messages.isEmpty())
+        assertEquals(ScanStats(searched = 1, matched = 1, otherAttachments = listOf("vypis.pdf")), scan.stats)
+    }
+
     @Test
     fun `a broken subject does not stop the scan and an e-mail in two folders counts once`() = runBlocking {
         val server = serve { command ->
