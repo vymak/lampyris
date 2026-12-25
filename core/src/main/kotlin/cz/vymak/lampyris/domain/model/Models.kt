@@ -252,7 +252,11 @@ data class ChartSeries(
     val points: List<ChartPoint>,
     /** Account id for balance series; null for other charts. */
     val id: String? = null,
+    /** The same balances in the primary currency, from a server that converts; null for other charts and servers. */
+    val inPrimary: ConvertedPoints? = null,
 )
+
+data class ConvertedPoints(val currency: Currency, val points: List<ChartPoint>)
 
 /** Chart granularity, the `period` query parameter of the chart endpoints. */
 enum class ChartPeriod(val apiValue: String) {

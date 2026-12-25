@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.ChartPoint
 import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.ConvertedPoints
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
@@ -116,6 +117,21 @@ class DashboardMappersTest {
         assertAmount("140", trend.values[1])
         assertAmount("60", trend.change)
         assertAmount("140", trend.latest)
+    }
+
+    @Test
+    fun balanceTrendSumsTheConvertedBalancesWhereTheServerConverts() {
+        val d1 = LocalDate.of(2026, 11, 24)
+        val d2 = LocalDate.of(2026, 12, 24)
+        // 25 000 Kč moved to the account in euros: the net worth has not changed.
+        fun line(currency: Currency, rate: Int, before: String, after: String): ChartSeries {
+            fun points(times: Int) = listOf(d1 to before, d2 to after).map { (day, value) -> ChartPoint(day, BigDecimal(value) * BigDecimal(times)) }
+            return ChartSeries("A", currency, points(1), inPrimary = ConvertedPoints(czk, points(rate)))
+        }
+        val trend = balanceTrend(listOf(line(eur, 25, "0", "1000"), line(czk, 1, "60000", "35000")), czk)!!
+        assertEquals("CZK", trend.currency.code)
+        assertAmount("60000", trend.latest)
+        assertAmount("0", trend.change)
     }
 
     @Test

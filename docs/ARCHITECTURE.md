@@ -109,8 +109,9 @@ notifications/             channels and sink, NotificationRules + NotificationCh
   below an editor or detail, app in background or locked) marks it stale; it reloads once when shown again.
   A screen that counts with the current day gives the gate its `today` and, when it keeps figures or shows the current
   month by default, `onNewDay`: on another day it drops what is kept and goes on to the new month, unless the user has picked
-  the period (or a limit is being typed for it). Create the gate before the first load, whose failure tells it
-  `onFailed()`: yesterday's data stay and load again when the screen is shown the next time.
+  the period (or a limit is being typed for it). In the budgets going back to the current month is no choice. Create the gate
+  before the first load, whose failure tells it `onFailed()`: yesterday's data stay and load again when the screen is shown
+  the next time.
 - Errors: catch `FireflyException` (and `CancellationException` must be rethrown), show them with
   `ErrorState`/snackbar and the localized text from `errorMessage(throwable)` (ui/components).
 - Money: `BigDecimal` everywhere; format only through `ui/format` (`formatMoney`). Never use Double for amounts
@@ -1202,8 +1203,11 @@ much as the parts of the last one together. The monitor and the outlook have rul
 categories, the budgets, the calendar and the year have the sums of the overview. Single amounts keep their currency and have
 the converted one beside them (`TransactionSplit.inPrimary`, `counted`). A budget whose limits in the period are in another
 currency stays in it; `Budget.spentBothWays` keeps both for a period counted as another one is (`spentInPart`,
-`spentCountedIn`). With it off nothing changes and no `pc_*` field is read. The demo converts too, the offline mode never.
-Tags stay in their original currencies.
+`spentCountedIn`). With it off nothing changes and no converted sum is used. The demo converts too, but its net
+worth is per currency; the offline mode never does. Tags stay in their original currencies. The change of the net worth on
+the overview sums the converted balances (`ChartSeries.inPrimary`, `pc_entries` of the chart). When the server starts or
+stops converting, the screens load again (`PrimaryConversion.changes`); that is no write, so it never counts as an entry of
+the day.
 
 **Day headers** of the transactions and the account detail have no sum for the oldest loaded day while the list goes on
 (`unfinishedDay`): a page usually ends in the middle of a day.

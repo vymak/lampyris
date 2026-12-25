@@ -215,6 +215,22 @@ class MappersTest {
     }
 
     @Test
+    fun `balance series have the converted balances of a server that converts, the end included`() {
+        fun dataset(day: String, euros: String, koruna: String) = FireflyJson.decodeFromString(
+            ChartDataSetDto.serializer(),
+            """{"label":"Eurový účet","currency_code":"EUR","currency_decimal_places":2,"primary_currency_code":"CZK","primary_currency_symbol":"Kč",
+             "primary_currency_decimal_places":2,"entries":{"${day}T00:00:00+01:00":"$euros"},"pc_entries":{"${day}T00:00:00+01:00":"$koruna"}}""",
+        )
+        fun series(dataset: ChartDataSetDto) = balanceSeries(listOf(dataset), listOf("3"), emptyMap())
+        val ends = series(dataset("2026-12-10", "12", "303.6"))
+        val line = withEndPoints(series(dataset("2026-12-01", "10", "250")), ends, LocalDate.of(2026, 12, 10)).single()
+        assertEquals("EUR" to listOf(dec("10.00"), dec("12.00")), line.currency.code to line.points.map { it.value })
+        assertEquals("CZK" to listOf(dec("250.00"), dec("303.60")), line.inPrimary!!.currency.code to line.inPrimary!!.points.map { it.value })
+        // Without the conversion they are empty.
+        assertNull(series(dataset("2026-12-01", "10", "250").copy(pcEntries = emptyMap())).single().inPrimary)
+    }
+
+    @Test
     fun `balance series get the balance at the end appended when no step lands on it`() {
         val end = LocalDate.of(2026, 12, 10)
         fun series(id: String?, label: String, vararg points: Pair<LocalDate, String>) =

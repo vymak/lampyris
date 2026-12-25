@@ -17,9 +17,15 @@ data class ChartDataSetDto(
     @SerialName("currency_code") val currencyCode: String? = null,
     @SerialName("currency_symbol") val currencySymbol: String? = null,
     @SerialName("currency_decimal_places") val currencyDecimalPlaces: Int? = null,
+    @SerialName("primary_currency_id") val primaryCurrencyId: String? = null,
+    @SerialName("primary_currency_name") val primaryCurrencyName: String? = null,
+    @SerialName("primary_currency_code") val primaryCurrencyCode: String? = null,
+    @SerialName("primary_currency_symbol") val primaryCurrencySymbol: String? = null,
+    @SerialName("primary_currency_decimal_places") val primaryCurrencyDecimalPlaces: Int? = null,
     val period: String? = null,
     @Serializable(with = FlexibleStringMapSerializer::class)
     val entries: Map<String, String> = emptyMap(),
+    /** [entries] in the primary currency; empty unless the server converts. */
     @Serializable(with = FlexibleStringMapSerializer::class)
     @SerialName("pc_entries") val pcEntries: Map<String, String> = emptyMap(),
 )

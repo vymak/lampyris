@@ -91,11 +91,12 @@ internal fun summaryData(summary: Summary, primary: Currency?): SummaryData {
 internal fun netWorthAccounts(accounts: List<Account>): List<Account> = accounts.filter { it.active && it.includeInNetWorth }
 
 /**
- * Sums the per-account balance series (chart/account/overview, one series per account) per date. Only series in the
- * primary currency are summed (other currencies cannot be added up); without a primary-currency series the currency
- * of the first series is used. Null when there is nothing to show.
+ * Sums the per-account balance series (chart/account/overview, one series per account) per date, the converted ones where
+ * the server converts, as in the net worth above. Only series in the primary currency are summed (other currencies cannot be
+ * added up); without a primary-currency series the currency of the first series is used. Null when there is nothing to show.
  */
-internal fun balanceTrend(series: List<ChartSeries>, primary: Currency?): BalanceTrend? {
+internal fun balanceTrend(accounts: List<ChartSeries>, primary: Currency?): BalanceTrend? {
+    val series = accounts.map { line -> line.inPrimary?.let { line.copy(currency = it.currency, points = it.points) } ?: line }
     val currency = series.firstOrNull { it.currency.sameAs(primary) }?.currency
         ?: series.firstOrNull()?.currency
         ?: return null

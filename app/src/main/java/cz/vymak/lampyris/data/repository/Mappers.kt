@@ -29,6 +29,7 @@ import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.Category
 import cz.vymak.lampyris.domain.model.ChartPoint
 import cz.vymak.lampyris.domain.model.ChartSeries
+import cz.vymak.lampyris.domain.model.ConvertedPoints
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.NamedAmount
@@ -439,7 +440,20 @@ internal fun balanceSeries(
             dataset.currencyDecimalPlaces,
             dataset.currencyName,
         ) ?: UNKNOWN_CURRENCY
-        ChartSeries(label = label, currency = currency, points = chartPoints(dataset.entries, currency.decimals), id = id)
+        val primary = currencyOf(
+            dataset.primaryCurrencyId,
+            dataset.primaryCurrencyCode,
+            dataset.primaryCurrencySymbol,
+            dataset.primaryCurrencyDecimalPlaces,
+            dataset.primaryCurrencyName,
+        )
+        ChartSeries(
+            label = label,
+            currency = currency,
+            points = chartPoints(dataset.entries, currency.decimals),
+            id = id,
+            inPrimary = primary?.let { ConvertedPoints(it, chartPoints(dataset.pcEntries, it.decimals)) }?.takeIf { it.points.isNotEmpty() },
+        )
     }
 }
 
@@ -455,7 +469,11 @@ internal fun withEndPoints(series: List<ChartSeries>, endSeries: List<ChartSerie
         val match = endSeries.firstOrNull { line.id != null && it.id == line.id }
             ?: endSeries.singleOrNull { it.label == line.label }?.takeIf { it.id == null || line.id == null }
         val point = match?.points?.lastOrNull { it.date == end } ?: return@map line
-        line.copy(points = line.points + point)
+        val converted = match.inPrimary?.points?.lastOrNull { it.date == end }
+        line.copy(
+            points = line.points + point,
+            inPrimary = line.inPrimary?.let { if (converted == null) it else it.copy(points = it.points + converted) },
+        )
     }
 
 /**
