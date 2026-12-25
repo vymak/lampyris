@@ -8,6 +8,7 @@ import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.i18n.StringResources
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.history.unsupported
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -236,5 +237,32 @@ class LimitRulesTest {
             val texts = StringResources.load(lang).plurals.getValue("budgets_days_left_exhausted").values
             assertTrue(texts.none { "period" in it || "obdob" in it }, "$texts")
         }
+    }
+
+    @Test
+    fun `budgets with dates of their own do not flood the server`() = runTest {
+        // Twelve budgets, each with a limit from another day on and 100 spent against it.
+        fun budgets(period: Period) = (1L..12L).map { i ->
+            val limit = limit(december.start.plusDays(i), december.end, 1000, czk).copy(id = "l$i", budgetId = "$i", spent = BigDecimal(100))
+            // The days asked about say 200: what was held lacks the last day.
+            Budget("$i", "B$i", true, listOf(Money(BigDecimal(if (period == december) 300 else 200), czk)), listOf(limit), null, null, null, null, null)
+        }
+        var asked = 0
+        var running = 0
+        var most = 0
+        val repository = object : FireflyRepository by unsupported<FireflyRepository>() {
+            override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
+                asked++
+                most = maxOf(most, ++running)
+                delay(100)
+                running--
+                return budgets(Period(start, end))
+            }
+        }
+        val shown = budgets(december)
+        val asOf = AsOf(sunday, loadRowSpending(repository, shown, czk, december, sunday))
+        assertEquals(MAX_OTHER_DAYS to 2, asked to most)
+        val left = shown.map { it.toRow(czk, december, asOf).remaining?.plain() }
+        assertEquals(List(MAX_OTHER_DAYS) { "800" } + List(12 - MAX_OTHER_DAYS) { "900" }, left)
     }
 }

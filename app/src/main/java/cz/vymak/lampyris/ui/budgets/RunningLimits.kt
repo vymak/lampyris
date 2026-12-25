@@ -7,6 +7,8 @@ import cz.vymak.lampyris.ui.common.Period
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.time.LocalDate
 
 /*
@@ -14,9 +16,22 @@ import java.time.LocalDate
  * the spending of this month, in a month of weekly ones that of this week.
  */
 
-/** One request for all budgets for every different one of [days], mostly none. */
+/** Reads of other days at a time; each is two requests. */
+private const val LOAD_CONCURRENCY = 2
+
+/**
+ * Different days asked about: automatic limits of every length take seven. Budgets with dates of their own could need any
+ * number; of the days beyond counts what is held against the limits ([toRow], [leftToSpend]).
+ */
+internal const val MAX_OTHER_DAYS = 8
+
+/** One read of all budgets for every different one of [days], mostly none. */
 private suspend fun loadSpending(repository: FireflyRepository, days: List<Period>): SpendingOnDays = coroutineScope {
-    days.distinct().map { async { it to repository.budgets(it.start, it.end).associateBy { budget -> budget.id } } }.awaitAll().toMap()
+    val semaphore = Semaphore(LOAD_CONCURRENCY)
+    days.distinct().take(MAX_OTHER_DAYS)
+        .map { async { semaphore.withPermit { it to repository.budgets(it.start, it.end).associateBy { budget -> budget.id } } } }
+        .awaitAll()
+        .toMap()
 }
 
 /** For [toRow] of [budgets], loaded for [period]. */

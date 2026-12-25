@@ -1208,7 +1208,7 @@ period that contains today only the limits that end today or later count, and wi
 one of these (`notOver`: a week of the month is a part of its money). From their amounts goes what was spent on their
 days, every payment once, however many limits it counts against. A year of monthly limits so says what this month has
 left. `RunningLimits.kt` asks for the spending of those days when they are not the whole period, neighbouring limits
-together. The limit and the spending of the whole period stay beside it (`LeftNote` says why they do not add up), and the
+together and two reads at a time; beyond `MAX_OTHER_DAYS` different ones what is held against the limits counts. The limit and the spending of the whole period stay beside it (`LeftNote` says why they do not add up), and the
 bar and the percentage are theirs.
 The amount a day (`spreadLeft`) is what is left over the days to the end of the limits. Budgets with different days left
 (a week beside a month) are each spread over their own, and then no number of days is told; it is never more than what is
