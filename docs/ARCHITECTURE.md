@@ -502,7 +502,7 @@ offered. A pair that stops fitting after a change of the account or the type sta
 its answer has 20 rows and the payees come first.
 
 An own account picked in another currency takes the known foreign amount in its currency as the amount
-(`EditorForm.withPickedAccount`). A stored split then says what it was stored in (`SplitDraft.movedFrom`), because the server
+(`EditorForm.withPickedAccount`; not for a deposit from a liability, whose amount is that of the liability). A stored split then says what it was stored in (`SplitDraft.movedFrom`), because the server
 has to be told the new currency (API_NOTES 4.4). It changes both sides at once, so with a server a payment to or from a
 liability in another currency than the new account is refused (`isLiabilityLeftBehind`).
 

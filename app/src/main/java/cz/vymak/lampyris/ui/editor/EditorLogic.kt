@@ -120,13 +120,15 @@ internal fun EditorForm.foreignAmountOf(split: SplitForm): BigDecimal? =
 
 /**
  * [split] of this form for an own account in [currency]: a foreign amount in that currency is what the account pays, so it
- * becomes the amount (100 Kč with 4 € abroad, moved to the account in euros). A liability keeps its own amount.
+ * becomes the amount (100 Kč with 4 € abroad, moved to the account in euros). Money from a liability keeps the amount of the
+ * liability.
  */
 private fun EditorForm.withAmountIn(split: SplitForm, currency: Currency?): SplitForm {
     val before = asset.currency ?: return split
     if (currency == null || before.code.equals(currency.code, ignoreCase = true)) return split
     val foreign = otherOwnCurrency(split)?.code ?: split.foreignCurrencyCode.trim()
-    if (split.foreignAmount.isBlank() || !foreign.equals(currency.code, ignoreCase = true) || split.counterparty.isLiability) return split
+    if (split.foreignAmount.isBlank() || !foreign.equals(currency.code, ignoreCase = true)) return split
+    if (type == TransactionType.DEPOSIT && split.counterparty.isLiability) return split
     return split.copy(amount = split.foreignAmount, foreignAmount = "", foreignCurrencyCode = "", knownForeignCurrency = null)
 }
 

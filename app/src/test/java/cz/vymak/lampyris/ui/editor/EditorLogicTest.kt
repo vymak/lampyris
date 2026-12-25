@@ -626,7 +626,14 @@ class EditorLogicTest {
         assertEquals(listOf(R.string.editor_error_liability_moved), problems(again, paidOff))
         // The loan is in euros itself: both sides are in euros then.
         val inEuro = group(spent(amount = "2500", foreign = "100" to eur, to = loan))
-        assertEquals(emptyList<Int>(), problems(opened(inEuro).withPickedAccount(PickerTarget.ASSET, euroAccount), inEuro))
+        val joined = opened(inEuro).withPickedAccount(PickerTarget.ASSET, euroAccount)
+        assertEquals(emptyList<Int>(), problems(joined, inEuro))
+        val instalment = joined.toDraft(stored, eur, stored = inEuro).splits.single()
+        assertEquals(listOf("100", "EUR", null), listOf(instalment.amount.toPlainString(), instalment.currencyCode, instalment.foreignAmount))
+        assertEquals(StoredCurrencies("CZK", "EUR"), instalment.movedFrom)
+        // The same with a new one, whose loan was picked from the list.
+        val new = paid(euroLoan, foreign = "18").withPickedAccount(PickerTarget.ASSET, euroAccount)
+        assertEquals("18" to "", new.splits.single().let { it.amount to it.foreignAmount })
 
         // Money from a liability is stored in the currency of the liability: -100 € on the loan, +2 500 Kč on the account.
         val borrowed = group(spent(type = TransactionType.DEPOSIT, currency = eur, foreign = "2500" to czk, from = loan, to = checking))
