@@ -73,10 +73,10 @@ class RegularPaymentsTest {
         for (end in listOf("2026-12-10", "2026-12-01")) {
             assertEquals(emptyList<RegularPayment>(), regular(payments, listOf(subscription("s", "Netflix", "2024-01-05", endDate = end))).payments, end)
         }
-        // It went on after that date, or without its link.
-        assertEquals(1, regular(payments, listOf(subscription("s", "Netflix", "2024-01-05", endDate = "2026-11-10"))).payments.size)
+        // One payment after that date is the last invoice, more of them say that it goes on; so does one without its link.
+        assertEquals(1, regular(payments, listOf(subscription("s", "Netflix", "2024-01-05", endDate = "2026-10-10"))).payments.size)
         val off = subscription("s", "Netflix", "2024-01-05", active = false)
-        assertEquals(1, regular(payments.map { it.copy(subscriptionId = "s") }, listOf(off.copy(updatedOn = day("2026-11-20")))).payments.size)
+        assertEquals(1, regular(payments.map { it.copy(subscriptionId = "s") }, listOf(off.copy(updatedOn = day("2026-10-20")))).payments.size)
         assertEquals(0, regular(payments.map { it.copy(subscriptionId = "s") }, listOf(off.copy(updatedOn = day("2026-12-06")))).payments.size)
         val unlinked = payments.mapIndexed { i, it -> if (i < 2) it.copy(subscriptionId = "s") else it }
         assertEquals(1, regular(unlinked, listOf(subscription("s", "Netflix", "2024-01-05", active = false))).found.size)
@@ -87,7 +87,8 @@ class RegularPaymentsTest {
         val loan = monthly("2026-01", 10, *Array(12) { "5000" }, party = "Bank")
         fun payments(until: String) = regular(loan, recurrences = listOf(recurrence("r", "Loan", "5000", 10, party = "Bank").copy(repeatUntil = day(until)))).payments
         assertEquals(emptyList<RegularPayment>(), payments("2026-12-10"))
-        // It has gone on since.
+        // One payment by hand after its end may be the last invoice, more of them say that it goes on.
+        assertEquals(0, payments("2026-11-15").size)
         assertEquals(1, payments("2026-10-10").size)
     }
 
@@ -686,7 +687,7 @@ class RegularPaymentsTest {
         val paid = monthly("2026-01", 5, *Array(9) { "300" }, party = "Kabelovka", subscriptionId = "s") + monthly("2026-10", 5, "350", "350", "350", party = "Kabelovka")
         val off = subscription("s", "Kabelovka", "2026-01-05", min = "300", active = false)
         assertEquals(emptyList<RegularPayment>(), regular(paid, listOf(off.copy(updatedOn = day("2026-12-07")))).payments)
-        assertAmount("350", regular(paid, listOf(off.copy(updatedOn = day("2026-11-07")))).payments.single().amount)
+        assertAmount("350", regular(paid, listOf(off.copy(updatedOn = day("2026-10-07")))).payments.single().amount)
     }
 
     private fun RegularPayment.price() = amount.stripTrailingZeros().toPlainString()

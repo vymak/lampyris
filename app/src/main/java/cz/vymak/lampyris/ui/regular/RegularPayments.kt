@@ -1,7 +1,6 @@
 package cz.vymak.lampyris.ui.regular
 
 import androidx.compose.runtime.Immutable
-import cz.vymak.lampyris.domain.matching.sameParty
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Recurrence
 import cz.vymak.lampyris.domain.model.RecurrenceRepetition
@@ -39,11 +38,11 @@ import kotlin.math.abs
 enum class RegularSource { RECURRENCE, SUBSCRIPTION, FOUND }
 
 /**
- * A due date. [late]: it is over and the payment has not come, so it is expected any day now. [isMade]: the app's own ledger
- * has made its transaction already.
+ * A due date. [late]: it is over and the payment has not come, so it is expected any day now; it was due on [dueOn]. [isMade]:
+ * the app's own ledger has made its transaction already.
  */
 @Immutable
-data class DueDate(val date: LocalDate, val late: Boolean = false, val isMade: Boolean = false)
+data class DueDate(val date: LocalDate, val late: Boolean = false, val isMade: Boolean = false, val dueOn: LocalDate = date)
 
 @Immutable
 data class RegularPayment(
@@ -153,55 +152,88 @@ internal fun regularPayments(
     val linkedParts = past.linkedTo(subscriptions, recurrences, asOf)
     val known = linkedParts.entries.asPayments(linkedParts.completed, keptContracts(linkedParts.entries, running, recurrences))
     val made = madeBy(recurrences, known, asOf)
+    val ofRecurrences = made.values.flatMap { it.all }.journals()
     val linked = subscriptionPayments(subscriptions, known.filter { it.type == TransactionType.WITHDRAWAL }, asOf)
 
     // What repeats, and which of it has only not been entered yet.
-    val found = findSeries(known.filter { !it.isBought }, asOf).flatMap { it.byDay(asOf) }
+    val repeated = findSeries(known.filter { !it.isBought }, asOf).flatMap { it.byDay(asOf) }
     val knownUntil = if (asOf.isBefore(today)) {
         KnownUntil(asOf, emptyMap(), emptyList(), complete = true)
     } else {
-        val regular = found.flatMap { it.payments } + linked.values.flatMap { it.all }
-        knownUntil(past, asOf, regular.journals(), made.values.flatMap { it.all }.journals(), empty + leftAccounts(found, past))
+        val regular = repeated.flatMap { it.payments } + linked.values.flatMap { it.all }
+        knownUntil(past, asOf, regular.journals(), ofRecurrences, empty + leftAccounts(repeated, past))
     }
-    val series = found.map { it.asKnownBy(knownUntil) }
+    val series = repeated.map { it.asKnownBy(knownUntil) }
     val active = series.filter { it.active }
 
     // The subscriptions with their payments. One nobody pays any more costs nothing, and what goes on is not its payment.
-    val taken = seriesOf(running, linked, active)
+    val splits = known.unlinkedSplits()
+    val taken = seriesOfSubscriptions(running, linked, active, known, splits, ofRecurrences, knownUntil, asOf)
     val bySubscription = linked + running.filter { it.id in taken }.associate { it.id to (linked[it.id] ?: SubscriptionPayments.None).plus(taken.getValue(it.id), it) }
     fun paymentsOf(subscription: Subscription) = bySubscription[subscription.id] ?: SubscriptionPayments.None
     val paid = running.filter { !it.isSilent(paymentsOf(it), asOf, knownUntil) }
-    fun Subscription.toRegular() = taken[id]?.let { toRegular(it, asOf, until) } ?: toRegular(paymentsOf(this), asOf, until, knownUntil)
+    fun Subscription.toRegular() =
+        // The subscription may know better how often the payments come.
+        taken[id]?.takeIf { paymentsPerYear()?.compareTo(BigDecimal(it.frequency.perYear)) == 0 }?.let { toRegular(it, asOf, until) }
+            ?: toRegular(paymentsOf(this), asOf, until, knownUntil)
     val owned = paid.flatMap { paymentsOf(it).all }.journals()
+    val inWholes = paid.flatMapTo(HashSet()) { one -> active.goingOnIn(paymentsOf(one).all, splits) }
+    // Without any link its payments are those of its name and price that have ended.
+    val over = stopped.map { one ->
+        one to (linked[one.id]?.all ?: series.filter { !it.active && one.isCalledLike(it) && one.isAsOftenAs(it) && one.isPricedLike(it) }.flatMap { it.payments })
+    }
     val finished = recurrences.filter { it.isFinished(asOf) }
-    val others = active.filter { one -> !one.belongsTo(owned) && stopped.none { it.wasLast(one, asOf) } && finished.none { it.wasLast(one, asOf) } }
+    val others = active.filter { !it.belongsTo(owned) && it !in inWholes }
+        .filter { series -> over.none { (one, own) -> one.endedWith(series, own, asOf) } && finished.none { it.finishedWith(series, asOf) } }
 
     // The recurring transactions and what else says the same payment.
     val recurring = recurrences.filter { it.active && it.type in RECURRENCE_TYPES && !it.isFinished(asOf) && it.transactions.isNotEmpty() }
         .mapNotNull { one -> one.toRegular(asOf, until, today)?.let { RunningRecurrence(one, it, asOf) } }
-    val unlinked = paid.filter { one -> recurring.none { one.id in it.payment.subscriptionIds } }
-    val guessed = unlinked.filter { one -> one.id !in linked && taken[one.id]?.let { one.isCalledLike(it) } == false }.mapTo(HashSet()) { it.id }
-    val watched = sameAsSubscriptions(recurring, unlinked, ::paymentsOf, known, asOf, guessed)
+    val unnamed = paid.filter { one -> recurring.none { one.id in it.payment.subscriptionIds } }
+    // Those that name another subscription are not for this one.
+    val free = recurring.filter { one -> one.payment.type == TransactionType.WITHDRAWAL && subscriptions.none { it.id in one.payment.subscriptionIds } }
+    val ofSubscriptions = bySubscription.values.flatMap { it.all }.journals()
+    val unowned = known.filter { it.type == TransactionType.WITHDRAWAL && it.subscriptionId == null && it.journalId !in ofSubscriptions }
+    val unmade by lazy { unowned.filter { it.journalId !in ofRecurrences } }
+
+    // By the day and the price alone it is what the recurring transaction makes only when that has made it and nobody else was paid.
+    fun isGuessed(one: Subscription, by: RunningRecurrence): Boolean {
+        if (one.id in linked || taken[one.id]?.let(one::isCalledLike) != false) return false
+        val last = paymentsOf(one).all.last()
+        return made.getValue(by.recurrence.id).all.none { it.journalId == last.journalId } || one.isPaidElsewhere(unmade, last.date, knownUntil.settledThrough(last.ownAccountId))
+    }
+    val watched = sameAsSubscriptions(free, unnamed, ::paymentsOf, unowned, asOf, ::isGuessed)
     val watching = recurring.associateWith { one -> paid.filter { it.id in one.payment.subscriptionIds } + listOfNotNull(watched[one]) }
     // One whose subscription is paid already has nothing to do with another series of the same payee.
-    val replaced = sameAsSeries(recurring, recurring.filterTo(HashSet()) { one -> watching.getValue(one).any { paymentsOf(it).all.isNotEmpty() } }, others, made, owned)
-    val gone = replaced.values.flatten().toSet()
+    val settled = recurring.filterTo(HashSet()) { one -> watching.getValue(one).any { paymentsOf(it).all.isNotEmpty() } }
+    val inParts = recurring.filter { it !in settled }.associateWith { it.incomeInParts(recurring, others, made) }.filterValues { it.isNotEmpty() }
+    val replaced = sameAsSeries(recurring, settled + inParts.keys, others, made, owned)
+    val gone = (replaced.values + inParts.values).flatten().toSet()
     val kept = owned + recurring.flatMap { made.getValue(it.recurrence.id).onDates }
     val alone = others.filter { it !in gone }.flatMap { it.without(kept, asOf, knownUntil) }
 
-    val payments = recurring.map { one ->
-        val subscribed = watching.getValue(one)
-        val repeated = replaced[one].orEmpty()
-        val instead = subscribed.mapNotNull { it.toRegular() } + repeated.map { it.toRegular(asOf, until) }
-        val history = subscribed.flatMap { paymentsOf(it).priced } + repeated.flatMap { it.payments }
-        one.withPriceOf(instead.singleOrNull(), history).copy(
-            subscriptionIds = one.payment.subscriptionIds + setOfNotNull(watched[one]?.id),
-            // When another one makes the payment until then, it is due there.
-            dates = one.takenOverFrom(if (recurring.any { it.isBefore(one, history.maxByOrNull { paid -> paid.date }, made.getValue(it.recurrence.id), asOf) }) emptyList() else instead, asOf) +
-                one.missed(made.getValue(one.recurrence.id), knownUntil, asOf, today) + one.payment.dates,
+    val repeating = ofSubscriptions + series.flatMap { it.payments }.journals()
+    fun RunningRecurrence.toRegular(): RegularPayment {
+        val own = made.getValue(recurrence.id)
+        val subscribed = watching.getValue(this)
+        val same = replaced[this].orEmpty()
+        val instead = subscribed.mapNotNull { it.toRegular() } + same.map { it.toRegular(asOf, until) }
+        val history = subscribed.flatMap { paymentsOf(it).priced } + same.flatMap { it.payments }
+        fun isOthers(entry: HistoryEntry) = entry.journalId in repeating || made.any { (id, by) -> id != recurrence.id && by.all.any { it.journalId == entry.journalId } }
+        val byHand = if (instead.isEmpty()) datesByHand(own, knownUntil, ::isOthers).filter { !it.isAfter(until) }.toDueDates(asOf) else emptyList()
+        val last = (history + own.earlier).maxByOrNull { it.date }
+        // When another one makes the payment until then, it is due there.
+        val isTakenOver = recurring.any { it.isBefore(this, last, made.getValue(it.recurrence.id), asOf) }
+        val before = if (isTakenOver) emptyList() else untilItBegins(instead.flatMap { it.dates } + byHand, last?.ownAccountId, knownUntil, asOf)
+        val overdue = (before + missed(own, knownUntil, asOf, today)).distinctBy { it.dueOn to it.late }
+        return withPriceOf(instead.singleOrNull(), history).copy(
+            subscriptionIds = payment.subscriptionIds + setOfNotNull(watched[this]?.id),
+            dates = (overdue + payment.dates).sortedWith(compareBy({ it.date }, { it.dueOn })),
         )
-    } + unlinked.filter { it !in watched.values }.mapNotNull { it.toRegular() } + alone.map { it.toRegular(asOf, until) }
-    return RegularPayments(asOf, payments, alone, bySubscription, series, made.values.flatMap { it.all }, knownUntil)
+    }
+    val payments = recurring.flatMap { one -> inParts[one]?.let { one.toRegular(it, asOf, until) } ?: listOf(one.toRegular()) } +
+        unnamed.filter { it !in watched.values }.mapNotNull { it.toRegular() } + alone.map { it.toRegular(asOf, until) }
+    return RegularPayments(asOf, payments, alone, bySubscription, series, made.values.flatMap { it.all + it.earlier }, knownUntil)
 }
 
 /**
@@ -300,8 +332,6 @@ private fun PaymentSeries.without(kept: Set<String>, asOf: LocalDate, knownUntil
         findSeries(payments.filter { it.journalId !in kept }, asOf).map { it.asKnownBy(knownUntil) }.filter { it.active }
     }
 
-private fun List<HistoryEntry>.journals(): Set<String> = flatMapTo(HashSet()) { it.journalIds }
-
 /**
  * The dates in days nobody has entered yet that have no transaction among those it has [made]: the server does not make them
  * after all, so they come with the next statement.
@@ -313,35 +343,68 @@ private fun RunningRecurrence.missed(made: MadePayments, knownUntil: KnownUntil,
     val fits = dues.flatMap { due ->
         made.byPart.first().filter { abs(ChronoUnit.DAYS.between(due, it.date)) <= daysOff(stepDays) }.map { Fit(due, it.journalId, abs(ChronoUnit.DAYS.between(due, it.date)).toDouble()) }
     }
-    return List(dues.size - pair(fits).size) { DueDate(asOf.plusDays(1), late = true) }
+    val paid = pair(fits).keys
+    return dues.filter { it !in paid }.toDueDates(asOf)
+}
+
+/**
+ * The dates before this one begins that nobody has paid yet, though the user has paid the others by hand; none when the first of
+ * them has not come and will not any more. [isOthers]: whether a payment belongs to something else.
+ */
+private fun RunningRecurrence.datesByHand(made: MadePayments, knownUntil: KnownUntil, isOthers: (HistoryEntry) -> Boolean): List<LocalDate> {
+    val first = made.notYet.firstOrNull() ?: return emptyList()
+    val last = made.earlier.last()
+    if (isOthers(last) || knownUntil.isPast(last.ownAccountId, first.plusDays(daysOff(stepDays).toLong()))) return emptyList()
+    return made.notYet
 }
 
 /**
  * The payment of this one with the price of [instead], the same by its history [paid], when it has an old one itself: this was
  * the steady price before, and the last two payments are another one. A single other payment has a bonus or a settlement in it,
- * and a price nobody has paid yet is a new one. So is the price the user has set since the last payment; when nobody knows the
- * day, that of one that makes the payments itself.
+ * and a price nobody has paid yet is a new one. So is the price the user has set since the last payment, and not on the day a
+ * server made it, which changes the recurring transaction too; when nobody knows the day, that of one that makes the payments
+ * itself.
  */
 private fun RunningRecurrence.withPriceOf(instead: RegularPayment?, paid: List<HistoryEntry>): RegularPayment {
     if (instead == null || payment.parts.isNotEmpty() || paid.size < 2 || !instead.currency.sameAs(payment.currency)) return payment
     val (earlier, last) = paid.takeLast(2)
     val isPaid = !samePrice(payment.amount, last.amount) && samePrice(earlier.amount, last.amount)
     val wasSteady = paid.zipWithNext().any { (a, b) -> samePrice(payment.amount, a.amount) && samePrice(payment.amount, b.amount) }
-    val isSet = recurrence.updatedOn?.isAfter(last.date)
+    val since = recurrence.latestDate?.takeIf { !recurrence.byCalendar && it.isAfter(last.date) } ?: last.date
+    val isSet = recurrence.updatedOn?.isAfter(since)
         ?: (listOfNotNull(recurrence.latestDate) + recurrence.createdOccurrences.values).any { abs(ChronoUnit.DAYS.between(it, last.date)) <= daysOff(stepDays) }
     if (!isPaid || !wasSteady || isSet) return payment
     return payment.copy(amount = instead.amount, foreignAmount = instead.foreignAmount, foreignCurrency = instead.foreignCurrency, deviation = instead.deviation)
 }
 
 /**
- * The dates of [instead] before this one begins: until then the payment comes as it did, a new contract is often entered ahead.
- * One that has made something by [asOf] and begins later now has been put off on purpose.
+ * Those of the dates [due] otherwise that come before this one begins: until then the payment comes as it did, a new contract is
+ * often entered ahead. One that has made something by [asOf] and begins later now has been put off on purpose. What is late comes
+ * tomorrow, or it is the first one of the new day; in days of [account] nobody has entered yet it has come.
  */
-private fun RunningRecurrence.takenOverFrom(instead: List<RegularPayment>, asOf: LocalDate): List<DueDate> {
+private fun RunningRecurrence.untilItBegins(due: List<DueDate>, account: String?, knownUntil: KnownUntil, asOf: LocalDate): List<DueDate> {
     val hasMade = listOfNotNull(recurrence.latestDate).plus(recurrence.createdOccurrences.values).any { !it.isAfter(asOf) }
     if (hasMade) return emptyList()
-    val from = recurrence.firstDate.minusDays((stepDays / 2).toLong())
-    return instead.flatMap { it.dates }.filter { it.date.isBefore(from) }.distinctBy { it.date to it.late }.sortedBy { it.date }
+    val begins = recurrence.firstDate.minusDays((stepDays / 2).toLong())
+    fun isUnknown(day: LocalDate) = account != null && knownUntil.isBehind(account) && day.isAfter(knownUntil.knownDay(account))
+    return due.filter { (if (isUnknown(it.dueOn)) it.dueOn else it.date).isBefore(begins) }
+}
+
+/** An income that comes in [parts], on their days and for what this recurring transaction says all of them are. */
+private fun RunningRecurrence.toRegular(parts: List<PaymentSeries>, asOf: LocalDate, until: LocalDate): List<RegularPayment> {
+    val total = parts.fold(BigDecimal.ZERO) { sum, one -> sum + one.expected }
+    return parts.map { series ->
+        val own = series.toRegular(asOf, until)
+        val amount = (series.expected * payment.amount).divide(total, payment.currency.decimals.coerceIn(0, 8), RoundingMode.HALF_UP)
+        own.copy(
+            source = RegularSource.RECURRENCE,
+            id = payment.id,
+            name = payment.name,
+            amount = amount,
+            foreignAmount = series.payments.foreignAmountOf(amount),
+            dates = own.dates.filter { recurrence.repeatUntil?.isBefore(it.dueOn) != true },
+        )
+    }
 }
 
 internal fun Subscription.isRunning(asOf: LocalDate): Boolean = active && endDate?.isBefore(asOf) != true
@@ -360,102 +423,6 @@ private fun Subscription.isSilent(paid: SubscriptionPayments, asOf: LocalDate, k
  */
 private fun PaymentSeries.belongsTo(owned: Set<String>): Boolean =
     last.journalId in owned || payments.count { it.journalId in owned } * 2 > payments.size
-
-/**
- * Whether [series] was the payment of this subscription, which does not run any more, and is over with it. After an end date a
- * payment says that it goes on. Switched off, it is no longer expected, unless something was paid after the day it was last
- * changed; when nobody knows that day, only what goes on without its link is. For the look back it was still on before that day.
- */
-private fun Subscription.wasLast(series: PaymentSeries, asOf: LocalDate): Boolean {
-    if (series.type != TransactionType.WITHDRAWAL) return false
-    val wasLinked = series.payments.any { it.subscriptionId == id }
-    val changed = updatedOn
-    // The price may have risen; without any day a new contract of that name has to be told by it.
-    val hasPrice = isPricedLike(series) || ((active || changed != null) && priceDistance(averageAmount(), series.expected) != null)
-    val isNamed = !wasLinked && isCalledLike(series) && isAsOftenAs(series) && hasPrice
-    if (!wasLinked && !isNamed) return false
-    if (active) return endDate?.let(series::isOverBy) == true
-    if (changed != null) return !changed.isBefore(series.last.date) && !changed.isAfter(asOf)
-    return isNamed || series.last.subscriptionId == id
-}
-
-/** Whether [series] was made by this recurring transaction, which has made all it should by [asOf]. */
-private fun Recurrence.wasLast(series: PaymentSeries, asOf: LocalDate): Boolean {
-    val end = latestDate ?: createdOccurrences.values.maxOrNull() ?: repeatUntil ?: return false
-    return !end.isAfter(asOf) && parts().any { it.isTo(series.last) && it.hasPriceOf(series.last) } && series.isOverBy(end)
-}
-
-/** Nothing has come since [end]; the last payment may be a little later. */
-private fun PaymentSeries.isOverBy(end: LocalDate): Boolean =
-    !last.date.isAfter(end.plusDays((stepDays(BigDecimal(frequency.perYear)) / 2).toLong()))
-
-private fun Subscription.isCalledLike(series: PaymentSeries): Boolean = sameParty(name, series.party) || sameParty(name, series.last.description)
-
-private fun Subscription.isAsOftenAs(series: PaymentSeries): Boolean = paymentsPerYear()?.compareTo(BigDecimal(series.frequency.perYear)) == 0
-
-private fun Subscription.isPricedLike(series: PaymentSeries): Boolean =
-    series.currency.sameAs(currency) && series.expected in aboutPrice(amountMin, amountMax)
-
-/**
- * The [active] series that is the payment of a subscription of [running] although nothing says so: of one just added for a payment
- * that has been coming all along, or of one whose payments are no longer linked to it.
- */
-private fun seriesOf(running: List<Subscription>, linked: Map<String, SubscriptionPayments>, active: List<PaymentSeries>): Map<String, PaymentSeries> {
-    val taken = running.flatMapTo(HashSet()) { one -> linked[one.id]?.all.orEmpty().map { it.journalId } }
-    val free = active.filter { it.type == TransactionType.WITHDRAWAL && it.last.journalId !in taken }
-    val fits = running.flatMap { one -> free.mapIndexedNotNull { index, series -> one.distanceTo(series, linked[one.id])?.let { Fit(one.id, index, it) } } }
-    return pair(fits).mapValues { free[it.value] }
-}
-
-/**
- * How far [series] is from this subscription; null when it is something else. They are paid as often. Without a payment of
- * its own the subscription is known by the day and the price it was given, else by its name: then the price may have changed,
- * or the day may be any, but it must not be paid beside the series.
- */
-private fun Subscription.distanceTo(series: PaymentSeries, own: SubscriptionPayments?): Double? {
-    if (!isAsOftenAs(series)) return null
-    val around = maxOf(NAMED_DAYS, (stepDays(BigDecimal(series.frequency.perYear)) / 2).toLong() + 1)
-    // The last payments may come after its end.
-    val days = copy(endDate = null).occurrences(series.next.minusDays(around), series.next.plusDays(around)).orEmpty()
-        .minOfOrNull { abs(ChronoUnit.DAYS.between(it, series.next)) } ?: return null
-    val off = days.toDouble() / around
-    val paid = own?.all.orEmpty()
-    if (isCalledLike(series)) {
-        val price = own?.priced?.lastOrNull()?.let { it.amount to it.currency } ?: (averageAmount() to currency)
-        val expected = amountIn(price.second, series.expected, series.currency, series.last.foreignAmount, series.last.foreignCurrency)
-        val difference = when {
-            isPricedLike(series) -> 0.0
-            expected == null -> UNKNOWN_PRICE
-            else -> priceDistance(price.first, expected)
-        }
-        // A subscription without any payment often says the day it was added on.
-        val fits = difference != null && (paid.isEmpty() || difference == 0.0 || difference + off <= NAMED_FIT)
-        if (fits && !isPaidBeside(series, paid)) return checkNotNull(difference) + off - CALLED_LIKE
-    }
-    if (paid.isNotEmpty() || days > SAME_DAY) return null
-    if (isPricedLike(series)) return off
-    // It was made for the steady price before the last rise, and before that.
-    fun hadPrice(entry: HistoryEntry) = entry.currency.sameAs(currency) && entry.amount in aboutPrice(amountMin, amountMax)
-    val rose = date?.isAfter(series.last.date) != true && series.payments.zipWithNext().any { (a, b) -> hadPrice(a) && hadPrice(b) }
-    return (off + ROSE).takeIf { rose }
-}
-
-/** A series that cost what the subscription says before is further than one that still does. */
-private const val ROSE = 1.0
-
-/** The day (by this or half a period) and the price of a payment known by its name may differ together by so much. */
-private const val NAMED_DAYS = 31L
-private const val NAMED_FIT = 0.75
-
-/** A name says more than any price and day. */
-private const val CALLED_LIKE = 10.0
-
-/** Whether something else than the payments of [series] was paid in one of their periods. */
-private fun isPaidBeside(series: PaymentSeries, paid: List<HistoryEntry>): Boolean {
-    val step = stepDays(BigDecimal(series.frequency.perYear))
-    val own = series.payments.mapTo(HashSet()) { it.journalId }
-    return paid.any { one -> one.journalId !in own && series.payments.any { abs(ChronoUnit.DAYS.between(it.date, one.date)) * 2 <= step } }
-}
 
 private fun Recurrence.toRegular(asOf: LocalDate, until: LocalDate, today: LocalDate): RegularPayment? {
     val transaction = transactions.first()
@@ -490,7 +457,7 @@ private fun Recurrence.toRegular(asOf: LocalDate, until: LocalDate, today: Local
 }
 
 /** The due dates after [asOf] up to [until], or those the server lists when this app does not know the rule. */
-private fun Recurrence.datesAfter(asOf: LocalDate, until: LocalDate, today: LocalDate): List<LocalDate> {
+internal fun Recurrence.datesAfter(asOf: LocalDate, until: LocalDate, today: LocalDate): List<LocalDate> {
     val rules = repetitions.map { (it.rule() ?: return upcomingOccurrences(asOf).filter { date -> !date.isAfter(until) }) to it }
     return dueDates(rules, asOf, until, today)
 }
@@ -557,7 +524,7 @@ private fun Subscription.toRegular(history: SubscriptionPayments, asOf: LocalDat
         amount = amount,
         currency = last?.currency ?: currency,
         perYear = perYear,
-        dates = open.toDueDates(asOf, late),
+        dates = overdue.takeLast(late).toDueDates(asOf) + open.filter { it.isAfter(asOf) }.toDueDates(asOf),
         sourceId = last?.sourceId,
         destinationId = last?.destinationId,
         partyId = last?.destinationId,
@@ -576,9 +543,8 @@ private fun Subscription.toRegular(series: PaymentSeries, asOf: LocalDate, until
         one.copy(source = RegularSource.SUBSCRIPTION, id = id, name = name, subscriptionIds = setOf(id), dates = one.dates.filter { endDate?.isBefore(it.date) != true })
     }
 
-private fun PaymentSeries.toRegular(asOf: LocalDate, until: LocalDate): RegularPayment {
-    val dates = dates(until)
-    return RegularPayment(
+private fun PaymentSeries.toRegular(asOf: LocalDate, until: LocalDate): RegularPayment =
+    RegularPayment(
         source = RegularSource.FOUND,
         id = key,
         type = type,
@@ -586,8 +552,8 @@ private fun PaymentSeries.toRegular(asOf: LocalDate, until: LocalDate): RegularP
         amount = expected,
         currency = currency,
         perYear = BigDecimal(frequency.perYear),
-        // More than one only when the days since then are not known yet, else the series would have ended.
-        dates = dates.toDueDates(asOf, late = dates.count { !it.isAfter(asOf) }),
+        // More than one is late only when the days since then are not known yet, else the series would have ended.
+        dates = dates(until).toDueDates(asOf),
         sourceId = last.sourceId,
         destinationId = last.destinationId,
         partyId = last.partyId,
@@ -597,7 +563,6 @@ private fun PaymentSeries.toRegular(asOf: LocalDate, until: LocalDate): RegularP
         deviation = deviation,
         description = last.description,
     )
-}
 
 /**
  * What a payment of [amount] is in the foreign currency of the last one: as much as when it last cost the same, else by the
@@ -613,9 +578,9 @@ private fun List<HistoryEntry>.foreignAmountOf(amount: BigDecimal): BigDecimal? 
     return (foreign * amount).divide(last.amount, currency.decimals.coerceIn(0, 8), RoundingMode.HALF_UP)
 }
 
-/** The dates after [asOf]; what should have come already ([late] times) is expected on the first of them. */
-private fun List<LocalDate>.toDueDates(asOf: LocalDate, late: Int): List<DueDate> =
-    List(late) { DueDate(asOf.plusDays(1), late = true) } + filter { it.isAfter(asOf) }.map { DueDate(it) }
+/** These dates as they are due after [asOf]; what should have come already is expected on the first day. */
+private fun List<LocalDate>.toDueDates(asOf: LocalDate): List<DueDate> =
+    map { if (it.isAfter(asOf)) DueDate(it) else DueDate(asOf.plusDays(1), late = true, dueOn = it) }
 
 /**
  * How many times a year it is paid; null for a frequency this app does not know. Rounded, because the monthly part of a

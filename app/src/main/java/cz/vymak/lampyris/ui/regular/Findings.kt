@@ -184,7 +184,6 @@ private fun Findings.Expected.fit(entry: HistoryEntry, together: BigDecimal?): F
 
 /** How far a payment for the same price may be. */
 private const val ABOUT_SAME_PRICE = 0.1
-private const val DAYS_IN_MONTH = 31.0
 
 /** What the card is about; [ids] are what closing it forgets. */
 sealed interface Finding {

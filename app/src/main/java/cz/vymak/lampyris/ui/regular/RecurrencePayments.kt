@@ -19,6 +19,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
 import kotlin.math.abs
+import kotlin.math.ceil
 
 /*
  * Which payments a recurring transaction makes, and which subscription or found series is the same payment. The payee alone
@@ -30,15 +31,15 @@ import kotlin.math.abs
 internal const val SAME_DAY = 5L
 
 /** Those further apart are still one payment when the price and the day together differ at most this much of a month. */
-private const val LOOSE_FIT = 0.55
-private const val DAYS_IN_MONTH = 31.0
+internal const val LOOSE_FIT = 0.55
+internal const val DAYS_IN_MONTH = 31.0
 
 /** Distances of prices: one nobody can compare, and what is still the same one. */
 internal const val UNKNOWN_PRICE = 0.05
 internal const val SAME_PRICE_DISTANCE = 0.02
 
 /** As often: a recurring transaction that skips weekends comes a little less than every day or week. */
-private val AS_OFTEN = 0.8..1.25
+internal val AS_OFTEN = 0.8..1.25
 
 /** Payments in so many last days say whether two contracts are both paid. */
 private const val BOTH_PAID_DAYS = 130L
@@ -69,6 +70,9 @@ internal class RecurrencePart(private val type: TransactionType, private val tra
     /** Whether both go to the cash account, or come from it. */
     fun isCash(entry: HistoryEntry): Boolean =
         type == entry.type && type != TransactionType.TRANSFER && !entry.hasParty && transactions.any { isCashName(it.party().second) }
+
+    /** Whether one of its transactions is called like [entry]. */
+    fun isCalledLike(entry: HistoryEntry): Boolean = transactions.any { sameParty(it.description, entry.description) }
 
     /** How far the price of [entry] is from this one, or from one of its splits; null when it is less than a half or more than twice. */
     fun priceDistanceTo(entry: HistoryEntry): Double? =
@@ -105,8 +109,20 @@ private fun distance(price: BigDecimal, currencyCode: String?, entry: HistoryEnt
     return if (paid == null) UNKNOWN_PRICE else priceDistance(price, paid)
 }
 
-/** The payments a recurring transaction has made, by its [parts]; [onDates]: the journals of those that came on its dates. */
-internal class MadePayments(val byPart: List<List<HistoryEntry>>, val onDates: Set<String>) {
+/** The last day this recurring transaction has made something on, when it is known. */
+internal val Recurrence.lastMade: LocalDate? get() = latestDate ?: createdOccurrences.values.maxOrNull()
+
+/**
+ * The payments a recurring transaction has made, by its [parts]; [onDates]: the journals of those that came on its dates.
+ * [earlier]: what was paid before a running one began, oldest first: it stands for these in the days to come, but has not made
+ * them. [notYet]: the dates between the last of them and its first one.
+ */
+internal class MadePayments(
+    val byPart: List<List<HistoryEntry>>,
+    val onDates: Set<String>,
+    val earlier: List<HistoryEntry> = emptyList(),
+    val notYet: List<LocalDate> = emptyList(),
+) {
     val all: List<HistoryEntry> get() = byPart.flatten()
 }
 
@@ -170,7 +186,6 @@ private fun Recurrence.nextDates(asOf: LocalDate): List<LocalDate> {
 /** A running recurring transaction with the [payment] it makes. */
 internal class RunningRecurrence(val recurrence: Recurrence, val payment: RegularPayment, asOf: LocalDate) {
     val dates: List<LocalDate> by lazy { recurrence.nextDates(asOf) }
-    val isLinked: Boolean = recurrence.transactions.any { !it.subscriptionId.isNullOrBlank() }
     val stepDays: Double = stepDays(payment.perYear)
     val parts: List<RecurrencePart> = recurrence.parts()
 
@@ -228,25 +243,25 @@ internal fun stepDays(perYear: BigDecimal): Double = if (perYear.signum() <= 0) 
 internal fun daysOff(stepDays: Double): Double = minOf(SAME_DAY.toDouble(), stepDays / 2)
 
 /**
- * The subscriptions that are the same payment as one of [running] although nobody linked them, by the recurring transaction. It
- * makes the payment and the subscription watches it: counted both, a rent would be paid twice. [guessed]: subscriptions whose
- * payments are known neither by a link nor by the name.
+ * The subscriptions that are the same payment as one of [running], none of which names another one, although nobody linked them, by
+ * the recurring transaction. It makes the payment and the subscription watches it: counted both, a rent would be paid twice.
+ * [unowned]: the payments that belong to no subscription. [isGuessed]: whether the payments of a subscription are known neither by
+ * a link nor by the name, and it may have others.
  */
 internal fun sameAsSubscriptions(
     running: List<RunningRecurrence>,
     subscriptions: List<Subscription>,
     paymentsOf: (Subscription) -> SubscriptionPayments,
-    known: List<HistoryEntry>,
+    unowned: List<HistoryEntry>,
     asOf: LocalDate,
-    guessed: Set<String>,
+    isGuessed: (Subscription, RunningRecurrence) -> Boolean,
 ): Map<RunningRecurrence, Subscription> {
-    val free = running.filter { !it.isLinked && it.payment.type == TransactionType.WITHDRAWAL }
-    if (free.isEmpty() || subscriptions.isEmpty()) return emptyMap()
-    val ofSubscriptions = subscriptions.flatMapTo(HashSet()) { one -> paymentsOf(one).all.map { it.journalId } }
-    val withdrawals = known.filter { it.type == TransactionType.WITHDRAWAL && it.journalId !in ofSubscriptions }
-    val fits = free.flatMap { one ->
+    if (running.isEmpty() || subscriptions.isEmpty()) return emptyMap()
+    // What was only bought with a bill is no second payment beside it, whatever it cost.
+    val others = unowned.filter { !it.isBought }
+    val fits = running.flatMap { one ->
         val from = asOf.minusDays(maxOf(BOTH_PAID_DAYS, (one.stepDays * 1.5).toLong()))
-        val unlinked by lazy { withdrawals.filter { entry -> !entry.date.isBefore(from) && one.parts.any { it.priceDistanceTo(entry) != null && it.isTo(entry) } } }
+        val unlinked by lazy { others.filter { entry -> !entry.date.isBefore(from) && one.parts.any { it.priceDistanceTo(entry) != null && it.isTo(entry) } } }
         subscriptions.mapNotNull { subscription ->
             val paid = paymentsOf(subscription).all
             val last = paid.lastOrNull()
@@ -260,9 +275,10 @@ internal fun sameAsSubscriptions(
             val around = DAYS_IN_MONTH.toLong()
             val dues = one.dates.flatMap { subscription.occurrences(it.minusDays(around), it.plusDays(around)).orEmpty() }
             val distance = one.distance(one.payment.amount, price, dues) ?: return@mapNotNull null
-            // One that got its payments only by the day and the price may be something new at another company.
-            val isExact = samePrice(subscription.amountMin, subscription.amountMax) && samePrice(subscription.averageAmount(), one.payment.amount) && one.daysFrom(dues) <= 1
-            if (subscription.id in guessed && !isNamed && !isExact) return@mapNotNull null
+            // One that got its payments only by the day and the price may be something new at another company, unless it costs the
+            // same (the middle of a range does) on the same day.
+            val isExact = samePrice(subscription.averageAmount(), one.payment.amount) && one.daysFrom(dues) <= 1
+            if (!isNamed && !isExact && isGuessed(subscription, one)) return@mapNotNull null
             val areTwo = if (last != null) one.isPaidBeside(paid.filter { !it.date.isBefore(from) }, unlinked) else one.leavesPaymentsTo(subscription, unlinked)
             if (areTwo) null else Fit(one, subscription, distance)
         }
@@ -298,6 +314,56 @@ private fun RunningRecurrence.leavesPaymentsTo(subscription: Subscription, unlin
             subscription.occurrences(entry.date.minusDays(off), entry.date.plusDays(off)).orEmpty().isNotEmpty()
     }
     return left >= 2 || (left > 0 && left == made.size)
+}
+
+/**
+ * Whether this subscription may be for somebody else than the company whose payments up to [last] fit it: that one got what it
+ * costs on two of its last due dates ([others]: the payments nothing else stands for), and so it may be when none of them is over
+ * in the [known] days, or only one with such a purchase. A shop that gets any sum is nobody to pay regularly.
+ */
+internal fun Subscription.isPaidElsewhere(others: List<HistoryEntry>, last: LocalDate, known: LocalDate?): Boolean {
+    val step = stepDays(paymentsPerYear() ?: return false)
+    val until = known?.let { minOf(it, last.plusDays(SAME_DAY)) }
+    val dues = until?.let { occurrences(it.minusDays(ceil(step * COMPARED_DATES).toLong()), it) }.orEmpty().takeLast(COMPARED_DATES)
+    val prices = aboutPrice(amountMin, amountMax)
+    val off = daysOff(step).toLong()
+    val most = others
+        .mapNotNull { entry -> dues.firstOrNull { abs(ChronoUnit.DAYS.between(it, entry.date)) <= off }?.let { entry to it } }
+        .groupBy { it.first.partyName }.values
+        .maxOfOrNull { paid ->
+            val fitting = paid.filter { (entry, _) -> entry.currency.sameAs(currency) && entry.amount in prices }
+            if (fitting.size * 2 < paid.size) 0 else fitting.distinctBy { it.second }.size
+        } ?: 0
+    return most >= minOf(dues.size, 2)
+}
+
+/** The payment of a recurring transaction that costs up to so much (a part of it) more or less was corrected, or it will be. */
+private val CORRECTED_PRICE = BigDecimal("0.1")
+
+/**
+ * The incomes among [others] that are together what this one says, the largest first: an advance and the rest of a salary the user
+ * keeps as one. None when one of them is about as much itself, when this one has made its payment lately or the payer has another
+ * one of the [running].
+ */
+internal fun RunningRecurrence.incomeInParts(
+    running: List<RunningRecurrence>,
+    others: List<PaymentSeries>,
+    made: Map<String, MadePayments>,
+): List<PaymentSeries> {
+    val part = parts.singleOrNull()?.takeIf { payment.type == TransactionType.DEPOSIT } ?: return emptyList()
+    val currency = part.currency ?: return emptyList()
+    val priced = others.filter { it.currency.sameAs(currency) && part.isTo(it.last) && isAsOften(BigDecimal(it.frequency.perYear)) }.sortedByDescending { it.expected }
+    if (priced.size < 2) return emptyList()
+    fun off(price: BigDecimal) = (price - part.amount).abs()
+    fun isAbout(price: BigDecimal) = off(price) <= part.amount * CORRECTED_PRICE
+    val last = priced.first().last
+    val lately = last.date.minusDays((stepDays * 1.5).toLong())
+    val isMade = made[recurrence.id]?.all.orEmpty().any { it.date.isAfter(lately) && part.hasWholePriceOf(it) }
+    if (isMade || priced.any { isAbout(it.expected) } || running.any { other -> other !== this && other.parts.any { it.isTo(last) } }) return emptyList()
+    // An allowance that comes on top is none of them.
+    var total = BigDecimal.ZERO
+    val own = priced.filter { one -> (off(total + one.expected) < off(total)).also { if (it) total += one.expected } }
+    return if (own.size > 1 && isAbout(total)) own else emptyList()
 }
 
 /**
