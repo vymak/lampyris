@@ -7,8 +7,10 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.dataOrNull
 import cz.vymak.lampyris.ui.insights.InsightRow
 import cz.vymak.lampyris.ui.spending.SpendingPaceData
+import java.io.Serializable
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -188,6 +190,25 @@ data class DashboardBudgets(
     val byId: Map<String, Budget> = emptyMap(),
 ) {
     val isEmpty: Boolean get() = limited.isEmpty() && unlimited.isEmpty()
+}
+
+/** The budget whose limit is being set on the dashboard and the month the sheet was opened for; survives the process. */
+@Immutable
+data class LimitRequest(val budgetId: String, val month: YearMonth) : Serializable {
+    /**
+     * The budget as loaded for [month]; when the dashboard has moved on to another month meanwhile, the [last] one shown in
+     * the sheet: its amount must not end up in the new month. Null: there is nothing to open the sheet with (yet).
+     */
+    internal fun budgetIn(state: DashboardUiState, last: Budget?): Budget? =
+        if (month == state.month) state.budgets.dataOrNull?.byId?.get(budgetId) else last
+
+    /** The sheet will not come: the budget was deleted elsewhere, or its month is over and nothing was shown of it. */
+    internal fun isLost(state: DashboardUiState, last: Budget?): Boolean =
+        budgetIn(state, last) == null && (month != state.month || state.budgets is LoadState.Success)
+
+    private companion object {
+        const val serialVersionUID = 1L
+    }
 }
 
 /** An active budget without a limit this month and what was spent in it (null = nothing). */

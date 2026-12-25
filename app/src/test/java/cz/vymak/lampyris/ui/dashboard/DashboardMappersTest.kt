@@ -14,6 +14,7 @@ import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Summary
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.budgets.AsOf
+import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -401,6 +402,32 @@ class DashboardMappersTest {
         assertEquals(listOf("4500", "9000", "4500"), listOf(card.spent, card.limit, card.remaining).map { it.toPlainString() })
         assertAmount("4500", shown.leftToSpend?.amount)
         assertEquals(0.5, card.ratio)
+    }
+
+    @Test
+    fun theLimitSheetKeepsTheMonthItWasOpenedFor() {
+        fun state(today: LocalDate, vararg budgets: Budget) = DashboardUiState(
+            today = today,
+            budgets = LoadState.Success(DashboardBudgets(limited = emptyList(), byId = budgets.associateBy { it.id })),
+        )
+        val request = LimitRequest("1", YearMonth.of(2026, 12))
+        val inDecember = budget("1", listOf(limit("5000", "0")))
+        val december = state(LocalDate.of(2026, 12, 31), inDecember)
+        assertEquals(inDecember, request.budgetIn(december, last = null))
+
+        // A new month begins under the open sheet: it is still for December, with the budget of December.
+        val january = state(LocalDate.of(2027, 1, 1), budget("1", listOf(limit("7000", "0", start = "2027-01-01", end = "2027-01-31"))))
+        assertEquals(inDecember, request.budgetIn(january, last = inDecember))
+        assertFalse(request.isLost(january, last = inDecember))
+        // Back in January after the process was ended: no sheet rather than one for January.
+        assertNull(request.budgetIn(january, last = null))
+        assertTrue(request.isLost(january, last = null))
+
+        // Loading is waited for, a deleted budget is not.
+        val loading = december.copy(budgets = LoadState.Loading)
+        assertEquals(null to false, request.budgetIn(loading, null) to request.isLost(loading, null))
+        val deleted = state(LocalDate.of(2026, 12, 31))
+        assertEquals(null to true, request.budgetIn(deleted, inDecember) to request.isLost(deleted, inDecember))
     }
 
     @Test

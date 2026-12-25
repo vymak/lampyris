@@ -35,6 +35,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,10 +59,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
+import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.ui.budgets.BudgetLimitDialog
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
-import cz.vymak.lampyris.ui.common.dataOrNull
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.format.formatMonthYear
@@ -145,7 +146,8 @@ fun DashboardScreen(
     }
 
     // Budget whose amount for the current month is being edited (survives rotation).
-    var limitBudgetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var limitRequest by rememberSaveable { mutableStateOf<LimitRequest?>(null) }
+    var lastLimitBudget by remember(limitRequest) { mutableStateOf<Budget?>(null) }
 
     // The shell provides LocalHideAmounts from the settings too; providing the dashboard's own value here makes the
     // eye toggle take effect immediately (optimistic) and keeps it working without the shell.
@@ -180,29 +182,29 @@ fun DashboardScreen(
             onOpenSearch = onOpenSearch,
             onPaceShown = viewModel::onPaceShown,
             onPaceExcludeSubscriptionsChange = viewModel::setPaceExcludesSubscriptions,
-            onEditBudgetLimit = { limitBudgetId = it },
+            onEditBudgetLimit = { limitRequest = LimitRequest(it, state.month) },
             onAddAccount = onAddAccount,
             snackbarHostState = snackbarHostState,
         )
 
-        val budgets = state.budgets.dataOrNull
-        val limitBudget = limitBudgetId?.let { budgets?.byId?.get(it) }
-        if (limitBudget != null) {
+        val request = limitRequest
+        val limitBudget = request?.budgetIn(state, lastLimitBudget)
+        if (request != null && limitBudget != null) {
+            SideEffect { lastLimitBudget = limitBudget }
             BudgetLimitDialog(
                 budget = limitBudget,
-                start = state.month.atDay(1),
-                end = state.month.atEndOfMonth(),
-                onDismiss = { limitBudgetId = null },
+                start = request.month.atDay(1),
+                end = request.month.atEndOfMonth(),
+                onDismiss = { limitRequest = null },
                 onSaved = {
-                    limitBudgetId = null
+                    limitRequest = null
                     snackbarScope.launch {
                         snackbarHostState.showSnackbar(resources.getString(R.string.dashboard_budget_limit_changed))
                     }
                 },
             )
-        } else if (limitBudgetId != null && budgets != null) {
-            // The budget is no longer there (deleted elsewhere): drop the request.
-            LaunchedEffect(limitBudgetId) { limitBudgetId = null }
+        } else if (request != null && request.isLost(state, lastLimitBudget)) {
+            LaunchedEffect(request) { limitRequest = null }
         }
     }
 }
