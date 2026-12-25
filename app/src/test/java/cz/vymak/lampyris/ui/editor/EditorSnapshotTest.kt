@@ -6,6 +6,7 @@ import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.ui.common.LoadState
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.io.TempDir
 import java.io.File
@@ -61,6 +62,16 @@ class EditorSnapshotTest {
         assertEquals(listOf("faktura.pdf", "uctenka-20261210.jpg"), files.map { it.name })
         assertEquals(listOf(false, true), files.map { it.isReceipt })
         assertEquals("application/pdf", files.first().mime)
+    }
+
+    @Test
+    fun `a date kept by an older version stays, one nobody has chosen is still known as such`() {
+        val untouched = form().copy(dateChosen = false)
+        val text = editorSnapshotOf(untouched, emptyList(), attachReceipt = true).encode()
+        assertEquals(untouched, decodeEditorSnapshot(text)!!.form.toForm())
+        val older = text.replace(""""dateChosen":false,""", "")
+        assertTrue(older != text)
+        assertTrue(decodeEditorSnapshot(older)!!.form.toForm()!!.dateChosen)
     }
 
     @Test

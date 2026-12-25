@@ -41,7 +41,8 @@ internal data class FormSnapshot(
     val date: String,
     /** ISO time ("14:35"); null = no time. */
     val time: String? = null,
-    val dateChosen: Boolean = false,
+    /** The version before this one did not say it: its date stays as it was. */
+    val dateChosen: Boolean = true,
     val splits: List<SplitSnapshot>,
 )
 
