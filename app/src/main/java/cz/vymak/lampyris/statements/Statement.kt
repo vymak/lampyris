@@ -62,6 +62,11 @@ data class ParsedStatement(
     val skippedStatements: Int = 0,
     /** Entries left out because they are not booked yet (camt.053). */
     val skippedPending: Int = 0,
+    /**
+     * The days the statement is for, when it says so and they may be other than [start] to [end]: rows with only a value
+     * date can be dated before them.
+     */
+    val covers: ClosedRange<LocalDate>? = null,
 )
 
 /** Authorisation times in the notes, which tell equal card payments apart. The text is stored, so it never changes. */

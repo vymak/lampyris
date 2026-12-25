@@ -72,6 +72,7 @@ data class ReviewFile(
         failed = problem != null || contextError != null || (statement?.skippedStatements ?: 0) > 0,
         format = statement?.format,
         period = statement?.let { it.start..it.end },
+        covers = statement?.covers,
     )
 
     /** Another target account: everything planned for the old one is dropped. */

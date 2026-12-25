@@ -149,6 +149,26 @@ class StatementParserTest {
     }
 
     @Test
+    fun `GPC says its days, whatever the value dates of its rows are`() {
+        /** One card payment: the day of the old balance, of the statement, the value date and the booking date (DDMMYY). */
+        fun covers(opened: String, closed: String, value: String, booked: String = "000000"): String {
+            val amount = "00000000001000"
+            val header = "0740000000283746519${"".padEnd(20)}$opened$amount+${"".padEnd(14, '0')}+$amount-${"".padEnd(14, '0')}+001$closed"
+            val item = "0750000000283746519${"".padEnd(16, '0')}0000000000001" + "0000000010001" + "".padEnd(30, '0') + value +
+                "Kiosek".padEnd(20) + "00203" + booked
+            val statement = StatementParser.parse("$header\r\n$item\r\n")
+            return "${statement.start}..${statement.end} for ${statement.covers}"
+        }
+        // A payment of Saturday in the statement of Monday, from a bank that gives no booking date.
+        assertEquals("2026-12-12..2026-12-14 for 2026-12-14..2026-12-14", covers("131226", "141226", value = "121226"))
+        assertEquals("2026-12-12..2026-12-14 for null", covers("000000", "141226", value = "121226"))
+        assertEquals("2026-12-12..2026-12-14 for null", covers("999999", "141226", value = "121226"))
+        // The bookings are inside it too, for a bank that puts its first day in the place of the day before.
+        assertEquals("2026-12-01..2026-12-31 for 2026-12-01..2026-12-31", covers("011226", "311226", value = "011226", booked = "011226"))
+        assertEquals("2026-12-14..2026-12-14 for 2026-12-14..2026-12-14", covers("141226", "141226", value = "121226", booked = "141226"))
+    }
+
+    @Test
     fun `GPC as CSOB exports it`() {
         val rows = StatementParser.parse(extended).rows
         assertEquals(

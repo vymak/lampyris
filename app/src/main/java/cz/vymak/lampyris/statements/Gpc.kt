@@ -9,9 +9,9 @@ import java.time.LocalDate
  * GPC statements (the Czech ABO fixed-width format; ČSOB internet banking offers it as "GPC"). Lines of 128 characters
  * (shorter ones are padded: some exports trim trailing spaces). Positions are 1-based:
  *
- * - 074 header: 4-19 own account (prefix 6 + number 10 digits, no bank code), 20-39 name, 46-59 old balance in
- *   hundredths + 60 sign, 61-74 new balance + 75 sign, 76-89 debit turnover + 90 sign, 91-104 credit turnover + 105
- *   sign, 106-108 statement number, 109-114 statement date (DDMMYY).
+ * - 074 header: 4-19 own account (prefix 6 + number 10 digits, no bank code), 20-39 name, 40-45 day of the old balance
+ *   (DDMMYY), 46-59 old balance in hundredths + 60 sign, 61-74 new balance + 75 sign, 76-89 debit turnover + 90 sign,
+ *   91-104 credit turnover + 105 sign, 106-108 statement number, 109-114 statement date.
  * - 075 item: 4-19 own account, 20-35 counter-account, 36-48 document number, 49-60 amount, 61 accounting code (1
  *   debit, 2 credit, 4 reversal of a debit, 5 reversal of a credit), 62-71 variable symbol, 72-81 "00" + bank code +
  *   constant symbol, 82-91 specific symbol, 92-97 value date, 98-117 counterparty name (ČSOB puts the cut payment type
@@ -38,6 +38,8 @@ internal object Gpc {
     private class Header(
         val line: Int,
         val account: String,
+        /** The day of [oldBalance]: the statement goes on from the next one. Null when the bank leaves it out. */
+        val oldDate: LocalDate?,
         val oldBalance: BigDecimal,
         val newBalance: BigDecimal,
         val debitTurnover: BigDecimal,
@@ -50,6 +52,8 @@ internal object Gpc {
 
     private class Item(
         val date: LocalDate,
+        /** Whether [date] is the booking date of the bank, not the value date in its place. */
+        val isBooked: Boolean,
         val valueDate: LocalDate?,
         val amount: BigDecimal,
         val currency: String,
@@ -108,6 +112,13 @@ internal object Gpc {
             return dateOrNull(year.toString(), value.substring(2, 4), value.substring(0, 2)) ?: fail(field, value)
         }
 
+        /** The same, null also for what is no date: for a field nothing else depends on. */
+        fun dateIfAny(from: Int, to: Int): LocalDate? = try {
+            dateOrNull(from, to, "")
+        } catch (_: StatementException) {
+            null
+        }
+
         fun text(from: Int, to: Int): String? = at(from, to).orNullIfBlank()
     }
 
@@ -159,7 +170,22 @@ internal object Gpc {
             end = maxOf(rows.maxOf { it.date }, last.date),
             closingBalance = last.newBalance,
             rows = rows,
+            covers = coveredDays(headers),
         )
+    }
+
+    /**
+     * The days a statement is for: from the day after its old balance (or from the first booking, for a bank that puts the
+     * first day there) to its own date. Without a day of the old balance the bookings tell it, unless one of them has only a
+     * value date.
+     */
+    private fun coveredDays(headers: List<Header>): ClosedRange<LocalDate>? {
+        val days = headers.flatMap { header ->
+            val opened = header.oldDate?.takeIf { it < header.date }?.plusDays(1)
+            if (opened == null && header.items.any { !it.isBooked }) return null
+            listOf(opened ?: header.date, header.date) + header.items.filter { it.isBooked }.map { it.date }
+        }
+        return days.min()..days.max()
     }
 
     private fun readRecords(text: String): List<Header> {
@@ -207,6 +233,7 @@ internal object Gpc {
     private fun readHeader(f: Fields) = Header(
         line = f.line,
         account = f.digits(4, 19, AppTexts.string(R.string.import_gpc_f_account)),
+        oldDate = f.dateIfAny(40, 45),
         oldBalance = f.signed(46, 59, AppTexts.string(R.string.import_gpc_f_old_balance)),
         newBalance = f.signed(61, 74, AppTexts.string(R.string.import_gpc_f_new_balance)),
         debitTurnover = f.signed(76, 89, AppTexts.string(R.string.import_gpc_f_turnover)).abs(),
@@ -231,13 +258,14 @@ internal object Gpc {
         val constant = f.digits(72, 81, "KS")
         val specific = f.digits(82, 91, "SS")
         val valueDate = f.dateOrNull(92, 97, AppTexts.string(R.string.import_gpc_f_value_date))
+        val bookingDate = f.dateOrNull(123, 128, AppTexts.string(R.string.import_gpc_f_booking_date))
         val currencyCode = f.at(119, 122).trim()
         val currency = if (currencyCode.isEmpty()) "CZK" else CURRENCIES[currencyCode.padStart(4, '0').drop(1)]
         // 1 debit (out), 2 credit (in), 4 reversal of a debit (money back), 5 reversal of a credit (money out again).
         val out = code == "1" || code == "5"
         return Item(
-            date = f.dateOrNull(123, 128, AppTexts.string(R.string.import_gpc_f_booking_date))
-                ?: valueDate ?: header.date,
+            date = bookingDate ?: valueDate ?: header.date,
+            isBooked = bookingDate != null,
             valueDate = valueDate,
             amount = if (out) amount.negate() else amount,
             currency = currency ?: f.fail(AppTexts.string(R.string.import_gpc_f_currency), currencyCode),

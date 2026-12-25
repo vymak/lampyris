@@ -1105,6 +1105,14 @@ store something in common, the formats must not diverge: `external_id` of import
   before another try. "Select all" never ticks what the plan left for the user to decide (`isPlain`).
 - `statements/mail/`: `MailRules`, `ZipReader` (ZipCrypto and WinZip AES in memory), `CsobCardMail`, `AiCardMail`,
   `EmailFiles` and `EmailBatch` (repeats between the files of a sync, never within one file, which e-mails are completely in Firefly III).
+  Without a common id a repeat is a guess the user can tick: another format of the statement (±3 days), the daily and the
+  monthly statement of one format that only number their payments (`isWeakId`; the same day, and only when the statements have
+  a day in common: `ParsedStatement.covers`), a card payment abroad by the amount in the other currency (`mayBook`: booked no
+  sooner; the day of the purchase has to agree, about ±2 days when the e-mail names both amounts). A sure match of a card
+  payment needs the same amount AND currency. `EmailBatch.settle` gives each stored transaction to one payment of the whole
+  sync; when a row of that payment has another bank id, nobody gets it and the user decides, and a card payment authorised
+  at another time than the stored one is new. These rules are the ones of Lampyris web (`emailSync.ts`); equal payments on
+  near days break easily, so change them in both and measure lost and doubled payments on random mailboxes first.
 - `data/imap/`: our own small IMAP client (no library). `ImapConnection` is always TLS or STARTTLS with the host name
   checked and has size limits for everything it reads; `ImapClient` adds timeouts and closes the socket on
   cancellation. Mail is read with `BODY.PEEK` and marked only by `acknowledge`. Errors carry no server text.

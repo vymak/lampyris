@@ -151,25 +151,33 @@ data class PlannedFile(
     val format: StatementFormat? = null,
     /** The days the statement covers. */
     val period: ClosedRange<LocalDate>? = null,
-)
+    /** The days it is for, when they are other than [period], which reaches to its first row ([ParsedStatement.covers]). */
+    val covers: ClosedRange<LocalDate>? = null,
+) {
+    /** Whether the two statements have a day in common; one that does not say its days may be for any. */
+    fun overlaps(other: PlannedFile): Boolean {
+        val mine = covers ?: period ?: return true
+        val theirs = other.covers ?: other.period ?: return true
+        return mine.start <= theirs.endInclusive && theirs.start <= mine.endInclusive
+    }
+}
 
 /** A row of a file within the sync. */
 data class RowId(val file: String, val row: String)
 
 internal object EmailBatch {
 
-    /** One side of a transfer between own accounts, with its amount in every currency the statement gives. */
-    private class Transfer(val id: RowId, val account: String, val from: String, val to: String, row: StatementRow) {
-        val date: LocalDate = row.date
-        private val amounts = listOfNotNull(
-            row.currency to row.amount.abs(),
-            row.foreignCurrency?.let { currency -> row.foreignAmount?.let { currency to it.abs() } },
-        )
+    /** The amount of this row, without its sign, in every currency the file gives. */
+    private fun StatementRow.amounts(): Set<Pair<String, BigDecimal>> = listOf(currency to amount, foreignCurrency to foreignAmount)
+        .mapNotNull { (code, value) -> if (code != null && value != null) code to value.abs().stripTrailingZeros() else null }.toSet()
 
+    private fun StatementRow.sharesAmountWith(other: StatementRow): Boolean = amounts().any { it in other.amounts() }
+
+    /** One side of a transfer between own accounts. */
+    private class Transfer(val id: RowId, val account: String, val from: String, val to: String, val row: StatementRow) {
         fun isOtherSideOf(side: Transfer): Boolean =
-            account != side.account && from == side.from && to == side.to &&
-                amounts.any { (currency, amount) -> side.amounts.any { it.first == currency && it.second.sameAs(amount) } } &&
-                ImportPlan.daysBetween(date, side.date) <= ImportPlan.DAY_TOLERANCE
+            account != side.account && from == side.from && to == side.to && row.sharesAmountWith(side.row) &&
+                ImportPlan.daysBetween(row.date, side.row.date) <= ImportPlan.DAY_TOLERANCE
     }
 
     /** The rows seen so far by what they have in common and, within their file, by how many equal ones came before. */
@@ -202,6 +210,28 @@ internal object EmailBatch {
                 row.row.date in theirs && other.row.row.date in mine &&
                 daysTo(other.row.row.date) <= ImportPlan.DAY_TOLERANCE
         }
+
+        /**
+         * The same payment under another number in a second statement of the same format: those that only number the
+         * payments of each statement start again in the daily and in the monthly one. Both have all payments of their days,
+         * so the day has to be the same. Two daily ones have none in common, although a bank that gives only value dates may
+         * date payments in both to the same weekend.
+         */
+        fun isRenumbered(other: Entry): Boolean =
+            account == other.account && file.format != null && file.format == other.file.format &&
+                (row.row.isWeakId || other.row.row.isWeakId) && row.row.date == other.row.row.date &&
+                row.row.currency == other.row.row.currency && row.row.amount.sameAs(other.row.row.amount) &&
+                file.overlaps(other.file)
+    }
+
+    /**
+     * By its days the purchase [card] may be this row: booked no sooner, and made on the day the statement gives for it, if
+     * any. About that day when both name both amounts; an amount abroad alone says less, so there the day has to be the same.
+     */
+    private fun StatementRow.mayBook(card: StatementRow): Boolean {
+        val bought = valueDate?.takeIf { it < date }
+        val tolerance = if (card.foreignAmount != null && foreignAmount != null) VALUE_DATE_TOLERANCE else 0
+        return date >= card.date && (bought == null || ImportPlan.daysBetween(bought, card.date) <= tolerance)
     }
 
     /** [repeats]: id of the later row → id of the first one; [maybe]: those of them that are only a guess. */
@@ -222,22 +252,26 @@ internal object EmailBatch {
      * only the second one of another file.
      *
      * Two formats of one statement have different bank ids: a row of the same amount within the tolerance repeats the
-     * other format's closest one, unless the user ticks it ([takenOver]) as a payment of its own.
+     * other format's closest one, unless the user ticks it ([takenOver]) as a payment of its own. So does one of the same
+     * day and amount in another statement of the same format, when an id is only its number in the statement.
      *
-     * A card payment from an e-mail repeats the same authorisation in another e-mail, or a statement row of that
-     * amount within the tolerance (each row stands for one payment), wherever the statement is; also one booked with
-     * another amount when both name the same amount abroad. For the card rows in [takenOver] it is the other way round:
-     * the statement row (unless already imported) repeats them.
+     * A card payment from an e-mail repeats the same authorisation in another e-mail, or a statement row of that amount and
+     * currency within the tolerance (each row stands for one payment), wherever the statement is; also one booked with
+     * another amount when both name the same amount in another currency (some e-mails name only that one) and the days fit
+     * ([mayBook]). For the card rows in [takenOver] it is the other way round: the statement row (unless already imported)
+     * repeats them.
      */
     fun repeats(files: List<PlannedFile>, takenOver: Set<RowId> = emptySet()): Map<RowId, RowId> =
         match(entriesOf(files).filter { it.row.counts }, takenOver).repeats
+
+    /** The first row of the payment the row [id] is of. */
+    private fun rootOf(id: RowId, repeats: Map<RowId, RowId>): RowId = generateSequence(id) { repeats[it] }.last()
 
     private fun match(entries: List<Entry>, takenOver: Set<RowId>): Matches {
         val repeats = LinkedHashMap<RowId, RowId>()
         val maybe = HashSet<RowId>()
         val (cards, booked) = entries.partition { it.isCard }
         val seen = Occurrences()
-        val transfers = mutableListOf<Transfer>()
         for (entry in booked) {
             val row = entry.row.row
             val amount = row.amount.stripTrailingZeros()
@@ -246,21 +280,46 @@ internal object EmailBatch {
                 entry.id,
                 listOf(entry.account, amount, bankId ?: row.description, row.date.takeIf { bankId == null || row.isWeakId }),
             )
-            if (first != null) {
-                repeats[entry.id] = first
-                continue
-            }
-            val other = entry.row.transferAccount?.id
-            if (entry.row.type == TransactionType.TRANSFER && other != null) {
-                val out = row.amount.signum() < 0
-                val side = Transfer(entry.id, entry.account, if (out) entry.account else other, if (out) other else entry.account, row)
-                // The other side is in the other account's statement; two equal rows of one account are two transfers.
-                val match = transfers.firstOrNull { it.isOtherSideOf(side) }
-                if (match != null) {
-                    repeats[entry.id] = match.id
-                    transfers -= match
-                    continue
+            if (first != null) repeats[entry.id] = first
+        }
+
+        // Another statement of the same format with other numbers, file by file; each payment is once in a file. Of several
+        // equal ones the row of the same shop first.
+        val before = ArrayList<Entry>()
+        for (own in booked.groupBy { it.file.key }.values) {
+            val found = own.filter { it.id in repeats }.mapTo(HashSet()) { rootOf(it.id, repeats) }
+            for (sameText in listOf(true, false)) {
+                for (later in own) {
+                    if (later.id in repeats || later.id in takenOver) continue
+                    val known = before.firstOrNull {
+                        it.isRenumbered(later) && (!sameText || it.row.row.description == later.row.row.description) &&
+                            rootOf(it.id, repeats) !in found
+                    } ?: continue
+                    val origin = rootOf(known.id, repeats)
+                    found += origin
+                    repeats[later.id] = origin
+                    maybe += later.id
                 }
+            }
+            before += own
+        }
+
+        val transfers = mutableListOf<Transfer>()
+        /** Rows that repeat the side of the other account. */
+        val sides = HashSet<RowId>()
+        for (entry in booked) {
+            val other = entry.row.transferAccount?.id
+            if (entry.id in repeats || entry.row.type != TransactionType.TRANSFER || other == null) continue
+            val out = entry.row.row.amount.signum() < 0
+            val (from, to) = if (out) entry.account to other else other to entry.account
+            val side = Transfer(entry.id, entry.account, from, to, entry.row.row)
+            // The other side is in the other account's statement; two equal rows of one account are two transfers.
+            val match = transfers.firstOrNull { it.isOtherSideOf(side) }
+            if (match != null) {
+                repeats[entry.id] = match.id
+                sides += entry.id
+                transfers -= match
+            } else {
                 transfers += side
             }
         }
@@ -268,18 +327,20 @@ internal object EmailBatch {
         // Another format of the same statement, file by file; each row stands for one row of every other format.
         val used = HashSet<Pair<RowId, StatementFormat?>>()
         val earlier = ArrayList<Entry>()
-        for ((file, own) in booked.groupBy { it.file }) {
+        for (own in booked.groupBy { it.file.key }.values) {
+            val format = own.first().file.format
             val open = own.filter { it.id !in repeats }
             open.filter { it.id !in takenOver }
                 .flatMap { later -> earlier.filter { it.maybeSameAs(later) }.map { Triple(later, it, it.daysTo(later.row.row.date)) } }
                 .sortedBy { it.third }
                 .forEach { (later, first, _) ->
-                    if (later.id !in repeats && used.add(first.id to file.format)) {
+                    if (later.id !in repeats && used.add(first.id to format)) {
                         repeats[later.id] = first.id
                         maybe += later.id
                     }
                 }
-            earlier += open.filter { it.id !in repeats }
+            // A transfer known from the other account's statement can be in another format of this one too.
+            earlier += own.filter { it.id !in repeats || it.id in sides }
         }
 
         for (card in cards) {
@@ -309,12 +370,10 @@ internal object EmailBatch {
                     if (!sure) maybe += later.id
                 }
         }
-        pair(sure = true) { card, statement -> statement.amount.sameAs(card.amount) }
-        // The bank books a payment abroad at another rate than the one it announced.
+        pair(sure = true) { card, statement -> statement.currency == card.currency && statement.amount.sameAs(card.amount) }
+        // The bank books a payment abroad at another rate than the one it announced, or it announced only the amount abroad.
         pair(sure = false) { card, statement ->
-            val abroad = card.foreignAmount
-            abroad != null && statement.foreignAmount?.sameAs(abroad) == true && statement.foreignCurrency == card.foreignCurrency &&
-                statement.amount.signum() == card.amount.signum()
+            statement.amount.signum() == card.amount.signum() && statement.sharesAmountWith(card) && statement.mayBook(card)
         }
         return Matches(repeats, maybe)
     }
@@ -323,37 +382,99 @@ internal object EmailBatch {
      * [files] with every stored transaction standing for one payment of the whole sync. Each file is planned on its
      * own, so four card payments of 65 Kč in four e-mails all find the one of 65 Kč in Firefly III, and three real
      * payments would be left out. The closest payment keeps it, the others look for another one or are new. Rows that
-     * are the same payment (a card payment and its statement row, two formats of a statement) share it.
+     * are the same payment (a card payment and its statement row, two formats of a statement) share it, with two exceptions:
+     * - a card payment that is surely another one ([ImportPlan.Stored.isOtherCardPayment]) was only paired with the wrong
+     *   statement row: the row keeps the transaction and the card payment is new;
+     * - a row with another bank id may be another payment or the same one from another format of the bank. Then nobody gets
+     *   the transaction, it is only shown as similar and the user decides.
+     * Always worked out from the candidates of the plan, so the order in which the files are planned does not matter.
      */
     fun settle(files: List<PlannedFile>): List<PlannedFile> {
         val entries = entriesOf(files)
         val repeats = match(entries, emptySet()).repeats
-        fun rootOf(id: RowId): RowId = generateSequence(id) { repeats[it] }.last()
+        // Surely stored, also from the statement of the other account of a transfer.
+        val fixed = entries.filter { it.row.duplicate != null && it.row.duplicate.reason != DuplicateReason.AMOUNT_DATE }
+            .map { it to checkNotNull(it.row.duplicate).group }
+        val storedAs = fixed.associate { (entry, group) -> rootOf(entry.id, repeats) to group }
         val changed = HashMap<RowId, ImportRow>()
         for (ofAccount in entries.groupBy { it.account }.values) {
-            val payments = ofAccount.groupBy { rootOf(it.id) }.values
-            val claims = payments.map { payment -> payment.mapNotNull { it.row.duplicate?.group?.id }.toSet() }
-            if (claims.flatten().groupingBy { it }.eachCount().values.none { it > 1 }) continue
-            val (fixed, open) = payments.partition { p -> p.any { it.row.duplicate != null && it.row.duplicate.reason != DuplicateReason.AMOUNT_DATE } }
-            val used = fixed.flatMap { p -> p.mapNotNull { it.row.duplicate?.group?.id } }.toHashSet()
-            val found = HashMap<RowId, TransactionGroup>()
-            open.flatMap { payment -> payment.flatMap { e -> e.row.candidates.map { rootOf(e.id) to it } } }
-                .sortedBy { it.second.distance }
-                .forEach { (payment, candidate) ->
-                    if (payment !in found && used.add(candidate.group.id)) found[payment] = candidate.group
-                }
-            for (entry in open.flatten()) {
-                val group = found[rootOf(entry.id)]
-                if (group?.id == entry.row.duplicate?.group?.id) continue
-                changed[entry.id] = entry.row.copy(
-                    duplicate = group?.let { Duplicate(it, DuplicateReason.AMOUNT_DATE) },
-                    nearMatch = entry.row.nearMatch.takeIf { group == null },
-                    selected = group == null && entry.row.nearMatch == null,
-                )
-            }
+            changed += settleAccount(ofAccount.groupBy { rootOf(it.id, repeats) }, storedAs, fixed.map { it.second.id })
         }
         if (changed.isEmpty()) return files
         return files.map { file -> file.copy(rows = file.rows?.map { changed[RowId(file.key, it.key)] ?: it }) }
+    }
+
+    /** The transaction [group] and how well it fits the rows [of] the payment [root]. */
+    private class Claim(val root: RowId, val of: List<Entry>, val group: TransactionGroup, val distance: Double)
+
+    /**
+     * The changed rows of one account. [payments]: its rows by the first row of their payment; [storedAs]: the transaction of
+     * each payment that is surely stored; [taken]: ids of all such transactions.
+     */
+    private fun settleAccount(
+        payments: Map<RowId, List<Entry>>,
+        storedAs: Map<RowId, TransactionGroup>,
+        taken: List<String>,
+    ): Map<RowId, ImportRow> {
+        val changed = HashMap<RowId, ImportRow>()
+        val open = payments.filterKeys { it !in storedAs }.toList().toMutableList()
+        // Each file is planned on its own, so another row of a stored payment may be planned with another transaction. It
+        // shares the stored one when that fits it. Otherwise that it is that payment may be a wrong guess (equal payments on
+        // near days): it is a payment of its own and keeps its transaction unless another one gets it, then the user is asked.
+        for ((root, stored) in storedAs) {
+            val (fitting, apart) = payments[root].orEmpty()
+                .filter { it.row.duplicate?.reason == DuplicateReason.AMOUNT_DATE && it.row.duplicate.group.id != stored.id }
+                .partition { entry -> entry.row.candidates.any { it.group.id == stored.id } }
+            for (entry in fitting) {
+                changed[entry.id] = entry.row.copy(duplicate = Duplicate(stored, DuplicateReason.AMOUNT_DATE), selected = false)
+            }
+            if (apart.isNotEmpty()) open += root to apart
+        }
+
+        val used = taken.toHashSet()
+        /** The transaction of a row, and the one a payment was refused. */
+        val found = HashMap<RowId, TransactionGroup>()
+        val refused = HashMap<RowId, TransactionGroup>()
+        val settled = HashSet<RowId>()
+        val disputed = HashSet<String>()
+        val claims = open.flatMap { (root, of) ->
+            val stored = storedAs[root]?.let(ImportPlan::Stored)
+            of.flatMap { entry ->
+                // One that may be the stored payment after all comes after the others; a card payment may be known to be another one.
+                val last = if (stored != null && !stored.isOtherCardPayment(entry.row.row)) 2 * ImportPlan.NEAR_DAYS else 0
+                entry.row.candidates.map { Claim(root, of, it.group, it.distance + last) }
+            }
+        }
+        for (claim in claims.sortedBy { it.distance }) {
+            if (claim.root in settled || claim.group.id in used) continue
+            val stored = ImportPlan.Stored(claim.group)
+            val sharing = claim.of.filterNot { stored.isOtherCardPayment(it.row.row) }
+            // Once the closest payment was refused it, a more distant one must not get it unasked either.
+            if (claim.group.id in disputed || sharing.any { stored.hasOtherIdThan(it.row.row) }) {
+                disputed += claim.group.id
+                refused.putIfAbsent(claim.root, claim.group)
+                continue
+            }
+            used += claim.group.id
+            settled += claim.root
+            sharing.forEach { found[it.id] = claim.group }
+        }
+
+        for ((root, of) in open) {
+            for (entry in of) {
+                val row = entry.row
+                val group = found[entry.id]
+                val near = if (group != null) {
+                    null
+                } else {
+                    row.plannedNearMatch ?: refused[root].takeIf { root !in settled } ?: storedAs[root]
+                }
+                if (group?.id == row.duplicate?.group?.id && (group != null || near?.id == row.nearMatch?.id)) continue
+                changed[entry.id] =
+                    row.copy(duplicate = group?.let { Duplicate(it, DuplicateReason.AMOUNT_DATE) }, nearMatch = near).preselected()
+            }
+        }
+        return changed
     }
 
     /**
@@ -403,4 +524,7 @@ internal object EmailBatch {
     }
 
     private const val MAX_CHAIN = 10
+
+    /** Days the value date of a card payment may be away from the purchase: some banks give another day, or that of the shop. */
+    private const val VALUE_DATE_TOLERANCE = 2L
 }

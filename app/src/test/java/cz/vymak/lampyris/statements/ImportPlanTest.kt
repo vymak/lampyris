@@ -241,6 +241,15 @@ class ImportPlanTest {
     }
 
     @Test
+    fun `a card payment is not one booked on an earlier day`() {
+        val booked = stored("booked", W, "2026-12-14", "45", externalId = "B-1")
+        val card = statementRow(0, "2026-12-15", "-45", valueDate = null, cardTime = "15:00:00")
+        assertEquals(null to null, plan(card, existing = listOf(booked)).single().let { it.duplicate to it.nearMatch })
+        // Typed by hand it may say any day.
+        assertEquals("typed", plan(card, existing = listOf(stored("typed", W, "2026-12-14", "45"))).single().duplicate?.group?.id)
+    }
+
+    @Test
     fun `own accounts make transfers in both directions`() {
         val rows = plan(
             statementRow(0, "2026-12-05", "-5000", partyAccount = "283746519/0300"),

@@ -62,6 +62,8 @@ data class ImportRow(
     val duplicate: Duplicate? = null,
     /** A transaction that looks similar: the user decides. */
     val nearMatch: TransactionGroup? = null,
+    /** E-mail sync: [nearMatch] as planned, before the other files of the sync were taken into account. */
+    val plannedNearMatch: TransactionGroup? = nearMatch,
     val description: String,
     /** Expense account (withdrawal) or revenue account (deposit) name; unused for transfers. */
     val counterparty: String,
@@ -244,9 +246,27 @@ internal object ImportPlan {
 
     fun daysBetween(a: LocalDate, b: LocalDate): Long = abs(ChronoUnit.DAYS.between(a, b))
 
-    /** The existing transaction as the plan compares it: its ids, its signed amount and its day. */
-    private class Existing(val group: TransactionGroup, accountId: String) {
+    /** What a stored transaction says about the payment it stands for: its bank ids, its day and its authorisation. */
+    open class Stored(val group: TransactionGroup) {
         val ids = group.splits.mapNotNull { it.externalId.orNullIfBlank() }
+        val day: LocalDate = group.date.toLocalDate()
+        val stamp = CardStamp.of(group.first.notes)
+
+        fun hasIdOf(row: StatementRow): Boolean = row.externalId.orNullIfBlank()?.let { it in ids } == true
+
+        /** It has another bank id than [row]: another payment, or the same one from another format of the bank. */
+        fun hasOtherIdThan(row: StatementRow): Boolean = row.externalId.orNullIfBlank() != null && ids.isNotEmpty() && !hasIdOf(row)
+
+        /**
+         * It is surely not the card payment [row] of an e-mail, however similar: it was authorised at another time, or it
+         * comes from a statement with a day on which this card payment had not been made yet.
+         */
+        fun isOtherCardPayment(row: StatementRow): Boolean =
+            row.cardStamp != null && if (stamp != null) stamp != row.cardStamp else ids.isNotEmpty() && day < row.date
+    }
+
+    /** The existing transaction as the plan compares it, with its signed amount. */
+    private class Existing(group: TransactionGroup, accountId: String) : Stored(group) {
 
         /** The signed amount per currency: a transfer between currencies has one for each account. */
         private val amounts: List<Pair<String, BigDecimal>> = buildList {
@@ -258,19 +278,12 @@ internal object ImportPlan {
                 add(foreignCurrency.code to foreign.abs().let { if (total.signum() < 0) it.negate() else it })
             }
         }
-        val day: LocalDate = group.date.toLocalDate()
-        val stamp = CardStamp.of(group.first.notes)
         val party = group.first.run { if (sourceId == accountId) destinationName else sourceName }
 
         fun hasAmountOf(row: StatementRow): Boolean =
             amounts.any { (currency, amount) -> currency == row.currency && amount.sameAs(row.amount) }
 
-        fun hasIdOf(row: StatementRow): Boolean = row.externalId.orNullIfBlank()?.let { it in ids } == true
-
         fun within(date: LocalDate?, tolerance: Long): Boolean = date != null && daysBetween(date, day) <= tolerance
-
-        /** Both are card payments from e-mails, authorised at different times: two payments, however similar. */
-        fun isOtherCardPayment(row: StatementRow) = row.cardStamp != null && stamp != null && stamp != row.cardStamp
     }
 
     private class Fit(val row: StatementRow, val existing: Existing, val distance: Double)
@@ -468,8 +481,7 @@ internal object ImportPlan {
 
     /** How far apart the row and the transaction are in days; null when they cannot be the same payment. */
     private fun distance(row: StatementRow, e: Existing): Double? {
-        if (!e.hasAmountOf(row) || e.isOtherCardPayment(row)) return null
-        if (row.externalId != null && e.ids.isNotEmpty() && !e.hasIdOf(row)) return null
+        if (!e.hasAmountOf(row) || e.isOtherCardPayment(row) || e.hasOtherIdThan(row)) return null
         val bought = row.valueDate ?: row.date
         // The day of the purchase counts before the booking day.
         val distances = listOfNotNull(
