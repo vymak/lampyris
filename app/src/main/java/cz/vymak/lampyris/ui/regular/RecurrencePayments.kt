@@ -46,6 +46,9 @@ internal val AS_OFTEN = 0.8..1.25
 /** Payments in so many last days say whether two contracts are both paid. */
 private const val BOTH_PAID_DAYS = 130L
 
+/** So many last payments of a subscription are compared with what a recurring transaction makes. */
+private const val COMPARED_PAYMENTS = 3
+
 /** So many next dates of a recurring transaction are compared. */
 private const val COMPARED_DATES = 3
 
@@ -464,10 +467,15 @@ internal fun sameAsSubscriptions(
  * Whether the history has payments of this one next to those in [paid], which are the subscription's: then they are two
  * contracts. In at least two periods, or in all when these are fewer, another payment is nearer to this one by price and day,
  * or by the day alone when the subscription costs something else: the recurring transaction may have an old price or a new one.
+ * Once is enough when the subscription costs something else and what came with it is just what this one makes.
  */
 private fun RunningRecurrence.isPaidBeside(paid: List<HistoryEntry>, unlinked: List<HistoryEntry>): Boolean {
     fun isNearer(other: HistoryEntry, own: HistoryEntry) = distanceOf(other) <= distanceOf(own) ||
         (!samePrice(payment.amount, own.amount) && daysOffFrom(other.date) <= minOf(daysOffFrom(own.date), daysOff(stepDays)))
+    val isMade = paid.takeLast(COMPARED_PAYMENTS).any { own ->
+        !samePrice(payment.amount, own.amount) && unlinked.any { samePrice(payment.amount, it.amount) && abs(ChronoUnit.DAYS.between(it.date, own.date)) <= daysOff(stepDays) }
+    }
+    if (isMade) return true
     val beside = paid.count { own -> unlinked.any { areInOnePeriod(it.date, own.date) && isNearer(it, own) } }
     return beside >= 2 || (beside > 0 && beside == paid.size)
 }

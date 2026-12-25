@@ -295,6 +295,15 @@ class SubscriptionSeriesTest {
     }
 
     @Test
+    fun `a recurring transaction for something else on the bill is another payment from its first one`() {
+        // The television has its own recurring transaction since December.
+        val phone = contract("s", "Smlouva", "2026-01-12", 5500)
+        val paid = bills({ month -> listOf(5500 to "s", 3500 to null).filter { it.second != null || month == 12 } }, "Operátor")
+        val television = recurrence("r", "Zvlášť", "3500", 12, party = "Operátor", firstDate = "2026-12-12")
+        assertEquals(listOf(3500, 5500), regularOf(paid, listOf(phone), listOf(television)).prices())
+    }
+
+    @Test
     fun `a recurring transaction with a new price is still the payment of its subscription`() {
         val housing = listOf(contract("s", "Bydlení", "2026-01-05", 11000, 13000))
         fun raised(amount: Int) = recurrence("r", "Trvalý příkaz", "$amount", 5, party = "Jan Novák").copy(latestDate = day("2026-12-05"))
