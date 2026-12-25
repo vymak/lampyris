@@ -189,13 +189,20 @@ private class PartsLinker(
         return Bill(own, free.filter { it.journalId !in known })
     }
 
-    /** What nobody has linked on the last bills of these payments, and whether it was on one of the two bills before too. */
+    /**
+     * What nobody has linked on the last bills of these payments, and whether it was on one of the two bills before too. What is on
+     * two of them is one thing, for the price of the later one.
+     */
     private fun unlinkedOn(payments: List<Payments>): List<Pair<HistoryEntry, Boolean>> {
         val bills = payments.flatMap { one -> (one.regular.map { it.split.groupId } + one.groupId).map { one to it } }.distinctBy { it.second }
-        return bills.flatMap { (one, group) ->
+        val result = ArrayList<Pair<HistoryEntry, Boolean>>()
+        for ((one, group) in bills.sortedByDescending { (_, group) -> byGroup.getValue(group).date }) {
             val before = one.groups.takeWhile { it != group }.takeLast(2).map { byGroup.getValue(it).free() }
-            byGroup.getValue(group).free().map { split -> split to before.any { bill -> bill.any { distance(it, split) != null } } }
+            val free = byGroup.getValue(group).free()
+            val later = pair(result.flatMap { (split, _) -> free.mapNotNull { entry -> distance(entry, split)?.let { Fit(split.journalId, entry.journalId, it) } } }).values.toSet()
+            free.filter { it.journalId !in later }.mapTo(result) { split -> split to before.any { bill -> bill.any { distance(it, split) != null } } }
         }
+        return result
     }
 
     /**

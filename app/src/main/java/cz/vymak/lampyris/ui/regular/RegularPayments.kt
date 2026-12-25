@@ -289,7 +289,7 @@ private fun List<HistoryEntry>.keptAlone(subscriptions: List<Subscription>, recu
         val made = alone.filter { (one, _) -> !one.recurrence.firstDate.isAfter(split.date.plusDays(SETTLED_BEFORE)) && one.parts.single().isTo(split) }
             .filter { (one, own) -> own.none { it.journalId != split.journalId && one.areInOnePeriod(it.date, split.date) } }
             .mapNotNull { (one, _) -> one.parts.single().priceDistanceTo(split)?.let { "recurrence:${one.recurrence.id}" to it + one.daysOffFrom(split.date) / one.stepDays } }
-        val due = unpaid.filter { split.amount in it.second }.mapNotNull { (one, _) ->
+        val due = unpaid.filter { (one, prices) -> one.currency.sameAs(split.currency) && split.amount in prices }.mapNotNull { (one, _) ->
             val step = stepDays(one.paymentsPerYear() ?: return@mapNotNull null)
             val around = (step / 2).toLong()
             one.occurrences(split.date.minusDays(around), split.date.plusDays(around)).orEmpty()
