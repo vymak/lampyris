@@ -182,8 +182,8 @@
     <string name="rules_apply_no_active_rules_text">Skupina „%1$s“ nemá žádné zapnuté pravidlo, takže není co použít.</string>
     <string name="rules_apply_running">Provádím pravidla… Může to chvíli trvat.</string>
     <string name="rules_apply_unknown_title">Výsledek není známý</string>
-    <string name="rules_apply_unknown_text">Server provedení pravidel nepotvrdil. Možná už proběhla, nebo na serveru ještě běží. Než je použijete znovu, zkontrolujte transakce: některé změny by se mohly provést dvakrát.</string>
-    <string name="rules_apply_unknown_code">Server vrátil chybu (HTTP %1$d).</string>
+    <string name="rules_apply_unknown_text">Provedení pravidel se nepotvrdilo. Možná už proběhla, nebo ještě běží. Než je použijete znovu, zkontrolujte transakce: některé změny by se mohly provést dvakrát.</string>
+    <string name="rules_apply_unknown_code">Chyba HTTP %1$d.</string>
     <string name="rules_apply_done">Hotovo. Transakce z období %1$s byly zpracovány.</string>
 
     <!-- Test -->
