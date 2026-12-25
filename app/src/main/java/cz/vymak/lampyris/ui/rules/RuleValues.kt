@@ -12,6 +12,7 @@ import cz.vymak.lampyris.domain.model.RuleTrigger
 import cz.vymak.lampyris.domain.model.RuleTriggerMoment
 import cz.vymak.lampyris.ui.format.decimalSeparator
 import cz.vymak.lampyris.ui.format.formatDate
+import cz.vymak.lampyris.ui.format.parseAmount
 import java.text.Normalizer
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
@@ -38,6 +39,9 @@ enum class RuleValueError(@StringRes val messageRes: Int) {
 
 object RuleValues {
 
+    /** Decimals of most currencies; an amount field reads "1.250" as 1.25 only for a currency with three. */
+    const val DEFAULT_DECIMALS = 2
+
     private val AMOUNT = Regex("""^\d+([.,]\d+)?$""")
     private val ISO_DATE = Regex("""^(19|20)\d{2}-\d{2}-\d{2}$""")
     private val PARTIAL_DATE = Regex("""^(\d{4}|xxxx)-(\d{2}|xx)-(\d{2}|xx)$""", RegexOption.IGNORE_CASE)
@@ -58,24 +62,64 @@ object RuleValues {
     fun isExpression(value: String): Boolean = value.length > 1 && value.startsWith("=")
 
     /**
-     * The trigger value as it is sent: "true" for triggers without a value, amounts with a dot and no spaces, ids
-     * without spaces, everything else trimmed. Values of unknown keys are kept exactly as they are.
+     * The trigger value as it is sent: "true" for triggers without a value, amounts with a dot and no separators, ids
+     * without spaces, everything else trimmed. Values of unknown keys are kept exactly as they are. A rule has no
+     * currency, so [decimals] are those of the primary one.
      */
-    fun normalizeTrigger(type: String, value: String): String {
+    fun normalizeTrigger(type: String, value: String, decimals: Int = DEFAULT_DECIMALS): String {
         val spec = RuleCatalog.trigger(type) ?: return value
-        return normalize(spec.kind, value, isTrigger = true)
+        return normalize(spec.kind, value, isTrigger = true, decimals)
     }
 
     /** The action value as it is sent ("" for actions without a value); expressions are only trimmed. */
-    fun normalizeAction(type: String, value: String): String {
+    fun normalizeAction(type: String, value: String, decimals: Int = DEFAULT_DECIMALS): String {
         val spec = RuleCatalog.action(type) ?: return value
         if (isExpression(value.trim())) return value.trim()
-        return normalize(spec.kind, value, isTrigger = false)
+        return normalize(spec.kind, value, isTrigger = false, decimals)
     }
 
-    private fun normalize(kind: RuleValueKind, value: String, isTrigger: Boolean): String = when (kind) {
+    /** The server's reading of an amount: a comma is a decimal point, thousands are not separated. */
+    private fun serverAmount(value: String): String = value.replace(SPACES, "").replace(',', '.')
+
+    /**
+     * A typed amount as it is sent. It is read like in every other amount field of a currency with [decimals] ("1,250" is
+     * 1250 for two, the server would take it for 1.25); what those fields refuse, such as more decimals ("0,125"), goes
+     * with a dot only.
+     */
+    private fun normalizeAmount(value: String, decimals: Int): String {
+        val plain = serverAmount(value)
+        val typed = parseAmount(value, decimals) ?: return plain
+        return if (AMOUNT.matches(plain) && plain.toBigDecimal().compareTo(typed) == 0) plain else typed.toPlainString()
+    }
+
+    /** A stored trigger value as the editor shows it, see [editable]. */
+    fun editableTrigger(type: String, value: String, decimals: Int = DEFAULT_DECIMALS): String =
+        editable(RuleCatalog.trigger(type)?.kind, value, decimals)
+
+    /**
+     * A stored action value as the editor shows it. An action with a comma in its amount does nothing on the server, which
+     * replaces it only in triggers. There is no number to keep: the user sees what is stored, and it is read like a typed
+     * one when the rule is saved.
+     */
+    fun editableAction(type: String, value: String, decimals: Int = DEFAULT_DECIMALS): String =
+        if (',' in value) value else editable(RuleCatalog.action(type)?.kind, value, decimals)
+
+    /**
+     * An amount like "1.250" is 1.25 on the server but would be sent as 1250 when the rule is saved again, so it is
+     * written in a way that keeps the number: "1.25", and "1.2340" for "1.234".
+     */
+    private fun editable(kind: RuleValueKind?, value: String, decimals: Int): String {
+        if (kind != RuleValueKind.AMOUNT) return value
+        val stored = serverAmount(value).takeIf { AMOUNT.matches(it) }?.toBigDecimal() ?: return value
+        fun sameWhenSent(text: String) = normalizeAmount(text, decimals).toBigDecimalOrNull()?.compareTo(stored) == 0
+        if (sameWhenSent(value)) return value
+        val text = stored.stripTrailingZeros().toPlainString()
+        return if (sameWhenSent(text)) text else "${text}0"
+    }
+
+    private fun normalize(kind: RuleValueKind, value: String, isTrigger: Boolean, decimals: Int): String = when (kind) {
         RuleValueKind.NONE -> if (isTrigger) RuleCatalog.NO_VALUE_TRIGGER else RuleCatalog.NO_VALUE_ACTION
-        RuleValueKind.AMOUNT -> value.replace(SPACES, "").replace(',', '.')
+        RuleValueKind.AMOUNT -> normalizeAmount(value, decimals)
         RuleValueKind.ID -> value.replace(SPACES, "")
         RuleValueKind.TRANSACTION_TYPE -> value.trim().lowercase()
         else -> value.trim()

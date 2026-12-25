@@ -40,6 +40,8 @@ data class RuleEditorUiState(
     val load: LoadState<Unit> = LoadState.Loading,
     /** Rule groups sorted by order. */
     val groups: List<RuleGroup> = emptyList(),
+    /** Decimals of the primary currency: how the amounts of [form] are read. */
+    val decimals: Int = RuleValues.DEFAULT_DECIMALS,
     val form: RuleForm = RuleForm(),
     /** The form as loaded or last saved; [dirty] compares against it. */
     val initialForm: RuleForm = RuleForm(),
@@ -141,15 +143,19 @@ class RuleEditorViewModel(
                 coroutineScope {
                     val groups = async { management.ruleGroups() }
                     val rule = ruleId?.let { id -> async { management.rule(id) } }
-                    groups.await().sortedBy { it.order } to rule?.await()
+                    val decimals = async {
+                        rulesCatching { repository.primaryCurrency().decimals }.getOrDefault(RuleValues.DEFAULT_DECIMALS)
+                    }
+                    Triple(groups.await().sortedBy { it.order }, rule?.await(), decimals.await())
                 }
             }
-                .onSuccess { (groups, rule) ->
-                    val form = rule?.toForm(::nextKey) ?: newForm(groups)
+                .onSuccess { (groups, rule, decimals) ->
+                    val form = rule?.toForm(::nextKey, decimals) ?: newForm(groups)
                     _state.update {
                         it.copy(
                             load = LoadState.Success(Unit),
                             groups = groups,
+                            decimals = decimals,
                             form = form,
                             initialForm = form,
                             errors = emptyMap(),
@@ -470,7 +476,7 @@ class RuleEditorViewModel(
     override fun onSave() {
         val s = _state.value
         if (!s.canSave) return
-        val errors = validateRuleForm(s.form, s.groups)
+        val errors = validateRuleForm(s.form, s.groups, s.decimals)
         if (errors.isNotEmpty()) {
             _state.update { it.copy(errors = errors) }
             _events.trySend(RuleEditorEvent.Message(R.string.rules_error_fix_fields))
@@ -478,7 +484,7 @@ class RuleEditorViewModel(
         }
         val form = s.form
         val stored = s.savedRule
-        val draft = form.toDraft()
+        val draft = form.toDraft(s.decimals)
         _state.update { it.copy(saving = true, errors = emptyMap(), picker = null) }
         viewModelScope.launch {
             rulesCatching {

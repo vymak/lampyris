@@ -61,8 +61,11 @@ sealed interface RuleFieldError {
     data class Server(val message: String) : RuleFieldError
 }
 
-/** Builds the editor rows of a loaded rule; [nextKey] hands out the local row keys. */
-fun Rule.toForm(nextKey: () -> Long): RuleForm = RuleForm(
+/**
+ * Builds the editor rows of a loaded rule; [nextKey] hands out the local row keys. [decimals] of the primary currency say
+ * how amounts are read; the form has to be validated and sent with the same ones.
+ */
+fun Rule.toForm(nextKey: () -> Long, decimals: Int = RuleValues.DEFAULT_DECIMALS): RuleForm = RuleForm(
     title = title,
     groupId = groupId,
     description = description.orEmpty(),
@@ -70,23 +73,23 @@ fun Rule.toForm(nextKey: () -> Long): RuleForm = RuleForm(
     strict = strict,
     stopProcessing = stopProcessing,
     moment = moment,
-    triggers = triggers.map { it.toRow(nextKey()) },
-    actions = actions.map { it.toRow(nextKey()) },
+    triggers = triggers.map { it.toRow(nextKey(), decimals) },
+    actions = actions.map { it.toRow(nextKey(), decimals) },
 )
 
-fun RuleTrigger.toRow(key: Long): RuleItemRow = RuleItemRow(
+private fun RuleTrigger.toRow(key: Long, decimals: Int): RuleItemRow = RuleItemRow(
     key = key,
     type = type,
-    value = value,
+    value = RuleValues.editableTrigger(type, value, decimals),
     prohibited = prohibited,
     active = active,
     stopProcessing = stopProcessing,
 )
 
-fun RuleAction.toRow(key: Long): RuleItemRow = RuleItemRow(
+private fun RuleAction.toRow(key: Long, decimals: Int): RuleItemRow = RuleItemRow(
     key = key,
     type = type,
-    value = value,
+    value = RuleValues.editableAction(type, value, decimals),
     active = active,
     stopProcessing = stopProcessing,
 )
@@ -98,7 +101,7 @@ fun RuleAction.toRow(key: Long): RuleItemRow = RuleItemRow(
  * The description is always sent as the plain text of the form ("" clears it): the repository writes it as given
  * (a null would also clear it) and un-escapes the server's HTML escaping when it reads rules.
  */
-fun RuleForm.toDraft(): RuleDraft = RuleDraft(
+fun RuleForm.toDraft(decimals: Int = RuleValues.DEFAULT_DECIMALS): RuleDraft = RuleDraft(
     groupId = groupId.orEmpty(),
     title = title.trim(),
     description = description.trim(),
@@ -109,7 +112,7 @@ fun RuleForm.toDraft(): RuleDraft = RuleDraft(
     triggers = triggers.map { row ->
         RuleTrigger(
             type = row.type,
-            value = RuleValues.normalizeTrigger(row.type, row.value),
+            value = RuleValues.normalizeTrigger(row.type, row.value, decimals),
             prohibited = row.prohibited,
             active = row.active,
             stopProcessing = row.stopProcessing,
@@ -118,7 +121,7 @@ fun RuleForm.toDraft(): RuleDraft = RuleDraft(
     actions = actions.map { row ->
         RuleAction(
             type = row.type,
-            value = RuleValues.normalizeAction(row.type, row.value),
+            value = RuleValues.normalizeAction(row.type, row.value, decimals),
             active = row.active,
             stopProcessing = row.stopProcessing,
         )
@@ -143,7 +146,11 @@ fun Rule.toDraft(): RuleDraft = RuleDraft(
 )
 
 /** Local validation of the whole form; empty = the form can be sent. */
-fun validateRuleForm(form: RuleForm, groups: List<RuleGroup>): Map<RuleFieldKey, RuleFieldError> {
+fun validateRuleForm(
+    form: RuleForm,
+    groups: List<RuleGroup>,
+    decimals: Int = RuleValues.DEFAULT_DECIMALS,
+): Map<RuleFieldKey, RuleFieldError> {
     val errors = LinkedHashMap<RuleFieldKey, RuleFieldError>()
     val title = form.title.trim()
     when {
@@ -158,12 +165,12 @@ fun validateRuleForm(form: RuleForm, groups: List<RuleGroup>): Map<RuleFieldKey,
         errors[RuleFieldKey.Description] = RuleFieldError.Local(R.string.rules_error_description_too_long)
     }
     form.triggers.forEach { row ->
-        RuleValues.validateTrigger(row.type, RuleValues.normalizeTrigger(row.type, row.value))?.let {
+        RuleValues.validateTrigger(row.type, RuleValues.normalizeTrigger(row.type, row.value, decimals))?.let {
             errors[RuleFieldKey.Row(row.key)] = RuleFieldError.Local(it.messageRes)
         }
     }
     form.actions.forEach { row ->
-        RuleValues.validateAction(row.type, RuleValues.normalizeAction(row.type, row.value))?.let {
+        RuleValues.validateAction(row.type, RuleValues.normalizeAction(row.type, row.value, decimals))?.let {
             errors[RuleFieldKey.Row(row.key)] = RuleFieldError.Local(it.messageRes)
         }
     }

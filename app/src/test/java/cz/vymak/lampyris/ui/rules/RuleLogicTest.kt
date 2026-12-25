@@ -73,6 +73,74 @@ class RuleLogicTest {
         assertNull(RuleValues.validateAction("set_amount", "=amount*2"))
     }
 
+    private fun assertAmount(expected: String, actual: String, typed: String) =
+        assertEquals(0, actual.toBigDecimal().compareTo(expected.toBigDecimal()), "$typed: $actual")
+
+    /** "1,250" was stored as 1.25. */
+    @Test
+    fun thousandsAreReadLikeInOtherAmountFields() {
+        for (typed in listOf("1,250", "1.250", "1 250", "1250", "1,250.00", "1.250,00", "1'250")) {
+            assertAmount("1250", RuleValues.normalizeTrigger("amount_more", typed), typed)
+            assertAmount("1250", RuleValues.normalizeAction("set_amount", typed), typed)
+            assertNull(RuleValues.validateTrigger("amount_more", RuleValues.normalizeTrigger("amount_more", typed)), typed)
+        }
+        assertEquals("1250", RuleValues.normalizeTrigger("amount_more", "1,250"))
+        assertEquals("1234567", RuleValues.normalizeTrigger("amount_more", "1,234,567"))
+        // More decimals than the other fields take, and what is no amount at all.
+        assertEquals("0.125", RuleValues.normalizeTrigger("amount_more", "0,125"))
+        assertEquals("1234.567", RuleValues.normalizeTrigger("amount_more", "1234,567"))
+        assertEquals("1.2345", RuleValues.normalizeTrigger("amount_more", "1,2345"))
+        for (wrong in listOf("-1,250", "1,25,250", "abc")) {
+            val sent = RuleValues.normalizeTrigger("amount_more", wrong)
+            assertEquals(RuleValueError.AMOUNT, RuleValues.validateTrigger("amount_more", sent), wrong)
+        }
+        assertEquals("=1,250", RuleValues.normalizeAction("set_amount", "=1,250"))
+    }
+
+    @Test
+    fun threeDecimalsAreReadWhenThePrimaryCurrencyHasThem() {
+        val typed = mapOf(
+            "1.250" to "1.25", "1,250" to "1.25", "12.500" to "12.5", "123.450" to "123.45", "1 250" to "1250", "1.234,567" to "1234.567",
+        )
+        for ((text, amount) in typed) {
+            assertAmount(amount, RuleValues.normalizeTrigger("amount_more", text, decimals = 3), text)
+            assertAmount(amount, RuleValues.normalizeAction("set_amount", text, decimals = 3), text)
+        }
+        // A currency without decimals reads thousands like one with two.
+        assertEquals("1250", RuleValues.normalizeTrigger("amount_more", "1.250", decimals = 0))
+    }
+
+    @Test
+    fun aStoredAmountIsNotChangedByOpeningAndSavingTheRule() {
+        /** The trigger as opened and as saved again, then the same of the action. */
+        fun saved(value: String): List<String> {
+            val stored = rule("1", "1", 1).copy(
+                triggers = listOf(RuleTrigger("amount_more", value)),
+                actions = listOf(RuleAction("set_amount", value)),
+            )
+            val opened = stored.toForm({ 1 })
+            val draft = opened.toDraft()
+            return listOf(opened.triggers[0].value, draft.triggers[0].value, opened.actions[0].value, draft.actions[0].value)
+        }
+        assertEquals(listOf("1.25", "1.25", "1.25", "1.25"), saved("1.250"))
+        // The server reads a comma as a decimal point only in the condition; the action has not worked at all.
+        assertEquals(listOf("1.25", "1.25", "1,250", "1250"), saved("1,250"))
+        assertEquals(listOf("12,50", "12.50", "12,50", "12.50"), saved("12,50"))
+        assertEquals(List(4) { "12" }, saved("12.000"))
+        assertEquals(List(4) { "1.2340" }, saved("1.234"))
+        for (value in listOf("1250", "1250.50", "99.90", "0.125", "1234.567", "=amount*2")) {
+            assertEquals(List(4) { value }, saved(value), value)
+        }
+    }
+
+    @Test
+    fun theFormIsCheckedAndSentWithTheDecimalsOfThePrimaryCurrency() {
+        val typed = form(listOf(RuleItemRow(1, "amount_more", "1.234,567")), listOf(RuleItemRow(2, "set_amount", "12.500")))
+        assertTrue(validateRuleForm(typed, listOf(group), decimals = 3).isEmpty())
+        val sent = typed.toDraft(decimals = 3)
+        assertEquals("1234.567" to "12.500", sent.triggers[0].value to sent.actions[0].value)
+    }
+
     @Test
     fun valuesAreRequiredCappedAndFreeOfQuotes() {
         assertEquals(RuleValueError.REQUIRED, RuleValues.validateTrigger("description_contains", "  "))
