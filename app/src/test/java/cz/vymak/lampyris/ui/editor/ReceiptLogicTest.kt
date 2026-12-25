@@ -239,6 +239,24 @@ class ReceiptLogicTest {
         assertEquals("312,15", paid.withReceipt(scan(currency = "EUR", total = null), null, 2, "CZK").splits.single().amount)
     }
 
+    /** The booked amount had to be typed again. */
+    @Test
+    fun `a stored payment keeps its amount and only gets the foreign one`() {
+        fun stored(change: SplitForm.() -> SplitForm = { this }) =
+            form(splits = listOf(SplitForm(key = 1, journalId = "11", amount = "310,25").change()))
+        fun EditorForm.amounts() = splits.first().let { Triple(it.amount, it.foreignAmount, it.foreignCurrencyCode) }
+        val filled = stored().withReceipt(euros, null, 2, "CZK")
+        assertEquals(Triple("310,25", "12,40", "EUR"), filled.amounts())
+        assertNull(receiptResultOf(euros, filled, "CZK").receiptCurrency, "nothing is missing")
+        val other = stored { copy(foreignAmount = "8", foreignCurrencyCode = "USD") }
+        assertEquals(Triple("310,25", "12,40", "EUR"), other.withReceipt(euros, null, 2, "CZK").amounts())
+        // A transfer takes no amount in a third currency.
+        assertEquals(Triple("310,25", "", ""), stored().copy(type = TransactionType.TRANSFER).withReceipt(euros, null, 2, "CZK").amounts())
+        // Without an amount there is nothing to keep, and a copy is another payment.
+        assertEquals(Triple("", "12,40", "EUR"), stored { copy(amount = "") }.withReceipt(euros, null, 2, "CZK").amounts())
+        assertEquals(Triple("", "12,40", "EUR"), stored { copy(journalId = null) }.withReceipt(euros, null, 2, "CZK").amounts())
+    }
+
     @Test
     fun `an account of the wrong type is used by name only`() {
         // The type was switched to a deposit while an expense account was looked up.

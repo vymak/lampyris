@@ -94,12 +94,13 @@ internal fun EditorForm.withReceipt(
 
 /**
  * This form with the [total] of a receipt in [otherCurrency] as the foreign amount ([foreignAmountToFill]). The amount is
- * left empty, so saving asks for it. A payment abroad that already has this foreign amount keeps both.
+ * left empty, so saving asks for it. A payment abroad that already has this foreign amount keeps both, and a stored payment
+ * keeps the amount it was booked as.
  */
 private fun EditorForm.withForeignTotal(total: BigDecimal, otherCurrency: String): EditorForm {
     val first = splits.first()
     if (first.isForeignFilled(otherCurrency) && foreignAmountOf(first)?.compareTo(total) == 0) return this
-    val filled = first.withFilledAmount("")
+    val filled = if (first.journalId != null && first.amount.isNotBlank()) first else first.withFilledAmount("")
     val foreign = foreignAmountToFill(type, otherCurrency, total, otherOwnCurrency(first))
     return copy(
         splits = listOf(
