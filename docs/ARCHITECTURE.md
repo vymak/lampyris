@@ -1190,7 +1190,9 @@ The `left-to-spend` of `summary/basic` is not used, it is of the view range set 
 **Budget planning** (`BudgetPlanRoute`, `ui/plan`): `BudgetPlanLogic` (pure) is a port of Lampyris web's `planLogic.ts`; keep
 both the same. One month at a time (the web has a table on wide windows). A cell is a `Limit` with exactly the month's
 dates, or `Covered` by a limit with other dates (shown by its share, never edited: a monthly one on top would count twice).
-A monthly auto-budget is announced (`auto`) and counted for months that have not started. Typed texts live in `edits` by
+An auto-budget is announced (`auto`) and counted for periods that have not started: a monthly one as a `Limit`, another
+one as the month's share in a `Covered` cell, which copying and filling leave alone. A half-year one with rollover or
+adjustment is announced only for the ledger in the phone (`ownLedger`), v6.7.23 of the server fails to make it. Typed texts live in `edits` by
 `cellKey`, also across months and process death. `confirm` reads the limits again (`changedElsewhere` refuses the whole
 save), writes them one by one with `setBudgetLimit`, puts each stored one into the shown plan and stays busy until the plan is read again; what is not stored stays
 typed in. The user's own expected income is `AppSettings.plannedIncome` (removed by signing out).

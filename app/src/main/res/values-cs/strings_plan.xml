@@ -24,6 +24,7 @@
     <string name="plan_left">Zbývá rozdělit</string>
     <string name="plan_note_auto">auto = tento limit se na začátku měsíce nastaví sám, pokud žádný nezadáte.</string>
     <string name="plan_note_covered">* Podíl z limitu na jiné období. Změníte ho v detailu rozpočtu.</string>
+    <string name="plan_note_covered_auto">auto * = takový limit se nastaví sám, až jeho období začne.</string>
     <string name="plan_note_carries">U rozpočtu, který si částku počítá z předchozího měsíce, ovlivní změna i další měsíc.</string>
     <string name="plan_note_currencies">Limity v jiných měnách se do součtu nepočítají.</string>
     <string name="plan_unsaved">Neuložené změny: %1$d</string>

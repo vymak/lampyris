@@ -2,7 +2,10 @@ package cz.vymak.lampyris.ui.plan
 
 import androidx.compose.runtime.Immutable
 import cz.vymak.lampyris.domain.model.AutoBudgetType
+import cz.vymak.lampyris.data.demo.next
+import cz.vymak.lampyris.data.demo.startOf
 import cz.vymak.lampyris.domain.model.Budget
+import cz.vymak.lampyris.domain.model.BudgetLimit
 import cz.vymak.lampyris.domain.model.BudgetPeriod
 import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
@@ -47,9 +50,9 @@ sealed interface PlanCell {
 
     /**
      * A limit with other dates (a quarter, a year) reaches into the month; [amount] is the month's share. A monthly
-     * limit on top would count twice, so it is only shown.
+     * limit on top would count twice, so it is only shown. [auto]: a part of it is yet to be set by the auto-budget.
      */
-    data class Covered(val amount: BigDecimal) : PlanCell
+    data class Covered(val amount: BigDecimal, val auto: Boolean = false) : PlanCell
 }
 
 @Immutable
@@ -91,17 +94,37 @@ private fun List<BigDecimal>.total(): BigDecimal = fold(BigDecimal.ZERO, BigDeci
 internal fun BigDecimal?.sameAs(other: BigDecimal?): Boolean =
     if (this == null || other == null) this == other else compareTo(other) == 0
 
-private val Budget.isMonthlyAuto: Boolean
-    get() = autoBudgetAmount != null && AutoBudgetType.fromApi(autoBudgetType) != AutoBudgetType.NONE &&
-        BudgetPeriod.fromApi(autoBudgetPeriod) == BudgetPeriod.MONTHLY
+/** How often the limit of the budget is set by itself; null when it is not. */
+private fun Budget.autoPeriod(ownLedger: Boolean): BudgetPeriod? {
+    val type = AutoBudgetType.fromApi(autoBudgetType)
+    if (type == AutoBudgetType.NONE || autoBudgetAmount == null) return null
+    // In v6.7.23 the cron job fails for these before it stores a limit (Navigation::subtractPeriod does not know "half_year").
+    val fails = !ownLedger && type != AutoBudgetType.RESET
+    return BudgetPeriod.fromApi(autoBudgetPeriod)?.takeUnless { it == BudgetPeriod.HALF_YEAR && fails }
+}
 
-private fun planCell(budget: Budget, currency: Currency, month: Period, today: LocalDate): PlanCell {
+/** The dates of the limits reaching into [month] that the auto-budget is yet to set: each on its first day, so after [today]. */
+private fun comingAutoLimits(budget: Budget, month: Period, today: LocalDate, ownLedger: Boolean): List<Period> {
+    val period = budget.autoPeriod(ownLedger) ?: return emptyList()
+    return generateSequence(period.startOf(month.start)) { period.next(it) }
+        .takeWhile { !it.isAfter(month.end) }
+        .filter { it.isAfter(today) }
+        .map { Period(it, period.next(it).minusDays(1)) }
+        .toList()
+}
+
+private fun planCell(budget: Budget, currency: Currency, month: Period, today: LocalDate, ownLedger: Boolean): PlanCell {
     val inCurrency = budget.limits.filter { it.currency.code == currency.code && overlapDays(it, month) > 0L }
     val exact = inCurrency.firstOrNull { it.start == month.start && it.end == month.end }
-    if (inCurrency.any { it !== exact }) return PlanCell.Covered(inCurrency.map { proratedLimit(it, month) }.total())
-    val automatic = budget.isMonthlyAuto && month.start.isAfter(today) &&
-        (budget.autoBudgetCurrencyCode ?: currency.code) == currency.code
-    return PlanCell.Limit(amount = exact?.amount, auto = budget.autoBudgetAmount.takeIf { automatic })
+    val amount = budget.autoBudgetAmount?.takeIf { (budget.autoBudgetCurrencyCode ?: currency.code) == currency.code }
+    val coming = if (amount == null) emptyList() else comingAutoLimits(budget, month, today, ownLedger)
+    // Only a period that has a limit with the same dates, whatever its currency, gets none.
+    val added = coming.filter { dates -> budget.limits.none { it.start == dates.start && it.end == dates.end } }
+    if (inCurrency.any { it !== exact } || added.any { it != month }) {
+        val limits = inCurrency + added.map { BudgetLimit("", budget.id, it.start, it.end, amount ?: BigDecimal.ZERO, currency, null, null) }
+        return PlanCell.Covered(limits.map { proratedLimit(it, month) }.total(), auto = added.isNotEmpty())
+    }
+    return PlanCell.Limit(amount = exact?.amount, auto = amount.takeIf { month in coming })
 }
 
 /**
@@ -120,7 +143,8 @@ private fun rowCurrency(budget: Budget, past: List<Budget>, primary: Currency): 
 
 /**
  * The active budgets in the user's order. [planned]: the budgets with every limit of [months]; [past]: the budgets of
- * each past month with the spending of that month, the last one being the current month.
+ * each past month with the spending of that month, the last one being the current month. [ownLedger]: the limits of the
+ * automatic budgets are made in the phone, not on a server.
  */
 internal fun planRows(
     planned: List<Budget>,
@@ -128,6 +152,7 @@ internal fun planRows(
     past: List<PastBudgets>,
     primary: Currency,
     today: LocalDate,
+    ownLedger: Boolean = false,
 ): List<PlanRow> {
     // Months before anything was spent in any budget are from before the user started, not months without spending.
     val started = past
@@ -155,9 +180,10 @@ internal fun planRows(
                 currency = currency,
                 past = history,
                 average = if (spent.signum() > 0) spent.divide(BigDecimal(whole.size), MathContext.DECIMAL64) else null,
-                carriesOver = budget.isMonthlyAuto && AutoBudgetType.fromApi(budget.autoBudgetType) != AutoBudgetType.RESET,
+                carriesOver = budget.autoPeriod(ownLedger) == BudgetPeriod.MONTHLY &&
+                    AutoBudgetType.fromApi(budget.autoBudgetType) != AutoBudgetType.RESET,
                 otherCurrencies = budget.limits.any { it.currency.code != currency.code },
-                cells = months.associate { it.start to planCell(budget, currency, it, today) },
+                cells = months.associate { it.start to planCell(budget, currency, it, today, ownLedger) },
             )
         }
 }
@@ -214,10 +240,15 @@ internal fun planChanges(rows: List<PlanRow>, months: List<Period>, edits: PlanE
  * The changes whose limit is not what the plan shows any more: [fresh] are the budgets with their limits read right
  * before saving. Writing them would silently undo what was changed elsewhere.
  */
-internal fun changedElsewhere(changes: List<PlanChange>, fresh: List<Budget>, today: LocalDate): List<PlanChange> =
+internal fun changedElsewhere(
+    changes: List<PlanChange>,
+    fresh: List<Budget>,
+    today: LocalDate,
+    ownLedger: Boolean = false,
+): List<PlanChange> =
     changes.filter { change ->
         val budget = fresh.firstOrNull { it.id == change.budgetId && it.active }
-        val cell = budget?.let { planCell(it, change.currency, change.month, today) } as? PlanCell.Limit
+        val cell = budget?.let { planCell(it, change.currency, change.month, today, ownLedger) } as? PlanCell.Limit
         cell == null || !cell.amount.sameAs(change.from)
     }
 

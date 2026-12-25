@@ -507,7 +507,8 @@ private fun BudgetRowItem(
         when (val cell = row.cells[month.start]) {
             null -> Unit
             is PlanCell.Covered -> Text(
-                text = "${moneyString(cell.amount, row.currency)} *",
+                text = moneyString(cell.amount, row.currency)
+                    .let { if (cell.auto) stringResource(R.string.plan_auto, it) else it } + " *",
                 style = MaterialTheme.typography.bodyLarge.tabularNumbers(),
                 textAlign = TextAlign.End,
                 modifier = modifier,
@@ -671,6 +672,7 @@ private fun PlanNotes(data: PlanData, month: Period, edits: PlanEdits, modifier:
             add(R.string.plan_note_auto)
         }
         if (cells.any { (_, cell) -> cell is PlanCell.Covered }) add(R.string.plan_note_covered)
+        if (cells.any { (_, cell) -> cell is PlanCell.Covered && cell.auto }) add(R.string.plan_note_covered_auto)
         if (data.rows.any { it.carriesOver && cellValue(it, month, edits).changed }) add(R.string.plan_note_carries)
         if (data.rows.any { it.currency.code != data.primary.code || it.otherCurrencies }) add(R.string.plan_note_currencies)
     }

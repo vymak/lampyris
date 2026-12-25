@@ -17,6 +17,7 @@ import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.i18n.AppTexts
 import cz.vymak.lampyris.notifications.BudgetLevel
 import cz.vymak.lampyris.notifications.budgetAlerts
+import cz.vymak.lampyris.ui.budgets.proratedLimit
 import cz.vymak.lampyris.ui.cashflow.CashFlowSources
 import cz.vymak.lampyris.ui.cashflow.StreamKind
 import cz.vymak.lampyris.ui.cashflow.buildCashFlowRiver
@@ -131,7 +132,7 @@ class LocalBudgetsTest {
     @Test
     fun `the plan of the coming months knows what comes by itself`() = offline {
         for (type in listOf(AutoBudgetType.RESET, AutoBudgetType.ROLLOVER, AutoBudgetType.ADJUSTED)) budget(type, name = type.name)
-        val plan = loadPlan(phone.repository, phone.today)
+        val plan = loadPlan(phone.repository, phone.today, ownLedger = true)
         assertEquals(3, plan.rows.size)
         for (row in plan.rows) {
             val current = row.cells.getValue(plan.months.first().start) as PlanCell.Limit
@@ -141,6 +142,19 @@ class LocalBudgetsTest {
                 assertEquals(null to "5000", cell.amount to cell.auto?.plain(), "${row.name} ${month.start}")
             }
         }
+    }
+
+    @Test
+    fun `what the plan promises of a quarter, a half-year and a year comes`() = offline {
+        val january = monthOf("2027-01")
+        val budgets = listOf(BudgetPeriod.QUARTERLY, BudgetPeriod.HALF_YEAR, BudgetPeriod.YEARLY).map { budget(period = it, name = it.name) }
+        val rows = loadPlan(phone.repository, phone.today, ownLedger = true).rows.associateBy { it.id }
+        val promised = budgets.map { rows.getValue(it.id).cells.getValue(january.start) as PlanCell.Covered }
+        assertTrue(promised.all { it.auto })
+        // Without the limit of the running period there is nothing to roll over.
+        for (budget in budgets) budget.limits.single().let { setLimit(budget, it.start.toString(), it.end.toString(), null) }
+        openOn("2027-01-31")
+        assertEquals(promised.map { it.amount.plain() }, budgets.map { proratedLimit(shownLimits(it, january).single(), january).plain() })
     }
 
     @Test

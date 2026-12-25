@@ -24,6 +24,7 @@
     <string name="plan_left">Left to assign</string>
     <string name="plan_note_auto">auto = this limit is set automatically at the start of the month unless you enter one.</string>
     <string name="plan_note_covered">* A share of a limit for another period. Change it in the budget\'s detail.</string>
+    <string name="plan_note_covered_auto">auto * = a limit like this is set automatically when its period starts.</string>
     <string name="plan_note_carries">For a budget that works its amount out from the month before, the change has an effect on the next month too.</string>
     <string name="plan_note_currencies">Limits in other currencies are not in the total.</string>
     <string name="plan_unsaved">Unsaved changes: %1$d</string>

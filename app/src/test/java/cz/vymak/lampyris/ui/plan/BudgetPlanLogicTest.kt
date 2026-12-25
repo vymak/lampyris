@@ -105,17 +105,68 @@ class BudgetPlanLogicTest {
 
     @Test
     fun `a monthly auto-budget is announced for the months to come`() {
-        val rows = rows(
-            listOf(
-                budget("1", autoType = "reset", autoAmount = "3000"),
-                budget("2", autoType = "reset", autoAmount = "3000", autoPeriod = "yearly"),
-            ),
-        )
+        val rows = rows(listOf(budget("1", autoType = "reset", autoAmount = "3000"), budget("2")))
         assertAmount("3000", expectedLimit(rows[0], jan, emptyMap()))
         assertNull(expectedLimit(rows[1], jan, emptyMap()))
         assertAmount("3000", plannedTotal(rows, jan, emptyMap(), CZK))
         // The first day of the running month is over.
         assertNull(expectedLimit(rows[0], dec, emptyMap()))
+    }
+
+    /** Kind, amount and whether the auto-budget is yet to set it: the cell of a budget with an automatic limit. */
+    private fun cellOf(
+        period: String,
+        amount: String,
+        month: Period = jan,
+        type: String = "reset",
+        ownLedger: Boolean = false,
+        limits: List<BudgetLimit> = emptyList(),
+    ): String {
+        val budget = budget("1", limits = limits, autoType = type, autoAmount = amount, autoPeriod = period, autoCurrency = "CZK")
+        fun BigDecimal?.plain() = this?.stripTrailingZeros()?.toPlainString()
+        return when (val cell = planRows(listOf(budget), months, emptyList(), CZK, TODAY, ownLedger).single().cells.getValue(month.start)) {
+            is PlanCell.Limit -> "limit ${cell.amount.plain()} ${cell.auto.plain()}"
+            is PlanCell.Covered -> "covered ${cell.amount.plain()} ${cell.auto}"
+        }
+    }
+
+    @Test
+    fun `other auto-budgets count with their share of the months to come`() {
+        val same = listOf("daily" to "100", "weekly" to "700", "quarterly" to "9000", "half_year" to "18100", "yearly" to "36500")
+        for ((period, amount) in same) assertEquals("covered 3100 true", cellOf(period, amount), period)
+        // Of the running month those yet to be set: from the Mondays 21 and 28 December 7 days and 4 of the next 7.
+        assertEquals("covered 1100 true", cellOf("weekly", "700", dec))
+        assertEquals("limit null null", cellOf("quarterly", "9000", dec), "the quarter has begun long ago")
+    }
+
+    @Test
+    fun `an auto-budget adds to other limits, but not over one with the same dates`() {
+        val year = limit("36500", "2027-01-01", "2027-12-31")
+        assertEquals("covered 3600 true", cellOf("monthly", "500", limits = listOf(year)))
+        assertEquals("covered 3100 false", cellOf("yearly", "99", limits = listOf(year)))
+        val inEuros = limit("1", "2027-01-01", "2027-12-31", EUR)
+        assertEquals("limit 500 null", cellOf("yearly", "99", limits = listOf(monthly("500", jan), inEuros)))
+    }
+
+    @Test
+    fun `a half-year limit the server fails to set is not promised, the phone sets it`() {
+        for (type in listOf("rollover", "adjusted")) {
+            assertEquals("limit null null", cellOf("half_year", "18100", type = type))
+            assertEquals("covered 3100 true", cellOf("half_year", "18100", type = type, ownLedger = true))
+        }
+        assertEquals("covered 3100 true", cellOf("quarterly", "9000", type = "rollover"))
+    }
+
+    @Test
+    fun `the share of a quarterly auto-budget is neither copied nor filled over`() {
+        val quarter = rows(
+            listOf(budget("1", limits = listOf(limit("9000", "2026-10-01", "2026-12-31")), autoType = "reset", autoAmount = "9000", autoPeriod = "quarterly")),
+            past("1", "500", "500", "500", "500"),
+        )
+        assertAmount("3032.61", expectedLimit(quarter[0], dec, emptyMap()))
+        assertAmount("3100", plannedTotal(quarter, jan, emptyMap(), CZK))
+        for (source in FillSource.entries) assertTrue(fillMonth(quarter, months, emptyMap(), jan, source).isEmpty(), "$source")
+        assertEquals(emptyList<PlanChange>(), planChanges(quarter, months, mapOf(cellKey("1", jan) to "5")))
     }
 
     @Test

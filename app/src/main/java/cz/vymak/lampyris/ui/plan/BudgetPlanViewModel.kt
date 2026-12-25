@@ -5,6 +5,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.FireflyException
+import cz.vymak.lampyris.domain.ConnectionMode
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.ManagementRepository
 import cz.vymak.lampyris.domain.SettingsRepository
@@ -24,6 +25,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -46,6 +48,8 @@ data class PlanData(
     val rows: List<PlanRow>,
     /** null: no income in the past months, or it could not be loaded (the plan works without it). */
     val averageIncome: BigDecimal?,
+    /** The limits of the automatic budgets are made in the phone, not on a server. */
+    val ownLedger: Boolean = false,
 )
 
 /** Budget reads at a time; each is two requests. */
@@ -55,7 +59,7 @@ private const val LOAD_CONCURRENCY = 2
  * Every limit of the plannable months with one range, the spending of the past months month by month (the server adds
  * a budget's spending up over the asked range), and the income for the average.
  */
-internal suspend fun loadPlan(repository: FireflyRepository, today: LocalDate): PlanData = coroutineScope {
+internal suspend fun loadPlan(repository: FireflyRepository, today: LocalDate, ownLedger: Boolean): PlanData = coroutineScope {
     val past = pastMonths(today)
     val months = plannableMonths(today)
     val whole = past.dropLast(1)
@@ -78,8 +82,9 @@ internal suspend fun loadPlan(repository: FireflyRepository, today: LocalDate): 
         primary = primary.await(),
         past = past,
         months = months,
-        rows = planRows(budgets.first(), months, past.zip(budgets.drop(1), ::PastBudgets), primary.await(), today),
+        rows = planRows(budgets.first(), months, past.zip(budgets.drop(1), ::PastBudgets), primary.await(), today, ownLedger),
         averageIncome = averageIncome(income.await(), whole, primary.await()),
+        ownLedger = ownLedger,
     )
 }
 
@@ -203,7 +208,8 @@ class BudgetPlanViewModel(
         loadJob?.cancel()
         return viewModelScope.launch {
             try {
-                val data = loadPlan(repository, today())
+                val ownLedger = settings.settings.first().connectionMode != ConnectionMode.SERVER
+                val data = loadPlan(repository, today(), ownLedger)
                 _state.update {
                     it.copy(
                         content = LoadState.Success(data),
@@ -398,7 +404,7 @@ class BudgetPlanViewModel(
     /** The plan may have been open for long: what was changed elsewhere meanwhile is not overwritten unseen. */
     private suspend fun checkUnchanged(data: PlanData, changes: List<PlanChange>): PlanRefusal? = try {
         val fresh = repository.budgets(data.months.first().start, data.months.last().end)
-        if (changedElsewhere(changes, fresh, data.today).isEmpty()) null else PlanRefusal.Changed
+        if (changedElsewhere(changes, fresh, data.today, data.ownLedger).isEmpty()) null else PlanRefusal.Changed
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
