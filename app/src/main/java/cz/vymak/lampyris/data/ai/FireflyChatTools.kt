@@ -4,6 +4,7 @@ import cz.vymak.lampyris.data.demo.DemoSearch
 import cz.vymak.lampyris.data.repository.ChartBuckets
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.MAX_LIMIT_PERIODS
 import cz.vymak.lampyris.domain.ai.ChatTool
 import cz.vymak.lampyris.domain.ai.ChatToolbox
 import cz.vymak.lampyris.domain.model.Account
@@ -328,6 +329,13 @@ class FireflyChatTools(
         val budgets = repository.budgets(start, end, limitSpendingFrom = start)
         return buildJsonObject {
             put("total_count", budgets.size)
+            if (budgets.any { budget -> budget.limits.any { it.spent == null } }) {
+                put(
+                    "limits_without_spent",
+                    "More than $MAX_LIMIT_PERIODS different limit periods: ask for a shorter period to get what was spent " +
+                        "against each limit.",
+                )
+            }
             putJsonArray("budgets") {
                 budgets.take(MAX_LIST).forEach { budget ->
                     addJsonObject {

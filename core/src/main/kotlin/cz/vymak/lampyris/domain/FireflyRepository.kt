@@ -25,6 +25,12 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 /**
+ * Different periods of limits a load asks about (the weeks of half a year or the days of a month); see
+ * [FireflyRepository.budgets].
+ */
+const val MAX_LIMIT_PERIODS = 31
+
+/**
  * Everything the UI needs from a Firefly III server. Implemented by
  * [cz.vymak.lampyris.data.repository.RemoteFireflyRepository] (REST API v1) and
  * [cz.vymak.lampyris.data.demo.DemoFireflyRepository] (offline sample data).
@@ -182,7 +188,8 @@ interface FireflyRepository {
      * Budgets with spent amounts and the budget limits overlapping the period; an inactive one comes without its limits.
      * [limitSpendingFrom]: the caller shows what was spent against the limits for other periods than this one (weeks, a
      * year) that end on that day or later; [start] means all of them. A server has to be asked about each of those
-     * periods: without it such a limit has no expenses of its last day, and of too many of them (days of a year) it is null.
+     * periods: without it such a limit has no expenses of its last day. With more than [MAX_LIMIT_PERIODS] of them (daily
+     * limits of a year) none is asked and their spending is null.
      */
     suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate? = null): List<Budget>
 

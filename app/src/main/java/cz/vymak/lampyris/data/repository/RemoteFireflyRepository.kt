@@ -26,6 +26,7 @@ import cz.vymak.lampyris.domain.BulkStatus
 import cz.vymak.lampyris.domain.Credentials
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.MAX_LIMIT_PERIODS
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.planBulkChange
 import cz.vymak.lampyris.domain.runBulk
@@ -899,9 +900,6 @@ class RemoteFireflyRepository internal constructor(
 
         /** Parallel requests for charts built from several calls. */
         private const val CONCURRENCY = 4
-
-        /** Periods of limits asked about in one call: the weeks of half a year or the days of a month. */
-        private const val MAX_LIMIT_PERIODS = 31
 
         /** Limit of the unfiltered budget list (every active budget; the server accepts up to 131337). */
         private const val ALL_BUDGETS_LIMIT = 1000

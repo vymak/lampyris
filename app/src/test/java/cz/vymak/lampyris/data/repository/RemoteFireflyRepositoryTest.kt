@@ -1,5 +1,6 @@
 package cz.vymak.lampyris.data.repository
 
+import cz.vymak.lampyris.data.ai.FireflyChatTools
 import cz.vymak.lampyris.data.api.ApiClientFactory
 import cz.vymak.lampyris.data.api.Fixtures
 import cz.vymak.lampyris.data.api.FireflyJson
@@ -40,8 +41,10 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.mockwebserver.Dispatcher
@@ -1261,11 +1264,16 @@ class RemoteFireflyRepositoryTest {
         }
         val year = Period.year(2026)
         suspend fun spent() = repository().budgets(year.start, year.end, limitSpendingFrom = year.start).single().limits.map { it.spent?.toBigInteger()?.toInt() }.distinct()
+        suspend fun noteInChat() = FireflyChatTools(repository())
+            .call(FireflyChatTools.LIST_BUDGETS, buildJsonObject { put("start", "2026-01-01"); put("end", "2026-12-31") })["limits_without_spent"]
         assertEquals(listOf(50), spent())
         assertEquals(32, asked.getAndSet(0))
+        assertNull(noteInChat())
+        asked.set(0)
         days = 32
         assertEquals(listOf(null), spent(), "not known rather than nothing")
         assertEquals(1, asked.get())
+        assertTrue("shorter period" in noteInChat().toString(), "the assistant is told why")
     }
 
     @Test
