@@ -174,6 +174,27 @@ class PaymentMonitorTest {
     }
 
     @Test
+    fun `a hidden payment does not come back when it turns out to be two payments a month`() {
+        // Two courses for one price on the 5th and the 20th, and something from the café there.
+        val courses = (9..12).flatMap { month -> listOf(5, 20).map { entry("2026-%02d-%02d".format(month, it), "600", "Rodinné centrum") } }
+        val cafe = listOf("2026-09-11" to "85", "2026-10-14" to "105", "2026-11-13" to "125", "2026-12-09" to "145").map { (date, amount) -> entry(date, amount, "Rodinné centrum") }
+        fun upTo(asOf: LocalDate, hidden: Set<String> = emptySet()) = monitor((courses + cafe).filter { !it.date.isAfter(asOf) }, hidden = hidden, asOf = asOf)
+        fun List<PaymentSeries>.keys() = map { it.key }.sorted()
+        val november = day("2026-11-06")
+        val key = upTo(november).found.single().key
+        val both = upTo(TODAY).found.keys()
+        assertEquals(listOf("$key|20", "$key|5"), both)
+        assertEquals(emptyList<String>() to both, upTo(TODAY, setOf(key)).let { it.found.keys() to it.hidden.keys() })
+        // One of them hidden, the other one still shows, and the whole does not come back either.
+        assertEquals(listOf("$key|20"), upTo(TODAY, setOf("$key|5")).found.keys())
+        assertEquals(emptyList<PaymentSeries>(), upTo(november, setOf("$key|5")).found)
+        // Nor when they were hidden while nothing else was bought there.
+        val only = monitor(courses).found.keys()
+        assertEquals(both, only)
+        assertEquals(both, upTo(TODAY, only.toSet()).hidden.keys())
+    }
+
+    @Test
     fun `without Plus there are numbers and no names, only what is missing is told whole`() {
         val eur = cz.vymak.lampyris.domain.model.Currency("3", "EUR", "€")
         val data = monitor(

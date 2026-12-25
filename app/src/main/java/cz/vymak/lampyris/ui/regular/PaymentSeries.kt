@@ -165,15 +165,16 @@ private val NUMBERS = Regex("[0-9]+")
 /** What a payment is called, without the numbers in it ("Mzda 11/2026" and "Mzda 12/2026" are the same). */
 internal fun textKey(text: String): String = simplifyParty(text.replace(NUMBERS, " "))
 
-/** The party's part of a [PaymentSeries.key]: a cluster of amounts of one merchant has its smallest amount after it. */
-private fun groupOf(key: String): String = key.split('|').take(3).joinToString("|")
+/** The [key] of a party for only some of its payments: with the smallest amount of them. */
+private fun withAmount(key: String, payments: List<HistoryEntry>): String = "$key|${payments.minOf { it.amount }.wholeUnits()}"
 
 /**
- * Whether the [hidden] key covers the series [key]. One more purchase at a merchant can split its payments by amount or
- * join them again, and what the user has hidden stays hidden: the whole merchant hides its parts, a part the whole.
+ * Whether the [hidden] key covers the series [key]. One more purchase at a merchant can split its payments by amount or join
+ * them again, and what comes every two weeks may turn out to be two monthly payments; each part has its amount or its day added
+ * to the key. What the user has hidden stays hidden: the whole hides its parts, a part the whole.
  */
 internal fun hides(hidden: String, key: String): Boolean =
-    hidden == key || hidden == groupOf(key) || (key == groupOf(key) && groupOf(hidden) == key)
+    hidden == key || key.startsWith("$hidden|") || hidden.startsWith("$key|")
 
 private fun HistoryEntry.keyOf(party: String): String = "${type.apiValue}|$party|${currency.code.uppercase()}"
 
@@ -196,7 +197,8 @@ private const val DAY_MOVES = 3L
 
 /**
  * This series, or two monthly ones when it only looks like one every two weeks: two contracts or two wages for much the same
- * price half a month apart. Each comes at least three times.
+ * price half a month apart. Each comes at least three times. Its key always has the amount before the day, as it would when
+ * something else is bought there: what the user has hidden stays hidden then.
  */
 internal fun PaymentSeries.byDay(asOf: LocalDate): List<PaymentSeries> {
     // Twice a month takes longer, also in February, when the days of two months are the same.
@@ -208,7 +210,10 @@ internal fun PaymentSeries.byDay(asOf: LocalDate): List<PaymentSeries> {
     if (first.size < SeriesFrequency.MONTHLY.atLeast || others.size < SeriesFrequency.MONTHLY.atLeast) return listOf(this)
     val other = typicalDay(others.map { it.date })
     if (!others.all { isOn(it, other) }) return listOf(this)
-    return listOf(first to one, others to other).map { (half, day) -> series("$key|$day", half, asOf, SeriesFrequency.MONTHLY, day) }
+    val isWholeParty = key.count { it == '|' } == 2
+    return listOf(first to one, others to other).map { (half, day) ->
+        series("${if (isWholeParty) withAmount(key, half) else key}|$day", half, asOf, SeriesFrequency.MONTHLY, day)
+    }
 }
 
 /** This series as far as the days are known: what nobody has entered yet is no end. */
@@ -238,8 +243,8 @@ private fun findPayments(entries: List<HistoryEntry>, asOf: LocalDate): List<Pay
 private fun paymentSeries(key: String, payments: List<HistoryEntry>, asOf: LocalDate): List<PaymentSeries> {
     seriesOf(key, payments, asOf)?.let { return listOf(it) }
     // Two services of one merchant, a fixed payment among other purchases there, or one that came late once.
-    val found = amountClusters(payments).mapNotNull { (smallest, cluster) ->
-        val name = "$key|${smallest.wholeUnits()}"
+    val found = amountClusters(payments).mapNotNull { cluster ->
+        val name = withAmount(key, cluster)
         // In a shop visited every week some prices repeat by chance: they have to be a good part of what is paid there.
         val meanwhile = payments.count { !it.date.isBefore(cluster.first().date) && !it.date.isAfter(cluster.last().date) }
         if (cluster.size < MIN_CHANGING || cluster.size * 4 < meanwhile) return@mapNotNull null
@@ -251,13 +256,13 @@ private fun paymentSeries(key: String, payments: List<HistoryEntry>, asOf: Local
 }
 
 /** [payments] by amount: each cluster holds the amounts at most 2 % above its smallest one, sorted by date. */
-private fun amountClusters(payments: List<HistoryEntry>): List<Pair<BigDecimal, List<HistoryEntry>>> {
+private fun amountClusters(payments: List<HistoryEntry>): List<List<HistoryEntry>> {
     val clusters = ArrayList<MutableList<HistoryEntry>>()
     for (payment in payments.sortedBy { it.amount }) {
         val cluster = clusters.lastOrNull()
         if (cluster != null && samePrice(cluster.first().amount, payment.amount)) cluster += payment else clusters += mutableListOf(payment)
     }
-    return clusters.map { cluster -> cluster.first().amount to cluster.sortedBy { it.date } }
+    return clusters.map { cluster -> cluster.sortedBy { it.date } }
 }
 
 private fun BigDecimal.wholeUnits(): String = setScale(0, RoundingMode.DOWN).toPlainString()
