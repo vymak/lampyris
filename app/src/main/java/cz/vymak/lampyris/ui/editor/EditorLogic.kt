@@ -693,14 +693,15 @@ private val TransactionSplit.ownSideCurrency: Currency
     get() = foreignCurrency?.takeIf { type == TransactionType.DEPOSIT && isLiabilityType(sourceType) && foreignAmount != null } ?: currency
 
 /**
- * Whether [split], stored as [before], gets an own account in another currency than its side of [before] is in: another
- * account was picked since [stored] was loaded, or the same one, which is in another currency now.
+ * Whether the own account's side of a split stored as [before] gets another currency. The own account has to be in another
+ * one than when it was [stored]: another account than the former one, whose currency the first split tells (the others may
+ * be stored in different ones), or the same one, which got another currency since.
  */
 private fun EditorForm.isMovedToAnotherCurrency(before: TransactionSplit, stored: TransactionGroup): Boolean {
     val own = asset.currency ?: return false
     val storedId = if (before.type == TransactionType.DEPOSIT) before.destinationId else before.sourceId
-    val picked = asset.id != storedId || !own.code.equals(stored.first.currency.code, ignoreCase = true)
-    return picked && !own.code.equals(before.ownSideCurrency.code, ignoreCase = true)
+    val former = if (asset.id == storedId) stored.first.currency else stored.first.ownSideCurrency
+    return !own.code.equals(former.code, ignoreCase = true) && !own.code.equals(before.ownSideCurrency.code, ignoreCase = true)
 }
 
 /** The currencies [split] is stored in ([SplitDraft.movedFrom]), when its own account's side gets another one. */
@@ -751,10 +752,12 @@ internal fun EditorForm.toDraft(
             val moved = movedFrom(split, stored)
             // Moved to the currency of the liability, both sides are in it: the former amount beside it goes.
             val joinsLiability = moved != null && split.counterparty.isLiability && !isLiabilityLeftBehind(split, stored)
-            val foreignAmount = foreignAmountOf(split)?.takeIf { it.signum() > 0 && !joinsLiability }
-            val noName = if (split.journalId != null) "" else null
             val foreignCode = otherOwnCurrency(split)?.code
                 ?: split.foreignCurrencyCode.trim().uppercase().ifEmpty { null }
+            // Nor is there one in the currency the split is stored in and stays in: the server would keep the former one.
+            val isOwnCurrency = moved == null && foreignCode.equals(storedSplit(split, stored)?.currency?.code, ignoreCase = true)
+            val foreignAmount = foreignAmountOf(split)?.takeIf { it.signum() > 0 && !joinsLiability && !isOwnCurrency }
+            val noName = if (split.journalId != null) "" else null
             SplitDraft(
                 journalId = split.journalId,
                 date = dateTime,

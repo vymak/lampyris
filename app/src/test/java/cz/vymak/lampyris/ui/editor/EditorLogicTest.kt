@@ -588,6 +588,24 @@ class EditorLogicTest {
         // Only the split that really changes moves.
         val picked = opened(mixed).withPickedAccount(PickerTarget.ASSET, euroAccount)
         assertEquals(listOf("EUR" to fromCrowns, "EUR" to null), moved(picked, mixed))
+        // Another account in the currency of the first split: the other one stays in its own.
+        assertEquals(listOf("CZK" to null, "CZK" to null), moved(opened(mixed).withPickedAccount(PickerTarget.ASSET, savings), mixed))
+    }
+
+    @Test
+    fun aForeignAmountInTheVeryCurrencyOfTheSplitIsNone() {
+        val abroad = group(spent(foreign = "4" to eur))
+        fun sent(form: EditorForm, group: TransactionGroup = abroad) =
+            form.toDraft(stored, form.asset.currency, stored = group).splits.last().let { it.foreignAmount?.toPlainString() to it.foreignCurrencyCode }
+
+        fun EditorForm.withCode(code: String) = copy(splits = splits.map { it.copy(foreignCurrencyCode = code) })
+        assertEquals("4" to "EUR", sent(opened(abroad)))
+        assertEquals("4" to "USD", sent(opened(abroad).withCode("usd")))
+        assertEquals(null to null, sent(opened(abroad).withCode("CZK")))
+        // A split stored in another currency than the first one has its own.
+        val mixed = TransactionGroup(id = "641", title = "Nákup", splits = listOf(spent(), spent(journalId = "12", currency = eur, foreign = "4" to kwd)))
+        assertEquals("4" to "CZK", sent(opened(mixed).withCode("CZK"), mixed))
+        assertEquals(null to null, sent(opened(mixed).withCode("EUR"), mixed))
     }
 
     @Test
