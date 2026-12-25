@@ -7,6 +7,7 @@ import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.mergePage
+import cz.vymak.lampyris.domain.model.spentIn
 import cz.vymak.lampyris.ui.common.ChangeGate
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
@@ -152,11 +153,14 @@ class BudgetDetailViewModel(
                 val (data, first) = coroutineScope {
                     val budgets = async { repository.budgets(period.start, period.end) }
                     val primary = async { repository.primaryCurrency() }
+                    val soFar = periodSoFar(period, now)?.let { async { repository.budgets(it.start, it.end) } }
                     val firstPage = async { cache.get(1) }
                     val budget = budgets.await().firstOrNull { it.id == budgetId }
                         ?: throw FireflyException.NotFound("budget $budgetId")
                     val row = budget.toRow(primary.await(), period)
-                    BudgetDetailData(row = row, stats = budgetStats(row, period, now), budget = budget) to firstPage.await()
+                    val spentSoFar = soFar?.await()?.firstOrNull { it.id == budgetId }?.spentIn(row.currency)
+                    val stats = budgetStats(row, period, now, spentSoFar ?: row.spent)
+                    BudgetDetailData(row = row, stats = stats, budget = budget) to firstPage.await()
                 }
                 val hasChart = data.stats.elapsedDays > 0L
                 _state.update { s ->

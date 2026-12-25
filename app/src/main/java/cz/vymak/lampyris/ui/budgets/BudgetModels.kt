@@ -116,9 +116,9 @@ data class BudgetsData(
 data class BudgetStats(
     /** Days of the period up to today (0 when the period has not started, its length when it is over). */
     val elapsedDays: Long,
-    /** Spent per elapsed day; null before the period starts. */
+    /** Spent per elapsed day, without what is entered ahead; null before the period starts. */
     val dailyAverage: BigDecimal?,
-    /** Spending extrapolated to the whole period; only for the current period after a few days. */
+    /** The pace so far over the whole period plus what is entered ahead; only for the current period after a few days. */
     val projection: BigDecimal?,
     val daysLeft: Long?,
     val perDayLeft: BigDecimal?,
@@ -279,8 +279,15 @@ internal fun budgetSlices(expenses: List<NamedAmount>, currency: Currency): List
         BudgetSlice(id = null, name = "", amount = rest, isOther = true)
 }
 
-/** Average, projection and days left of one budget in [period] as of [today]. */
-internal fun budgetStats(row: BudgetRow, period: Period, today: LocalDate): BudgetStats {
+/** The part of [period] up to [today] when something may already be entered after it, else null. */
+internal fun periodSoFar(period: Period, today: LocalDate): Period? =
+    if (today in period && today.isBefore(period.end)) Period(period.start, today) else null
+
+/**
+ * Average, projection and days left of one budget in [period] as of [today]. [spentSoFar] is the spending up to today
+ * (see [periodSoFar]): a payment entered ahead says nothing about the pace, it is only added to the projection once.
+ */
+internal fun budgetStats(row: BudgetRow, period: Period, today: LocalDate, spentSoFar: BigDecimal = row.spent): BudgetStats {
     val length = period.lengthInDays
     val elapsed = when {
         today.isBefore(period.start) -> 0L
@@ -288,10 +295,11 @@ internal fun budgetStats(row: BudgetRow, period: Period, today: LocalDate): Budg
         else -> ChronoUnit.DAYS.between(period.start, today) + 1
     }
     val scale = row.currency.decimals.coerceIn(0, 8)
-    val average = if (elapsed > 0L) row.spent.divide(BigDecimal.valueOf(elapsed), scale, RoundingMode.HALF_UP) else null
+    val average = if (elapsed > 0L) spentSoFar.divide(BigDecimal.valueOf(elapsed), scale, RoundingMode.HALF_UP) else null
     // Extrapolating from the first day or two is mostly noise, so the projection starts on the third day.
     val projection = if (today in period && elapsed >= minOf(3L, length) && elapsed < length) {
-        row.spent.multiply(BigDecimal.valueOf(length)).divide(BigDecimal.valueOf(elapsed), scale, RoundingMode.HALF_UP)
+        val pace = spentSoFar.multiply(BigDecimal.valueOf(length)).divide(BigDecimal.valueOf(elapsed), scale, RoundingMode.HALF_UP)
+        pace.add(row.spent.subtract(spentSoFar))
     } else {
         null
     }
