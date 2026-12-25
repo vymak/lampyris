@@ -93,6 +93,7 @@ class SentenceLogicTest {
         assertEquals(TransactionType.WITHDRAWAL, result.type)
         assertEquals(card, result.asset)
         assertEquals(LocalDate.of(2026, 12, 9), result.date)
+        assertTrue(result.dateChosen, "it does not move on with the day")
         assertEquals(formTime, result.time)
         val split = result.splits.single()
         assertEquals("1250", split.amount)

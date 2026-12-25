@@ -66,6 +66,7 @@ class ReceiptLogicTest {
         assertEquals("Potraviny", split.category)
         assertEquals("Rohlík 10× 3,90 Kč\nMléko 2× 24,90 Kč", split.notes)
         assertEquals(LocalDate.of(2026, 12, 8), result.date)
+        assertTrue(result.dateChosen, "it does not move on with the day")
         assertEquals(formTime, result.time)
         assertEquals(checking, result.asset)
         assertEquals(TransactionType.WITHDRAWAL, result.type)

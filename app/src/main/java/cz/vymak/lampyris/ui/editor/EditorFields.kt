@@ -915,6 +915,7 @@ internal fun ForeignAmountSection(
 internal fun DateTimeFields(
     date: LocalDate,
     time: LocalTime?,
+    today: LocalDate,
     onDateChange: (LocalDate) -> Unit,
     onTimeChange: (LocalTime?) -> Unit,
     modifier: Modifier = Modifier,
@@ -922,7 +923,6 @@ internal fun DateTimeFields(
 ) {
     var showDatePicker by rememberSaveable { mutableStateOf(false) }
     var showTimePicker by rememberSaveable { mutableStateOf(false) }
-    val today = LocalDate.now()
     val yesterday = today.minusDays(1)
     val dateText = when (ChronoUnit.DAYS.between(today, date)) {
         0L -> stringResource(R.string.common_today)

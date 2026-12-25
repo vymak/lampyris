@@ -64,6 +64,7 @@
 
     <!-- Validation -->
     <string name="editor_fix_errors">Check the highlighted fields.</string>
+    <string name="editor_date_kept">The transaction you started keeps the date %1$s.</string>
     <string name="editor_save_outcome_unknown">The server didn\'t confirm the save, but the transaction may have been saved anyway. If you save it again without changes, no duplicate will be created.</string>
     <string name="editor_error_amount_required">Enter an amount</string>
     <string name="editor_error_amount_invalid">Invalid amount</string>

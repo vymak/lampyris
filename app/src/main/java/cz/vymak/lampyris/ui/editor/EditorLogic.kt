@@ -357,6 +357,35 @@ internal fun newEditorForm(type: TransactionType, date: LocalDate, time: LocalTi
         splits = listOf(SplitForm(key = firstSplitKey)),
     )
 
+/**
+ * Unsaved changes against the [baseline]: for a new transaction only something besides the type, date and time counts
+ * (those alone are not worth confirming); for an edit or a copy any difference from the loaded form.
+ */
+internal fun EditorForm.isDirty(mode: EditorMode, baseline: EditorForm): Boolean {
+    val compared = copy(dateChosen = baseline.dateChosen)
+    return when (mode) {
+        EditorMode.NEW -> compared.copy(type = baseline.type, date = baseline.date, time = baseline.time) != baseline
+        EditorMode.EDIT, EditorMode.DUPLICATE -> compared != baseline
+    }
+}
+
+/**
+ * The baseline of a new transaction (or a copy) moved to another day, when the app comes back on it. A copy of a
+ * transaction without a time stays without one.
+ */
+internal fun EditorForm.movedToDay(date: LocalDate, time: LocalTime): EditorForm = copy(date = date, time = if (this.time == null) null else time)
+
+/**
+ * This form with the date and time of the [baseline], which may have moved to another day meanwhile. A chosen date stays,
+ * and so does the one of a form with something filled in (or [filesAdded]): a coffee entered before midnight was paid that
+ * day.
+ */
+internal fun EditorForm.withBaselineDate(mode: EditorMode, baseline: EditorForm, filesAdded: Boolean = false): EditorForm {
+    if (dateChosen || filesAdded) return this
+    val moved = copy(date = baseline.date, time = baseline.time)
+    return if (moved.isDirty(mode, baseline)) this else moved
+}
+
 /** The type for a new transaction from a navigation argument ("DEPOSIT", "deposit", ...); withdrawal by default. */
 internal fun initialTypeOf(name: String?): TransactionType {
     if (name.isNullOrBlank()) return TransactionType.WITHDRAWAL

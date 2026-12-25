@@ -32,6 +32,7 @@ import cz.vymak.lampyris.domain.writeOutcomeUnknown
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.format.amountInputFilter
 import cz.vymak.lampyris.ui.format.decimalSeparator
+import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.shell.TransactionPrefill
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -356,14 +357,38 @@ class TransactionEditorViewModel(
      */
     private fun restoredFormOr(loaded: EditorForm): EditorForm {
         val snapshot = pendingRestore ?: return loaded
-        val restored = snapshot.form.toForm() ?: return loaded
+        val kept = snapshot.form.toForm() ?: return loaded
+        val restored = if (mode == EditorMode.EDIT) kept else kept.withBaselineDate(mode, loaded, filesAdded = snapshot.attachments.isNotEmpty())
         pendingRestore = null
         keyCounter = maxOf(keyCounter, restored.splits.maxOf { it.key })
         if (snapshot.attempt != null) {
             keepAttempt(draftOf(restored), snapshot.attempt.toAttempt())
             _events.trySend(EditorEvent.Message(R.string.editor_save_outcome_unknown, long = true))
         }
+        if (mode != EditorMode.EDIT) sayKeptDate(restored, loaded.date)
         return restored
+    }
+
+    /**
+     * The editor is on the screen (again), at [now]. On another day a new transaction left open is one of that day, unless
+     * something was filled in already; the older date is then pointed out.
+     */
+    fun onShown(now: LocalDateTime = LocalDateTime.now()) {
+        val today = now.toLocalDate()
+        setState { it.copy(today = today) }
+        val opened = baseline
+        if (mode == EditorMode.EDIT || opened == null || opened.date == today) return
+        baseline = opened.movedToDay(today, now.toLocalTime().truncatedTo(ChronoUnit.MINUTES))
+        setState { it.copy(form = it.form.onCurrentDay(it.pendingAttachments)) }
+        sayKeptDate(_state.value.form, today)
+    }
+
+    private fun EditorForm.onCurrentDay(files: List<PendingAttachment>): EditorForm =
+        baseline?.takeIf { mode != EditorMode.EDIT }?.let { withBaselineDate(mode, it, filesAdded = files.isNotEmpty()) } ?: this
+
+    private fun sayKeptDate(form: EditorForm, today: LocalDate) {
+        if (form.dateChosen || form.date == today) return
+        _events.trySend(EditorEvent.Message(R.string.editor_date_kept, long = true, args = listOf(formatDate(form.date))))
     }
 
     /** JSON of the input worth restoring after a process death; null when there is none. */
@@ -559,12 +584,7 @@ class TransactionEditorViewModel(
             if (error.eager || key in state.touched) visible[key] = FieldError.Local(error.res)
         }
         for ((key, message) in state.serverErrors) visible[key] = FieldError.Server(message)
-        val base = baseline
-        val formDirty = state.isLoaded && base != null && when (state.mode) {
-            // A new transaction with only the type, date or time changed has nothing worth confirming.
-            EditorMode.NEW -> state.form.copy(type = base.type, date = base.date, time = base.time) != base
-            EditorMode.EDIT, EditorMode.DUPLICATE -> state.form != base
-        }
+        val formDirty = state.isLoaded && baseline?.let { state.form.isDirty(state.mode, it) } == true
         // Added files would be lost by closing as well.
         val dirty = formDirty || (state.isLoaded && state.pendingAttachments.isNotEmpty())
         return state.copy(
@@ -624,9 +644,9 @@ class TransactionEditorViewModel(
     override fun onGroupTitleChange(text: String) =
         updateForm(FieldKey(EditorField.GROUP_TITLE)) { it.copy(groupTitle = text) }
 
-    override fun onDateChange(date: LocalDate) = updateForm(FieldKey(EditorField.DATE)) { it.copy(date = date) }
+    override fun onDateChange(date: LocalDate) = updateForm(FieldKey(EditorField.DATE)) { it.copy(date = date, dateChosen = true) }
 
-    override fun onTimeChange(time: LocalTime?) = updateForm(FieldKey(EditorField.DATE)) { it.copy(time = time) }
+    override fun onTimeChange(time: LocalTime?) = updateForm(FieldKey(EditorField.DATE)) { it.copy(time = time, dateChosen = true) }
 
     override fun onAmountChange(splitKey: Long, text: String) {
         val clean = amountInputFilter(text)
@@ -1080,7 +1100,8 @@ class TransactionEditorViewModel(
             _events.trySend(EditorEvent.Message(R.string.editor_fix_errors))
             return
         }
-        setState { it.copy(form = form, saving = true, serverErrors = emptyMap()) }
+        // The date stays from now on: a save whose outcome is unknown is found again only by the same transaction.
+        setState { it.copy(form = form.copy(dateChosen = true), saving = true, serverErrors = emptyMap()) }
         viewModelScope.launch {
             val saved = try {
                 val draft = draftOf(form)
@@ -1423,7 +1444,7 @@ class TransactionEditorViewModel(
         beforeScan = null
         clearSuggestions()
         // The receipt photo stays (its switch decides): a misread receipt is still a valid document.
-        setState { it.copy(form = before, receiptResult = null, serverErrors = emptyMap()) }
+        setState { it.copy(form = before.onCurrentDay(it.pendingAttachments), receiptResult = null, serverErrors = emptyMap()) }
     }
 
     override fun onReceiptResultDismiss() {

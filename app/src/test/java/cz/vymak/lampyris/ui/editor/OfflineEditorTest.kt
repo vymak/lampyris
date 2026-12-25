@@ -28,6 +28,7 @@ import cz.vymak.lampyris.domain.model.TransactionTemplate
 import cz.vymak.lampyris.domain.model.TransactionType
 import cz.vymak.lampyris.files.CachedFile
 import cz.vymak.lampyris.ui.TestScreens
+import cz.vymak.lampyris.ui.format.formatDate
 import cz.vymak.lampyris.ui.history.unsupported
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
@@ -257,6 +258,51 @@ class OfflineEditorTest {
             waitFor("the answer") { asked == listOf(earlier.id) }
             assertEquals(listOf("Oběd", "Menza", "Jídlo", "145"), vm.split.let { listOf(it.description, it.counterparty.text, it.category, it.amount) })
         }
+    }
+
+    @Test
+    fun `an editor left open until the next day moves on to it, or says which day it keeps`() = runTest {
+        phone.repository.create("CZK")
+        val bank = phone.account("Banka")
+        val today = LocalDate.now()
+        val tomorrow = today.plusDays(1)
+        val vm = editor(account = bank.id)
+        waitFor("the account") { !vm.form.asset.isBlank }
+        val events = collected(vm)
+        vm.onShown(today.atTime(23, 59, 30))
+        assertEquals(today, vm.form.date)
+        vm.onShown(tomorrow.atTime(9, 15, 40))
+        assertEquals(tomorrow.atTime(9, 15), vm.form.date.atTime(vm.form.time))
+        assertEquals(tomorrow, vm.state.value.today)
+        assertFalse(vm.state.value.dirty)
+        advanceUntilIdle()
+        assertNull(events.tryReceive().getOrNull())
+        // A coffee entered before midnight was paid that day.
+        vm.onAmountChange(vm.split.key, "129")
+        vm.onShown(tomorrow.plusDays(1).atTime(0, 10))
+        assertEquals(tomorrow, vm.form.date)
+        assertEquals(tomorrow.plusDays(1), vm.state.value.today)
+        val kept = next(events) as EditorEvent.Message
+        assertEquals(R.string.editor_date_kept to listOf<Any>(formatDate(tomorrow)), kept.res to kept.args)
+        // A chosen day says nothing.
+        vm.onDateChange(today)
+        vm.onShown(tomorrow.plusDays(2).atTime(8, 0))
+        advanceUntilIdle()
+        assertEquals(today, vm.form.date)
+        assertNull(events.tryReceive().getOrNull())
+
+        // A copy moves on as well, a stored transaction never does.
+        val paid = phone.repository.createTransaction(phone.expense(phone.split(bank, "55", "Káva")))
+        val copy = editor(duplicateOf = paid.id)
+        waitFor("the copy") { copy.state.value.isLoaded }
+        copy.onShown(tomorrow.atTime(9, 15))
+        assertEquals(tomorrow to false, copy.form.date to copy.state.value.dirty)
+        val edit = editor(id = paid.id)
+        waitFor("the payment") { edit.state.value.isLoaded }
+        edit.onShown(tomorrow.atTime(9, 15))
+        assertEquals(paid.date.toLocalDate() to false, edit.form.date to edit.state.value.dirty)
+        edit.onDateChange(paid.date.toLocalDate())
+        assertFalse(edit.state.value.dirty, "the same day picked again")
     }
 
     @Test

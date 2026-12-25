@@ -64,6 +64,7 @@
 
     <!-- Validation -->
     <string name="editor_fix_errors">Zkontrolujte zvýrazněná pole.</string>
+    <string name="editor_date_kept">Rozepsaná transakce zůstává s datem %1$s.</string>
     <string name="editor_save_outcome_unknown">Server uložení nepotvrdil; transakce se možná přesto uložila. Když ji uložíte znovu beze změn, duplicitní transakce nevznikne.</string>
     <string name="editor_error_amount_required">Zadejte částku</string>
     <string name="editor_error_amount_invalid">Neplatná částka</string>

@@ -266,6 +266,41 @@ class LostAnswerTest {
         assertEquals(server.sent.first().draft, server.sent.last().draft)
     }
 
+    /** With another date it would be another transaction, stored twice. */
+    @Test
+    fun `an unanswered transaction keeps its day after midnight`() = runTest {
+        val bank = bank()
+        val paid = phone.repository.createTransaction(phone.expense(phone.split(bank, "85")))
+        val server = Server { lost() }
+        val copy = editor(server, duplicateOf = paid.id)
+        val events = collected(copy)
+        waitFor("the copy") { copy.state.value.isLoaded }
+        val day = copy.state.value.form.date
+        copy.onSave()
+        assertEquals(outcomeUnknown, next(events))
+        copy.onShown(day.plusDays(1).atTime(0, 10))
+        assertEquals(day, copy.state.value.form.date)
+        copy.onSave()
+        assertEquals(outcomeUnknown, next(events))
+        assertEquals(attempt(1), server.sent.last().earlier)
+    }
+
+    @Test
+    fun `a form restored on another day says which day it keeps`() = runTest {
+        val bank = bank()
+        val before = editor(Server { }, bank.id)
+        filled(before)
+        val yesterday = decodeEditorSnapshot(before.snapshotToSave())!!.let { it.copy(form = it.form.copy(date = "2026-01-31")) }
+        val after = editor(Server { }, bank.id, restored = yesterday.encode())
+        val message = next(collected(after)) as EditorEvent.Message
+        assertEquals(R.string.editor_date_kept, message.res)
+        assertEquals(LocalDate.of(2026, 1, 31), after.state.value.form.date)
+        val chosen = editor(Server { }, bank.id, restored = yesterday.copy(form = yesterday.form.copy(dateChosen = true)).encode())
+        val events = collected(chosen)
+        advanceUntilIdle()
+        assertNull(events.tryReceive().getOrNull())
+    }
+
     @Test
     fun `a form changed after the lost answer is restored without the attempt`() = runTest {
         val bank = bank()

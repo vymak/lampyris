@@ -76,6 +76,7 @@ internal fun EditorForm.withReceipt(
     )
     return copy(
         date = scan.date ?: date,
+        dateChosen = dateChosen || scan.date != null,
         splits = listOf(filled) + splits.drop(1),
     ).withoutLeftForeignAmounts(this)
 }

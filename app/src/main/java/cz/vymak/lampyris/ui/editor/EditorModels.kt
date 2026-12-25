@@ -109,6 +109,8 @@ data class EditorForm(
     val date: LocalDate,
     /** Time of day; null = no time (Firefly III stores midnight). */
     val time: LocalTime?,
+    /** The user picked the date or time, the AI read the date, or it was sent: it no longer moves on with the day. */
+    val dateChosen: Boolean = false,
     val splits: List<SplitForm>,
 ) {
     /** Withdrawal, deposit or transfer: type, accounts and splits can be changed. */
@@ -231,6 +233,8 @@ data class EditorUiState(
     /** Loading the transaction to edit or duplicate; Success right away for a new one. */
     val load: LoadState<Unit>,
     val form: EditorForm,
+    /** The day that is "Today" next to the date; it moves on when the app comes back on another one. */
+    val today: LocalDate = LocalDate.now(),
     /** The edited transaction is reconciled with a statement: a warning shows above the form. */
     val reconciled: Boolean = false,
     /** Fallback currency when the own account's currency is not known yet. */

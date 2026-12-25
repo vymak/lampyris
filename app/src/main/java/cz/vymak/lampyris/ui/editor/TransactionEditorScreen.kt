@@ -100,6 +100,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -203,6 +205,7 @@ fun TransactionEditorScreen(
     var extractConsentFor by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val haptics = LocalHapticFeedback.current
+    LifecycleEventEffect(Lifecycle.Event.ON_START) { viewModel.onShown() }
     LaunchedEffect(viewModel) {
         viewModel.events.collect { event ->
             // Saved: a confirming tick; refused by the server or by the form's checks: a rejecting one.
@@ -834,6 +837,7 @@ private fun EditorFormContent(
                 DateTimeFields(
                     date = form.date,
                     time = form.time,
+                    today = state.today,
                     onDateChange = actions::onDateChange,
                     onTimeChange = actions::onTimeChange,
                     error = state.error(EditorField.DATE).text(),

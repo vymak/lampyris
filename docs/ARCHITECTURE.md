@@ -506,6 +506,11 @@ An own account picked in another currency takes the known foreign amount in its 
 has to be told the new currency (API_NOTES 4.4). It changes both sides at once, so with a server a payment to or from a
 liability in another currency than the new account is refused (`isLiabilityLeftBehind`).
 
+A new transaction or a copy left open until another day moves on to it when the app comes back (`onShown`, on `ON_START`): its
+baseline gets the new date and time and so does the form while nothing in it was filled in (`EditorForm.withBaselineDate`). One
+with something in it keeps its day and a message says which one. A date the user or the AI has chosen, or one that was sent, stays
+(`EditorForm.dateChosen`).
+
 A new transaction whose answer never came (`writeOutcomeUnknown`) may be stored. The transaction editor therefore keeps what
 was sent (`CreateAttempt`, from `createTransaction(draft, earlier, onSend)`) with the draft, in `unanswered` and, while the form
 still says the same (`TransactionDraft.saysTheSameAs`: an account picked again or "85,00" for "85" is no change), in its saved state (`EditorSnapshot`), also during the save. The same transaction saved again repeats that request

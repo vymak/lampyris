@@ -193,6 +193,7 @@ internal fun EditorForm.withParsedSentence(
         asset = asset,
         destination = destination,
         date = parsed.date ?: date,
+        dateChosen = dateChosen || parsed.date != null,
         splits = listOf(filled) + typed.splits.drop(1),
     ).withoutLeftForeignAmounts(this)
 }

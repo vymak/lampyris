@@ -25,6 +25,7 @@ class EditorSnapshotTest {
         asset = AccountField(text = "Běžný účet", id = "1", type = API_TYPE_ASSET, currency = czk, balance = BigDecimal("1234.50")),
         date = LocalDate.of(2026, 12, 10),
         time = LocalTime.of(14, 35),
+        dateChosen = true,
         splits = listOf(
             SplitForm(
                 key = 3, journalId = "70", amount = "1 250,00", description = "Potraviny",

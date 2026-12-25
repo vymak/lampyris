@@ -472,6 +472,38 @@ class EditorLogicTest {
         assertEquals(ZoneOffset.ofHours(2), summer.offset)
     }
 
+    // ---- A new transaction left open until another day ----
+
+    private val opened31 = form(splits = listOf(SplitForm(key = 1))).copy(date = LocalDate.of(2026, 12, 31), time = LocalTime.of(22, 41))
+    private val newYear = LocalDate.of(2027, 1, 1)
+    private val moved = opened31.movedToDay(newYear, LocalTime.of(9, 15))
+
+    @Test
+    fun anUntouchedNewTransactionMovesOnToTheCurrentDay() {
+        fun EditorForm.day() = date to time
+        assertEquals(newYear to LocalTime.of(9, 15), opened31.withBaselineDate(EditorMode.NEW, moved).day())
+        val deposit = opened31.copy(type = TransactionType.DEPOSIT).withBaselineDate(EditorMode.NEW, moved)
+        assertEquals(TransactionType.DEPOSIT to newYear, deposit.type to deposit.date)
+        // A copy that nobody touched stays clean, and one without a time gets none.
+        val copy = opened31.withBaselineDate(EditorMode.DUPLICATE, moved)
+        assertEquals(newYear to LocalTime.of(9, 15), copy.day())
+        assertFalse(copy.isDirty(EditorMode.DUPLICATE, moved))
+        assertNull(opened31.copy(time = null).movedToDay(newYear, LocalTime.of(9, 15)).time)
+        // A chosen date stays, even the day the editor was opened on.
+        val chosen = opened31.copy(dateChosen = true)
+        assertEquals(chosen, chosen.withBaselineDate(EditorMode.NEW, moved))
+        assertFalse(chosen.isDirty(EditorMode.DUPLICATE, opened31))
+    }
+
+    @Test
+    fun whatWasFilledInBeforeMidnightKeepsItsDay() {
+        val filled = opened31.copy(splits = listOf(SplitForm(key = 1, amount = "129", description = "Káva")))
+        assertEquals(filled, filled.withBaselineDate(EditorMode.NEW, moved))
+        assertEquals(filled, filled.withBaselineDate(EditorMode.DUPLICATE, moved))
+        // A receipt was attached, nothing typed yet.
+        assertEquals(opened31, opened31.withBaselineDate(EditorMode.NEW, moved, filesAdded = true))
+    }
+
     @Test
     fun withoutATimeOnlyTheDayIsSent() {
         val midnight = stored.toLocalDate().atStartOfDay().atOffset(stored.offset)

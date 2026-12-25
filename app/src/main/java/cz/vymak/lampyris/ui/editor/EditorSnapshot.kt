@@ -41,6 +41,7 @@ internal data class FormSnapshot(
     val date: String,
     /** ISO time ("14:35"); null = no time. */
     val time: String? = null,
+    val dateChosen: Boolean = false,
     val splits: List<SplitSnapshot>,
 )
 
@@ -154,6 +155,7 @@ internal fun EditorForm.toSnapshot() = FormSnapshot(
     destination = destination.toSnapshot(),
     date = date.toString(),
     time = time?.toString(),
+    dateChosen = dateChosen,
     splits = splits.map { it.toSnapshot() },
 )
 
@@ -170,6 +172,7 @@ internal fun FormSnapshot.toForm(): EditorForm? {
         destination = destination.toField(),
         date = date,
         time = time,
+        dateChosen = dateChosen,
         splits = splits.map { it.toForm() },
     )
 }
