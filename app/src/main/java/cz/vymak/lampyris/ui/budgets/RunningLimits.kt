@@ -11,6 +11,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
 
 /*
  * What budgets spent on the days of their limits when these are not the period shown: in a month those of a year or of weeks
@@ -27,23 +28,45 @@ private const val LOAD_CONCURRENCY = 2
  */
 internal const val MAX_OTHER_DAYS = MAX_LIMIT_PERIODS
 
-/** One read of all budgets for every different one of [days], mostly none. */
-private suspend fun loadSpending(repository: FireflyRepository, days: List<Period>): SpendingOnDays = coroutineScope {
+/** One read of all budgets for every different one of [days], mostly none; [onFailure] throws or leaves its days out. */
+private suspend fun loadSpending(
+    repository: FireflyRepository,
+    days: List<Period>,
+    onFailure: (Exception) -> Unit = { throw it },
+): SpendingOnDays = coroutineScope {
     val semaphore = Semaphore(LOAD_CONCURRENCY)
     days.distinct().take(MAX_OTHER_DAYS)
-        .map { async { semaphore.withPermit { it to repository.budgets(it.start, it.end).associateBy { budget -> budget.id } } } }
+        .map {
+            async {
+                semaphore.withPermit {
+                    try {
+                        it to repository.budgets(it.start, it.end).associateBy { budget -> budget.id }
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        onFailure(e)
+                        null
+                    }
+                }
+            }
+        }
         .awaitAll()
+        .filterNotNull()
         .toMap()
 }
 
-/** For [toRow] of [budgets], loaded for [period]. */
+/**
+ * For [toRow] of [budgets], loaded for [period]. When [onFailure] does not throw, what is held against the limits counts on
+ * the days that could not be read.
+ */
 internal suspend fun loadRowSpending(
     repository: FireflyRepository,
     budgets: List<Budget>,
     primary: Currency,
     period: Period,
     today: LocalDate,
-): SpendingOnDays = loadSpending(repository, budgets.flatMap { it.daysOfRow(primary, period, today) })
+    onFailure: (Exception) -> Unit = { throw it },
+): SpendingOnDays = loadSpending(repository, budgets.flatMap { it.daysOfRow(primary, period, today) }, onFailure)
 
 /** For [leftToSpend] of [budgets], loaded for [month]. */
 internal suspend fun loadLeftSpending(repository: FireflyRepository, budgets: List<Budget>, month: Period, today: LocalDate): SpendingOnDays =

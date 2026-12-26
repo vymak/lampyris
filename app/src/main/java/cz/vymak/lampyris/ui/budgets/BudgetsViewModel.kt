@@ -173,10 +173,18 @@ class BudgetsViewModel(
         }
         loadJob = viewModelScope.launch {
             try {
-                val data = fetch(period)
+                var missing: Exception? = null
+                val data = fetch(period) { missing = it }
                 shownPeriod = period
+                // The figures are then only what the server holds against the limits: say so and try again with the next visit.
+                if (missing != null) changeGate.onFailed()
                 _state.update {
-                    it.copy(content = LoadState.Success(data), isRefreshing = false, isUpdating = false)
+                    it.copy(
+                        content = LoadState.Success(data),
+                        isRefreshing = false,
+                        isUpdating = false,
+                        transientError = missing ?: it.transientError,
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -196,7 +204,8 @@ class BudgetsViewModel(
         }
     }
 
-    private suspend fun fetch(period: Period): BudgetsData = coroutineScope {
+    /** [onMissing]: the spending on the days of limits for another period could not be read, the budgets still show. */
+    private suspend fun fetch(period: Period, onMissing: (Exception) -> Unit): BudgetsData = coroutineScope {
         val budgets = async { repository.budgets(period.start, period.end) }
         val primary = async { repository.primaryCurrency() }
         // The donut is optional: when the insight endpoint fails, the budgets still show.
@@ -217,7 +226,7 @@ class BudgetsViewModel(
             expenses = expenses.await(),
             period = period,
             today = now,
-            spending = loadRowSpending(repository, unique, primary.await(), period, now),
+            spending = loadRowSpending(repository, unique, primary.await(), period, now, onMissing),
         )
     }
 }

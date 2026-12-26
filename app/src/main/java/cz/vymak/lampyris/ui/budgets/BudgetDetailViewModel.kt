@@ -183,6 +183,7 @@ class BudgetDetailViewModel(
         loadJob = viewModelScope.launch {
             try {
                 val now = today()
+                var missing: Exception? = null
                 val (data, first) = coroutineScope {
                     val budgets = async { repository.budgets(period.start, period.end) }
                     val primary = async { repository.primaryCurrency() }
@@ -190,13 +191,15 @@ class BudgetDetailViewModel(
                     val firstPage = async { cache.get(1) }
                     val budget = budgets.await().firstOrNull { it.id == budgetId }
                         ?: throw FireflyException.NotFound("budget $budgetId")
-                    val asOf = AsOf(now, loadRowSpending(repository, listOf(budget), primary.await(), period, now))
+                    val asOf = AsOf(now, loadRowSpending(repository, listOf(budget), primary.await(), period, now) { missing = it })
                     val row = budget.toRow(primary.await(), period, asOf)
                     val spentSoFar = soFar?.await()?.firstOrNull { it.id == budgetId }?.let { budget.spentInPart(it, row.currency) }
                     val stats = budgetStats(row, period, now, spentSoFar ?: row.spentInPeriod)
                     BudgetDetailData(row = row, stats = stats, budget = budget, spending = asOf.spending) to firstPage.await()
                 }
                 shownPeriod = period
+                // The figures are then only what the server holds against the limits: say so and try again with the next visit.
+                if (missing != null) changeGate.onFailed()
                 val hasChart = data.stats.elapsedDays > 0L
                 _state.update { s ->
                     s.copy(
@@ -214,6 +217,7 @@ class BudgetDetailViewModel(
                         ),
                         isRefreshing = false,
                         isUpdating = false,
+                        transientError = missing ?: s.transientError,
                     )
                 }
                 if (hasChart) launchChart(cache, period, data, now)

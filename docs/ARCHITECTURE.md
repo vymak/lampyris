@@ -1229,8 +1229,9 @@ and untouched in the other. `useOf` counts it for the rows of the budgets (`toRo
 so they always agree. `limitPeriod` is what the note "Limit period" says when the days of the limits are not exactly the period;
 `spentInPeriod` is the spending of the period itself. `RunningLimits.kt` asks for the spending of the days that are not the
 whole period, neighbouring limits together and two reads at a time; beyond `MAX_OTHER_DAYS` different ones what is held
-against the limits counts. A month with limits for the month asks for nothing more. The `left-to-spend` of `summary/basic` is
-not used, it is of the view range set in the web interface of the server.
+against the limits counts. The budgets and their detail count so also when such a read fails, say it in the snackbar and ask
+again with the next visit; the river then says nothing of the limits and is marked incomplete. A month with limits for the month asks for
+nothing more. The `left-to-spend` of `summary/basic` is not used, it is of the view range set in the web interface of the server.
 The amount a day (`spreadLeft`) is what is left over the days to the end of the limits, also after the end of the period.
 Budgets with different days left (a week beside a month) are each spread over their own, and then no number of days is told; it
 is never more than what is left. The average and the projection of the detail are of the period: the projection is compared

@@ -28,7 +28,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
-import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -48,11 +47,11 @@ private val CZK = Currency(id = "1", code = "CZK", symbol = "Kč")
 
 /** One budget with a limit of [amount] for each of [ranges] and these [payments]. */
 private class OneBudget(
-    private val amount: Int,
+    var amount: Int,
     private val ranges: List<Period>,
     private val payments: List<Pair<LocalDate, Int>>,
 ) : FireflyRepository by unsupported<FireflyRepository>() {
-    override val changes: SharedFlow<Unit> = MutableSharedFlow()
+    override val changes = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     private fun spent(start: LocalDate, end: LocalDate) =
         BigDecimal(payments.filter { (day) -> !day.isBefore(start) && !day.isAfter(end) }.sumOf { it.second })
@@ -194,6 +193,34 @@ class LeftOfLimitsTest {
             mapOf("budgets" to inMarch, "detail" to inMarch, "cash flow" to listOf("58.21", 292L, "3.42")),
             told(paid, march, LocalDate.of(2026, 3, 15)),
         )
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `without the days of the limit the budgets show what is held against it and say that something is missing`() = runTest {
+        val repository = insurance().apply { failing = year }
+        val list = BudgetsViewModel(repository) { today }
+        val detail = BudgetDetailViewModel(repository, "1", { today })
+        fun rows() = listOf(list.state.value.content.data().limited.single(), detail.state.value.content.data().row)
+            .map { listOf(it.limit.plain(), it.spent.plain(), it.remaining.plain()) }
+        fun missing() = listOf(list.state.value.transientError, detail.state.value.transientError).map { it is FireflyException.Network }
+        assertEquals(List(2) { listOf("12000", "11400", "600") } to listOf(true, true), rows() to missing())
+        // Also after a changed limit, when the reload is silent.
+        list.onTransientErrorShown()
+        detail.onTransientErrorShown()
+        repository.amount = 15000
+        repository.changes.tryEmit(Unit)
+        assertEquals(List(2) { listOf("15000", "11400", "3600") } to listOf(true, true), rows() to missing())
+        // The next visit asks again.
+        list.onTransientErrorShown()
+        detail.onTransientErrorShown()
+        repository.failing = null
+        repository.asked.clear()
+        list.changeGate.setVisible(true)
+        detail.changeGate.setVisible(true)
+        assertEquals(2 to listOf(false, false), repository.asked.count { it == year } to missing())
+        list.changeGate.setVisible(true)
+        assertEquals(2, repository.asked.count { it == year })
         advanceUntilIdle()
     }
 
