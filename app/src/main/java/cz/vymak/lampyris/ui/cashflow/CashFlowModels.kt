@@ -97,7 +97,9 @@ enum class StreamKind {
  * @param amount positive, in [CashFlowData.currency]; zero streams are never created.
  * @param targetId budget, category or revenue-account id to open, or null.
  * @param limit BUDGET: its limit, whole also when it reaches beyond the period, or null without one.
- * @param overspent BUDGET: the part spent above the limit (drawn hatched), or null when not overspent.
+ * @param overspent BUDGET: the part of [amount] spent above the limit (drawn hatched), or null when not overspent.
+ * @param overLimit BUDGET: everything spent above the limit, also outside of the period, or null when not overspent.
+ * @param limitPeriod BUDGET: for which period the limit is when it is another one (BudgetRow.limitPeriod).
  * @param members OTHER_SOURCE / OTHER_CHILD: the folded streams (listed under the chart).
  */
 @Immutable
@@ -109,6 +111,8 @@ data class CashFlowStream(
     val targetId: String? = null,
     val limit: BigDecimal? = null,
     val overspent: BigDecimal? = null,
+    val overLimit: BigDecimal? = null,
+    val limitPeriod: Period? = null,
     val members: List<CashFlowStream> = emptyList(),
 )
 
@@ -302,9 +306,9 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
             if (limit == null || isMore) {
                 stream
             } else {
+                val over = (row.spent - limit).takeIf { it.signum() > 0 }
                 // Of a limit for the year it may have been spent in other months.
-                val over = (row.spent - limit).min(stream.amount).takeIf { it.signum() > 0 }
-                stream.copy(limit = limit, overspent = over)
+                stream.copy(limit = limit, overspent = over?.min(stream.amount), overLimit = over, limitPeriod = row.limitPeriod)
             }
         }
     }

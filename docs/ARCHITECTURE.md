@@ -924,7 +924,8 @@ Více right after Statistiky): a vertical river (Sankey) of one period, inspired
   Spent, so the hero says "Zbývá v rozpočtech" (not the KPI's netted "Zbývá utratit"). The river is the money of the period:
   of limits that last beyond it only the part for the days to its end is left in it (`leftIsShare`, said in a note), else
   60 000 for a holiday would make a deficit of every January. The amount a day is of the whole rest, as in the budgets.
-- The limit of a budget stream is whole, its overspent part at most what the period spent.
+- The limit of a budget stream is whole. Its hatched part (`overspent`) is at most what the period spent; the detail says
+  everything that is spent above the limit (`overLimit`) and for which period the limit is.
 - Outflows: Saved (PAST "Ušetřeno", CURRENT "Ušetříte") = income − spent − planned − left, else a Deficit source
   (PAST "Schodek", CURRENT "Zatím nepokryto"). Σ sources == Σ outflows always. A planned payment may also be in a
   budget's room; the screen says so instead of netting.

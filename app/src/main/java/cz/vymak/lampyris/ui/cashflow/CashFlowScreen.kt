@@ -555,7 +555,8 @@ private fun StreamDetail(stream: CashFlowStream, data: CashFlowData, looks: Rive
     val supporting: String? = when (stream.kind) {
         StreamKind.BUDGET -> listOfNotNull(
             stream.limit?.let { stringResource(R.string.cashflow_limit_of, moneyString(it, data.currency)) },
-            stream.overspent?.let { stringResource(R.string.cashflow_overspent_by, moneyString(it, data.currency)) },
+            stream.overLimit?.let { stringResource(R.string.cashflow_overspent_by, moneyString(it, data.currency)) },
+            stream.limitPeriod?.let { stringResource(R.string.budgets_limit_period, it.label) },
         ).joinToString(" · ").ifEmpty { null }
         StreamKind.PLANNED -> {
             val count = data.plannedPayments.sumOf { it.dates.size }

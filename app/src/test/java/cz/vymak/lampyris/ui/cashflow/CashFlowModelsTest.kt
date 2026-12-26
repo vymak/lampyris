@@ -349,6 +349,9 @@ class CashFlowModelsTest {
         for (today in listOf(LocalDate.of(2026, 1, 12), LocalDate.of(2026, 8, 1))) {
             val over = holiday("1500", "62000", today)
             assertAmount("1500", over.stream().overspent, "$today")
+            // The detail of the stream tells the same as the headline, and for which period the limit is.
+            assertAmount("2000", over.stream().overLimit, "$today")
+            assertEquals(Period.year(2026), over.stream().limitPeriod, "$today")
             assertAmount("2000", over.overspentTotal, "$today")
         }
         assertAmount("2000", holiday("5000", "62000").stream().overspent)
@@ -379,9 +382,12 @@ class CashFlowModelsTest {
         val fun_ = data.byBudget!!.first { it.key == "b:11" }
         assertAmount("2000", fun_.limit)
         assertAmount("500", fun_.overspent)
+        assertAmount("500", fun_.overLimit)
+        assertNull(fun_.limitPeriod)
         val food = data.byBudget!!.first { it.key == "b:10" }
         assertAmount("9000", food.limit)
         assertNull(food.overspent)
+        assertNull(food.overLimit)
     }
 
     @Test
