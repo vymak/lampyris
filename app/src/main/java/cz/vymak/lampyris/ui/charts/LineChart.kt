@@ -43,13 +43,15 @@ import kotlin.math.roundToInt
 
 /**
  * One line of a [LineChart]. All series share the x indices (index `i` of every series is drawn at the same x);
- * series may have different lengths and non-finite values (NaN) are drawn as gaps.
+ * series may have different lengths and non-finite values (NaN) are drawn as gaps. [dashed]: drawn over the others so that a
+ * line under it still shows.
  */
 @Immutable
 data class LineSeries(
     val label: String,
     val color: Color,
     val values: List<Double>,
+    val dashed: Boolean = false,
 )
 
 /**
@@ -181,6 +183,7 @@ private class LinePlotGeometry {
 /** Cached paths of one series. */
 private class SeriesPaths(
     val color: Color,
+    val dashed: Boolean,
     val line: Path,
     val area: Path,
     val areaBrush: Brush?,
@@ -278,6 +281,13 @@ private fun LineChartContent(
                     cap = StrokeCap.Round,
                     join = StrokeJoin.Round,
                 )
+                // The round caps take a part of the gaps.
+                val dashedStroke = Stroke(
+                    width = lineStroke.width,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(6.dp.toPx(), 8.dp.toPx()), 0f),
+                )
                 val dash = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx()), 0f)
 
                 // Y axis labels and plot bounds.
@@ -373,7 +383,7 @@ private fun LineChartContent(
                         lastPoint = Offset(xs[n - 1], ys[n - 1])
                     }
                     val brush = if (showArea) areaBrush(s.color, areaAlpha, zeroFraction, plotTop, plotBottom) else null
-                    SeriesPaths(s.color, line, area, brush, isolated, lastPoint)
+                    SeriesPaths(s.color, s.dashed, line, area, brush, isolated, lastPoint)
                 }
 
                 val bandPath = band?.takeIf { it.low.size == it.high.size && it.low.size > 1 }?.let { range ->
@@ -420,7 +430,7 @@ private fun LineChartContent(
                             if (paths.areaBrush != null) drawPath(paths.area, paths.areaBrush, alpha = p)
                         }
                         for (paths in seriesPaths) {
-                            drawPath(paths.line, paths.color, style = lineStroke)
+                            drawPath(paths.line, paths.color, style = if (paths.dashed) dashedStroke else lineStroke)
                             for (point in paths.isolatedPoints) drawCircle(paths.color, dotRadius, point)
                         }
                     }

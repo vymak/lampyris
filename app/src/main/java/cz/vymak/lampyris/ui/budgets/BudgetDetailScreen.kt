@@ -625,8 +625,9 @@ private fun SpendingChartCard(chart: LoadState<SpendingChart>, row: BudgetRow, m
                         val series = remember(data, spentColor, limitColor, spentLabel, limitLabel) {
                             buildList {
                                 add(LineSeries(label = spentLabel, color = spentColor, values = data.cumulative))
+                                // Of a limit that is just used up both lines are the same.
                                 if (limit != null) {
-                                    add(LineSeries(label = limitLabel, color = limitColor, values = List(data.dates.size) { limit }))
+                                    add(LineSeries(limitLabel, limitColor, List(data.dates.size) { limit }, dashed = true))
                                 }
                             }
                         }
