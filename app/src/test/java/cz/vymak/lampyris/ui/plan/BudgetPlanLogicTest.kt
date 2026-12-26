@@ -104,6 +104,19 @@ class BudgetPlanLogicTest {
     }
 
     @Test
+    fun `a past month has what was spent in it and its share of a limit with other dates`() {
+        val yearly = limit("36500", "2026-01-01", "2026-12-31")
+        val history = pastMonths(TODAY).zip(listOf("0", "0", "36500", "100")) { month, amount ->
+            PastBudgets(month, listOf(budget("1", spent = spent(amount) + spent("7", EUR), limits = listOf(yearly))))
+        }
+        val (row) = rows(listOf(budget("1", limits = listOf(yearly))), history)
+        assertEquals(
+            listOf("0" to "3000", "0" to "3100", "36500" to "3000", "100" to "3100"),
+            row.past.map { it.spent.toPlainString() to it.limit!!.stripTrailingZeros().toPlainString() },
+        )
+    }
+
+    @Test
     fun `a monthly auto-budget is announced for the months to come`() {
         val rows = rows(listOf(budget("1", autoType = "reset", autoAmount = "3000"), budget("2")))
         assertAmount("3000", expectedLimit(rows[0], jan, emptyMap()))

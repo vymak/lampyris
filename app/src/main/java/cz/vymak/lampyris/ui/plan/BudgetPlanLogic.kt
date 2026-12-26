@@ -14,7 +14,6 @@ import cz.vymak.lampyris.ui.budgets.AmountInput
 import cz.vymak.lampyris.ui.budgets.overlapDays
 import cz.vymak.lampyris.ui.budgets.parseAmountInput
 import cz.vymak.lampyris.ui.budgets.proratedLimit
-import cz.vymak.lampyris.ui.budgets.toRow
 import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.format.formatAmountPlain
 import cz.vymak.lampyris.ui.format.nameCollator
@@ -165,14 +164,7 @@ internal fun planRows(
         .map { budget ->
             val currency = rowCurrency(budget, past.mapNotNull { it.find(budget.id) }, primary)
             val history = past.map { entry ->
-                // A month with a limit in the currency of the plan is as the budget screens show it, another one has all that is
-                // known in it.
-                val row = entry.find(budget.id)?.let { then ->
-                    val limits = then.limits.filter { it.currency.code == currency.code }
-                    val spent = if (limits.isEmpty()) then.spentCountedIn(currency) else then.spent.filter { it.currency.code == currency.code }
-                    then.copy(limits = limits, spent = spent).toRow(currency, entry.month)
-                }
-                PlanPast(entry.month, row?.spent ?: BigDecimal.ZERO, row?.limit)
+                entry.find(budget.id)?.let { planPast(it, currency, entry.month) } ?: PlanPast(entry.month, BigDecimal.ZERO, null)
             }
             val whole = history.filter { it.month.end.isBefore(today) && started != null && !it.month.start.isBefore(started) }
             val spent = whole.map { it.spent }.total()
@@ -191,6 +183,20 @@ internal fun planRows(
 }
 
 private fun PastBudgets.find(budgetId: String): Budget? = budgets.firstOrNull { it.id == budgetId }
+
+/**
+ * What the budget did in the [month] it was loaded for. The limit is the month's share, as in [PlanCell.Covered]. A month
+ * without a limit in [currency] has all that is known to be spent in it.
+ */
+private fun planPast(budget: Budget, currency: Currency, month: Period): PlanPast {
+    val limits = budget.limits.filter { it.currency.code == currency.code }
+    val spent = if (limits.isEmpty()) budget.spentCountedIn(currency) else budget.spent.filter { it.currency.code == currency.code }
+    return PlanPast(
+        month = month,
+        spent = spent.map { it.amount.abs() }.total(),
+        limit = if (limits.isEmpty()) null else limits.map { proratedLimit(it, month) }.total(),
+    )
+}
 
 /** The limit a cell ends up with: the typed one, else the stored one. [problem] says why a typed text is no limit. */
 internal data class CellValue(val amount: BigDecimal?, val changed: Boolean = false, val problem: AmountInput? = null)
