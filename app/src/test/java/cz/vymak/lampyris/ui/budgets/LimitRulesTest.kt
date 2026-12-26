@@ -181,6 +181,24 @@ class LimitRulesTest {
     }
 
     @Test
+    fun `a year of limits that begin and end in different months has all that was spent on their days`() = runTest {
+        val months = (2..12).map { it..12 } + (1..11).map { 1..it }
+        // 500 on the last day of every month, which is missing in what is held against its limit.
+        fun budgets(period: Period) = months.mapIndexed { i, own ->
+            val spent = Money(BigDecimal(500 * (1..12).count { month(it).end in period }), czk)
+            Budget("$i", "B$i", true, listOf(spent), monthly(own, 400).map { it.copy(spent = BigDecimal.ZERO) }, null, null, null, null, null)
+        }
+        val repository = object : FireflyRepository by unsupported<FireflyRepository>() {
+            override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?) = budgets(Period(start, end))
+        }
+        for (today in listOf(day("2026-12-20"), day("2027-01-20"))) {
+            val asOf = AsOf(today, loadRowSpending(repository, budgets(year), czk, year, today))
+            val rows = budgets(year).map { it.toRow(czk, year, asOf) }
+            assertEquals(months.map { "${it.count() * 400}" to "${it.count() * 500}" }, rows.map { it.limit?.plain() to it.spent.plain() }, "$today")
+        }
+    }
+
+    @Test
     fun `a limit for the year beside one for the month`() = runTest {
         val both = monthly(3..3, 1000) + limit(year.start, year.end, 12000, czk)
         val paid = listOf(Payment(day("2026-01-10"), 2000, czk), Payment(day("2026-03-10"), 1500, czk))
@@ -356,9 +374,9 @@ class LimitRulesTest {
 
     @Test
     fun `budgets with dates of their own do not flood the server`() = runTest {
-        // Twelve budgets, each with a limit from another day on and 100 spent against it.
-        fun budgets(period: Period) = (1L..12L).map { i ->
-            val limit = limit(december.start.plusDays(i), december.end, 1000, czk).copy(id = "l$i", budgetId = "$i", spent = BigDecimal(100))
+        // Each budget has a limit from another day on and 100 spent against it.
+        fun budgets(period: Period) = (1L..MAX_OTHER_DAYS + 4L).map { i ->
+            val limit = limit(december.start.minusDays(i), december.end, 1000, czk).copy(id = "l$i", budgetId = "$i", spent = BigDecimal(100))
             // The days asked about say 200: what was held lacks the last day.
             Budget("$i", "B$i", true, listOf(Money(BigDecimal(if (period == december) 300 else 200), czk)), listOf(limit), null, null, null, null, null)
         }
@@ -378,6 +396,6 @@ class LimitRulesTest {
         val asOf = AsOf(sunday, loadRowSpending(repository, shown, czk, december, sunday))
         assertEquals(MAX_OTHER_DAYS to 2, asked to most)
         val left = shown.map { it.toRow(czk, december, asOf).remaining?.plain() }
-        assertEquals(List(MAX_OTHER_DAYS) { "800" } + List(12 - MAX_OTHER_DAYS) { "900" }, left)
+        assertEquals(List(MAX_OTHER_DAYS) { "800" } + List(4) { "900" }, left)
     }
 }

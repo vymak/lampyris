@@ -1,6 +1,7 @@
 package cz.vymak.lampyris.ui.budgets
 
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.MAX_LIMIT_PERIODS
 import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.ui.common.Period
@@ -20,10 +21,11 @@ import java.time.LocalDate
 private const val LOAD_CONCURRENCY = 2
 
 /**
- * Different days asked about: in a month automatic limits of every length take seven. Budgets with dates of their own could
- * need any number; of the days beyond counts what is held against the limits ([toRow], [leftToSpend]).
+ * Different days asked about: in a month automatic limits of every length take seven, a year of limits that begin, end and
+ * pause in different months some more. Budgets with dates of their own could need any number; of the days beyond counts what
+ * is held against the limits ([toRow], [leftToSpend]).
  */
-internal const val MAX_OTHER_DAYS = 8
+internal const val MAX_OTHER_DAYS = MAX_LIMIT_PERIODS
 
 /** One read of all budgets for every different one of [days], mostly none. */
 private suspend fun loadSpending(repository: FireflyRepository, days: List<Period>): SpendingOnDays = coroutineScope {
