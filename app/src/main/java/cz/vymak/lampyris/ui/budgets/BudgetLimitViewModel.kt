@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.io.Serializable
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
@@ -26,6 +27,40 @@ import kotlin.coroutines.cancellation.CancellationException
  * State and pure logic of [BudgetLimitDialog]: which limit the sheet edits, in which currency, and how the typed
  * amount is checked before it is sent with ManagementRepository.setBudgetLimit.
  */
+
+/**
+ * An open limit sheet: whose limit it is and for which days ([periodOfEditedLimit]). They are fixed when it opens and
+ * survive the process: once a limit is removed in it, the budget loaded again would give other days while the sheet closes.
+ *
+ * @param shown the period on the screen at that time.
+ */
+@Immutable
+data class LimitRequest(val budgetId: String, val shown: Period, val period: Period) : Serializable {
+    private companion object {
+        const val serialVersionUID = 1L
+    }
+}
+
+/** The sheet for the limit the row of the budget shows in the [shown] period; [currency] is that of the row. */
+internal fun limitRequest(budget: Budget, currency: Currency?, shown: Period) =
+    LimitRequest(budget.id, shown, periodOfEditedLimit(budget, currency, shown))
+
+internal fun BudgetsData.limitRequest(budgetId: String, shown: Period): LimitRequest? =
+    budgetsById[budgetId]?.let { limitRequest(it, primary, shown) }
+
+internal fun BudgetDetailData.limitRequest(shown: Period): LimitRequest = limitRequest(budget, row.currency, shown)
+
+/**
+ * [budget], loaded for the period on the screen, as [spending] knows it on the days of the sheet: with everything spent on
+ * them and all the limits beside the edited one.
+ */
+internal fun budgetIn(request: LimitRequest, budget: Budget, spending: SpendingOnDays): Budget =
+    spending[request.period]?.get(budget.id) ?: budget
+
+internal fun BudgetsData.budgetIn(request: LimitRequest): Budget? =
+    budgetsById[request.budgetId]?.let { budgetIn(request, it, spending) }
+
+internal fun BudgetDetailData.budgetIn(request: LimitRequest): Budget = budgetIn(request, budget, spending)
 
 /** Largest amount Firefly III accepts (IsValidPositiveAmount: below 10019092020). */
 internal val MAX_BUDGET_AMOUNT = BigDecimal("10019092020")

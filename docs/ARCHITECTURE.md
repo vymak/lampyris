@@ -1236,6 +1236,10 @@ is never more than what is left. The average and the projection of the detail ar
 with the limit only when that is for exactly the period, and its pace counts what was spent up to today (`periodSoFar`); a
 payment entered ahead is added once. The chart shows how the limit is being used up, so it begins with what was spent on its
 days before the period (`limitedDaysBefore`).
+The limit sheet opens for the limit that is shown when it is the only one and covers the whole period, else for the period
+(`periodOfEditedLimit`). Its `LimitRequest` is made when it opens and kept in the saved state: once a limit is removed, the
+reloaded budget would give other dates while the sheet closes. `budgetIn` gives it the budget as loaded for the days of the
+limit, with everything spent against it and the other limits inside.
 
 **Budget planning** (`BudgetPlanRoute`, `ui/plan`): `BudgetPlanLogic` (pure) is a port of Lampyris web's `planLogic.ts`; keep
 both the same. One month at a time (the web has a table on wide windows). A cell is a `Limit` with exactly the month's

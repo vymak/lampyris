@@ -22,6 +22,10 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.ObjectInputStream
+import java.io.ObjectOutputStream
 import java.math.BigDecimal
 import java.time.LocalDate
 
@@ -114,6 +118,24 @@ class BudgetManagementLogicTest {
 
         val unknownPrimary = budgetLimitInfo(budget(emptyList(), spent = listOf(Money(BigDecimal("120"), eur))), start, end, null)
         assertEquals("EUR", unknownPrimary.currency?.code)
+    }
+
+    @Test
+    fun anOpenSheetSurvivesTheEndOfTheProcess() {
+        val request = LimitRequest("b", Period(start, end), Period.year(2026))
+        val saved = ByteArrayOutputStream().also { ObjectOutputStream(it).writeObject(request) }.toByteArray()
+        assertEquals(request, ObjectInputStream(ByteArrayInputStream(saved)).readObject())
+    }
+
+    @Test
+    fun theSheetForAYearNamesTheLimitsInside() {
+        val year = Period.year(2026)
+        val yearly = limit("y", year.start, year.end, "12000", spent = "9500")
+        val march = limit("m", LocalDate.of(2026, 3, 1), LocalDate.of(2026, 3, 31), "1000")
+        val info = budgetLimitInfo(budget(listOf(yearly, march)), year.start, year.end, czk)
+        assertEquals("y" to listOf("m"), info.exact?.id to info.others.map { it.id })
+        assertAmount("9500", info.spent)
+        assertEquals(Period.year(2025), previousPeriod(year.start, year.end))
     }
 
     private fun travel(limits: List<BudgetLimit> = emptyList(), code: String? = "EUR") =

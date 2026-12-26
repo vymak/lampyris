@@ -307,4 +307,22 @@ class BudgetModelsTest {
         val unlimited = food(emptyList(), "3000").toRow(czk, december, asOf("2026-12-20"))
         assertEquals(listOf(0.0, 3000.0, 20, null), chart(unlimited, december, "2026-12-20", "0", *payments))
     }
+
+    // --- which limit the sheet edits ---
+
+    @Test
+    fun theSheetEditsTheLimitThatIsShown() {
+        fun edited(shown: Period, vararg limits: BudgetLimit) = periodOfEditedLimit(budget("1", "Jídlo", limits.toList()), czk, shown)
+        val yearly = limit("12000", "2026-01-01")
+        assertEquals(year, edited(december, yearly))
+        assertEquals(december, edited(december, limit("5000")))
+        assertEquals(december, edited(Period(day("2026-12-07"), day("2026-12-13")), limit("5000")))
+        assertEquals(year, edited(december, yearly, limit("40", currency = eur)), "the row is in the primary currency")
+        assertEquals(year, edited(december, limit("400", "2026-01-01", currency = eur)))
+        // Another one, more of them or none: the period on the screen.
+        assertEquals(december, edited(december, yearly, limit("5000")))
+        assertEquals(december, edited(december, limit("1400", "2026-11-30", "2026-12-06")))
+        assertEquals(year, edited(year, limit("5000")))
+        assertEquals(december, edited(december))
+    }
 }

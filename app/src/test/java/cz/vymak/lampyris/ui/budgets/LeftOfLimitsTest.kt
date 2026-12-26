@@ -218,6 +218,19 @@ class LeftOfLimitsTest {
     }
 
     @Test
+    fun `the sheet for a limit of the year has all that was spent against it`() = runTest {
+        val repository = insurance()
+        val list = BudgetsViewModel(repository) { today }.state.value.content.data()
+        val request = list.limitRequest("1", december)!!
+        assertEquals(LimitRequest("1", december, year), request)
+        assertEquals("11400", list.budgetIn(request)?.limits?.single()?.spent.plain())
+        val detail = BudgetDetailViewModel(repository, "1", { today }).state.value.content.data()
+        assertEquals(request, detail.limitRequest(december))
+        assertEquals("11400", detail.budgetIn(request).limits.single().spent.plain())
+        advanceUntilIdle()
+    }
+
+    @Test
     fun `the detail leaves payments entered ahead out of the pace`() = runTest {
         val payments = listOf(LocalDate.of(2026, 12, 5) to 4000, LocalDate.of(2026, 12, 28) to 3000)
         val detail = BudgetDetailViewModel(OneBudget(10000, listOf(december), payments), "1", { today }).state.value.content.data()

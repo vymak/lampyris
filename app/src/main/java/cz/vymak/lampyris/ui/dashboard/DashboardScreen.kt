@@ -61,6 +61,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.di.LocalAppContainer
 import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.ui.budgets.BudgetLimitDialog
+import cz.vymak.lampyris.ui.budgets.LimitRequest
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.ReloadOnChangesWhileVisible
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
@@ -77,8 +78,8 @@ import kotlinx.coroutines.launch
 /**
  * The dashboard ("Přehled"): net worth with a 30-day trend, KPI tiles, accounts, income vs expenses, expenses by
  * category, the top merchants of the month (its "Vše" opens the statistics, [onOpenInsights]), budgets, upcoming
- * payments and the latest transactions. Each section loads on its own. The budget amounts of the current month can be
- * changed right here ([BudgetLimitDialog]); after a save every section reloads through `repository.changes`.
+ * payments and the latest transactions. Each section loads on its own. The budget limits shown can be changed right here
+ * ([BudgetLimitDialog]); after a save every section reloads through `repository.changes`.
  */
 @Composable
 fun DashboardScreen(
@@ -145,7 +146,7 @@ fun DashboardScreen(
         }
     }
 
-    // Budget whose amount for the current month is being edited (survives rotation).
+    // The limit being edited (survives rotation and the end of the process).
     var limitRequest by rememberSaveable { mutableStateOf<LimitRequest?>(null) }
     var lastLimitBudget by remember(limitRequest) { mutableStateOf<Budget?>(null) }
 
@@ -182,19 +183,19 @@ fun DashboardScreen(
             onOpenSearch = onOpenSearch,
             onPaceShown = viewModel::onPaceShown,
             onPaceExcludeSubscriptionsChange = viewModel::setPaceExcludesSubscriptions,
-            onEditBudgetLimit = { limitRequest = LimitRequest(it, state.month) },
+            onEditBudgetLimit = { limitRequest = state.limitRequest(it) },
             onAddAccount = onAddAccount,
             snackbarHostState = snackbarHostState,
         )
 
         val request = limitRequest
-        val limitBudget = request?.budgetIn(state, lastLimitBudget)
+        val limitBudget = request?.let { state.budgetIn(it, lastLimitBudget) }
         if (request != null && limitBudget != null) {
             SideEffect { lastLimitBudget = limitBudget }
             BudgetLimitDialog(
                 budget = limitBudget,
-                start = request.month.atDay(1),
-                end = request.month.atEndOfMonth(),
+                start = request.period.start,
+                end = request.period.end,
                 onDismiss = { limitRequest = null },
                 onSaved = {
                     limitRequest = null
@@ -203,7 +204,7 @@ fun DashboardScreen(
                     }
                 },
             )
-        } else if (request != null && request.isLost(state, lastLimitBudget)) {
+        } else if (request != null && state.isLost(request, lastLimitBudget)) {
             LaunchedEffect(request) { limitRequest = null }
         }
     }

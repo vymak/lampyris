@@ -132,8 +132,9 @@ import java.time.LocalDate
 /**
  * Top-level "Rozpočty": the period, a summary of all limits (budgeted, spent, left, per-day allowance), an optional
  * donut of expenses by budget and the budgets with their progress. Tapping a budget opens its detail; the edit button
- * of a row (or "Nastavit limit") opens [BudgetLimitDialog] for the selected period; the FAB creates a new budget and
- * the calendar in the top bar opens the planning of the coming months.
+ * of a row (or "Nastavit limit") opens [BudgetLimitDialog] for the limit shown or the selected period
+ * ([periodOfEditedLimit]); the FAB creates a new budget and the calendar in the top bar opens the planning of the coming
+ * months.
  */
 @Composable
 fun BudgetsScreen(
@@ -148,10 +149,10 @@ fun BudgetsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var limitBudgetId by rememberSaveable { mutableStateOf<String?>(null) }
+    var limitRequest by rememberSaveable { mutableStateOf<LimitRequest?>(null) }
     val closeLimit = {
         viewModel.onLimitClosed()
-        limitBudgetId = null
+        limitRequest = null
     }
 
     BudgetsContent(
@@ -164,9 +165,11 @@ fun BudgetsScreen(
         onTransientErrorShown = viewModel::onTransientErrorShown,
         onOpenBudget = onOpenBudget,
         onAddBudget = onAddBudget,
-        onEditLimit = {
-            viewModel.onEditLimit()
-            limitBudgetId = it
+        onEditLimit = { budgetId ->
+            state.content.dataOrNull?.limitRequest(budgetId, state.period)?.let {
+                viewModel.onEditLimit()
+                limitRequest = it
+            }
         },
         snackbarHostState = snackbarHostState,
         topBarActions = {
@@ -177,21 +180,22 @@ fun BudgetsScreen(
     )
 
     val data = state.content.dataOrNull
-    val limitBudget = limitBudgetId?.let { data?.budgetsById?.get(it) }
-    if (limitBudget != null) {
+    val request = limitRequest
+    val limitBudget = request?.let { data?.budgetIn(it) }
+    if (request != null && limitBudget != null) {
         BudgetLimitDialog(
             budget = limitBudget,
-            start = state.period.start,
-            end = state.period.end,
+            start = request.period.start,
+            end = request.period.end,
             onDismiss = closeLimit,
             onSaved = {
                 closeLimit()
                 scope.launch { snackbarHostState.showSnackbar(resources.getString(R.string.budgets_limit_changed)) }
             },
         )
-    } else if (limitBudgetId != null && data != null && !state.isUpdating) {
+    } else if (request != null && data != null && !state.isUpdating) {
         // The budget is gone (deleted elsewhere): forget the request instead of keeping it for later.
-        LaunchedEffect(limitBudgetId) { closeLimit() }
+        LaunchedEffect(request) { closeLimit() }
     }
 }
 

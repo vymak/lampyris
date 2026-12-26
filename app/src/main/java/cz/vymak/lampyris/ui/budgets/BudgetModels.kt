@@ -125,6 +125,8 @@ data class BudgetsData(
     val slicesCurrency: Currency,
     /** The loaded budgets by id (with their limits and spending in the period), for [BudgetLimitDialog]. */
     val budgetsById: Map<String, Budget> = emptyMap(),
+    /** The same on the days of limits for other periods. */
+    internal val spending: SpendingOnDays = emptyMap(),
 ) {
     val isEmpty: Boolean get() = limited.isEmpty() && unlimited.isEmpty() && inactive.isEmpty()
     val slicesTotal: BigDecimal get() = slices.fold(BigDecimal.ZERO) { acc, slice -> acc.add(slice.amount) }
@@ -156,6 +158,8 @@ data class BudgetDetailData(
     val stats: BudgetStats,
     /** The budget as loaded for the period (limits, spending, auto-budget), for [BudgetLimitDialog]. */
     val budget: Budget,
+    /** The same on the days of limits for other periods. */
+    internal val spending: SpendingOnDays = emptyMap(),
 )
 
 /**
@@ -203,9 +207,9 @@ internal fun proratedLimit(limit: BudgetLimit, period: Period): BigDecimal {
 }
 
 /** The limits a row of the budget for [period] counts: in the primary currency, or in that of the first one without any. */
-private fun Budget.rowLimits(primary: Currency, period: Period): List<BudgetLimit> {
+private fun Budget.rowLimits(primary: Currency?, period: Period): List<BudgetLimit> {
     val overlapping = limits.filter { overlapDays(it, period) > 0L }
-    val currency = (overlapping.firstOrNull { it.currency.code == primary.code } ?: overlapping.firstOrNull())?.currency
+    val currency = (overlapping.firstOrNull { it.currency.code == primary?.code } ?: overlapping.firstOrNull())?.currency
     return overlapping.filter { it.currency.code == currency?.code }
 }
 
@@ -362,6 +366,13 @@ internal fun Budget.limitUse(month: Period, asOf: AsOf, preferred: (Currency) ->
     return useOf(byCurrency.getValue(currency), month, asOf)
 }
 
+/**
+ * The dates the limit sheet of the budget opens for: those of the limit shown when it is the only one and covers the whole
+ * [shown] period (the 12 000 for the year seen in March), else [shown]. [primary] decides the currency as in [toRow].
+ */
+internal fun periodOfEditedLimit(budget: Budget, primary: Currency?, shown: Period): Period =
+    budget.rowLimits(primary, shown).singleOrNull()?.days?.takeIf { it covers shown } ?: shown
+
 /** Days left in [period] including [today], or null when [today] is outside the period. */
 internal fun daysLeftIn(period: Period, today: LocalDate): Long? =
     if (today in period) ChronoUnit.DAYS.between(today, period.end) + 1 else null
@@ -464,6 +475,7 @@ internal fun buildBudgetsData(
         slices = budgetSlices(expenses, sliceCurrency),
         slicesCurrency = sliceCurrency,
         budgetsById = budgets.associateBy { it.id },
+        spending = spending,
     )
 }
 

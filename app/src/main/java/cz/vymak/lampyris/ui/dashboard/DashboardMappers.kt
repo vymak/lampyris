@@ -255,6 +255,7 @@ internal fun dashboardBudgets(budgets: List<Budget>, primary: Currency?, month: 
         moreUnlimited = (unlimited.size - MAX_UNLIMITED_BUDGETS).coerceAtLeast(0),
         leftToSpend = leftToSpend(budgets, month, asOf).pickPrimary(primary),
         byId = budgets.associateBy { it.id },
+        spending = asOf.spending,
     )
 }
 

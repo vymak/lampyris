@@ -194,7 +194,7 @@ class BudgetDetailViewModel(
                     val row = budget.toRow(primary.await(), period, asOf)
                     val spentSoFar = soFar?.await()?.firstOrNull { it.id == budgetId }?.let { budget.spentInPart(it, row.currency) }
                     val stats = budgetStats(row, period, now, spentSoFar ?: row.spentInPeriod)
-                    BudgetDetailData(row = row, stats = stats, budget = budget) to firstPage.await()
+                    BudgetDetailData(row = row, stats = stats, budget = budget, spending = asOf.spending) to firstPage.await()
                 }
                 shownPeriod = period
                 val hasChart = data.stats.elapsedDays > 0L

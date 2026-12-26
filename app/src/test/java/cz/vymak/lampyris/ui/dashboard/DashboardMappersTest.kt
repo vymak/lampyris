@@ -15,6 +15,7 @@ import cz.vymak.lampyris.domain.model.Subscription
 import cz.vymak.lampyris.domain.model.Summary
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.budgets.AsOf
+import cz.vymak.lampyris.ui.budgets.LimitRequest
 import cz.vymak.lampyris.ui.common.LoadState
 import cz.vymak.lampyris.ui.common.Period
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -436,24 +437,51 @@ class DashboardMappersTest {
             today = today,
             budgets = LoadState.Success(DashboardBudgets(limited = emptyList(), byId = budgets.associateBy { it.id })),
         )
-        val request = LimitRequest("1", YearMonth.of(2026, 12))
         val inDecember = budget("1", listOf(limit("5000", "0")))
         val december = state(LocalDate.of(2026, 12, 31), inDecember)
-        assertEquals(inDecember, request.budgetIn(december, last = null))
+        val month = Period.month(YearMonth.of(2026, 12))
+        val request = december.limitRequest("1")!!
+        assertEquals(LimitRequest("1", month, month), request)
+        assertEquals(inDecember, december.budgetIn(request, last = null))
 
         // A new month begins under the open sheet: it is still for December, with the budget of December.
         val january = state(LocalDate.of(2027, 1, 1), budget("1", listOf(limit("7000", "0", start = "2027-01-01", end = "2027-01-31"))))
-        assertEquals(inDecember, request.budgetIn(january, last = inDecember))
-        assertFalse(request.isLost(january, last = inDecember))
+        assertEquals(inDecember, january.budgetIn(request, last = inDecember))
+        assertFalse(january.isLost(request, last = inDecember))
         // Back in January after the process was ended: no sheet rather than one for January.
-        assertNull(request.budgetIn(january, last = null))
-        assertTrue(request.isLost(january, last = null))
+        assertNull(january.budgetIn(request, last = null))
+        assertTrue(january.isLost(request, last = null))
 
         // Loading is waited for, a deleted budget is not.
         val loading = december.copy(budgets = LoadState.Loading)
-        assertEquals(null to false, request.budgetIn(loading, null) to request.isLost(loading, null))
+        assertEquals(null to false, loading.budgetIn(request, null) to loading.isLost(request, null))
         val deleted = state(LocalDate.of(2026, 12, 31))
-        assertEquals(null to true, request.budgetIn(deleted, inDecember) to request.isLost(deleted, inDecember))
+        assertEquals(null to true, deleted.budgetIn(request, inDecember) to deleted.isLost(request, inDecember))
+    }
+
+    @Test
+    fun theLimitSheetForAYearHasTheBudgetOfTheYear() {
+        val today = LocalDate.of(2026, 12, 20)
+        val year = Period.year(2026)
+        val yearly = limit("12000", "9000", start = "2026-01-01")
+        val inMarch = limit("1000", "0", start = "2026-03-01", end = "2026-03-31")
+        val inDecember = budget("1", listOf(yearly), listOf(czk("500")))
+        val inYear = budget("1", listOf(yearly.copy(spent = BigDecimal("9500")), inMarch), listOf(czk("9500")))
+        val shown = DashboardUiState(
+            today = today,
+            budgets = LoadState.Success(dashboardBudgets(listOf(inDecember, budget("2", emptyList())), czk, december, AsOf(today, mapOf(year to mapOf("1" to inYear))))),
+        )
+        val request = shown.limitRequest("1")!!
+        assertEquals(LimitRequest("1", december, year), request)
+        // All that was spent against it, and the limit in March that is added to it.
+        assertEquals(inYear, shown.budgetIn(request, last = null))
+        assertEquals(december, shown.limitRequest("2")!!.period)
+
+        // Removed: the reloaded budget would open the sheet for December, the open one stays for the year.
+        val removed = shown.copy(budgets = LoadState.Success(dashboardBudgets(listOf(budget("1", emptyList())), czk, december, AsOf(today))))
+        assertEquals(december, removed.limitRequest("1")!!.period)
+        assertEquals("1", removed.budgetIn(request, last = null)?.id)
+        assertFalse(removed.isLost(request, last = null))
     }
 
     @Test

@@ -2,16 +2,17 @@ package cz.vymak.lampyris.ui.common
 
 import cz.vymak.lampyris.ui.format.formatMonthYear
 import cz.vymak.lampyris.ui.format.formatPeriod
+import java.io.Serializable
 import java.time.LocalDate
 import java.time.YearMonth
 import java.time.temporal.ChronoUnit
 
 /**
- * An inclusive range of days used to filter lists, summaries and charts. Pure Kotlin.
+ * An inclusive range of days used to filter lists, summaries and charts. Pure Kotlin; can be kept in a saved state.
  *
  * @throws IllegalArgumentException when [end] is before [start].
  */
-data class Period(val start: LocalDate, val end: LocalDate) {
+data class Period(val start: LocalDate, val end: LocalDate) : Serializable {
 
     init {
         require(!end.isBefore(start)) { "Period end $end is before start $start" }
@@ -64,6 +65,8 @@ data class Period(val start: LocalDate, val end: LocalDate) {
         }
 
     companion object {
+        private const val serialVersionUID = 1L
+
         /** The calendar month containing [today]. */
         fun thisMonth(today: LocalDate = LocalDate.now()): Period = month(YearMonth.from(today))
 

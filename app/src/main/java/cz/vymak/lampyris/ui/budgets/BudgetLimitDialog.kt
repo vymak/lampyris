@@ -102,7 +102,7 @@ import java.util.UUID
  * ("Jako minulý měsíc", "Podle utraceného") and explains how an auto-budget behaves. Used by the budget screens and
  * the dashboard.
  *
- * [budget] must be loaded for the same period (its limits and spending are shown). The sheet hides itself before
+ * [budget] should be loaded for the same period (its limits and spending are shown, see [budgetIn]). The sheet hides itself before
  * calling [onSaved] (after a successful write; `repository.changes` then reloads every screen) or [onDismiss]; the
  * caller removes it from composition in both.
  */

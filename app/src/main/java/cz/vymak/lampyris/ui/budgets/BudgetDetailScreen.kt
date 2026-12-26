@@ -113,7 +113,7 @@ import kotlin.math.roundToInt
 /**
  * Detail of one budget in a period: progress against the limit, statistics, the cumulative spending chart and the
  * budget's transactions (paged). The top bar's edit action calls [onEdit]; "Změnit částku" on the limit card opens
- * [BudgetLimitDialog] for the selected period.
+ * [BudgetLimitDialog] for the limit shown or the selected period ([periodOfEditedLimit]).
  */
 @Composable
 fun BudgetDetailScreen(
@@ -132,10 +132,10 @@ fun BudgetDetailScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val resources = LocalResources.current
     val scope = rememberCoroutineScope()
-    var showLimit by rememberSaveable { mutableStateOf(false) }
+    var limitRequest by rememberSaveable { mutableStateOf<LimitRequest?>(null) }
     val closeLimit = {
         viewModel.onLimitClosed()
-        showLimit = false
+        limitRequest = null
     }
 
     BudgetDetailContent(
@@ -150,18 +150,21 @@ fun BudgetDetailScreen(
         onOpenTransaction = onOpenTransaction,
         onEdit = { onEdit(budgetId) },
         onEditLimit = {
-            viewModel.onEditLimit()
-            showLimit = true
+            state.content.dataOrNull?.let {
+                viewModel.onEditLimit()
+                limitRequest = it.limitRequest(state.period)
+            }
         },
         snackbarHostState = snackbarHostState,
     )
 
-    val budget = state.content.dataOrNull?.budget
-    if (showLimit && budget != null) {
+    val request = limitRequest
+    val budget = request?.let { state.content.dataOrNull?.budgetIn(it) }
+    if (request != null && budget != null) {
         BudgetLimitDialog(
             budget = budget,
-            start = state.period.start,
-            end = state.period.end,
+            start = request.period.start,
+            end = request.period.end,
             onDismiss = closeLimit,
             onSaved = {
                 closeLimit()
