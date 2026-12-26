@@ -921,7 +921,10 @@ Více right after Statistiky): a vertical river (Sankey) of one period, inspired
 - CURRENT only: Planned = active subscriptions in the primary currency with unpaid dates from today to the end
   (`openDates`; overdue ones left out), each payment at its expected amount rounded to the currency. Left in
   budgets = Σ max(what is left, 0) over the budgets with a limit (`BudgetRow.remaining`); overspending is already in
-  Spent, so the hero says "Zbývá v rozpočtech" (not the KPI's netted "Zbývá utratit").
+  Spent, so the hero says "Zbývá v rozpočtech" (not the KPI's netted "Zbývá utratit"). The river is the money of the period:
+  of limits that last beyond it only the part for the days to its end is left in it (`leftIsShare`, said in a note), else
+  60 000 for a holiday would make a deficit of every January. The amount a day is of the whole rest, as in the budgets.
+- The limit of a budget stream is whole, its overspent part at most what the period spent.
 - Outflows: Saved (PAST "Ušetřeno", CURRENT "Ušetříte") = income − spent − planned − left, else a Deficit source
   (PAST "Schodek", CURRENT "Zatím nepokryto"). Σ sources == Σ outflows always. A planned payment may also be in a
   budget's room; the screen says so instead of netting.
@@ -1216,21 +1219,29 @@ the day.
 period that contains today only the limits that end today or later count, and with them the ended ones that lie inside
 one of these (`notOver`: a week of the month is a part of its money). From their amounts goes what was spent on their
 days, every payment once, however many limits it counts against. A year of monthly limits so says what this month has
-left. `RunningLimits.kt` asks for the spending of those days when they are not the whole period, neighbouring limits
-together and two reads at a time; beyond `MAX_OTHER_DAYS` different ones what is held against the limits counts. The limit and the spending of the whole period stay beside it (`LeftNote` says why they do not add up), and the
-bar and the percentage are theirs.
-The amount a day (`spreadLeft`) is what is left over the days to the end of the limits. Budgets with different days left
-(a week beside a month) are each spread over their own, and then no number of days is told; it is never more than what is
-left. The projection of the detail is compared with the limit only when the limits reach the end of the period, and its
-pace counts what was spent up to today (`periodSoFar`); a payment entered ahead is added once.
-"Zbývá utratit" (the tile of the Overview, the widget, the watch, `left_to_spend` of the chat) is `leftToSpend` of the same
-file: the same limits with their whole amounts and the spending of all their days, also those outside of the month. The
-card of the Overview and the watch take the whole limits too (`limitUse`). The `left-to-spend` of `summary/basic` is not
-used, it is of the view range set in the web interface of the server.
+left. All the limits and the spending of their days stay beside it (`LeftNote` says why they do not add up), and the bar and
+the percentage are theirs.
+A limit that reaches beyond the period shown (a quarter, a year, a week across the end of a month) counts whole everywhere, with
+the spending of all its days: a yearly limit paid at once in March is used up in March and in April, not exceeded in one
+and untouched in the other. `useOf` counts it for the rows of the budgets (`toRow`), the card of the Overview and the watch
+(`limitUse`) and "Zbývá utratit" (`leftToSpend`: the tile of the Overview, the widget, the watch, `left_to_spend` of the chat),
+so they always agree. `limitPeriod` is what the note "Limit period" says when the days of the limits are not exactly the period;
+`spentInPeriod` is the spending of the period itself. `RunningLimits.kt` asks for the spending of the days that are not the
+whole period, neighbouring limits together and two reads at a time; beyond `MAX_OTHER_DAYS` different ones what is held
+against the limits counts. A month with limits for the month asks for nothing more. The `left-to-spend` of `summary/basic` is
+not used, it is of the view range set in the web interface of the server.
+The amount a day (`spreadLeft`) is what is left over the days to the end of the limits, also after the end of the period.
+Budgets with different days left (a week beside a month) are each spread over their own, and then no number of days is told; it
+is never more than what is left. The average and the projection of the detail are of the period: the projection is compared
+with the limit only when that is for exactly the period, and its pace counts what was spent up to today (`periodSoFar`); a
+payment entered ahead is added once. The chart shows how the limit is being used up, so it begins with what was spent on its
+days before the period (`limitedDaysBefore`).
 
 **Budget planning** (`BudgetPlanRoute`, `ui/plan`): `BudgetPlanLogic` (pure) is a port of Lampyris web's `planLogic.ts`; keep
 both the same. One month at a time (the web has a table on wide windows). A cell is a `Limit` with exactly the month's
 dates, or `Covered` by a limit with other dates (shown by its share, never edited: a monthly one on top would count twice).
+The plan and its past months are the only place with shares by days (`proratedLimit`): it gives out the income of one month,
+in which a whole limit for the year would count twelve times.
 An auto-budget is announced (`auto`) and counted for periods that have not started: a monthly one as a `Limit`, another
 one as the month's share in a `Covered` cell, which copying and filling leave alone. A half-year one with rollover or
 adjustment is announced only for the ledger in the phone (`ownLedger`), v6.7.23 of the server fails to make it. Typed texts live in `edits` by

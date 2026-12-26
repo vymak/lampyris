@@ -204,6 +204,19 @@ class CashFlowViewModelTest {
     }
 
     @Test
+    fun aPastMonthNeedsWhatWasSpentAgainstTheLimitForTheYear() {
+        val limit = BudgetLimit("l", "10", LocalDate.of(2026, 1, 1), LocalDate.of(2026, 12, 31), BigDecimal("6000"), czk, null, "yearly")
+        repository.budgets = listOf(Budget("10", "Jídlo", true, listOf(Money(BigDecimal("6000"), czk)), listOf(limit), null, null, null, null, null))
+        val vm = viewModel()
+        repository.calls.clear()
+        vm.setPeriod(november)
+
+        assertEquals(setOf("budgets"), callNames(limit.start))
+        val stream = vm.data().byBudget!!.first { it.key == "b:10" }
+        assertEquals(BigDecimal("6000") to null, stream.limit to stream.overspent)
+    }
+
+    @Test
     fun historyFailureIsAnError() {
         repository.failing += "history"
         val vm = viewModel()

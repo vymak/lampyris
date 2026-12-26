@@ -219,7 +219,7 @@ internal fun budgetProgress(
 ): List<BudgetProgress> = budgets
     .mapNotNull { budget ->
         budget.limitUse(month, asOf) { it.sameAs(primary) }?.let {
-            BudgetProgress(budget.id, budget.name, spent = it.spent, limit = it.limit, currency = it.currency, remaining = it.left)
+            BudgetProgress(budget.id, budget.name, it.spent, it.limit, it.currency, remaining = it.left, limitPeriod = it.limitPeriod)
         }
     }
     .sortedWith(compareByDescending<BudgetProgress> { it.ratio }.thenBy { it.name })

@@ -7,6 +7,7 @@ import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.common.dataOrNull
 import cz.vymak.lampyris.ui.insights.InsightRow
 import cz.vymak.lampyris.ui.spending.SpendingPaceData
@@ -148,18 +149,20 @@ data class TopMerchants(
     val omittedCurrencies: List<String> = emptyList(),
 )
 
-/** Spending of one budget against its limit(s) this month, in one currency. */
+/** Spending of one budget against its limit(s) reaching into this month, all of them whole, in one currency. */
 @Immutable
 data class BudgetProgress(
     val budgetId: String,
     val name: String,
-    /** Positive. */
+    /** On all the days of the limits; positive. */
     val spent: BigDecimal,
     /** Positive (or zero). */
     val limit: BigDecimal,
     val currency: Currency,
     /** Left of the limits that are not over (negative when overspent), see BudgetRow. */
     val remaining: BigDecimal = limit - spent,
+    /** For which days the limits are when not for exactly this month. */
+    val limitPeriod: Period? = null,
 ) {
     /** spent / limit; infinite when spending against a zero limit. */
     val ratio: Double

@@ -187,7 +187,7 @@ class CashFlowViewModel(
                     incomeBySource = income.await(),
                     expensesByBudget = byBudget.await(),
                     expensesByCategory = byCategory.await(),
-                    // Without it nothing is known about what is left.
+                    // Without it nothing is known about their limits.
                     budgets = loaded.takeIf { spending != null },
                     subscriptions = subscriptions.await(),
                     spending = spending.orEmpty(),

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
+import cz.vymak.lampyris.domain.model.Budget
 import cz.vymak.lampyris.domain.model.Page
 import cz.vymak.lampyris.domain.model.TransactionGroup
 import cz.vymak.lampyris.domain.model.mergePage
@@ -20,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 import java.time.LocalDate
 import kotlin.coroutines.cancellation.CancellationException
 
@@ -42,7 +44,7 @@ data class BudgetTransactions(
 data class BudgetDetailUiState(
     val period: Period,
     val content: LoadState<BudgetDetailData> = LoadState.Loading,
-    /** Cumulative spending chart; loads after [content] (it needs all transactions of the period). */
+    /** Loads after [content] (it needs all transactions of the period). */
     val chart: LoadState<SpendingChart> = LoadState.Loading,
     val transactions: BudgetTransactions = BudgetTransactions(),
     val isRefreshing: Boolean = false,
@@ -191,7 +193,7 @@ class BudgetDetailViewModel(
                     val asOf = AsOf(now, loadRowSpending(repository, listOf(budget), primary.await(), period, now))
                     val row = budget.toRow(primary.await(), period, asOf)
                     val spentSoFar = soFar?.await()?.firstOrNull { it.id == budgetId }?.let { budget.spentInPart(it, row.currency) }
-                    val stats = budgetStats(row, period, now, spentSoFar ?: row.spent)
+                    val stats = budgetStats(row, period, now, spentSoFar ?: row.spentInPeriod)
                     BudgetDetailData(row = row, stats = stats, budget = budget) to firstPage.await()
                 }
                 shownPeriod = period
@@ -214,7 +216,7 @@ class BudgetDetailViewModel(
                         isUpdating = false,
                     )
                 }
-                if (hasChart) launchChart(cache, period, data.row, now)
+                if (hasChart) launchChart(cache, period, data, now)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -235,10 +237,27 @@ class BudgetDetailViewModel(
         }
     }
 
-    /** Loads every page of the period (up to [MAX_CHART_PAGES]) and builds the cumulative chart. */
-    private fun launchChart(cache: BudgetPageCache, period: Period, row: BudgetRow, now: LocalDate) {
+    /**
+     * What the budget spent on the days of its limits before [period]. When they can't be read, the chart begins with what is
+     * known to be spent outside of the period.
+     */
+    private suspend fun spentBefore(budget: Budget, row: BudgetRow, period: Period): BigDecimal {
+        val days = limitedDaysBefore(row, period) ?: return BigDecimal.ZERO
+        val before = try {
+            repository.budgets(days.start, days.end).firstOrNull { it.id == budgetId }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            null
+        }
+        return before?.let { budget.spentInPart(it, row.currency) } ?: row.spent.subtract(row.spentInPeriod).max(BigDecimal.ZERO)
+    }
+
+    /** Loads every page of the period (up to [MAX_CHART_PAGES]) and builds the chart. */
+    private fun launchChart(cache: BudgetPageCache, period: Period, data: BudgetDetailData, now: LocalDate) {
         chartJob = viewModelScope.launch {
             try {
+                val before = async { spentBefore(data.budget, data.row, period) }
                 var groups = emptyList<TransactionGroup>()
                 var page = 1
                 var complete = true
@@ -252,7 +271,7 @@ class BudgetDetailViewModel(
                     }
                     page++
                 }
-                val chart = buildSpendingChart(groups, budgetId, row, period, now, complete)
+                val chart = buildSpendingChart(groups, budgetId, data.row, period, now, complete, before.await())
                 _state.update { it.copy(chart = LoadState.Success(chart)) }
             } catch (e: CancellationException) {
                 throw e

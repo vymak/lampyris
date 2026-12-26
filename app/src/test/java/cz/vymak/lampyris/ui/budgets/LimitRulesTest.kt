@@ -14,15 +14,14 @@ import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.YearMonth
 import kotlin.random.Random
 
 /**
- * What is left of limits that lie in each other, overlap, follow each other or leave gaps, in two currencies: random sets
- * of them against the definition written out day by day. The rules are in notOver, leftToSpend and spreadLeft, the same as
- * in Lampyris web (src/screens/budgets/limitRules.test.ts).
+ * What the screens say about limits that lie in each other, overlap, follow each other or leave gaps, also beyond the period
+ * shown, in two currencies: random sets of them against the definition written out day by day. The rules are in notOver,
+ * toRow, leftToSpend and spreadLeft, the same as in Lampyris web (src/screens/budgets/limitRules.test.ts).
  */
 class LimitRulesTest {
 
@@ -45,8 +44,19 @@ class LimitRulesTest {
     private fun limit(start: LocalDate, end: LocalDate, amount: Int, currency: Currency) =
         BudgetLimit("$start $end $amount", "1", start, end, BigDecimal(amount), currency, null, null)
 
+    /** A row in plain numbers; [days] are each of its limited days. */
+    private data class Row(
+        val limit: String?,
+        val spent: String,
+        val spentInPeriod: String,
+        val left: String?,
+        val until: LocalDate?,
+        val limitPeriod: Period?,
+        val days: List<LocalDate>,
+    )
+
     /** What the screens say of one budget with [limits] and [payments] in [shown], and what they asked about. */
-    private class Told(val row: String?, val plain: String?, val left: Map<String, String>, val card: List<String>?, val asked: List<Period>)
+    private class Told(val row: Row, val left: Map<String, String>, val card: List<Any?>?, val asked: List<Period>)
 
     private suspend fun told(limits: List<BudgetLimit>, payments: List<Payment>, shown: Period, today: LocalDate, asks: Boolean = true): Told {
         fun spent(period: Period, currency: Currency) =
@@ -62,19 +72,19 @@ class LimitRulesTest {
             }
         }
         val budgets = repository.budgets(shown.start, shown.end)
-        val spending = if (asks) {
-            loadMonthSpending(repository, budgets, shown, today) + loadRowSpending(repository, budgets, czk, shown, today)
-        } else {
-            emptyMap()
-        }
-        val asOf = AsOf(today, spending)
-        val row = budgets.single().toRow(czk, shown, asOf)
+        val rowOf = AsOf(today, if (asks) loadRowSpending(repository, budgets, czk, shown, today) else emptyMap())
+        val row = budgets.single().toRow(czk, shown, rowOf)
+        val askedForRow = asked.toList()
+        val asOf = AsOf(today, if (asks) loadMonthSpending(repository, budgets, shown, today) else emptyMap())
         return Told(
-            row = row.remaining?.plain(),
-            plain = row.limit?.subtract(row.spent)?.plain(),
+            row = Row(
+                row.limit?.plain(), row.spent.plain(), row.spentInPeriod.plain(), row.remaining?.plain(), row.limitedUntil, row.limitPeriod,
+                row.limitedDays.flatMap { it.days() },
+            ),
             left = leftToSpend(budgets, shown, asOf).associate { it.currency.code to it.amount.plain() },
-            card = budgets.single().limitUse(shown, asOf) { it == czk }?.let { listOf(it.limit, it.spent, it.left).map { amount -> amount.plain() } },
-            asked = asked,
+            card = budgets.single().limitUse(shown, asOf) { it == czk }
+                ?.let { listOf(it.limit.plain(), it.spent.plain(), it.left.plain(), it.limitPeriod) },
+            asked = askedForRow,
         )
     }
 
@@ -91,34 +101,129 @@ class LimitRulesTest {
             return own.filter { days -> today !in shown || days in running || running.any { it.shownOnes.containsAll(days.shownOnes) } }
         }
         fun paid(currency: Currency, on: Set<LocalDate>) = BigDecimal(payments.filter { it.currency == currency && it.day in on }.sumOf { it.amount })
+        fun List<Days>.days() = flatMapTo(sortedSetOf<LocalDate>()) { it.all }
+        val shownDays = shown.days().toSet()
         val currencies = listOf(czk, eur).filter { currency -> reaching.any { it.limit.currency == currency } }
         val left = currencies.associate { currency ->
             val own = counted(currency)
-            currency.code to (own.map { it.limit.amount }.total() - paid(currency, own.flatMapTo(HashSet()) { it.all })).plain()
+            currency.code to (own.map { it.limit.amount }.total() - paid(currency, own.days())).plain()
         }
-        val currency = currencies.firstOrNull() ?: return listOf(null, left, null)
-        val own = counted(currency)
-        val share = own.map { it.limit.amount.multiply(BigDecimal(it.shownOnes.size)).divide(BigDecimal(it.all.size), 2, RoundingMode.HALF_UP) }.total()
-        val days = if (today in shown) own.flatMapTo(HashSet()) { it.shownOnes } else shown.days().toSet()
+        val currency = currencies.firstOrNull()
+        if (currency == null) {
+            val spent = listOf(czk, eur).map { paid(it, shownDays) }.firstOrNull { it.signum() > 0 } ?: BigDecimal.ZERO
+            return listOf(Row(null, spent.plain(), spent.plain(), null, null, null, emptyList()), left, null)
+        }
         val everyOne = reaching.filter { it.limit.currency == currency }
+        val days = everyOne.days()
+        val limit = everyOne.map { it.limit.amount }.total().plain()
+        val limitPeriod = if (days == shownDays) null else Period(days.first(), days.last())
         return listOf(
-            (share - paid(currency, days)).plain(),
-            left,
-            listOf(
-                everyOne.map { it.limit.amount }.total().plain(),
-                paid(currency, everyOne.flatMapTo(HashSet()) { it.all }).plain(),
-                left.getValue(currency.code),
+            Row(
+                limit = limit,
+                spent = paid(currency, days).plain(),
+                spentInPeriod = paid(currency, shownDays).plain(),
+                left = left.getValue(currency.code),
+                until = counted(currency).maxOfOrNull { it.limit.end },
+                limitPeriod = limitPeriod,
+                days = days.toList(),
             ),
+            left,
+            listOf(limit, paid(currency, days).plain(), left.getValue(currency.code), limitPeriod),
         )
+    }
+
+    private fun month(month: Int, year: Int = 2026) = Period.month(YearMonth.of(year, month))
+
+    private fun monthly(months: IntRange, amount: Int) = months.map { month(it) }.map { limit(it.start, it.end, amount, czk) }
+
+    /** What the row says of [limits] in [shown]: limit, spent, spent in the period, left, until and the period of the limits. */
+    private suspend fun row(limits: List<BudgetLimit>, payments: List<Payment>, shown: Period, today: String, asks: Boolean = true): List<Any?> =
+        told(limits, payments, shown, day(today), asks).row.let { listOf(it.limit, it.spent, it.spentInPeriod, it.left, it.until, it.limitPeriod) }
+
+    private val year = Period.year(2026)
+
+    @Test
+    fun `a limit for the year is whole in every month`() = runTest {
+        val insurance = listOf(limit(year.start, year.end, 12000, czk))
+        val paid = listOf(Payment(day("2026-03-10"), 12000, czk))
+        // Paid at once in March: used up, not exceeded, and nothing more is left in the months after.
+        assertEquals(listOf("12000", "12000", "12000", "0", year.end, year), row(insurance, paid, month(3), "2026-03-15"))
+        assertEquals(listOf("12000", "12000", "0", "0", year.end, year), row(insurance, paid, month(4), "2026-04-15"))
+        // The same in the months that are over and in those that have not begun.
+        assertEquals(listOf("12000", "12000", "0", "0", year.end, year), row(insurance, paid, month(2), "2026-04-15"))
+        assertEquals(listOf("12000", "12000", "0", "0", year.end, year), row(insurance, paid, december, "2026-04-15"))
+        // It does not reach into the next year.
+        assertEquals(listOf(null, "0", "0", null, null, null), row(insurance, paid, month(12, 2027), "2026-04-15"))
+        // Nothing to add in the year itself.
+        assertEquals(listOf("12000", "12000", "12000", "0", year.end, null), row(insurance, paid, year, "2026-04-15"))
+    }
+
+    @Test
+    fun `a week across the end of the month is whole in both`() = runTest {
+        val weeks = listOf(range("2026-11-23", "2026-11-29", 700), range("2026-11-30", "2026-12-06", 700))
+        val paid = listOf(Payment(day("2026-11-24"), 500, czk), Payment(day("2026-11-30"), 300, czk), Payment(day("2026-12-02"), 200, czk))
+        val november = month(11)
+        val both = Period(day("2026-11-23"), day("2026-12-06"))
+        assertEquals(listOf("1400", "1000", "800", "400", both.end, both), row(weeks, paid, november, "2026-12-03"))
+        assertEquals(listOf("1400", "1000", "800", "200", both.end, both), row(weeks, paid, november, "2026-11-30"))
+        assertEquals(listOf("700", "500", "200", "200", both.end, Period(day("2026-11-30"), both.end)), row(weeks, paid, december, "2026-12-03"))
+    }
+
+    @Test
+    fun `a year of monthly limits has what this month has left`() = runTest {
+        val payments = (1..12).map { Payment(month(it).start, if (it == 12) 5000 else 8000, czk) }
+        assertEquals(listOf("120000", "93000", "93000", "5000", year.end, null), row(monthly(1..12, 10000), payments, year, "2026-12-20"))
+        assertEquals(listOf("120000", "93000", "93000", "27000", year.end, null), row(monthly(1..12, 10000), payments, year, "2027-01-05"))
+        // Limits since October are compared with what was spent since then.
+        val autumn = Period(month(10).start, year.end)
+        assertEquals(listOf("30000", "21000", "93000", "5000", year.end, autumn), row(monthly(10..12, 10000), payments, year, "2026-12-20"))
+        assertEquals(listOf("30000", "21000", "93000", "9000", year.end, autumn), row(monthly(10..12, 10000), payments, year, "2027-01-05"))
+    }
+
+    @Test
+    fun `a limit for the year beside one for the month`() = runTest {
+        val both = monthly(3..3, 1000) + limit(year.start, year.end, 12000, czk)
+        val paid = listOf(Payment(day("2026-01-10"), 2000, czk), Payment(day("2026-03-10"), 1500, czk))
+        assertEquals(listOf("13000", "3500", "1500", "9500", year.end, year), row(both, paid, month(3), "2026-03-15"))
+        assertEquals(listOf("12000", "3500", "0", "8500", year.end, year), row(both, paid, month(4), "2026-04-15"))
+    }
+
+    @Test
+    fun `limits in two currencies are never added up`() = runTest {
+        val limits = listOf(range("2026-01-01", "2026-12-31", 400, eur), range("2026-12-01", "2026-12-31", 5000))
+        val paid = listOf(Payment(day("2026-06-10"), 150, eur), Payment(day("2026-12-10"), 2000, czk), Payment(day("2026-12-11"), 50, eur))
+        assertEquals(listOf("5000", "2000", "2000", "3000", december.end, null), row(limits, paid, december, "2026-12-15"))
+        assertEquals(mapOf("EUR" to "200", "CZK" to "3000"), told(limits, paid, december, day("2026-12-15")).left)
+        assertEquals(listOf("400", "200", "0", "200", year.end, year), row(limits, paid, month(11), "2026-12-15"))
+    }
+
+    @Test
+    fun `without the spending of those days it is what is held against the limits`() = runTest {
+        val limits = monthly(12..12, 1000) + limit(year.start, year.end, 12000, czk) + range("2026-11-30", "2026-12-06", 700)
+        val paid = listOf(Payment(day("2026-03-10"), 9000, czk), Payment(day("2026-12-02"), 500, czk))
+        // Of limits inside each other that of the longest one.
+        val expected = listOf("13700", "9500", "500", "4200", year.end, year)
+        for (asks in listOf(true, false)) assertEquals(expected, row(limits, paid, december, "2026-12-15", asks), "$asks")
+    }
+
+    @Test
+    fun `limits for exactly the period need nothing else`() = runTest {
+        val inTwoCurrencies = monthly(12..12, 1000) + range("2026-12-01", "2026-12-31", 40, eur)
+        for (today in listOf("2026-11-15", "2026-12-15", "2027-01-15")) {
+            assertEquals(listOf(december), told(inTwoCurrencies, emptyList(), december, day(today)).asked, today)
+            val budget = Budget("1", "Jídlo", true, emptyList(), inTwoCurrencies, null, null, null, null, null)
+            assertEquals(emptyList<Period>(), budget.daysOfLimitUse(december, day(today)) + budget.daysOfLeftToSpend(december, day(today)), today)
+        }
+        // One request for the days of a year, whatever the day is.
+        val insurance = listOf(limit(year.start, year.end, 12000, czk))
+        for (today in listOf("2026-11-15", "2026-12-15")) assertEquals(listOf(december, year), told(insurance, emptyList(), december, day(today)).asked, today)
     }
 
     @Test
     fun `an ended limit counts inside one that is not`() = runTest {
-        val year = Period.year(2026)
-        val months = (1..12).map { Period.month(YearMonth.of(2026, it)) }
-        val limits = months.map { limit(it.start, it.end, 5000, czk) } + limit(year.start, year.end, 12000, czk)
-        val told = told(limits, months.map { Payment(it.start, 4500, czk) }, year, day("2026-12-20"))
-        assertEquals(listOf("18000", "18000", listOf(year)), listOf(told.row, told.plain, told.asked))
+        val limits = monthly(1..12, 5000) + limit(year.start, year.end, 12000, czk)
+        val told = told(limits, (1..12).map { Payment(month(it).start, 4500, czk) }, year, day("2026-12-20"))
+        assertEquals(listOf("72000", "54000", "18000", listOf(year)), listOf(told.row.limit, told.row.spent, told.row.left, told.asked))
     }
 
     @Test
@@ -130,21 +235,21 @@ class LimitRulesTest {
         // Also from what is held against the limits, when nothing else is known.
         for (asks in listOf(true, false)) {
             val told = told(weeks + month, payments, december, today, asks)
-            assertEquals(listOf("4500", mapOf("CZK" to "4500"), listOf("9000", "4500", "4500")), listOf(told.row, told.left, told.card), "$asks")
+            assertEquals(listOf("4500", mapOf("CZK" to "4500"), listOf("9000", "4500", "4500", null)), listOf(told.row.left, told.left, told.card), "$asks")
             assertEquals(listOf(december), told.asked)
         }
         // A week from the month before is a part of the month too, and its Monday was paid as well.
         val crossing = range("2026-11-30", "2026-12-06", 2100)
         val told = told(listOf(crossing, month), listOf(Payment(day("2026-11-30"), 100, czk), Payment(day("2026-12-02"), 200, czk)), december, today)
-        assertEquals(listOf("4600", mapOf("CZK" to "4800")), listOf(told.row, told.left))
+        assertEquals(listOf("4800", mapOf("CZK" to "4800")), listOf(told.row.left, told.left))
     }
 
     @Test
-    fun `what is left is as defined by days, whatever the limits are`() = runTest {
+    fun `the row and what is left are as defined by days, whatever the limits are`() = runTest {
         val random = Random(20261225)
         val lengths = listOf(1, 3, 7, 7, 14, 31, 31, 92)
         var nested = 0
-        var once = 0
+        var beyond = 0
         repeat(2000) { i ->
             val shown = if (random.nextInt(3) > 0) december else Period(day("2026-10-01"), day("2026-12-31"))
             val length = shown.lengthInDays.toInt()
@@ -155,33 +260,34 @@ class LimitRulesTest {
                 // Half of them right after the last one, as automatic limits are.
                 val start = limits.lastOrNull()?.takeIf { random.nextBoolean() }?.end?.plusDays(1)
                     ?: shown.start.plusDays(random.nextLong(length + 19L) - 15)
-                // An amount for every day: a part of it is exact.
-                limits += limit(start, start.plusDays(days - 1L), days * (1 + random.nextInt(50)), if (random.nextInt(4) > 0) czk else eur)
+                limits += limit(start, start.plusDays(days - 1L), 1 + random.nextInt(4000), if (random.nextInt(4) > 0) czk else eur)
             }
             val payments = List(random.nextInt(25)) {
                 Payment(day("2026-08-20").plusDays(random.nextLong(170)), 1 + random.nextInt(300), if (random.nextInt(4) > 0) czk else eur)
             }
             val told = told(limits, payments, shown, today)
             assertEquals(defined(limits, payments, shown, today), listOf(told.row, told.left, told.card), "set $i on $today in $shown: $limits")
+            val row = told.row
+            if (row.limit == null) return@repeat
+            // The row, the card and left to spend agree.
+            assertEquals(listOf(row.limit, row.spent, row.left, row.limitPeriod), told.card, "set $i")
+            assertTrue(row.left in told.left.values, "set $i")
             // A limit over the whole period that is not over keeps the plain result: the limits minus the spending.
             if (limits.any { it.currency == czk && !it.start.isAfter(shown.start) && !it.end.isBefore(shown.end) }) {
-                assertEquals(told.plain, told.row, "set $i")
+                assertEquals((BigDecimal(row.limit) - BigDecimal(row.spent)).plain(), row.left, "set $i")
                 nested++
             }
-            val within = limits.none { it.start.isBefore(shown.start) || it.end.isAfter(shown.end) }
-            if (within && told.left.size == 1 && today in shown) {
-                assertEquals(told.left.values.single(), told.row, "set $i")
-                once++
-            }
+            if (row.spent != row.spentInPeriod && today !in shown) beyond++
         }
-        assertTrue(minOf(nested, once) > 80, "$nested $once")
+        assertTrue(minOf(nested, beyond) > 80, "$nested $beyond")
     }
 
     // ---- The amount a day ----
 
     private fun row(left: String, until: LocalDate) = BudgetRow(
         id = "$until", name = "$until", active = true, currency = czk, limit = BigDecimal(10000), spent = BigDecimal.ZERO,
-        otherSpent = emptyList(), remaining = BigDecimal(left), limitedUntil = until, order = null,
+        spentInPeriod = BigDecimal.ZERO, otherSpent = emptyList(), remaining = BigDecimal(left), limitedUntil = until,
+        limitedDays = listOf(december), limitPeriod = null, order = null,
     )
 
     private fun spread(today: LocalDate, vararg rows: BudgetRow) =
@@ -208,12 +314,21 @@ class LimitRulesTest {
     }
 
     @Test
+    fun `a limit that lasts beyond the period is spread to its own end`() {
+        val june = day("2027-06-30")
+        assertEquals(193L to "31.08", spread(sunday, row("6000", june)))
+        assertEquals(null to "281.08", spread(sunday, row("6000", june), row("3000", december.end)))
+        // Only in the current period.
+        assertEquals(null to null, spread(day("2027-01-10"), row("6000", june)))
+    }
+
+    @Test
     fun `the amount a day holds for any budgets`() {
         val random = Random(7)
         repeat(2000) { i ->
             val today = december.start.plusDays(random.nextLong(31))
             val rows = List(1 + random.nextInt(4)) {
-                val until = minOf(today.plusDays(listOf(0L, 3L, 6L, 30L)[random.nextInt(4)]), december.end)
+                val until = today.plusDays(listOf(0L, 3L, 6L, 30L, 300L)[random.nextInt(5)])
                 row(BigDecimal(random.nextInt(200000) - 60000).movePointLeft(2).toPlainString(), until)
             }
             val left = rows.map { it.remaining!! }.total()

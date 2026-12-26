@@ -6,6 +6,8 @@ import cz.vymak.lampyris.domain.model.ChartSeries
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.NamedAmount
 import cz.vymak.lampyris.domain.model.Subscription
+import cz.vymak.lampyris.ui.budgets.AsOf
+import cz.vymak.lampyris.ui.budgets.BudgetRow
 import cz.vymak.lampyris.ui.budgets.SpendingOnDays
 import cz.vymak.lampyris.ui.budgets.buildBudgetsData
 import cz.vymak.lampyris.ui.budgets.spreadLeft
@@ -28,7 +30,8 @@ import java.time.LocalDate
  * The river: income (merged from its sources, the tributaries) flows down and splits into what happened to it:
  * saved, spent (broken down by budget or by category), planned (subscriptions still expected in the period) and
  * left in budgets. When the outflows are larger than the income, a deficit flows in as an extra source, so the
- * sources and the outflows always add up to the same total.
+ * sources and the outflows always add up to the same total. The river is the money of the period, so of a limit that lasts
+ * longer only the part for the rest of the period is left in it; the budgets show such a limit whole.
  */
 
 /** Where the period lies relative to today. */
@@ -93,8 +96,8 @@ enum class StreamKind {
  * @param name the server's name; empty for built-in kinds, which the screen labels from resources.
  * @param amount positive, in [CashFlowData.currency]; zero streams are never created.
  * @param targetId budget, category or revenue-account id to open, or null.
- * @param limit BUDGET: its (prorated) limit in the period, or null without one.
- * @param overspent BUDGET: spent above the limit (drawn hatched), or null when not overspent.
+ * @param limit BUDGET: its limit, whole also when it reaches beyond the period, or null without one.
+ * @param overspent BUDGET: the part spent above the limit (drawn hatched), or null when not overspent.
  * @param members OTHER_SOURCE / OTHER_CHILD: the folded streams (listed under the chart).
  */
 @Immutable
@@ -118,7 +121,7 @@ data class PlannedPayment(
     val amount: BigDecimal,
 )
 
-/** A budget with room left in the period. */
+/** A budget with room left in the period: [remaining] is of a limit that lasts longer only the part for the rest of it. */
 @Immutable
 data class BudgetLeft(val budgetId: String, val name: String, val remaining: BigDecimal)
 
@@ -133,6 +136,7 @@ data class BudgetLeft(val budgetId: String, val name: String, val remaining: Big
  * @param outflows saved, spent, planned, left in this order (zero ones left out).
  * @param byBudget the spent stream by budget, or null when the budgets could not be loaded.
  * @param byCategory the spent stream by category, or null when the categories could not be loaded.
+ * @param leftIsShare some limit that lasts beyond the period is only partly in [left].
  * @param hasLimits whether an active budget has a limit in the currency (CURRENT only).
  * @param overspentTotal Σ of spending above the limits of the budgets (in the current period those that are not over).
  * @param omittedCurrencies codes of other currencies with amounts in the period (not part of the river).
@@ -155,6 +159,7 @@ data class CashFlowData(
     val byCategory: List<CashFlowStream>?,
     val plannedPayments: List<PlannedPayment>,
     val budgetsLeft: List<BudgetLeft>,
+    val leftIsShare: Boolean,
     val hasLimits: Boolean,
     val overspentTotal: BigDecimal,
     val daysLeft: Long?,
@@ -187,7 +192,7 @@ internal class CashFlowSources(
     val expensesByCategory: List<NamedAmount>?,
     val budgets: List<Budget>?,
     val subscriptions: List<Subscription>?,
-    /** What [budgets] spent on the days of their limits that count (loadRowSpending). */
+    /** What [budgets] spent on the days of their limits (loadRowSpending). */
     val spending: SpendingOnDays = emptyMap(),
 )
 
@@ -223,6 +228,7 @@ internal fun emptyCashFlow(period: Period, phase: CashFlowPhase, currency: Curre
     byCategory = emptyList(),
     plannedPayments = emptyList(),
     budgetsLeft = emptyList(),
+    leftIsShare = false,
     hasLimits = false,
     overspentTotal = BigDecimal.ZERO,
     daysLeft = null,
@@ -289,14 +295,15 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
     val byBudget = budgetRows?.let { rows ->
         spentBreakdown(rows, spent, prefix = "b", namedKind = StreamKind.BUDGET, noneKind = StreamKind.UNBUDGETED) { stream ->
             val budget = stream.targetId?.let { budgetsById[it] }
-            val row = budget?.toRow(currency, period)
+            val row = budget?.toRow(currency, period, AsOf(today, sources.spending))
             val limit = row?.takeIf { it.currency.sameAs(currency) }?.limit
             // The converted stream has the payments held against limits in other currencies too: this one says nothing about it.
-            val isMore = budget?.spentBothWays != null && row?.spent?.compareTo(stream.amount) != 0
+            val isMore = budget?.spentBothWays != null && row?.spentInPeriod?.compareTo(stream.amount) != 0
             if (limit == null || isMore) {
                 stream
             } else {
-                val over = (stream.amount - limit).takeIf { it.signum() > 0 }
+                // Of a limit for the year it may have been spent in other months.
+                val over = (row.spent - limit).min(stream.amount).takeIf { it.signum() > 0 }
                 stream.copy(limit = limit, overspent = over)
             }
         }
@@ -354,12 +361,14 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
     val budgetsLeft = if (current) {
         val collator = nameCollator()
         limitedRows
-            .mapNotNull { row -> row.remaining?.takeIf { it.signum() > 0 }?.let { BudgetLeft(row.id, row.name, it) } }
+            .map { BudgetLeft(it.id, it.name, it.leftUntil(period.end, today)) }
+            .filter { it.remaining.signum() > 0 }
             .sortedWith(compareByDescending<BudgetLeft> { it.remaining }.thenComparator { a, b -> collator.compare(a.name, b.name) })
     } else {
         emptyList()
     }
     val left = budgetsLeft.map { it.remaining }.sum()
+    val leftIsShare = current && limitedRows.any { it.lastsBeyond(period.end) && (it.remaining ?: BigDecimal.ZERO).signum() > 0 }
     val hasLimits = current && budgetsData?.totals?.hasLimits == true
     // One overspent budget takes nothing from the others here: only what is left is spread.
     val spread = spreadLeft(limitedRows.map { it.copy(remaining = it.remaining?.atLeastZero()) }, period, today, currency)
@@ -402,6 +411,7 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
         byCategory = byCategory,
         plannedPayments = plannedPayments,
         budgetsLeft = budgetsLeft,
+        leftIsShare = leftIsShare,
         hasLimits = hasLimits,
         overspentTotal = overspentTotal,
         daysLeft = daysLeft,
@@ -409,6 +419,19 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
         omittedCurrencies = omitted.toList(),
         incomplete = incomplete,
     )
+}
+
+private fun BudgetRow.lastsBeyond(end: LocalDate): Boolean = limitedUntil?.isAfter(end) == true
+
+/**
+ * What is left of the budget for the days from [today] to [end], never below zero: all of it, or when its limits last longer
+ * the part for these days, rounded down.
+ */
+private fun BudgetRow.leftUntil(end: LocalDate, today: LocalDate): BigDecimal {
+    val left = (remaining ?: BigDecimal.ZERO).atLeastZero()
+    val until = limitedUntil?.takeIf { lastsBeyond(end) } ?: return left
+    return left.multiply(BigDecimal.valueOf(Period(today, end).lengthInDays))
+        .divide(BigDecimal.valueOf(Period(today, until).lengthInDays), currency.decimals.coerceIn(0, 8), RoundingMode.DOWN)
 }
 
 /**

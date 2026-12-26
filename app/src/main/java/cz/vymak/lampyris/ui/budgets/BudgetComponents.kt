@@ -48,6 +48,7 @@ import cz.vymak.lampyris.R
 import cz.vymak.lampyris.domain.model.Currency
 import cz.vymak.lampyris.domain.model.Money
 import cz.vymak.lampyris.ui.common.LoadState
+import cz.vymak.lampyris.ui.common.Period
 import cz.vymak.lampyris.ui.components.LocalHideAmounts
 import cz.vymak.lampyris.ui.components.errorMessage
 import cz.vymak.lampyris.ui.components.moneyString
@@ -204,6 +205,17 @@ internal fun LeftNote(limit: BigDecimal, spent: BigDecimal, remaining: BigDecima
         style = MaterialTheme.typography.bodySmall,
         color = color,
         modifier = modifier.padding(top = 12.dp),
+    )
+}
+
+/** "Období limitu: 2026" beside the figures of limits for another period than the one shown ([BudgetRow.limitPeriod]). */
+@Composable
+internal fun LimitPeriodText(period: Period, modifier: Modifier = Modifier, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    Text(
+        text = stringResource(R.string.budgets_limit_period, period.label),
+        style = MaterialTheme.typography.bodySmall,
+        color = color,
+        modifier = modifier,
     )
 }
 

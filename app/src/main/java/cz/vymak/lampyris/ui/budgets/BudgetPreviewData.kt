@@ -124,7 +124,7 @@ internal object BudgetPreviewData {
 
     fun detailState(): BudgetDetailUiState {
         val budget = budgets.first()
-        val row = budget.toRow(czk, period)
+        val row = budget.toRow(czk, period, AsOf(today))
         val data = BudgetDetailData(row = row, stats = budgetStats(row, period, today), budget = budget)
         val chart = buildSpendingChart(transactions, "1", row, period, today, complete = true)
         return BudgetDetailUiState(

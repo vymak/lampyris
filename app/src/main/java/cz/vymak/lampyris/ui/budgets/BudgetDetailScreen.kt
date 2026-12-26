@@ -365,8 +365,8 @@ private fun BudgetDetailList(
 }
 
 /**
- * Hero card: a ring with the used share of the limit, spent of limit and what is left (or the overspend), plus the
- * button that changes (or sets) the limit of the period.
+ * Hero card: a ring with the used share of the limit, spent of limit and what is left (or the overspend), for which period
+ * the limit is when it is another one, plus the button that changes (or sets) it.
  */
 @Composable
 private fun BudgetProgressCard(data: BudgetDetailData, onEditLimit: (() -> Unit)?, modifier: Modifier = Modifier) {
@@ -424,6 +424,15 @@ private fun BudgetProgressCard(data: BudgetDetailData, onEditLimit: (() -> Unit)
                         color = if (row.overspent) finance.expense else Color.Unspecified,
                     )
                 }
+            }
+            row.limitPeriod?.let { LimitPeriodText(it, Modifier.padding(top = 16.dp), muted) }
+            if (row.spentInPeriod.compareTo(row.spent) != 0) {
+                Text(
+                    text = stringResource(R.string.budgets_spent_in_period, moneyString(row.spentInPeriod, row.currency)),
+                    style = MaterialTheme.typography.bodySmall.tabular,
+                    color = muted,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
             if (data.stats.daysLeft != null) {
                 Spacer(Modifier.height(16.dp))
@@ -571,7 +580,7 @@ private fun BudgetStatsGrid(data: BudgetDetailData, modifier: Modifier = Modifie
     }
 }
 
-/** "Průběh čerpání": cumulative spending per day with the limit as a flat line. */
+/** "Průběh čerpání": how the limit, a flat line, is being used up day by day ([SpendingChart]). */
 @Composable
 private fun SpendingChartCard(chart: LoadState<SpendingChart>, row: BudgetRow, modifier: Modifier = Modifier) {
     val spentLabel = stringResource(R.string.common_spent)

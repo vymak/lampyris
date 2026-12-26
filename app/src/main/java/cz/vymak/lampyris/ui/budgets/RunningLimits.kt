@@ -12,16 +12,16 @@ import kotlinx.coroutines.sync.withPermit
 import java.time.LocalDate
 
 /*
- * What budgets spent on the days of the limits that count into what is left of them ([notOver]): in a year of monthly limits
- * the spending of this month, in a month of weekly ones that of this week.
+ * What budgets spent on the days of their limits when these are not the period shown: in a month those of a year or of weeks
+ * across its end, in a year of monthly limits this month, the only one that counts into what is left ([notOver]).
  */
 
 /** Reads of other days at a time; each is two requests. */
 private const val LOAD_CONCURRENCY = 2
 
 /**
- * Different days asked about: automatic limits of every length take seven. Budgets with dates of their own could need any
- * number; of the days beyond counts what is held against the limits ([toRow], [leftToSpend]).
+ * Different days asked about: in a month automatic limits of every length take seven. Budgets with dates of their own could
+ * need any number; of the days beyond counts what is held against the limits ([toRow], [leftToSpend]).
  */
 internal const val MAX_OTHER_DAYS = 8
 
@@ -49,4 +49,4 @@ internal suspend fun loadLeftSpending(repository: FireflyRepository, budgets: Li
 
 /** For [leftToSpend] and [limitUse] of [budgets], loaded for [month]. */
 internal suspend fun loadMonthSpending(repository: FireflyRepository, budgets: List<Budget>, month: Period, today: LocalDate): SpendingOnDays =
-    loadSpending(repository, budgets.flatMap { it.daysOfLeftToSpend(month, today) + it.daysOfLimitUse(month) })
+    loadSpending(repository, budgets.flatMap { it.daysOfLimitUse(month, today) })

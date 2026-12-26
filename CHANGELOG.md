@@ -41,6 +41,10 @@
 - **What is left of your budgets** counts only limits that haven't ended yet. Until now a year of monthly limits added what
   earlier months hadn't spent, so the budgets and the cash flow allowed several times more per day than you had. A weekly
   automatic limit is no longer spread over the whole month, and its pace isn't compared with weeks that have no limit yet.
+- **A budget limit for another period than the one shown** (a year, a quarter, a week across the end of a month) is shown whole,
+  with everything spent on its days and a note saying which period it is for. Until now the budgets showed only a share of it by
+  days, so 12,000 a year for insurance paid at once in March looked exceeded by almost 11,000, and in April money seemed to be
+  left. In the cash flow only the part for the rest of the period counts as left.
 - **Left to spend** on the overview, the widget and the watch, and in the AI chat, is really of this month, also when
   Firefly III is set to show a week or a year.
 - **Purchases on the last day of a budget limit** count on the overview, on the watch, in notifications and in the AI chat too,

@@ -383,6 +383,14 @@ private fun CashFlowHero(data: CashFlowData, modifier: Modifier = Modifier) {
             showPlusSign = plus,
             textAlign = TextAlign.Center,
         )
+        if (current && data.hasLimits && data.leftIsShare) {
+            Text(
+                text = stringResource(R.string.cashflow_left_share_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
         Spacer(Modifier.height(4.dp))
         Text(
             text = stringResource(
@@ -556,7 +564,8 @@ private fun StreamDetail(stream: CashFlowStream, data: CashFlowData, looks: Rive
         }
         StreamKind.LEFT -> {
             val count = data.budgetsLeft.size
-            pluralStringResource(R.plurals.common_budgets_count, count, count) + " · " + stringResource(R.string.cashflow_left_explanation)
+            pluralStringResource(R.plurals.common_budgets_count, count, count) + " · " + stringResource(R.string.cashflow_left_explanation) +
+                if (data.leftIsShare) " " + stringResource(R.string.cashflow_left_share_note) else ""
         }
         StreamKind.SAVED -> stringResource(if (past) R.string.cashflow_saved_explanation else R.string.cashflow_projected_explanation)
         StreamKind.DEFICIT -> stringResource(if (past) R.string.cashflow_deficit_explanation else R.string.cashflow_not_covered_explanation)

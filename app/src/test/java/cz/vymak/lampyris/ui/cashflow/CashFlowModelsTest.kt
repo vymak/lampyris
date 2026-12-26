@@ -304,6 +304,56 @@ class CashFlowModelsTest {
         assertNull(none.perDayLeft)
     }
 
+    /** In January a holiday budget of 60 000 for the year: [inJanuary] of [inYear] was spent this month. */
+    private fun holiday(inJanuary: String, inYear: String, today: LocalDate = LocalDate.of(2026, 1, 12)): CashFlowData {
+        val year = Period.year(2026)
+        val budget = budget("h", "Dovolená", limit = null, spent = inJanuary)
+            .copy(limits = listOf(BudgetLimit("h", "h", year.start, year.end, d("60000"), czk, spent = null, period = "yearly")))
+        return buildCashFlowRiver(
+            sources(
+                byBudget = listOf(named("h", "Dovolená", inJanuary)), budgetList = listOf(budget), subscriptions = emptyList(),
+                period = Period.month(YearMonth.of(2026, 1)),
+                spending = mapOf(year to mapOf("h" to budget.copy(spent = listOf(Money(d(inYear), czk))))),
+            ),
+            today,
+        )
+    }
+
+    @Test
+    fun ofALimitForTheYearOnlyThePartForTheMonthIsLeftInTheRiver() {
+        val untouched = holiday("0", "0")
+        // 20 of the 354 days to the end of the year are in January.
+        assertAmount("3389.83", untouched.left)
+        assertAmount("3389.83", untouched.budgetsLeft.single().remaining)
+        assertTrue(untouched.leftIsShare)
+        assertAmount("0", untouched.deficit)
+        assertAmount("26610.17", untouched.saved)
+        // The amount a day is the same as in the budgets.
+        assertEquals(354L, untouched.daysLeft)
+        assertAmount("169.49", untouched.perDayLeft)
+        untouched.assertBalanced()
+
+        val usedUp = holiday("60000", "60000")
+        assertAmount("0", usedUp.left)
+        assertAmount("0", usedUp.overspentTotal)
+        assertFalse(usedUp.leftIsShare)
+        assertFalse(buildCashFlowRiver(sources(), inDecember).leftIsShare)
+    }
+
+    @Test
+    fun aLimitForTheYearIsOverspentAtMostByWhatTheMonthSpent() {
+        fun CashFlowData.stream() = byBudget!!.first { it.key == "b:h" }
+        // Paid at once: all of the limit, nothing above it.
+        assertAmount("60000", holiday("60000", "60000").stream().limit)
+        assertNull(holiday("60000", "60000").stream().overspent)
+        for (today in listOf(LocalDate.of(2026, 1, 12), LocalDate.of(2026, 8, 1))) {
+            val over = holiday("1500", "62000", today)
+            assertAmount("1500", over.stream().overspent, "$today")
+            assertAmount("2000", over.overspentTotal, "$today")
+        }
+        assertAmount("2000", holiday("5000", "62000").stream().overspent)
+    }
+
     @Test
     fun sixBudgetsAreAllShownNineAreFolded() {
         val six = (1..6).map { named("$it", "R$it", "${1000 * it}") }

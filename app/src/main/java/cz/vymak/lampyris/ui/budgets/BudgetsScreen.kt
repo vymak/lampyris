@@ -536,6 +536,14 @@ private fun BudgetSummaryCard(totals: BudgetTotals, modifier: Modifier = Modifie
                 DaysLeftChip(daysLeft = totals.daysLeft, perDay = totals.perDayLeft, currency = currency)
             }
             LeftNote(limit = totals.budgeted, spent = totals.spent, remaining = totals.remaining, color = muted)
+            if (totals.hasOtherPeriods) {
+                Text(
+                    text = stringResource(R.string.budgets_whole_limits_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = muted,
+                    modifier = Modifier.padding(top = 12.dp),
+                )
+            }
             if (totals.spentWithoutLimit.signum() > 0) {
                 Spacer(Modifier.height(12.dp))
                 Text(
@@ -708,8 +716,8 @@ private fun ExpensesByBudgetCard(
 }
 
 /**
- * A budget with a limit: name, what is left, the progress bar, "spent of limit" and the percentage. [onEditLimit]
- * adds an edit button that changes the limit of the shown period.
+ * A budget with a limit: name, what is left, the progress bar, "spent of limit" with the period of the limit when it is
+ * another one, and the percentage. [onEditLimit] adds an edit button that changes the limit.
  */
 @Composable
 private fun LimitedBudgetRow(
@@ -797,6 +805,7 @@ private fun LimitedBudgetRow(
                     modifier = Modifier.clearAndSetSemantics { },
                 )
             }
+            row.limitPeriod?.let { LimitPeriodText(it, Modifier.padding(top = 2.dp)) }
             OtherCurrenciesText(items = row.otherSpent, modifier = Modifier.padding(top = 6.dp))
         }
     }
@@ -845,7 +854,7 @@ private fun SimpleBudgetRow(
                     OtherCurrenciesText(items = row.otherSpent)
                 }
                 Spacer(Modifier.width(12.dp))
-                MoneyText(amount = row.spent, currency = row.currency, style = MaterialTheme.typography.amountListItem)
+                MoneyText(amount = row.spentInPeriod, currency = row.currency, style = MaterialTheme.typography.amountListItem)
                 Icon(
                     imageVector = Icons.Rounded.ChevronRight,
                     contentDescription = null,

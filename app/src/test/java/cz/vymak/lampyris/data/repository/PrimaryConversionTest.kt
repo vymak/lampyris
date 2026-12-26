@@ -244,7 +244,7 @@ class PrimaryConversionTest {
         val budgets = repository.budgets(december.start, december.end, limitSpendingFrom = december.start)
         val data = buildBudgetsData(budgets, repository.primaryCurrency(), repository.expensesByBudget(december.start, december.end), december, today)
         assertEquals(listOf("Jídlo 3500", "Bez rozpočtu 2500"), data.slices.map { "${it.name} ${it.amount.text()}" })
-        assertEquals("3500" to emptyList<Money>(), data.limited[0].spent.text() to data.limited[0].otherSpent)
+        assertEquals("3500" to emptyList<Money>(), data.limited[0].spentInPeriod.text() to data.limited[0].otherSpent)
         // The AI chat reads the spending of the limits, also of the year's.
         assertEquals(listOf("2026-01-01 12500", "2026-12-01 3500"), budgets[0].limits.map { "${it.start} ${it.spent!!.text()}" })
     }
@@ -294,7 +294,7 @@ class PrimaryConversionTest {
         )
         val budgets = repository.budgets(december.start, december.end)
         assertEquals(listOf(listOf("1000 CZK", "100 EUR"), listOf("40 EUR")), budgets.map { it.spent.text() })
-        val shown = budgets[0].toRow(repository.primaryCurrency(), december)
+        val shown = budgets[0].toRow(repository.primaryCurrency(), december, AsOf(today))
         assertEquals(Triple("EUR", "100", listOf("1000 CZK")), Triple(shown.currency.code, shown.spent.text(), shown.otherSpent.text()))
     }
 
@@ -325,7 +325,7 @@ class PrimaryConversionTest {
         val own = repository.budgetTransactions("5", 1, december.start, december.end).items
         fun chart(spent: List<Money>): List<Int> {
             val of = Budget("5", "Jídlo", true, spent, emptyList(), null, null, null, null, null)
-            return buildSpendingChart(own, "5", of.toRow(czech, december), december, LocalDate.of(2026, 12, 4), true).cumulative.take(4).map { it.toInt() }
+            return buildSpendingChart(own, "5", of.toRow(czech, december, AsOf(today)), december, LocalDate.of(2026, 12, 4), true).cumulative.take(4).map { it.toInt() }
         }
         val total = Money(calendar.total, czech)
         assertEquals(listOf(1250, 3750, 4250, 4250), chart(listOf(total)))

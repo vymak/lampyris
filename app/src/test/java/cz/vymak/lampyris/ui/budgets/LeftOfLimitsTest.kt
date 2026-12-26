@@ -2,6 +2,7 @@ package cz.vymak.lampyris.ui.budgets
 
 import cz.vymak.lampyris.domain.AppSettings
 import cz.vymak.lampyris.domain.ExtrasRepository
+import cz.vymak.lampyris.domain.FireflyException
 import cz.vymak.lampyris.domain.FireflyRepository
 import cz.vymak.lampyris.domain.SettingsRepository
 import cz.vymak.lampyris.domain.model.Budget
@@ -38,6 +39,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
+import java.io.IOException
 import java.math.BigDecimal
 import java.time.LocalDate
 import java.time.YearMonth
@@ -64,7 +66,16 @@ private class OneBudget(
     /** The days asked about, as many times as they were. */
     val asked = mutableListOf<Period>()
 
-    override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?) = listOf(
+    /** The days nothing comes for. */
+    var failing: Period? = null
+
+    override suspend fun budgets(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?): List<Budget> {
+        asked += Period(start, end)
+        if (Period(start, end) == failing) throw FireflyException.Network(IOException("offline"))
+        return listOf(budget(start, end, limitSpendingFrom))
+    }
+
+    private fun budget(start: LocalDate, end: LocalDate, limitSpendingFrom: LocalDate?) =
         Budget(
             id = "1", name = "Jídlo", active = true, spent = listOf(Money(spent(start, end), CZK)), autoBudgetType = null,
             autoBudgetAmount = null, autoBudgetPeriod = null, notes = null, order = null,
@@ -74,8 +85,7 @@ private class OneBudget(
                 val spent = spent(it.start, if (whole) it.end else it.end.minusDays(1))
                 BudgetLimit("${it.start}", "1", it.start, it.end, BigDecimal(amount), CZK, spent, null)
             },
-        ),
-    ).also { asked += Period(start, end) }
+        )
 
     override suspend fun budgetTransactions(budgetId: String, page: Int, start: LocalDate, end: LocalDate) =
         Page(emptyList<TransactionGroup>(), currentPage = 1, totalPages = 1, total = 0)
@@ -119,7 +129,7 @@ class LeftOfLimitsTest {
     private fun BigDecimal?.plain(): String? = this?.stripTrailingZeros()?.toPlainString()
 
     /** What is left, for how many days and how much a day on every screen that says so. */
-    private fun told(repository: FireflyRepository, period: Period): Map<String, List<Any?>> {
+    private fun told(repository: FireflyRepository, period: Period, today: LocalDate = this.today): Map<String, List<Any?>> {
         val totals = BudgetsViewModel(repository) { today }.also { it.setPeriod(period) }.state.value.content.data().totals
         val detail = BudgetDetailViewModel(repository, "1", { today }, period).state.value.content.data()
         val river = CashFlowViewModel(repository, extras) { today }.also { it.setPeriod(period) }.state.value.content.data()
@@ -163,6 +173,47 @@ class LeftOfLimitsTest {
             listOf(overview.leftToSpend?.amount, card.remaining, card.spent, card.limit).map { it.plain() },
         )
         assertEquals("300", loadWidgetSnapshot(repository, "server", today, updatedAt = 0).leftToSpend?.toMoney()?.amount.plain())
+        advanceUntilIdle()
+    }
+
+    private val year = Period.year(2026)
+
+    /** 12 000 for the year: 11 000 in March and 400 in December. */
+    private fun insurance() = OneBudget(12000, listOf(year), listOf(LocalDate.of(2026, 3, 10) to 11000, LocalDate.of(2026, 12, 5) to 400))
+
+    @Test
+    fun `a limit for the year is whole on every screen, in the river only its part for the month`() = runTest {
+        val repository = insurance()
+        assertEquals(everywhere("600", 12L, "50"), told(repository, december))
+        assertEquals(listOf("600", year), overview(repository).limited.single().let { listOf(it.remaining.plain(), it.limitPeriod) })
+        // In March 1 000 is left for 292 days, 17 of them are in March.
+        val march = Period.month(YearMonth.of(2026, 3))
+        val paid = OneBudget(12000, listOf(year), listOf(LocalDate.of(2026, 3, 10) to 11000))
+        val inMarch = listOf("1000", 292L, "3.42")
+        assertEquals(
+            mapOf("budgets" to inMarch, "detail" to inMarch, "cash flow" to listOf("58.21", 292L, "3.42")),
+            told(paid, march, LocalDate.of(2026, 3, 15)),
+        )
+        advanceUntilIdle()
+    }
+
+    /** The first and the last value of the chart in the detail and the days asked about. */
+    private fun chart(repository: OneBudget, period: Period): Pair<List<Double>, List<Period>> {
+        repository.asked.clear()
+        val line = BudgetDetailViewModel(repository, "1", { today }, period).state.value.chart.data().cumulative.filterNot { it.isNaN() }
+        return listOf(line.first(), line.last()) to repository.asked.toList()
+    }
+
+    @Test
+    fun `the chart of the detail begins where the limit was before`() = runTest {
+        val november = Period.month(YearMonth.of(2026, 11))
+        val before = Period(year.start, november.start.minusDays(1))
+        assertEquals(listOf(11000.0, 11000.0) to listOf(november, year, before), chart(insurance(), november))
+        // Not read: all that was spent outside of November.
+        assertEquals(listOf(11400.0, 11400.0), chart(insurance().apply { failing = before }, november).first)
+        // A limit for the month asks for nothing more than before.
+        val monthly = OneBudget(5000, listOf(december), listOf(december.start to 400))
+        assertEquals(listOf(december, Period(december.start, today)), chart(monthly, december).second)
         advanceUntilIdle()
     }
 

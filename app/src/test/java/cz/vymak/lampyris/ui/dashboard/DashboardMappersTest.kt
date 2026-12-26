@@ -421,6 +421,16 @@ class DashboardMappersTest {
     }
 
     @Test
+    fun aLimitForTheYearIsWholeAndSaysSo() {
+        val insurance = budget("1", listOf(limit("12000", "12000", start = "2026-01-01")), listOf(czk("0")))
+        val year = Period.year(2026)
+        val card = dashboardBudgets(listOf(insurance, budget("2", listOf(limit("500", "100")))), czk, december, AsOf(LocalDate.of(2026, 12, 20))).limited
+        assertEquals(listOf(year, null), card.map { it.limitPeriod })
+        assertEquals(listOf("12000", "12000", "0"), listOf(card[0].limit, card[0].spent, card[0].remaining).map { it.toPlainString() })
+        assertEquals(listOf(false, false, 1.0), listOf(card[0].overspent, card[0].overLimit, card[0].ratio))
+    }
+
+    @Test
     fun theLimitSheetKeepsTheMonthItWasOpenedFor() {
         fun state(today: LocalDate, vararg budgets: Budget) = DashboardUiState(
             today = today,

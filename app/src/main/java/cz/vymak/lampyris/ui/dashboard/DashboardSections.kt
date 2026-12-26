@@ -801,6 +801,14 @@ private fun BudgetRow(budget: BudgetProgress, onClick: () -> Unit, onEditLimit: 
                 )
             }
         }
+        if (budget.limitPeriod != null) {
+            Text(
+                text = stringResource(R.string.dashboard_budget_limit_period, budget.limitPeriod.label),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
     }
 }
 
