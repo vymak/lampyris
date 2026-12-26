@@ -923,7 +923,7 @@ Více right after Statistiky): a vertical river (Sankey) of one period, inspired
   budgets = Σ max(what is left, 0) over the budgets with a limit (`BudgetRow.remaining`); overspending is already in
   Spent, so the hero says "Zbývá v rozpočtech" (not the KPI's netted "Zbývá utratit"). The river is the money of the period:
   of limits that last beyond it only the part for the days to its end is left in it (`leftIsShare`, said in a note), else
-  60 000 for a holiday would make a deficit of every January. The amount a day is of the whole rest, as in the budgets.
+  60 000 for a holiday would make a deficit of every January. The days and the amount a day under the hero are of that part too.
 - The limit of a budget stream is whole. Its hatched part (`overspent`) is at most what the period spent; the detail says
   everything that is spent above the limit (`overLimit`) and for which period the limit is.
 - Outflows: Saved (PAST "Ušetřeno", CURRENT "Ušetříte") = income − spent − planned − left, else a Deficit source
@@ -1226,7 +1226,7 @@ A limit that reaches beyond the period shown (a quarter, a year, a week across t
 the spending of all its days: a yearly limit paid at once in March is used up in March and in April, not exceeded in one
 and untouched in the other. `useOf` counts it for the rows of the budgets (`toRow`), the card of the Overview and the watch
 (`limitUse`) and "Zbývá utratit" (`leftToSpend`: the tile of the Overview, the widget, the watch, `left_to_spend` of the chat),
-so they always agree. `limitPeriod` is what the note "Limit period" says when the days of the limits are not exactly the period;
+so they always agree. `limitPeriod` is what the note "Limit period" says when the limits do not run from the first to the last day of the period;
 `spentInPeriod` is the spending of the period itself. `RunningLimits.kt` asks for the spending of the days that are not the
 whole period, neighbouring limits together and two reads at a time; beyond `MAX_OTHER_DAYS` different ones what is held
 against the limits counts. The budgets and their detail count so also when such a read fails, say it in the snackbar and ask
@@ -1234,7 +1234,8 @@ again with the next visit; the river then says nothing of the limits and is mark
 nothing more. The `left-to-spend` of `summary/basic` is not used, it is of the view range set in the web interface of the server.
 The amount a day (`spreadLeft`) is what is left over the days to the end of the limits, also after the end of the period.
 Budgets with different days left (a week beside a month) are each spread over their own, and then no number of days is told; it
-is never more than what is left. The average and the projection of the detail are of the period: the projection is compared
+is never more than what is left. With nothing left, limits that last beyond the period give the days only when there are no
+others. The average and the projection of the detail are of the period: the projection is compared
 with the limit only when that is for exactly the period, and its pace counts what was spent up to today (`periodSoFar`); a
 payment entered ahead is added once. The chart shows how the limit is being used up, so it begins with what was spent on its
 days before the period (`limitedDaysBefore`).

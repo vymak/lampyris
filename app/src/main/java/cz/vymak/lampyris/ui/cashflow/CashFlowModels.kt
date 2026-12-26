@@ -362,10 +362,16 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
     val limitedRows = budgetsData?.limited.orEmpty().filter { it.currency.sameAs(currency) && it.limit != null }
     val overspentTotal = limitedRows.map { (it.remaining ?: BigDecimal.ZERO).negate().atLeastZero() }.sum()
     val current = phase == CashFlowPhase.CURRENT
+    // Never below zero: one overspent budget takes nothing from the others here.
+    val leftRows = if (current) {
+        limitedRows.map { it.copy(remaining = it.leftUntil(period.end, today), limitedUntil = it.limitedUntil?.let { until -> minOf(until, period.end) }) }
+    } else {
+        emptyList()
+    }
     val budgetsLeft = if (current) {
         val collator = nameCollator()
-        limitedRows
-            .map { BudgetLeft(it.id, it.name, it.leftUntil(period.end, today)) }
+        leftRows
+            .map { BudgetLeft(it.id, it.name, it.remaining ?: BigDecimal.ZERO) }
             .filter { it.remaining.signum() > 0 }
             .sortedWith(compareByDescending<BudgetLeft> { it.remaining }.thenComparator { a, b -> collator.compare(a.name, b.name) })
     } else {
@@ -374,8 +380,8 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
     val left = budgetsLeft.map { it.remaining }.sum()
     val leftIsShare = current && limitedRows.any { it.lastsBeyond(period.end) && (it.remaining ?: BigDecimal.ZERO).signum() > 0 }
     val hasLimits = current && budgetsData?.totals?.hasLimits == true
-    // One overspent budget takes nothing from the others here: only what is left is spread.
-    val spread = spreadLeft(limitedRows.map { it.copy(remaining = it.remaining?.atLeastZero()) }, period, today, currency)
+    // Of what the river says is left, so the days and the amount a day belong to it.
+    val spread = spreadLeft(leftRows, period, today, currency)
     val daysLeft = if (hasLimits) spread.daysLeft else budgetsData?.totals?.daysLeft?.takeIf { current }
 
     // ---- Balance ----
@@ -419,7 +425,7 @@ internal fun buildCashFlowRiver(sources: CashFlowSources, today: LocalDate): Cas
         hasLimits = hasLimits,
         overspentTotal = overspentTotal,
         daysLeft = daysLeft,
-        perDayLeft = if (current) spread.perDay else null,
+        perDayLeft = spread.perDay,
         omittedCurrencies = omitted.toList(),
         incomplete = incomplete,
     )

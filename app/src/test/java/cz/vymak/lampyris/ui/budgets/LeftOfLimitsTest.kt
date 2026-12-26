@@ -190,7 +190,7 @@ class LeftOfLimitsTest {
         val paid = OneBudget(12000, listOf(year), listOf(LocalDate.of(2026, 3, 10) to 11000))
         val inMarch = listOf("1000", 292L, "3.42")
         assertEquals(
-            mapOf("budgets" to inMarch, "detail" to inMarch, "cash flow" to listOf("58.21", 292L, "3.42")),
+            mapOf("budgets" to inMarch, "detail" to inMarch, "cash flow" to listOf("58.21", 17L, "3.42")),
             told(paid, march, LocalDate.of(2026, 3, 15)),
         )
         advanceUntilIdle()

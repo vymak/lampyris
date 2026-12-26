@@ -116,7 +116,7 @@ class LimitRulesTest {
         val everyOne = reaching.filter { it.limit.currency == currency }
         val days = everyOne.days()
         val limit = everyOne.map { it.limit.amount }.total().plain()
-        val limitPeriod = if (days == shownDays) null else Period(days.first(), days.last())
+        val limitPeriod = Period(days.first(), days.last()).takeIf { it != shown }
         return listOf(
             Row(
                 limit = limit,
@@ -178,6 +178,9 @@ class LimitRulesTest {
         val autumn = Period(month(10).start, year.end)
         assertEquals(listOf("30000", "21000", "93000", "5000", year.end, autumn), row(monthly(10..12, 10000), payments, year, "2026-12-20"))
         assertEquals(listOf("30000", "21000", "93000", "9000", year.end, autumn), row(monthly(10..12, 10000), payments, year, "2027-01-05"))
+        // A year with a gap is still the year on the screen: no note about another period.
+        val gap = monthly(1..3, 10000) + monthly(10..12, 10000)
+        assertEquals(listOf("60000", "45000", "93000", "5000", year.end, null), row(gap, payments, year, "2026-12-20"))
     }
 
     @Test
@@ -329,6 +332,14 @@ class LimitRulesTest {
         // Nothing is left: how long that lasts.
         assertEquals(12L to null, spread(sunday, row("100", sunday), row("-300", december.end)))
         assertEquals(null to null, spread(sunday, row("0", day("2026-12-13"))))
+    }
+
+    @Test
+    fun `a used-up year does not hide that new months come`() {
+        val june = day("2027-06-30")
+        assertEquals(12L to null, spread(sunday, row("0", june), row("0", december.end)))
+        assertEquals(1L to null, spread(sunday, row("-50", june), row("20", sunday)))
+        assertEquals(193L to null, spread(sunday, row("0", june)))
     }
 
     @Test

@@ -328,8 +328,8 @@ class CashFlowModelsTest {
         assertTrue(untouched.leftIsShare)
         assertAmount("0", untouched.deficit)
         assertAmount("26610.17", untouched.saved)
-        // The amount a day is the same as in the budgets.
-        assertEquals(354L, untouched.daysLeft)
+        // The days are of that part too: 20 times 169.49.
+        assertEquals(20L, untouched.daysLeft)
         assertAmount("169.49", untouched.perDayLeft)
         untouched.assertBalanced()
 

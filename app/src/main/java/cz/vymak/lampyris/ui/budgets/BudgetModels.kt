@@ -44,7 +44,7 @@ internal const val MAX_CHART_PAGES = 20
  *   month has left.
  * @param limitedUntil the last day with such a limit, also after the period; null without one.
  * @param limitedDays the days with any of the limits, joined, also those outside of the period; empty without a limit.
- * @param limitPeriod from the first to the last of [limitedDays], to be told when they are not exactly the period.
+ * @param limitPeriod from the first to the last of [limitedDays], to be told when that is not the period.
  */
 @Immutable
 data class BudgetRow(
@@ -315,7 +315,7 @@ private fun Budget.useOf(limits: List<BudgetLimit>, period: Period, asOf: AsOf):
         left = counted.map { it.amount }.sum() - spentOnDays(period, countedDays, counted, currency, asOf),
         until = countedDays.lastOrNull()?.end,
         days = days,
-        limitPeriod = if (days == listOf(period)) null else Period(days.first().start, days.last().end),
+        limitPeriod = Period(days.first().start, days.last().end).takeIf { it != period },
     )
 }
 
@@ -401,13 +401,17 @@ internal class LeftPerDay(val daysLeft: Long?, val perDay: BigDecimal?)
  * What is left of [rows] (all with a limit, in [currency]) a day. When all that have something left have the same days left,
  * it is everything left over these days. A week and a month beside each other have different ones: then each is spread over
  * its own, what is overspent over the longest, and no days are told, because the amount is for today only. It is never
- * more than what is left. With nothing left, the days are the longest.
+ * more than what is left. With nothing left, the days are the longest of those in the period: a used-up year beside months
+ * must not say that nothing comes until its end.
  */
 internal fun spreadLeft(rows: List<BudgetRow>, period: Period, today: LocalDate, currency: Currency): LeftPerDay {
     val running = rows.mapNotNull { row -> limitDaysLeft(row, period, today)?.let { (row.remaining ?: BigDecimal.ZERO) to it } }
     val longest = running.maxOfOrNull { it.second } ?: return LeftPerDay(null, null)
     val left = running.map { it.first }.sum()
-    if (left.signum() <= 0) return LeftPerDay(longest, null)
+    if (left.signum() <= 0) {
+        val inPeriod = running.map { it.second }.filter { it <= ChronoUnit.DAYS.between(today, period.end) + 1 }
+        return LeftPerDay(inPeriod.maxOrNull() ?: longest, null)
+    }
     running.filter { it.first.signum() > 0 }.map { it.second }.distinct().singleOrNull()
         ?.let { return LeftPerDay(it, perDay(left, BigDecimal.valueOf(it), currency)) }
     // One fraction, so that thirds of a koruna do not lose the last haléř.
