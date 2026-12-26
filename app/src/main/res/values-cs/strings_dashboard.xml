@@ -46,6 +46,7 @@
     <string name="dashboard_budget_spent_of">Utraceno %1$s z %2$s</string>
     <string name="dashboard_budget_left">Zbývá %1$s</string>
     <string name="dashboard_budget_overspent">Překročeno o %1$s</string>
+    <string name="dashboard_budget_limit_period">Období limitu: %1$s</string>
     <string name="dashboard_budgets_empty">Na tento měsíc nemáte nastavené limity rozpočtů.</string>
     <string name="dashboard_budgets_none">Zatím nemáte žádné aktivní rozpočty.</string>
     <string name="dashboard_budget_edit_limit">Upravit limit rozpočtu %1$s</string>

@@ -45,6 +45,7 @@
     <string name="dashboard_budget_spent_of">Spent %1$s of %2$s</string>
     <string name="dashboard_budget_left">%1$s left</string>
     <string name="dashboard_budget_overspent">Over by %1$s</string>
+    <string name="dashboard_budget_limit_period">Limit period: %1$s</string>
     <string name="dashboard_budgets_empty">You have no budget limits set for this month.</string>
     <string name="dashboard_budgets_none">You have no active budgets yet.</string>
     <string name="dashboard_budget_edit_limit">Edit limit of budget %1$s</string>

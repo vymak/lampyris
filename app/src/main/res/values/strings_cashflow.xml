@@ -25,6 +25,7 @@
     <string name="cashflow_not_covered_explanation">Spending, planned payments and the room left in budgets are higher than the income received so far.</string>
     <string name="cashflow_planned_explanation">Subscriptions still expected from today to the end of the period, at their average amount.</string>
     <string name="cashflow_left_explanation">What the budgets with a limit still allow you to spend in this period.</string>
+    <string name="cashflow_left_share_note">Of a limit that lasts beyond this period, only the part for the rest of the period counts.</string>
     <string name="cashflow_planned_overlap_note">Planned payments may already be part of a budget.</string>
     <string name="cashflow_tap_hint">Tap a stream for details</string>
     <string name="cashflow_section_sources">Income sources</string>

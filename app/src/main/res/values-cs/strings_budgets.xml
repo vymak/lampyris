@@ -14,6 +14,9 @@
     <string name="budgets_no_active">Žádný rozpočet není aktivní.</string>
     <string name="budgets_no_limits_note">Žádný rozpočet nemá v tomto období limit.</string>
     <string name="budgets_unlimited_note">Dalších %1$s v rozpočtech bez limitu</string>
+    <string name="budgets_limit_period">Období limitu: %1$s</string>
+    <string name="budgets_spent_in_period">Utraceno v zobrazeném období: %1$s</string>
+    <string name="budgets_whole_limits_note">Limity na jiné období se počítají celé i s útratou za celou jejich dobu.</string>
     <string name="budgets_other_currencies">Další měny: %1$s</string>
     <string name="budgets_ring_spent">Vyčerpáno %1$d&#160;%%</string>
     <string name="budgets_ring_overspent">Překročeno, vyčerpáno %1$d&#160;%%</string>

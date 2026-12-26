@@ -14,6 +14,9 @@
     <string name="budgets_no_active">No budget is active.</string>
     <string name="budgets_no_limits_note">No budget has a limit in this period.</string>
     <string name="budgets_unlimited_note">Plus %1$s in budgets without a limit</string>
+    <string name="budgets_limit_period">Limit period: %1$s</string>
+    <string name="budgets_spent_in_period">Spent in the period shown: %1$s</string>
+    <string name="budgets_whole_limits_note">Limits for another period count in full, with everything spent on their days.</string>
     <string name="budgets_other_currencies">Other currencies: %1$s</string>
     <string name="budgets_ring_spent">%1$d%% used</string>
     <string name="budgets_ring_overspent">Overspent, %1$d%% used</string>

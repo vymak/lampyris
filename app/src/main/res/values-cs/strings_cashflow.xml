@@ -25,6 +25,7 @@
     <string name="cashflow_not_covered_explanation">Výdaje, naplánované platby a zbytek rozpočtů převyšují dosud přijaté příjmy.</string>
     <string name="cashflow_planned_explanation">Pravidelné platby, které se ještě očekávají od dneška do konce období, v průměrné výši.</string>
     <string name="cashflow_left_explanation">Kolik vám rozpočty s limitem ještě dovolí v tomto období utratit.</string>
+    <string name="cashflow_left_share_note">Z limitu, který trvá déle než toto období, se počítá jen část na zbytek období.</string>
     <string name="cashflow_planned_overlap_note">Naplánované platby už mohou být součástí některého rozpočtu.</string>
     <string name="cashflow_tap_hint">Klepnutím na proud zobrazíte podrobnosti</string>
     <string name="cashflow_section_sources">Zdroje příjmů</string>
