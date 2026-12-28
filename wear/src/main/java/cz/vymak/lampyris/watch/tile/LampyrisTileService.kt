@@ -63,9 +63,27 @@ class LampyrisTileService : Material3TileService(allowDynamicTheme = false, defa
             mainSlot = {
                 LayoutElementBuilders.Column.Builder()
                     .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
-                    .addContent(text(main.layoutString, typography = Typography.DISPLAY_SMALL, color = colorScheme.primary))
                     .addContent(
-                        text(secondary.layoutString, typography = Typography.BODY_SMALL, color = colorScheme.onSurfaceVariant),
+                        // Neither size follows the font setting (as in the library); the smaller one is for long amounts.
+                        text(
+                            main.layoutString,
+                            typography = if (fitsTile(main, deviceConfiguration.screenWidthDp)) {
+                                Typography.DISPLAY_SMALL
+                            } else {
+                                Typography.TITLE_LARGE
+                            },
+                            color = colorScheme.primary,
+                            scalable = false,
+                        ),
+                    )
+                    .addContent(
+                        // With a larger font the amount goes under its label.
+                        text(
+                            secondary.layoutString,
+                            typography = Typography.BODY_SMALL,
+                            color = colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                        ),
                     )
                     .build()
             },
@@ -80,6 +98,9 @@ class LampyrisTileService : Material3TileService(allowDynamicTheme = false, defa
     }
 
 }
+
+/** [amount] in DISPLAY_SMALL (24 dp, a digit takes 0.56 of it) fits one line in the middle of a tile [widthDp] wide. */
+fun fitsTile(amount: String, widthDp: Int): Boolean = amount.length * 24 * 0.56f <= widthDp * 0.9f
 
 /** An amount on a tile, or "•••" while the phone hides amounts. */
 internal fun tileAmount(money: Money?, hidden: Boolean): String = when {

@@ -2,6 +2,8 @@ package cz.vymak.lampyris.watch
 
 import cz.vymak.lampyris.watch.complication.complicationText
 import cz.vymak.lampyris.watch.tile.TILE_ACCOUNTS
+import cz.vymak.lampyris.watch.tile.fitsTile
+import cz.vymak.lampyris.watch.tile.tileAccountCount
 import cz.vymak.lampyris.watch.tile.tileAccounts
 import cz.vymak.lampyris.wear.WatchAccount
 import cz.vymak.lampyris.wear.WatchBudget
@@ -190,7 +192,22 @@ class WatchViewTest {
     fun `the accounts tile shows the first accounts in the phone's order`() {
         val accounts = (1..5).map { WatchAccount("Účet $it", czk("$it")) }
         val ready = watchView(snapshot().copy(accounts = accounts), now, zone) as WatchView.Ready
-        assertEquals(listOf("Účet 1", "Účet 2", "Účet 3"), tileAccounts(ready).map { it.name })
-        assertEquals(TILE_ACCOUNTS, tileAccounts(ready).size)
+        assertEquals(listOf("Účet 1", "Účet 2", "Účet 3"), tileAccounts(ready, TILE_ACCOUNTS).map { it.name })
+        assertEquals(listOf("Účet 1", "Účet 2"), tileAccounts(ready, 2).map { it.name })
+    }
+
+    @Test
+    fun `the accounts tile shows only what fits over its button`() {
+        assertEquals(3, tileAccountCount(heightDp = 227, fontScale = 1f))
+        assertEquals(2, tileAccountCount(heightDp = 227, fontScale = 1.24f))
+        assertEquals(2, tileAccountCount(heightDp = 192, fontScale = 1f))
+        assertEquals(2, tileAccountCount(heightDp = 192, fontScale = 1.24f))
+        assertEquals(1, tileAccountCount(heightDp = 192, fontScale = 1.3f))
+    }
+
+    @Test
+    fun `a long amount on the tile gets smaller`() {
+        assertTrue(fitsTile("5 020,00 Kč", widthDp = 192))
+        assertFalse(fitsTile("1 118 352,60 Kč", widthDp = 192))
     }
 }

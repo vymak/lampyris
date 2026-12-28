@@ -21,11 +21,26 @@ import cz.vymak.lampyris.watch.data.WatchLanguage
 import cz.vymak.lampyris.watch.data.WatchStore
 import cz.vymak.lampyris.watch.watchView
 
-/** Accounts on the tile: as many as fit the round screen with a name line and a balance line each. */
+/** Accounts on the tile at most, on a large screen with the default font size. */
 const val TILE_ACCOUNTS: Int = 3
 
-/** The accounts the tile shows: the first [TILE_ACCOUNTS] in the phone app's order. */
-fun tileAccounts(view: WatchView.Ready): List<AccountRow> = view.accounts.take(TILE_ACCOUNTS)
+/**
+ * How many accounts fit the tile between its title and its button on a screen [heightDp] high with the user's
+ * [fontScale]: fewer on a small screen or with a larger font than [TILE_ACCOUNTS]. One more would run under the button.
+ */
+fun tileAccountCount(heightDp: Int, fontScale: Float): Int {
+    val room = heightDp - TILE_FRAME_DP - LINE_DP * fontScale
+    return (room / (2 * LINE_DP * fontScale)).toInt().coerceIn(1, TILE_ACCOUNTS)
+}
+
+/** ProtoLayout's `primaryLayout` without its title: the app icon and margins (37 dp) and the edge button (53 dp). */
+private const val TILE_FRAME_DP = 90f
+
+/** Line height of the title, of an account's name (LABEL_SMALL) and of its balance (TITLE_SMALL). */
+private const val LINE_DP = 16f
+
+/** The accounts the tile shows: the first [count] in the phone app's order. */
+fun tileAccounts(view: WatchView.Ready, count: Int): List<AccountRow> = view.accounts.take(count)
 
 /**
  * The tile "Lampyris: účty": the balances of the first accounts (••• while hidden, coral when negative) and "Otevřít",
@@ -40,14 +55,16 @@ class AccountsTileService : Material3TileService(allowDynamicTheme = false, defa
         val content = LayoutElementBuilders.Column.Builder()
             .setHorizontalAlignment(LayoutElementBuilders.HORIZONTAL_ALIGN_CENTER)
         val dim = colorScheme.onSurfaceVariant
+        val device = deviceConfiguration
+        fun message(id: Int) = text(context.getString(id).layoutString, color = dim, maxLines = 3)
         when {
             view == WatchView.Waiting ->
-                content.addContent(text(context.getString(R.string.wear_waiting_title).layoutString, color = dim))
+                content.addContent(message(R.string.wear_waiting_title))
             view == WatchView.NotConnected ->
-                content.addContent(text(context.getString(R.string.wear_not_connected_title).layoutString, color = dim))
+                content.addContent(message(R.string.wear_not_connected_title))
             view is WatchView.Ready && view.accounts.isEmpty() ->
-                content.addContent(text(context.getString(R.string.wear_no_accounts).layoutString, color = dim))
-            view is WatchView.Ready -> for (account in tileAccounts(view)) {
+                content.addContent(message(R.string.wear_no_accounts))
+            view is WatchView.Ready -> for (account in tileAccounts(view, tileAccountCount(device.screenHeightDp, device.fontScale))) {
                 val balance = account.balance
                 val negative = !view.hidden && balance != null && balance.amount.signum() < 0
                 content.addContent(text(account.name.layoutString, typography = Typography.LABEL_SMALL, color = dim))

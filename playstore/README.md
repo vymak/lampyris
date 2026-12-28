@@ -109,6 +109,8 @@ export JAVA_HOME="/c/Program Files/Android/Android Studio/jbr"
 ./gradlew :app:testDebugUnitTest :wear:testDebugUnitTest :app:bundleRelease :wear:bundleRelease -Plampyris.play
 ```
 
+- Když se pro stejnou verzi sestavují znovu jen hodinky (Play vezme každý versionCode jednou), zvyš `watchRebuilds` ve
+  `wear/build.gradle.kts`; s dalším versionCode telefonu ho vrať na 0.
 - `-Plampyris.play` zvýší versionCode o 1 proti APK pro GitHub, aby se verze z Play nainstalovala přes něj. Bez něj by
   Obchod Play nabídl jen „Otevřít“. Další vydání proto zvyšuje versionCode v `app/build.gradle.kts` o 2.
 - Telefon: `app/build/outputs/bundle/release/app-release.aab` (versionCode N).
@@ -192,7 +194,7 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
 5. **Pokyny pro recenzenty** (bod 7): nový text uložený 2026-12-23. Promo kód z promoakce „Kontrola Google Play (recenzenti)“ zůstává: 2026-12-23
    ho ještě nikdo neuplatnil (0 z 1).
 6. **Řízené publikování** je zapnuté od 2026-12-23. Ke kontrole odesláno 2026-12-23, 13 změn: telefon 20,
-   hodinky 1000020 (poznámky `changelogs/1000020.txt`), texty a hlavní grafika v obou jazycích, snímky hodinek, Zabezpečení údajů (bod 8)
+   hodinky 1000020 (poznámky dnes v `changelogs/1000021.txt`), texty a hlavní grafika v obou jazycích, snímky hodinek, Zabezpečení údajů (bod 8)
    a typ zařízení Wear OS; k tomu pokyny pro recenzenty. V prohlášení o podkladech vytvořených pomocí AI jsou označené ikona a obě hlavní grafiky, snímky ne; po výměně
    grafiky se musí označit znovu. Do výsledku kontroly v Play Console nic neměnit. Novinky musí říct, že
    Kalendář výdajů má bez Plus jen tento měsíc (v 0.9.1 byl celý zdarma). Verze 0.13.0 ani 0.14.0 na Play nevydávat: další
@@ -200,6 +202,13 @@ a zásady nemluví o Plus, nemá se verze posílat ke kontrole.
    **Zamítnuto 2026-12-24** z jediného důvodu: popis v obchodě nezmiňoval dlaždice hodinek (WO-G2, versionCode 1000020). Řádek
    o nich vypadl 2026-12-23 při přepisu popisu. Opravené popisy cs i en jsou odeslané znovu 2026-12-24 se stejnými balíčky
    (20 a 1000020); hlídá to `StoreListingTest` v modulu `wear`.
+   **Zamítnuto 2026-12-28** jen kvůli balíčku hodinek 1000020: s větším systémovým písmem kulatý okraj ořezával text v seznamu
+   rozpočtů (WO-V1). Telefonu Google nic nevytkl. Opravené jsou všechny obrazovky a dlaždice hodinek, nový balíček je 1000021
+   (`watchRebuilds` ve `wear/build.gradle.kts`, poznámky `changelogs/1000021.txt`), telefon zůstává 20.
+   Znovu odesláno 2026-12-28 (13 změn): nové vydání ve stopě Produkce (Wear OS) s 1000021 nechá 1000020 samo mezi nezahrnutými, takže
+   se nic nezahazuje. V obou jazycích jsou i nové snímky hodinek č. 1, 2, 4 a 5 (staré č. 1 a 5 ukazovaly uříznutý text).
+   Balíček hodinek vznikl z větve `wear-font-size` (`4e89372`, 0.20.0 a tato oprava), tam patří i značka `v0.20.0`. V interním testování
+   hodinek zůstala 1000016 (0.13.0) se stejnou chybou; vydání tam jde testerům hned, bez kontroly.
 7. **Po schválení v jednom sezení:** klepnout na Publikovat a hned změnit produkt `ai_features`:
    - **Name / Description:** „Lampyris Plus“; „Longer balance outlook, payment details, fund goal, year and earlier months in
      detail, AI features with your own Google AI Studio key.“ / „Delší výhled zůstatku, podrobnosti plateb, cíl rezervy, rok
@@ -367,11 +376,14 @@ tam, kde aplikace data nikdy nezpracovává, a Lampyris je zobrazuje, takže je 
   doporučuje nabídnout instalaci telefonní aplikace (CapabilityClient + RemoteActivityHelper); není to povinné.
 - [ ] Ověřit na skutečných hodinkách build z Play (stopa Wear OS) se stejně podepsaným telefonem.
 
-Do příští verze (kontrola kódu 2026-12-24, spočítáno z rozměrů, na malých hodinkách neviděno; Google to nevytkl):
+- [x] Větší systémové písmo (WO-V1, WO-V16): kvůli němu byla 0.20.0 zamítnuta podruhé. Text se nesmí dostat pod kulatý okraj ani
+  pod hodiny a částka se nesmí uříznout, na 192 i 227 dp a s písmem 1,0, 1,24 (největší na Wear OS) i 1,3. Řeší to
+  `ui/RoundFit.kt` (viz `docs/ARCHITECTURE.md`), hlídá `RoundFitTest`. Ověřeno 2026-12-28 na obrazovkách vykreslených v kulatém
+  rámu na emulátoru telefonu; dlaždice jsou jen spočítané z rozměrů knihovny.
 
-- [ ] Detail rozpočtu a pokladničky na displeji 192 dp a s největším písmem: název zasahuje do prstence (WO-V1, WO-V16).
-- [ ] Přehled na 192 dp: anglický popisek a pětimístná částka se nevejdou na řádek a částka se uřízne.
-- [ ] Dlaždice účtů na 192 dp: třetí účet se nemusí vejít.
+Do příští verze (kontrola kódu 2026-12-24; Google to nevytkl):
+
 - [ ] Dlaždice účtů bez dat z telefonu: „Otevřít“ vede na „Žádné aktivní účty“ místo na pokyny k nastavení (WO-V9).
 - [ ] Náhledy dlaždic (WO-V10): nezobrazovat v nich ikonu aplikace, kterou kreslí systém.
-- [ ] Anglický snímek hodinek č. 4 má starší znění „left to reach the goal“ (dnes „left to goal“); přefotit.
+- [x] Snímky hodinek č. 1, 2, 4 a 5 přefocené 2026-12-28 v obou jazycích (nový vzhled; na č. 1 a 5 byl vidět text uříznutý okrajem a anglický
+  č. 4 měl starší znění). Vykreslené jsou z téže aplikace a ukázkových dat `DEBUG_SNAPSHOT` v kulatém rámu 227 dp na emulátoru telefonu.

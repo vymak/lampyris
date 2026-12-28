@@ -1071,11 +1071,18 @@ has the app and the switch is on (`scheduleOrCancelPeriodic`, also on `CAPABILIT
   (`monthProgress`: day of month / days in month), also on the bars of the budget list. Opening asks the phone for fresh figures, and so does `needsRefresh()` turning
   true (stale, new month). The nav graph keeps its first destination lambdas, so they read the view through
   `rememberUpdatedState`. List items shrink at the round edge (`transformedHeight` + `SurfaceTransformation` or
-  `applyContainerTransformation`). Lampyris Dark colours in `ui/WatchScreens.kt`; the tile uses them too
+  `applyContainerTransformation`).
+- **Round screen and larger fonts** (Google Play rejected 1000020 for text cut by the edge, WO-V1): every list goes through
+  `RoundList`, rows are centred (`CenteredRow`, `SideBySide` puts two texts under each other when they do not fit on one line)
+  and use `RoundText` or `AmountText`, never a bare `Text`. Both fade out a line that the edge or the time would cut
+  (`fadeAtRoundEdge`, geometry in `ui/RoundFit.kt`, tested); `AmountText` makes a long amount smaller instead of cutting it.
+  `DetailPager` shows the ring only when `fitInCircle` finds room for all lines of all pages, else each page is a list with a
+  bar, and the bezel scrolls it instead of turning the pages. Check changes at 192 and 227 dp with the font at 1.0, 1.24
+  (the largest on Wear OS) and 1.3. Lampyris Dark colours in `ui/WatchScreens.kt`; the tile uses them too
   (`Material3TileService(allowDynamicTheme = false, …)`).
 - `tile/LampyrisTileService` (`Material3TileService`, ProtoLayout Material 3 `primaryLayout`): headline, amount,
   spending, "Otevřít"; reads only the stored snapshot; freshness one hour. `tile/AccountsTileService` ("Lampyris:
-  účty"): the first `TILE_ACCOUNTS` (3) accounts in the phone's order, name and balance (coral when negative, •••
+  účty"): the first `TILE_ACCOUNTS` (3; fewer by `tileAccountCount` on a small screen or with a larger font) accounts in the phone's order, name and balance (coral when negative, •••
   while hidden); "Otevřít" passes `MainActivity.EXTRA_ROUTE` = accounts, which opens over the overview (also into a
   running app: `launchMode` singleTop, `onNewIntent`). Both tiles share `tileAmount`, `openActivity` and
   `LampyrisTileColors`.

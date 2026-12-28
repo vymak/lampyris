@@ -21,6 +21,12 @@ val phoneVersionCode: Int = Regex("""versionCode\s*=\s*(\d+)""")
 val phoneVersionName: String = Regex("""versionName\s*=\s*"([^"]+)"""")
     .find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]
 
+/**
+ * How many times only the watch app was built again for the phone's versionCode: Google Play takes every code once. 0.20.0:
+ * once, after 1000020 was rejected for text cut by the round edge with a larger font. Back to 0 with the next versionCode.
+ */
+val watchRebuilds = 1
+
 android {
     namespace = "cz.vymak.lampyris.watch"
     compileSdk = 37
@@ -30,7 +36,8 @@ android {
         minSdk = 33
         targetSdk = 36
         // Never the same as a phone APK of the same package (Google Play keeps one version code per package).
-        versionCode = 1_000_000 + phoneVersionCode + if (providers.gradleProperty("lampyris.play").isPresent) 1 else 0
+        versionCode = 1_000_000 + phoneVersionCode + watchRebuilds +
+            if (providers.gradleProperty("lampyris.play").isPresent) 1 else 0
         versionName = phoneVersionName
     }
 

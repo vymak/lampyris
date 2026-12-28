@@ -3,35 +3,27 @@ package cz.vymak.lampyris.watch.complication
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import androidx.wear.compose.foundation.lazy.TransformingLazyColumn
-import androidx.wear.compose.foundation.lazy.rememberTransformingLazyColumnState
 import androidx.wear.compose.material3.AppScaffold
-import androidx.wear.compose.material3.Button
-import androidx.wear.compose.material3.ButtonDefaults
 import androidx.wear.compose.material3.EdgeButton
-import androidx.wear.compose.material3.ListHeader
-import androidx.wear.compose.material3.MaterialTheme
-import androidx.wear.compose.material3.ScreenScaffold
-import androidx.wear.compose.material3.SurfaceTransformation
 import androidx.wear.compose.material3.Text
-import androidx.wear.compose.material3.lazy.rememberTransformationSpec
-import androidx.wear.compose.material3.lazy.transformedHeight
 import androidx.wear.watchface.complications.datasource.ComplicationDataSourceService
 import cz.vymak.lampyris.watch.R
 import cz.vymak.lampyris.watch.WatchView
 import cz.vymak.lampyris.watch.data.WatchLanguage
 import cz.vymak.lampyris.watch.data.WatchStore
 import cz.vymak.lampyris.watch.data.WatchSurfaces
+import cz.vymak.lampyris.watch.ui.ChoiceButton
+import cz.vymak.lampyris.watch.ui.EmptyText
 import cz.vymak.lampyris.watch.ui.LampyrisWatchTheme
+import cz.vymak.lampyris.watch.ui.ListTitle
+import cz.vymak.lampyris.watch.ui.RoundList
+import cz.vymak.lampyris.watch.ui.transforming
 import cz.vymak.lampyris.watch.watchView
 import kotlinx.coroutines.launch
 
@@ -87,41 +79,18 @@ class ComplicationConfigActivity : ComponentActivity() {
 
 @Composable
 private fun ChoiceScreen(title: String, names: List<String>, onChoose: (String?) -> Unit) {
-    val state = rememberTransformingLazyColumnState()
-    val spec = rememberTransformationSpec()
     if (names.isEmpty()) {
         // No snapshot yet: Continue adds the complication, it shows the first one once the phone has sent figures.
-        ScreenScaffold(
-            scrollState = state,
+        RoundList(
             edgeButton = { EdgeButton(onClick = { onChoose(null) }) { Text(stringResource(R.string.wear_continue)) } },
-        ) { padding ->
-            TransformingLazyColumn(state = state, contentPadding = padding) {
-                item { ListHeader { Text(title, textAlign = TextAlign.Center) } }
-                item {
-                    Text(
-                        text = stringResource(R.string.wear_choose_empty),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                }
-            }
+        ) { spec ->
+            item { ListTitle(title, spec) }
+            item { EmptyText(stringResource(R.string.wear_choose_empty), Modifier.transforming(this, spec)) }
         }
         return
     }
-    ScreenScaffold(scrollState = state) { padding ->
-        TransformingLazyColumn(state = state, contentPadding = padding) {
-            item { ListHeader { Text(title, textAlign = TextAlign.Center) } }
-            items(names.size) { index ->
-                Button(
-                    onClick = { onChoose(names[index]) },
-                    label = { Text(names[index], maxLines = 2, overflow = TextOverflow.Ellipsis) },
-                    modifier = Modifier.fillMaxWidth().transformedHeight(this, spec),
-                    colors = ButtonDefaults.filledTonalButtonColors(),
-                    transformation = SurfaceTransformation(spec),
-                )
-            }
-        }
+    RoundList { spec ->
+        item { ListTitle(title, spec) }
+        items(names.size) { index -> ChoiceButton(names[index], spec) { onChoose(names[index]) } }
     }
 }

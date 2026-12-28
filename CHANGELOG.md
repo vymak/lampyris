@@ -203,6 +203,10 @@ purchase, adds the details of six functions to the AI features.
   another purchase at the same merchant is added.
 - **Subscriptions:** the button of the payment monitor says how many payments did not come or went up in price.
 - **The offer of the AI features** after connecting to a server is gone. The purchase is in More → Lampyris Plus.
+- **The watch app with a larger font:** the round edge no longer cuts into names and amounts, and amounts are no longer cut
+  short. Rows are centered, a long amount gets smaller, and where the details of a budget or a piggy bank do not fit
+  inside the ring, they are a list you scroll, also with the bezel. The accounts tile shows two accounts instead of three
+  on a small watch or with a larger font.
 - **Purchase on Google Play:** when Google Play stops listing your purchase (another account in the Play Store, for
   example), Plus and the AI features stay open for at least 3 days and the Plus screen says what to check. They used to
   lock at once. A payment that went through counts also when the purchase window ended with an error.
