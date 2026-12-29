@@ -93,14 +93,17 @@ interface FireflyApi {
 
     // ---- Transactions ----
 
-    /** [type] null = server default (withdrawal + deposit + transfer); else withdrawal, deposit or transfer. */
+    /**
+     * [type] is withdrawal, deposit, transfer or [DEFAULT_TRANSACTION_TYPES] and is always sent: without it v6.7.25 answers
+     * with an empty list. Since v6.7.25 [start] and [end] are checked as in [accountTransactions].
+     */
     @GET("transactions")
     suspend fun transactions(
         @Query("page") page: Int,
         @Query("limit") limit: Int,
         @Query("start") start: String?,
         @Query("end") end: String?,
-        @Query("type") type: String?,
+        @Query("type") type: String,
     ): ListResponse<TransactionGroupAttributes>
 
     @GET("search/transactions")
@@ -319,6 +322,9 @@ interface FireflyApi {
     companion object {
         /** Page size of every list request (`limit`). */
         const val PAGE_SIZE: Int = 50
+
+        /** `type` of the transaction list for withdrawal + deposit + transfer (`all` would add the system types). */
+        const val DEFAULT_TRANSACTION_TYPES: String = "default"
 
         /** Number of autocomplete suggestions requested. */
         const val AUTOCOMPLETE_LIMIT: Int = 20

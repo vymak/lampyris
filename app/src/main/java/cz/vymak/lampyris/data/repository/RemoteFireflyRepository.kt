@@ -5,6 +5,7 @@ import cz.vymak.lampyris.data.api.ApiClientFactory
 import cz.vymak.lampyris.data.api.ApiErrors
 import cz.vymak.lampyris.data.api.FireflyApi
 import cz.vymak.lampyris.data.api.FireflyApi.Companion.AUTOCOMPLETE_LIMIT
+import cz.vymak.lampyris.data.api.FireflyApi.Companion.DEFAULT_TRANSACTION_TYPES
 import cz.vymak.lampyris.data.api.FireflyApi.Companion.PAGE_SIZE
 import cz.vymak.lampyris.data.api.FireflyJson
 import cz.vymak.lampyris.data.api.ServerClock
@@ -250,15 +251,11 @@ class RemoteFireflyRepository internal constructor(
         // The API needs start and end together and start strictly before end (DateRangeRequest); no `types` filter.
         // A missing bound is open-ended (the API's date window); a single day is requested as day..day+1 and the
         // splits of the extra day are dropped again.
-        val (from, to) = if (start == null && end == null) {
-            null to null
-        } else {
-            ordered(start ?: MIN_API_DATE, end ?: MAX_API_DATE)
-        }
-        val range = if (from != null && to != null) strictRange(from, to) else null
+        val days = bothBounds(start, end)
+        val range = days?.let { (from, to) -> strictRange(from, to) }
         val result = s.api.accountTransactions(accountId, page.coerceAtLeast(1), PAGE_SIZE, range?.first, range?.second)
             .toTransactionPage()
-        if (from != null && from == to) result.splitsBetween(from, to) else result
+        if (days != null && days.first == days.second) result.splitsBetween(days.first, days.second) else result
     }
 
     // ---- Transactions ----
@@ -274,12 +271,17 @@ class RemoteFireflyRepository internal constructor(
         start: LocalDate?,
         end: LocalDate?,
     ): Page<TransactionGroup> = call { s ->
-        // No `type` for ALL: the server default is withdrawal + deposit + transfer ("all" would add system types).
-        val apiType = if (type == TransactionListType.ALL) null else type.apiValue
+        val apiType = if (type == TransactionListType.ALL) DEFAULT_TRANSACTION_TYPES else type.apiValue
+        // Since v6.7.25 this list wants its dates like accountTransactions. A single day is requested with the day BEFORE it:
+        // the list is newest first, so the wanted splits come first and callers that stop at an empty page miss none.
+        val days = bothBounds(start, end)
+        val singleDay = days?.first?.takeIf { it == days.second }
+        val from = singleDay?.minusDays(1) ?: days?.first
         coroutineScope {
             val converted = async { converts(s) }
-            s.api.transactions(page.coerceAtLeast(1), PAGE_SIZE, start?.toApi(), end?.toApi(), apiType)
+            val result = s.api.transactions(page.coerceAtLeast(1), PAGE_SIZE, from?.toApi(), days?.second?.toApi(), apiType)
                 .toTransactionPage(converted.await())
+            if (singleDay != null) result.onlyDay(singleDay, PAGE_SIZE) else result
         }
     }
 
@@ -442,7 +444,9 @@ class RemoteFireflyRepository internal constructor(
         }
         for (page in 1..MAX_TWIN_PAGES) {
             // In the server's time zone it may be the day before or after.
-            val response = s.api.transactions(page, PAGE_SIZE, day.minusDays(1).toApi(), day.plusDays(1).toApi(), null)
+            val response = s.api.transactions(
+                page, PAGE_SIZE, day.minusDays(1).toApi(), day.plusDays(1).toApi(), DEFAULT_TRANSACTION_TYPES,
+            )
             response.data.firstOrNull(::isStored)?.let { return it }
             if (!response.toTransactionPage().hasMore) return null
         }
@@ -976,6 +980,10 @@ class RemoteFireflyRepository internal constructor(
 
     private fun ordered(start: LocalDate, end: LocalDate): Pair<LocalDate, LocalDate> =
         if (end.isBefore(start)) end to start else start to end
+
+    /** DateRangeRequest wants both dates or none: a missing one is open-ended (the API's date window). */
+    private fun bothBounds(start: LocalDate?, end: LocalDate?): Pair<LocalDate, LocalDate>? =
+        if (start == null && end == null) null else ordered(start ?: MIN_API_DATE, end ?: MAX_API_DATE)
 
     /**
      * Dates for endpoints validated by DateRangeRequest, where start must be STRICTLY before end (same day -> 422):

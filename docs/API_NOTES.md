@@ -1,6 +1,6 @@
-# Firefly III API notes (verified for v6.7.15, API changes up to v6.7.23 reviewed)
+# Firefly III API notes (verified for v6.7.15, API changes up to v6.7.25 reviewed)
 
-Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them. The sections right below list what changed in v6.7.16 to v6.7.23 (newest first); the topic sections are corrected where it matters.
+Generated from source-code and docs research (tag v6.7.15) plus read-only probes of a live v6.7.15 server. Sections below are per topic; the reviewer corrections at the end OVERRIDE anything above them. The sections right below list what changed in v6.7.16 to v6.7.25 (newest first); the topic sections are corrected where it matters.
 
 ## Reconciliation through the API
 
@@ -12,6 +12,24 @@ Verified with writes against a disposable v6.7.18 instance (2026-12-16, while bu
 - `GET /chart/account/overview` with `start` = `end` gives the balance at the end of that day, INCLUDING the account's virtual balance (code: `Steam`), which no bank statement has: subtract it.
 - Since v6.7.22 the rule action `set_amount` leaves a reconciled split unchanged (it fails with `rules.is_reconciled`); other rule actions do not check the mark.
 - `GET /accounts/{id}/transactions` works for a reconciliation account too (code: `ListController::transactions` takes any account), so its transactions say whose it is; the name is only the one of that moment.
+
+## Changes in v6.7.24 and v6.7.25
+
+Source: `git diff v6.7.23...v6.7.24` (76 commits, released 2026-12-25) and `git diff v6.7.24...v6.7.25` (61 commits, released 2026-12-29), read 2026-12-29, plus the release notes and a sparse clone of v6.7.25 to find the callers. Reviewed in code only; not probed against a live v6.7.24 or v6.7.25 server. No migration changed. **`GET /transactions` of v6.7.25 needs a client change** (made in the app on 2026-12-29); nothing else does.
+
+- **`GET /transactions` without `type` lists nothing (v6.7.25).** The endpoint now validates with `Transaction\ShowRequest`; its `TransactionTypeApiRequest` sets the types to the literal `['all']` when `type` is missing, without `mapTransactionTypes`, and the collector looks for a transaction type named `all`, which does not exist: HTTP 200 with `data: []` and `total` 0. The release notes do not mention it, and `develop` still had the same code on 2026-12-29. **Always send `type`**: `type=default` is withdrawal + deposit + transfer on every version checked (v6.0.0, v6.1.0, v6.4.0, v6.7.15, v6.7.23 to v6.7.25). An unknown value gives 422 now instead of falling back to `all`.
+  - The app sent no `type` for "all types": the overview, the transaction list, the history behind the outlook and regular payments, exports, the statement import, the AI tool and the watch would have been empty. So would the search for a transaction whose create lost its answer (`storedSince`), which then would have been stored a second time.
+- **`GET /transactions` validates its dates (v6.7.25)** with `DateRangeRequest`, as `/accounts/{id}/transactions` does: `start` and `end` only together, `start` strictly before `end` (a single day gives 422, a reversed range too), both within 1970-01-03..2038-01-16. Before, one date alone, a single day and a reversed range all worked. The app asks for a single day with the day before it and drops that day again.
+- **`GET /transactions`, other parameters (v6.7.25):** `page` and `limit` are validated 1..131337 (422 outside, no clamping). New optional `sort`: `id` or `date`, `-` prefix = desc; without it the order is unchanged (date, newest first). `active` is accepted and has no effect.
+- **`GET /subscriptions` (= `/bills`), `sort` (v6.7.25):** new keys `last_paid_date`, `next_expected_match` and `repeat_freq`; `active` is gone (422, it was a 500 before); `amount` really sorts now (the sorted collection was thrown away). Without `sort` nothing changes. The app sends no `sort`.
+- **New `GET /chart/account/expense` and `/chart/account/revenue` (v6.7.24):** a bare array with one bar per (account, currency) of the withdrawals or deposits from `start` to `end`: `label` (account name), `currency_*`, `primary_currency_*`, `entries: {"spent"|"earned": "…"}`, `pc_entries`, highest amount first. No account id. The app has the same numbers with ids from `/insight/expense/expense` and `/insight/income/revenue`.
+- **Preferences:** the value of a preference stored encrypted is returned decrypted also when it is not a string (`SafeDecrypter::decryptValue`), and `name` is the normalized name (v6.7.25). The demo user of a server cannot read the Slack and Pushover keys. The app reads only `convert_to_primary`, a plain boolean: no change.
+- **`POST /transactions`, empty meta fields (v6.7.24, issue 13542):** `TransactionJournalFactory::storeMeta` skips empty values before it asks the database; they were not stored before either, so the answer is the same.
+- **Webhooks:** v6.7.24 on PostgreSQL fails after storing a transaction when webhooks are on (issue 13562, `having('attempts')`), fixed in v6.7.25. The transaction is stored although the answer is an error; the app treats a 5xx of a create as an unknown outcome and finds the stored one when saved again.
+- **Search operators on account balances** (`AccountCollection::accountBalanceIs`, v6.7.24): a value that is not a number no longer ends in an error, the transaction just does not match.
+- **Not used by the app:** `/chart/category/overview` keeps the original currency beside `pc_*` when converting, `/chart/budget/overview` names periods ("H1 2026") instead of dates (both v6.7.24).
+- **Web only:** optional dashboard charts, the recurring transaction preview shifted by a day (issue 13530, `getXDailyOccurrences`; the API uses `getXOccurrencesSince`, unchanged), report account selector, order and group totals of accounts on the dashboard (issues 13570, 13575), MFA throttling and backup codes, login checks. The rule expression engine turns every date of a transaction into text (`RuleAction::sanitizeJournal`).
+- **Dependencies:** laravel/framework 13.49.0, laravel/passport 13.15.0, guzzlehttp/guzzle 7.19.2 and others. Only the release notes of Laravel and Passport were read; nothing in them concerns Personal Access Tokens or the endpoints the app calls.
 
 ## Changes in v6.7.22 and v6.7.23
 
@@ -1254,7 +1272,7 @@ interface FireflyTxApi {
 - `page`: 1-based. Values are clamped to `1..65536` [code Controller::getParameters].
 - `limit`: per-page size.
   - The default is the user preference `listPageSize` (50 on this server) [code] [sample preferences].
-  - Endpoints that use the legacy parameter bag (`/transactions`, `/currencies`) silently clamp `limit` to `1..65536`.
+  - Endpoints that use the legacy parameter bag (`/currencies`, up to v6.7.24 also `/transactions`) silently clamp `limit` to `1..65536`.
   - Endpoints that use `PaginationRequest` (`/accounts`, `/accounts/{id}/transactions`, `/search/transactions`) validate `limit` and `page` as `numeric|min:1|max:131337`. A violation gives **422** [code Requests/PaginationRequest.php].
   - Recommended: `limit` ≤ 200.
 - **Do not follow `links.next` blindly.** It is built from the server's own scheme and host (it can be an internal `http://` URL behind a proxy) and it **drops filter params** [code `buildParams()`]:
@@ -1477,13 +1495,14 @@ The spec's `AccountTypeFilter` enum omits `normal`, `Credit card` and the lowerc
 - Groups are expected to contain only the splits that touch this account (the collector filters journals). **UNVERIFIED.** For a full group, call `GET /transactions/{groupId}`.
 
 ## 8. `GET /api/v1/transactions`
-This endpoint uses the legacy parameter bag and does **no validation** [code Transaction/ShowController::index].
+Up to v6.7.24 this endpoint uses the legacy parameter bag and does **no validation** [code Transaction/ShowController::index]. **Since v6.7.25 it validates** (`Transaction\ShowRequest`); the differences are in the table.
 
 | Param | Effect |
 |---|---|
-| `type` | Comma list allowed; case-sensitive keys. **Default `default`** = withdrawal + deposit + transfer. An **unknown value silently becomes `all`** (adds opening balance and reconciliation) [code TransactionFilter::mapTransactionTypes]. See the full list of keys below. |
-| `start`, `end` | Parsed leniently with `Carbon::parse`. **An invalid date is silently ignored, giving no filter.** Either one may be given alone. Inclusive whole days. A reversed range is swapped [code TimeCollection::setRange]. |
-| `page`, `limit` | Clamped to 1..65536. Default limit = listPageSize. |
+| `type` | Comma list allowed; case-sensitive keys. **Default `default`** = withdrawal + deposit + transfer. An **unknown value silently becomes `all`** (adds opening balance and reconciliation) [code TransactionFilter::mapTransactionTypes]. **Since v6.7.25 a missing `type` lists NOTHING and an unknown value gives 422: always send `type`** [code TransactionTypeApiRequest]. See the full list of keys below. |
+| `start`, `end` | Parsed leniently with `Carbon::parse`. **An invalid date is silently ignored, giving no filter.** Either one may be given alone. Inclusive whole days. A reversed range is swapped [code TimeCollection::setRange]. **Since v6.7.25 as in §7:** only together, `start` strictly before `end`, otherwise 422 [code DateRangeRequest]. |
+| `page`, `limit` | Clamped to 1..65536, since v6.7.25 validated 1..131337. Default limit = listPageSize. |
+| `sort` | Since v6.7.25: `id` or `date`, `-` prefix = desc. |
 
 **`type` keys** [code TransactionFilter]:
 | Key | Transaction types |
@@ -1745,9 +1764,9 @@ Loop `page = 1..` with the **same query map** until `meta.pagination.current_pag
 - `balance-in-X` in the summary is the cash flow (earned + spent) over the range, not an account balance. Net worth is `net-worth-in-X`, computed at `end`.
 - `left-to-spend-in-X` can be missing. It is computed for the user's viewRange period that contains `start`, not strictly start..end (since v6.7.16: limit amount + spending in each limit's own period). If no budget limits exist it carries `no_available_budgets: true` and holds plain 'spent'. `no_available_budgets` exists only on this key.
 - Summary sign conventions: spent is negative, earned positive, bills-paid positive (observed), bills-unpaid negative (observed). `title`, `value_parsed` and `sub_title` are translated or locale-formatted with NBSP; never parse them.
-- /accounts and /accounts/{id}/transactions use DateRangeRequest, which requires start strictly before end (same day gives 422) and requires start and end together. /summary/basic allows start == end. /transactions does not validate dates: invalid dates are silently ignored, so no filter is applied.
+- /accounts and /accounts/{id}/transactions use DateRangeRequest, which requires start strictly before end (same day gives 422) and requires start and end together. /summary/basic allows start == end. /transactions does not validate dates up to v6.7.24 (invalid dates are silently ignored, so no filter is applied); since v6.7.25 it uses DateRangeRequest too.
 - /accounts without `type` defaults to `all`, which includes system accounts (Initial balance, Reconciliation, Import, Cash, Beneficiary) and excludes Credit card. Always pass `type=asset` or `type=liabilities`. Comma-separated account types are rejected by the `in:` rule.
-- /transactions without `type` uses `default` (withdrawal + deposit + transfer). An unknown `type` value silently falls back to `all`, which includes opening balance and reconciliation.
+- /transactions without `type` uses `default` (withdrawal + deposit + transfer) up to v6.7.24 and lists NOTHING since v6.7.25, so always send `type`. An unknown `type` value silently falls back to `all`, which includes opening balance and reconciliation; since v6.7.25 it gives 422.
 - Account `current_balance` is computed at now() by default, which excludes future-dated transactions. Pass `date=YYYY-MM-DD` to get the balance at the end of that day. The balance includes virtual_balance.
 - Account `pc_*` fields are null whenever the user preference convert_to_primary is off (as on this server), even for CZK accounts. Transaction `pc_amount` is non-null and equal to `amount` for primary-currency splits regardless of that setting. pc_foreign_amount, pc_source_balance_after and pc_destination_balance_after are always null in 6.7.15.
 - The OpenAPI spec marks opening_balance, pc_opening_balance, pc_virtual_balance and balance_difference as non-nullable, but they are null in practice (no opening-balance transaction, or no start/end). Make them nullable.
@@ -1759,7 +1778,7 @@ Loop `page = 1..` with the **same query map** until `meta.pagination.current_pag
 - /about is not JSON:API: `{data:{version, api_version, php_version, os, driver}}` with no type, id or attributes.
 - /currencies/native returns 404 in 6.7.15. /currencies/default still works as an alias of /currencies/primary. The currency object still contains legacy booleans `native` and `default`, which duplicate `primary`; use `primary`. GET /currencies returns ALL currencies (including disabled ones, sorted by code) with an `enabled` flag; there is no server-side filter.
 - Send an `Accept` header containing json on every request. Without it, error responses may be HTML or redirects instead of JSON. An Accept header that excludes json gives 406 BadHttpHeaderException.
-- `limit` and `page` on PaginationRequest endpoints (/accounts, /accounts/{id}/transactions, /search/transactions) are validated 1..131337, and out-of-range values give 422. The legacy endpoints (/transactions, /currencies) silently clamp to 1..65536. The default page size is the user preference listPageSize (50 here).
+- `limit` and `page` on PaginationRequest endpoints (/accounts, /accounts/{id}/transactions, /search/transactions) are validated 1..131337, and out-of-range values give 422. The legacy endpoints (/currencies, up to v6.7.24 also /transactions) silently clamp to 1..65536. The default page size is the user preference listPageSize (50 here).
 - Account sort by opening_balance, virtual_balance or their pc_ variants is allowed by config, but AccountEnrichment::sortData throws for them, which is expected to give a 500. Only sort by order, name, current_balance or last_activity.
 - Search results are not type-filtered: reconciliations and opening balances appear unless the query has `type:`. Search terms are ANDed only (no OR). date_before and date_after are inclusive. An empty query returns an empty result.
 
@@ -2862,7 +2881,7 @@ All error bodies are JSON when `Accept` is JSON. Model them as `{message:String?
   **Correction:** These two conventions contradict each other. Combined, they produce `/api/v1/api/v1/...` and every call returns 404. Pick one: baseUrl = normalized `<server>/api/v1/`, and every interface path relative without the prefix (`transactions`, `chart/account/overview`, `autocomplete/accounts`, `insight/{kind}/{group}`). This also keeps sub-path installs working.
   _Source:_ The three specs themselves, plus Retrofit relative-URL resolution.
 - **Claim:** Auth spec (section D) says `page` and `limit` are clamped to 1..65536 everywhere. The budget spec mixes both behaviours.
-  **Correction:** Clamping applies only to legacy-parameter endpoints (`/transactions`, `/currencies`, `/budgets`, `/categories/{id}/transactions` and similar), via `Controller::getParameters`. Endpoints that use `PaginationRequest` are different. These are `/accounts`, `/accounts/{id}/transactions`, `/search/transactions`, `/subscriptions/{id}/transactions` and `/autocomplete/accounts` (via `AutocompleteApiRequest`). On them, `limit` and `page` are validated `numeric|min:1|max:131337`; out of range gives 422 and `limit` is not clamped. Only `page` is clamped to 65536 afterwards. A missing or 0 `limit` falls back to the `listPageSize` preference (50 here). Always send an explicit `limit` between 1 and 200.
+  **Correction:** Clamping applies only to legacy-parameter endpoints (`/transactions` up to v6.7.24, `/currencies`, `/budgets`, `/categories/{id}/transactions` and similar), via `Controller::getParameters`. Endpoints that use `PaginationRequest` are different. These are `/accounts`, `/accounts/{id}/transactions`, `/search/transactions`, `/subscriptions/{id}/transactions` and `/autocomplete/accounts` (via `AutocompleteApiRequest`). On them, `limit` and `page` are validated `numeric|min:1|max:131337`; out of range gives 422 and `limit` is not clamped. Only `page` is clamped to 65536 afterwards. A missing or 0 `limit` falls back to the `listPageSize` preference (50 here). Always send an explicit `limit` between 1 and 200.
   _Source:_ v6.7.15 app/Api/V1/Requests/PaginationRequest.php (rules() and withValidator()); app/Api/V1/Controllers/Controller.php getParameters() (clamp 1..2**16); app/Api/V1/Requests/Autocomplete/AutocompleteApiRequest.php (aggregates PaginationRequest)
 - **Claim:** Budget spec (section 0) says any Accept value other than `application/json` or `application/vnd.api+json` raises `BadHttpHeaderException`.
   **Correction:** A missing Accept header and `*/*` both pass. `AcceptHeaders` allows `application/x-www-form-urlencoded`, `application/json`, `application/vnd.api+json`, `application/octet-stream` and `*/*`. Laravel's `accepts()` returns true when there is no Accept header. These requests do not get a 406, but `expectsJson()` is false for them, so errors come back as HTML or redirects (validation gives a 302). `application/octet-stream` and form-urlencoded pass the middleware but then fail the controller check, which returns 406 "Sorry, Accept header ... is not something this endpoint can provide." JSON error rendering depends on the first (preferred) Accept entry, as the auth spec says. Always send exactly `Accept: application/json`.
@@ -2875,7 +2894,7 @@ All error bodies are JSON when `Accept` is JSON. Model them as `{message:String?
 
 In code, `ObjectTypeApiRequest` reads `convertString('types','all')`, and `Account\ListController::transactions` reads that attribute. `Bill\ListController` (`/subscriptions/{id}/transactions`) uses the same request, so it is plural with default `all`. Budget, Category and Tag `ListController::transactions` and `Transaction\ShowController::index` read the singular `$request->input('type') ?? 'default'`.
 
-Sending both `types=default&type=default` is safe on every endpoint. On the plural endpoints `types` is validated, so an unknown value gives 422. On the singular endpoints an unknown value silently falls back to `all`.
+Sending both `types=default&type=default` is safe on every endpoint. On the plural endpoints `types` is validated, so an unknown value gives 422. On the singular endpoints an unknown value silently falls back to `all` (`/transactions` since v6.7.25: 422, and nothing without `type`).
   _Source:_ v6.7.15 app/Api/V1/Requests/Generic/ObjectTypeApiRequest.php; app/Api/V1/Requests/Generic/PaginationDateRangeRequest.php; app/Api/V1/Controllers/Models/{Account,Bill,Budget,Category,Tag}/ListController.php; app/Api/V1/Controllers/Models/Transaction/ShowController.php L58; sample account_tx.json
 - **Claim:** Read spec marks as UNVERIFIED (source-derived only) that `/summary/basic` filters by `code` rather than `currency_code`, and that an empty result is `[]`.
   **Correction:** Confirmed in code. `BasicRequest` aggregates `SameDateRangeRequest` (required) and `Models\TransactionCurrency\CurrencyCodeRequest`, whose only rule is `'code' => 'exists:transaction_currencies,code'`. `BasicController::basic` keeps entries where `'' === $code || $code === $entry['currency_code']` and returns `response()->json($return)`. With no match, `$return` is a PHP empty array, which serializes as `[]`. `currency_code` is ignored.

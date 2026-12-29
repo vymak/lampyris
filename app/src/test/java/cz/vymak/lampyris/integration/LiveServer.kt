@@ -65,7 +65,8 @@ internal object LiveServer {
                     "Use a dedicated test user, or set FIREFLY_TEST_ALLOW_OWNER=yes for a separate disposable instance.",
             )
         }
-        val meta = FireflyJson.parseToJsonElement(get("transactions?limit=1")).jsonObject["meta"]!!.jsonObject
+        // Without a type v6.7.25 counts no transaction at all, and this guard would let a full account pass.
+        val meta = FireflyJson.parseToJsonElement(get("transactions?type=default&limit=1")).jsonObject["meta"]!!.jsonObject
         val total = meta["pagination"]?.jsonObject?.get("total")?.jsonPrimitive?.content?.toIntOrNull() ?: 0
         if (total > MAX_EXISTING_TRANSACTIONS && !allowOwner) {
             fail<Unit>("Refusing to run: the test user already has $total transactions (max $MAX_EXISTING_TRANSACTIONS).")

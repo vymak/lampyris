@@ -357,6 +357,17 @@ internal fun Page<TransactionGroup>.splitsBetween(from: LocalDate, to: LocalDate
     },
 )
 
+/**
+ * [day] of a page (newest first) that was requested with the day before it, because the API wants start strictly before
+ * end. The first split of the day before ends the list: no later page has anything of [day].
+ */
+internal fun Page<TransactionGroup>.onlyDay(day: LocalDate, pageSize: Int): Page<TransactionGroup> {
+    val wanted = splitsBetween(day, day)
+    val ended = items.any { group -> group.splits.any { it.date.toLocalDate().isBefore(day) } }
+    if (!ended) return wanted
+    return wanted.copy(totalPages = currentPage, total = (currentPage - 1) * pageSize + wanted.items.sumOf { it.splits.size })
+}
+
 internal fun ListResponse<TransactionGroupAttributes>.toTransactionPage(converted: Boolean = false): Page<TransactionGroup> {
     val pagination = meta.pagination
     return Page(

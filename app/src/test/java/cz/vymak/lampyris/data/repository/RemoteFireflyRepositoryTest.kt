@@ -288,7 +288,7 @@ class RemoteFireflyRepositoryTest {
     )
 
     @Test
-    fun `transaction list omits type for all and dedupes groups of a page`() = runTest {
+    fun `transaction list always sends a type and dedupes groups of a page`() = runTest {
         val repository = repository()
         server.enqueue(fixture("transactions_page.json"))
         server.enqueue(fixture("transactions_page.json"))
@@ -298,7 +298,8 @@ class RemoteFireflyRepositoryTest {
         assertTrue(page.hasMore)
         val first = take()
         assertEquals("transactions", first.endpoint())
-        assertNull(first.query("type"))
+        // Without a type v6.7.25 answers with an empty list; "all" would add opening balances and reconciliations.
+        assertEquals("default", first.query("type"))
         assertEquals("2026-12-01", first.query("start"))
         assertEquals("2026-12-31", first.query("end"))
 
@@ -307,6 +308,47 @@ class RemoteFireflyRepositoryTest {
         assertEquals("withdrawal", second.query("type"))
         assertEquals("2", second.query("page"))
         assertNull(second.query("start"))
+        assertNull(second.query("end"))
+    }
+
+    /** Since v6.7.25 the list refuses one date alone, a day to the same day and an end before the start (HTTP 422). */
+    @Test
+    fun `transaction list sends dates only as a strict pair`() = runTest {
+        val repository = repository()
+        val from = LocalDate.of(2026, 12, 1)
+        val until = LocalDate.of(2026, 12, 10)
+        suspend fun sent(start: LocalDate?, end: LocalDate?): Pair<String?, String?> {
+            server.enqueue(fixture("transactions_page.json"))
+            repository.transactions(page = 1, start = start, end = end)
+            return take().let { it.query("start") to it.query("end") }
+        }
+        assertEquals("2026-12-01" to "2026-12-10", sent(from, until))
+        assertEquals("2026-12-01" to "2026-12-10", sent(until, from))
+        assertEquals("2026-12-01" to "2038-01-16", sent(from, null))
+        assertEquals("1970-01-03" to "2026-12-10", sent(null, until))
+        assertEquals("2026-11-30" to "2026-12-01", sent(from, from))
+    }
+
+    @Test
+    fun `a single day of the transaction list ends at the first transaction of the day before`() = runTest {
+        val repository = repository()
+        val day = LocalDate.of(2026, 12, 10)
+        fun answer(page: Int, vararg dates: String) = json(
+            dates.withIndex().joinToString(",", prefix = "{\"data\":[", postfix = "],\"meta\":{\"pagination\":" +
+                "{\"total\":120,\"count\":50,\"per_page\":50,\"current_page\":$page,\"total_pages\":3}}}") { (index, date) ->
+                ticketData("$page$index", OffsetDateTime.now(), OffsetDateTime.parse(date))
+            },
+        )
+        server.enqueue(answer(1, "2026-12-10T18:00:00+01:00", "2026-12-10T00:00:00+01:00"))
+        val first = repository.transactions(page = 1, start = day, end = day)
+        assertEquals(listOf("10", "11"), first.items.map { it.id })
+        assertTrue(first.hasMore)
+
+        server.enqueue(answer(2, "2026-12-10T00:00:00+01:00", "2026-12-09T23:59:59+01:00"))
+        val second = repository.transactions(page = 2, start = day, end = day)
+        assertEquals(listOf("20"), second.items.map { it.id })
+        assertFalse(second.hasMore)
+        assertEquals(51, second.total)
     }
 
     @Test
@@ -443,7 +485,7 @@ class RemoteFireflyRepositoryTest {
     }
 
     /** simpleDraft() as the server stored it at [createdAt]. */
-    private fun ticketData(id: String, createdAt: OffsetDateTime) = """{"type":"transactions","id":"$id","attributes":{
+    private fun ticketData(id: String, createdAt: OffsetDateTime, date: OffsetDateTime = this.date) = """{"type":"transactions","id":"$id","attributes":{
         "created_at":"$createdAt","group_title":null,"transactions":[${
         simpleDraft().splits.joinToString(",") { split ->
             """{"transaction_journal_id":"${id}1","type":"withdrawal","date":"$date","amount":"${split.amount.toPlainString()}",
@@ -479,7 +521,8 @@ class RemoteFireflyRepositoryTest {
         assertEquals("510", repository.createTransaction(simpleDraft()).id)
         assertEquals("true", take().jsonBody().str("error_if_duplicate_hash"))
         assertEquals("transactions/500", take().endpoint())
-        assertEquals("transactions", take().endpoint())
+        // Without a type v6.7.25 lists nothing, and the stored transaction would be created a second time.
+        assertEquals("transactions" to "default", take().let { it.endpoint() to it.query("type") })
         assertEquals("false", take().jsonBody().str("error_if_duplicate_hash"))
 
         // It was stored after all: found next to the older one, nothing is created.

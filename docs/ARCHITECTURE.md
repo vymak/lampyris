@@ -1,6 +1,6 @@
 # Lampyris: architecture and contracts
 
-Native Android client for a self-hosted **Firefly III** server (tested against v6.7.15, API changes up to v6.7.23
+Native Android client for a self-hosted **Firefly III** server (tested against v6.7.15, API changes up to v6.7.25
 reviewed, REST API v1), which also works without a server ("Offline mode" below). This file is the source of truth for everyone writing code in this repository. The verified
 API details are in `docs/API_NOTES.md`.
 
@@ -240,6 +240,8 @@ phones, navigation rail when the window is wide). The shell shows the bottom bar
   groups by group id and journal id** with `existing.mergePage(page.items)` (`domain/model/TransactionPaging.kt`);
   keeping the first copy of a group id (`putIfAbsent`, `distinctBy { it.id }`) keeps a partial group with a wrong
   total. Detail screens always load the full group with `repository.transaction(id)`.
+- `GET /transactions` always gets a `type` (`default` for all) and `start` + `end` as a strict pair: v6.7.25 lists nothing
+  without a type and answers 422 to a single day. `RemoteFireflyRepository.transactions` takes care of both.
 - JSON: `Json { ignoreUnknownKeys = true; isLenient = true; coerceInputValues = true; explicitNulls = false }`.
   Amounts are strings; ids are strings but some nested `currency_id` are numbers; PHP serializes empty maps as `[]`
   (e.g. chart `entries`, `pc_entries`), so map-like fields must accept both `{}` and `[]`.

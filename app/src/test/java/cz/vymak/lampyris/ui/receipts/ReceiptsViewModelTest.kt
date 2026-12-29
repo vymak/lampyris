@@ -163,7 +163,7 @@ private class DuplicateAwareApi : FireflyApi by unsupported<FireflyApi>() {
     override suspend fun transaction(id: String): SingleResponse<TransactionGroupAttributes> =
         FireflyJson.decodeFromString("""{"data":${data(id)}}""")
 
-    override suspend fun transactions(page: Int, limit: Int, start: String?, end: String?, type: String?): ListResponse<TransactionGroupAttributes> =
+    override suspend fun transactions(page: Int, limit: Int, start: String?, end: String?, type: String): ListResponse<TransactionGroupAttributes> =
         FireflyJson.decodeFromString("""{"data":[${stored.keys.joinToString(",", transform = ::data)}]}""")
 }
 
