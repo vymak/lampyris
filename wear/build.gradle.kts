@@ -22,10 +22,11 @@ val phoneVersionName: String = Regex("""versionName\s*=\s*"([^"]+)"""")
     .find(rootProject.file("app/build.gradle.kts").readText())!!.groupValues[1]
 
 /**
- * How many times only the watch app was built again for the phone's versionCode: Google Play takes every code once. 0.20.0:
- * once, after 1000020 was rejected for text cut by the round edge with a larger font. Back to 0 with the next versionCode.
+ * How many times only the watch app was built again for the phone's versionCode: Google Play takes every code once. 0.20.0
+ * needed it once, after 1000020 was rejected for text cut by the round edge with a larger font. Back to 0 with every new
+ * versionCode.
  */
-val watchRebuilds = 1
+val watchRebuilds = 0
 
 android {
     namespace = "cz.vymak.lampyris.watch"

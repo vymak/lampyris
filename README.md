@@ -4,7 +4,7 @@
 
 A native Android app for your finances. It connects to your own [Firefly III](https://firefly-iii.org) server through
 the REST API v1, or works without a server with the data encrypted in your phone. It has been verified against
-Firefly III v6.7.15, and the API changes up to v6.7.23 have been reviewed for compatibility. It is written in Kotlin
+Firefly III v6.7.15, and the API changes up to v6.7.25 have been reviewed for compatibility. It is written in Kotlin
 (Jetpack Compose, Material 3). The user interface is available in English and Czech.
 
 Project website: [www.lampyris.app](https://www.lampyris.app) · Web version (runs in Docker next to your server):
@@ -221,8 +221,8 @@ Requirements: Android 8.0 (API 26) or newer and, unless you use the app without 
 
 - **[Google Play](https://play.google.com/store/apps/details?id=cz.vymak.lampyris)**: updates by itself, and Lampyris Plus can be bought there.
 - **[GitHub releases](https://github.com/vymak/lampyris/releases)**: the signed `lampyris-X.Y.Z.apk` for phones without
-  Google Play. The version from Google Play can be installed over it; without a server make a backup first and never
-  uninstall the app, your data exists only in it.
+  Google Play. The version from Google Play can be installed over it, unless it is older; without a server make a backup
+  first and never uninstall the app, your data exists only in it.
 
 How to build the app yourself is in [CONTRIBUTING.md](CONTRIBUTING.md).
 

@@ -4,7 +4,7 @@
 
 Nativní aplikace pro Android na vaše finance. Připojí se k vlastnímu serveru [Firefly III](https://firefly-iii.org)
 přes REST API v1, nebo funguje bez serveru s daty zašifrovanými v telefonu. Je ověřená proti Firefly III v6.7.15
-a změny API až po v6.7.23 jsou prověřené z hlediska kompatibility. Napsaná je v Kotlinu (Jetpack Compose, Material 3)
+a změny API až po v6.7.25 jsou prověřené z hlediska kompatibility. Napsaná je v Kotlinu (Jetpack Compose, Material 3)
 a rozhraní je v češtině a angličtině.
 
 Webové stránky projektu: [www.lampyris.app](https://www.lampyris.app) · Webová verze (běží v Dockeru vedle vašeho
@@ -220,8 +220,8 @@ Požadavky: Android 8.0 (API 26) nebo novější a, pokud aplikaci nepoužívát
 
 - **[Google Play](https://play.google.com/store/apps/details?id=cz.vymak.lampyris)**: aktualizuje se sám a dá se tam koupit Lampyris Plus.
 - **[Vydání na GitHubu](https://github.com/vymak/lampyris/releases)**: podepsané `lampyris-X.Y.Z.apk` pro telefony bez
-  Google Play. Verze z Google Play jde nainstalovat přes něj; bez serveru si předtím udělejte zálohu a aplikaci nikdy
-  neodinstalovávejte, vaše data jsou jen v ní.
+  Google Play. Verze z Google Play jde nainstalovat přes něj, pokud není starší; bez serveru si předtím udělejte zálohu
+  a aplikaci nikdy neodinstalovávejte, vaše data jsou jen v ní.
 
 Jak si aplikaci sestavit, je v [CONTRIBUTING.md](CONTRIBUTING.md) (anglicky).
 

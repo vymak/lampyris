@@ -1,8 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.20.3 – 2026-12-29
+
+Lampyris now gets right many amounts in budgets, subscriptions, the balance outlook and imported statements that it
+counted wrong, and it no longer saves a transaction twice when the server doesn't answer. Versions 0.20.1 and 0.20.2
+were of the web app only. If your server runs Firefly III 6.7.25 or newer, you need this version.
 
 ### Fixed
+
+**Firefly III 6.7.25**
+
+- **Transactions with Firefly III 6.7.25** (released on December 29, 2026) are listed again. That version answers the request
+  of older versions of Lampyris with an empty list, so the overview, transactions, the balance outlook, exports and the
+  statement import had nothing to show, and a transaction whose saving wasn't answered would have been saved twice.
 
 **Saving to the server**
 
@@ -144,6 +154,18 @@
   are being applied, Lampyris says that they may still be running instead of asking you to try again. Rules created from AI
   suggestions after you had applied the first ones can be applied too.
 - **Reconciling a new account:** its opening balance is no longer reported as an older difference.
+
+### Changes
+
+- **Texts:** clearer Czech and US English wording across the app and the watch.
+
+### Upgrading
+
+Nothing to do. Your server, token and settings are kept.
+
+The version on Google Play can be older than this one for some time. Android doesn't install an older version over a
+newer one, so wait until Google Play has 0.20.3 or newer, and never uninstall Lampyris first: without a server your data
+exists only in it.
 
 ## 0.20.0 – 2026-12-23
 
